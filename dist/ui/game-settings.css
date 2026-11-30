@@ -61,6 +61,46 @@ html[data-skin="field"] .top-actions .settings-toggle {
 .registered-models li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-block: 5px; border-top: 1px solid var(--field-line); }
 .registered-models li span { min-width: 0; overflow-wrap: anywhere; }
 .model-instructions textarea[aria-invalid="true"] { border-color: var(--console-accent-text); }
+
+.sfx-settings-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+}
+.sfx-power-btn { min-width: 110px; justify-content: center; }
+.sfx-volume-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sfx-volume-label { font-size: .82rem; font-weight: 650; color: var(--console-secondary); white-space: nowrap; }
+.sfx-volume-slider {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--point, var(--field-accent));
+  cursor: pointer;
+}
+.sfx-volume-value {
+  text-align: right;
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--field-ink);
+  font-variant-numeric: tabular-nums;
+}
+.sfx-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.sfx-preview-row small { color: var(--field-muted); font-size: .78rem; }
+.sfx-preview-btn { min-height: 30px; padding: 4px 9px; font-size: .78rem; }
+
 @media (max-width: 420px) {
   .provider-key-row { grid-template-columns: minmax(0,1fr); }
+  .sfx-settings-controls { grid-template-columns: minmax(0,1fr); }
 }

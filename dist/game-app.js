@@ -23,6 +23,7 @@ import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
 import {knownRoute, renderMap} from './ui/map.js';
 import {bindModelPicker, modelPicker, replyControls} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
+import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
 import {fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {bindPlayMotion} from './ui/play-motion.js';
@@ -98,9 +99,55 @@ function refreshModelSettings() {
 }
 
 function notice(message) {
+  sfx.play('fail');
   const box = dialog.open ? $('modal-error') : $('error');
   box.hidden = false;
   box.innerHTML = h(message) + ' ' + btn('닫기','dismiss','','tower-btn secondary dismiss','aria-label="알림 닫기"');
+}
+
+function syncSfxUI() {
+  const audio = sfx.getSettings();
+  const on = Boolean(audio.enabled && audio.volume > 0);
+  const pct = Math.round(audio.volume * 100);
+  const topBtn = $('sfx-toggle');
+  if (topBtn) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = sfxHeaderButton(audio);
+    if (tmp.firstElementChild) topBtn.replaceWith(tmp.firstElementChild);
+  }
+  const section = peek.querySelector('.sfx-settings-section');
+  if (!section) return;
+  const power = section.querySelector('.sfx-power-btn');
+  if (power) {
+    power.textContent = on ? '효과음 켜짐' : '효과음 꺼짐';
+    power.setAttribute('aria-pressed', String(on));
+    power.classList.toggle('secondary', !on);
+  }
+  const slider = section.querySelector('[data-sfx-volume]');
+  if (slider && document.activeElement !== slider) slider.value = String(pct);
+  const output = section.querySelector('[data-sfx-value]');
+  if (output) output.textContent = on ? pct + '%' : 'OFF';
+  for (const previewBtn of section.querySelectorAll('.sfx-preview-btn')) {
+    previewBtn.disabled = !on;
+  }
+}
+
+function toggleSfx(trigger) {
+  const before = sfx.getSettings();
+  const nextOn = !(before.enabled && before.volume > 0);
+  if (nextOn) {
+    if (before.volume <= 0) sfx.setVolume(0.7);
+    sfx.setEnabled(true);
+  } else {
+    sfx.setEnabled(false);
+  }
+  const after = sfx.getSettings();
+  const on = Boolean(after.enabled && after.volume > 0);
+  const pct = Math.round(after.volume * 100);
+  syncSfxUI();
+  if (on) sfx.play('click');
+  showToast(on ? 'SFX ON' : 'SFX OFF', on ? `효과음 켜짐 (${pct}%)` : '효과음을 껐습니다.');
+  if (trigger?.id === 'sfx-toggle') $('sfx-toggle')?.focus({preventScroll:true});
 }
 
 function announce(message) { $('announcement').textContent = message; }
@@ -194,17 +241,23 @@ async function modelSaved(settings,{activate=false} = {}) {
 }
 
 function notifyNewlyReadyQuests(beforeIds) {
-  if (!state) return;
+  if (!state) return false;
   const ready = fieldView(state).quests.filter(q => q.status === 'ready' && !beforeIds.has(q.id));
   for (const quest of ready) {
     showToast('QUEST READY', `「${quest.name}」 의뢰를 완료 처리할 수 있습니다.`);
   }
+  if (ready.length) {
+    sfx.play('questReady');
+    return true;
+  }
+  return false;
 }
 
 async function fetchPendingScene() {
   const pending = state?.pendingReply;
   if (!pending || generating || changingModel || designPreview) return;
   const slot = state.id;
+  const beforePlace = state.place;
   const cached = answerCache.read(slot,pending.id);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   generating = true;
@@ -215,6 +268,7 @@ async function fetchPendingScene() {
       await modelClient.getSettings();
       if (modelClient.status.phase !== 'ready') {
         replyError = '게임 설정에서 모델과 API 키를 저장한 뒤 이 장면을 다시 받아 줘.';
+        sfx.play('fail');
         return;
       }
     }
@@ -225,17 +279,24 @@ async function fetchPendingScene() {
       const saved = await update(next => answerCache.apply(next,pending.id,reply), message => {
         // Valid prose survives a storage failure. Rejected prose leaves the paid retry to the player.
         if (answerCache.read(slot,pending.id)) notice(message);
-        else replyError = message;
+        else { replyError = message; sfx.play('fail'); }
       });
       if (saved) {
         answerCache.clear(slot);
         announce(state.turn + '턴 장면이 도착했어.');
         show();
-        notifyNewlyReadyQuests(readyBefore);
+        const questPinged = notifyNewlyReadyQuests(readyBefore);
+        if (!questPinged) {
+          const turnRoll = state.log.findLast(entry => entry.turn === state.turn && entry.role === 'roll');
+          if (turnRoll) sfx.play(turnRoll.success ? 'success' : 'fail');
+          else if (state.place !== beforePlace && pending.scene?.place === beforePlace) sfx.play('footstep');
+          else sfx.play('arrive');
+        }
       }
     });
   } catch (error) {
     replyError = error.message || '장면을 받지 못했어. 같은 턴으로 다시 시도할 수 있어.';
+    sfx.play('fail');
   } finally {
     generating = false;
     paintReplyControls();
@@ -336,6 +397,7 @@ function header() {
       ${navButtons}
       ${notebookToggle}
       <div class="top-divider top-divider-sm" aria-hidden="true"></div>
+      ${sfxHeaderButton()}
       ${settings}
       ${themeButton()}
     </div>
@@ -554,6 +616,7 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
 
 function changeFieldTab(tab) {
   if (!fieldTabs.has(tab)) return;
+  sfx.play('click');
   fieldTab = tab;
   fieldFeedback = '';
   renderPanel(peek);
@@ -567,6 +630,11 @@ async function transactField(button) {
   const scroll = fromModal ? peek.querySelector('.tool-body')?.scrollTop ?? 0 : 0;
   let receipt;
   if (!await update(next => { receipt = performFieldAction(next,{type,id,expectedRevision:Number(revision)}); })) return;
+  if (type === 'accept') sfx.play('questAccept');
+  else if (type === 'cancel') sfx.play('questCancel');
+  else if (type === 'claim') sfx.play('questClaim');
+  else if (type === 'buy') sfx.play('buy');
+  else if (type === 'use') sfx.play('use', {itemId: id});
   fieldFeedback = receipt;
   show();
   showToast(type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST', receipt);
@@ -589,6 +657,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
   if (id === 'settings' && activePanel !== 'settings') toolBeforeSettings = activePanel;
   // On desktop in-play mode, the blueprint map is permanently docked on the right column.
   if (id === 'map' && sidebarMode() && !dialog.open) {
+    sfx.play('ping');
     if (expanded) { expanded = false; show(); }
     else renderRightHud();
     $('play-tool')?.querySelector('.floor-map__pin[aria-pressed="true"], .floor-map__viewport')?.focus({preventScroll:true});
@@ -596,6 +665,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
   }
   activePanel = id;
   if (dialog.open) {
+    sfx.play('paper');
     renderPanel(peek);
     if (!fromHistory && history.state?.trainingPanel !== id) {
       try { history.replaceState({...history.state,trainingPanel:id},''); } catch { /* The native close button remains available. */ }
@@ -603,6 +673,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
     peek.querySelector('[data-act="close-panel"]')?.focus({preventScroll:true});
     return;
   }
+  sfx.play('panelOpen');
   returnFocus = editingBeforePanel?.isConnected ? editingBeforePanel : trigger || document.activeElement;
   editingBeforePanel = null;
   $('modal-error').hidden = true;
@@ -641,6 +712,7 @@ function finishClose() {
 function closePanel(then=null) {
   if (!dialog.open) {then?.(); return;}
   if (closing) return;
+  if (!then) sfx.play('panelClose');
   afterClose = then;
   if (history.state?.trainingPanel || history.state?.trainingMap) {closing = true; history.back();}
   else finishClose();
@@ -660,6 +732,7 @@ async function adjustMap(action,id) {
   };
   if (playing()) {if (!await update(next => edit(next.ui))) return;}
   else edit(preview);
+  sfx.play(action === 'pick' ? 'ping' : 'click');
   if (inModal) renderPanel(peek);
   else renderRightHud();
   const host = inModal ? peek : $('play-tool');
@@ -674,6 +747,7 @@ async function chooseScene(kind, destination, renderedTurn) {
   const route = kind === 'act' && !state.ui.stay ? travelFromDeclaration(state,destination) : kind === 'move' ? destination : null;
   const enteringCampaign = kind === 'start-campaign' || (route === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate');
   if (enteringCampaign) {
+    sfx.play('click');
     rememberDraft($('draft'));
     openCampaignChoice(false,kind === 'act' ? destination : undefined);
     return;
@@ -687,12 +761,30 @@ async function chooseScene(kind, destination, renderedTurn) {
     command.text = destination;
   }
   rememberDraft($('draft'));
+  const prevPlace = state.place;
+  const prevLogLen = state.log.length;
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   sending = true;
   let committed;
   try { committed = await update(next => advanceScene(next,command,useAI)); }
   finally { sending = false; }
   if (!committed) return;
+  const added = state.pendingReply?.scene?.log || state.log.slice(prevLogLen);
+  const roll = added.find(entry => entry.role === 'roll');
+  const nextPlace = state.pendingReply?.scene?.place || state.place;
+  const moved = kind === 'move' || nextPlace !== prevPlace;
+  if (roll) {
+    sfx.play('dice');
+    if (!useAI) setTimeout(() => sfx.play(roll.success ? 'success' : 'fail'), 460);
+  } else if (moved) {
+    sfx.play('footstep');
+  } else if (kind === 'inspect') {
+    sfx.play(prevPlace === 'prep' ? 'paper' : 'dice');
+  } else if (kind === 'act' && looksLikeDiceDeclaration(destination)) {
+    sfx.play('dice');
+  } else {
+    sfx.play('send');
+  }
   notebookOpen = false;
   fieldFeedback = '';
   replyError = '';
@@ -741,6 +833,7 @@ async function confirmCampaignChoice(form) {
       campaignPrompt = null;
     }
     switching = false;
+    sfx.play('footstep');
     show();
     window.scrollTo(0,0);
     content.focus({preventScroll:true});
@@ -818,6 +911,7 @@ async function saveProfile(form) {
     editStart = null;
     if (playing()) show(); else renderPanel(peek);
     focusProfileControl('[data-act="edit-player"]');
+    sfx.play('success');
     announce('캐릭터 설정을 저장했어.');
     showToast('PROFILE', '등반자 정보를 저장했습니다.');
   } finally {
@@ -912,14 +1006,26 @@ const builder = bindPlayerBuilder(document,{
   openSettings:openModelSettings,
 });
 document.addEventListener('pointerdown',event => {
+  sfx.unlock();
   const focused = document.activeElement;
   editingBeforePanel = event.target.closest('[data-act="open-panel"]') && focused?.matches('#create-form input, #create-form textarea, #draft') ? focused : null;
 },true);
 document.addEventListener('click',async event => {
+  const summary = event.target.closest('summary');
+  if (summary && !event.target.closest('button')) {
+    sfx.play('paper');
+  }
   const button = event.target.closest('button[data-act]');
-  if (!button || button.disabled) return;
+  if (!button) {
+    const plainBtn = event.target.closest('button');
+    if (plainBtn && !plainBtn.disabled && plainBtn.id !== 'scene-send') sfx.play('click');
+    return;
+  }
+  if (button.disabled) return;
   const {act:action,id} = button.dataset;
-  if (action === 'dismiss') {button.closest('[role="alert"]').hidden = true; return;}
+  if (action === 'toggle-sfx') {toggleSfx(button); return;}
+  if (action === 'test-sfx') {sfx.play(id, {itemId: button.dataset.itemId}); return;}
+  if (action === 'dismiss') {sfx.play('click'); button.closest('[role="alert"]').hidden = true; return;}
   if (action === 'open-panel') {
     if (switching && !playing()) return;
     if (id === 'settings' && store) {
@@ -931,8 +1037,9 @@ document.addEventListener('click',async event => {
     }
     return openPanel(id,button);
   }
-  if (action === 'model-settings') return openModelSettings(button);
+  if (action === 'model-settings') {sfx.play('click'); return openModelSettings(button);}
   if (action === 'close-model-settings') {
+    sfx.play('click');
     modelOpen = false;
     const target=modelReturn; modelReturn='';
     if (target==='create-form') return closePanel();
@@ -941,10 +1048,11 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'close-panel') return closePanel();
-  if (action === 'retry') return start();
+  if (action === 'retry') {sfx.play('click'); return start();}
   if (fault || closing) return;
   if (['pick','map-view','zoom'].includes(action)) return adjustMap(action,id);
   if (action === 'cancel-campaign-start' && campaignPrompt && !switching) {
+    sfx.play('click');
     switching = true;
     try {
       if (campaignPrompt.legacy && !state.ui.keptOpening && !await update(next => {next.ui.keptOpening = true;})) return;
@@ -954,9 +1062,10 @@ document.addEventListener('click',async event => {
     } finally { switching = false; }
     return;
   }
-  if (action === 'origin') return changeOrigin(id);
+  if (action === 'origin') {sfx.play('click'); return changeOrigin(id);}
   if (action === 'cancel-new') {
     if (switching) return;
+    sfx.play('click');
     builder.cancel();
     clearCreation();
     creating = false;
@@ -969,6 +1078,7 @@ document.addEventListener('click',async event => {
     if (switching || sending || changingParty || savingProfile) return;
     if (!state && action === 'new') return closePanel();
     if (generating) {notice('현재 장면을 받은 뒤 등반자를 바꿀 수 있어.'); return;}
+    sfx.play('click');
     if (action === 'new' || action === 'restart-profile') return closePanel(() => {
       startCreation(false);
       if (action === 'restart-profile') createGuide = createCharacterGuide(state.player);
@@ -985,6 +1095,7 @@ document.addEventListener('click',async event => {
   }
   if (action === 'edit-player' && activePanel === 'settings') {
     if (!canEditPlayer()) return;
+    sfx.play('click');
     editStart = state.player;
     editGuide = createCharacterGuide(editStart);
     renderPanel();
@@ -993,6 +1104,7 @@ document.addEventListener('click',async event => {
   }
   if (action === 'cancel-player-edit' && activePanel === 'settings') {
     if (savingProfile) return;
+    sfx.play('click');
     builder.cancel();
     editGuide = null;
     editStart = null;
@@ -1008,6 +1120,7 @@ document.addEventListener('click',async event => {
       const {action:operation,name} = readPartyAction(button);
       const committed = await update(next => changeParty(next,operation,name));
       if (committed) {
+        sfx.play('click');
         show();
         announce(state.log.at(-1)?.text || '만남과 동행을 갱신했어.');
         focusPartyMember(panelHost(),name);
@@ -1020,7 +1133,7 @@ document.addEventListener('click',async event => {
     }
     return;
   }
-  if (action === 'reselect-opening' && canAct() && needsOpeningChoice(state)) return openCampaignChoice(true);
+  if (action === 'reselect-opening' && canAct() && needsOpeningChoice(state)) {sfx.play('click'); return openCampaignChoice(true);}
   if (action === 'campaign-entry') {
     const entry = campaignEntry(state);
     if (entry === 'hall') return chooseScene('move','hall',Number(button.dataset.turn));
@@ -1028,6 +1141,7 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'toggle-notebook') {
+    sfx.play('click');
     notebookOpen = !notebookOpen;
     expanded = false;
     show();
@@ -1038,6 +1152,7 @@ document.addEventListener('click',async event => {
   if (action === 'toggle-stay') {
     rememberDraft($('draft'));
     if (await update(next => {next.ui.stay = next.ui.stay !== true;})) {
+      sfx.play('click');
       header();
       showPlay();
       paintReplyControls();
@@ -1050,6 +1165,7 @@ document.addEventListener('click',async event => {
   }
   if (action === 'status-tab') {
     if (id !== statusTab && selectStatusTab($('play-status-rail'),id)) {
+      sfx.play('click');
       statusTab = id;
       motion.reveal($('play-status-rail').querySelector('.sb-page:not([hidden])'));
       motion.sync();
@@ -1057,12 +1173,14 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'cycle-stance') {
+    sfx.play('click');
     stanceIdx = (stanceIdx + 1) % stances.length;
     const stanceBtn = $('stance-btn');
     if (stanceBtn) stanceBtn.textContent = stances[stanceIdx];
     return;
   }
   if (action === 'inspect-clue') {
+    sfx.play('ping');
     const code = button.dataset.clueCode || 'INTEL';
     const title = button.dataset.clueTitle || '현장 단서';
     const desc = button.dataset.clueDesc || '';
@@ -1072,6 +1190,7 @@ document.addEventListener('click',async event => {
   if (action === 'focus-objective') {
     const target = objectiveTargetRoom(state);
     if (Object.hasOwn(places, target) && await update(next => { next.ui.mapPick = target; })) {
+      sfx.play('ping');
       if (expanded) { expanded = false; show(); }
       else if (sidebarMode()) renderRightHud();
       else openPanel('map', button);
@@ -1090,6 +1209,7 @@ document.addEventListener('click',async event => {
   }
   if (action === 'show-place' && Object.hasOwn(places,id)) {
     if (await update(next => {next.ui.mapPick = id;})) {
+      sfx.play('ping');
       if (sidebarMode()) {
         const focusMap = () => {
           if (expanded) { expanded = false; show(); }
@@ -1105,16 +1225,18 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'focus-scene') {
+    sfx.play('click');
     expanded = !expanded;
     show();
     content.querySelector('[data-act="focus-scene"]')?.focus({preventScroll:true});
     return;
   }
-  if (action === 'connect-ai') return refreshModelSettings();
-  if (action === 'retry-ai') return void fetchPendingScene();
+  if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
+  if (action === 'retry-ai') {sfx.play('send'); return void fetchPendingScene();}
   if (action === 'finish-practice' && state.pendingReply && !generating) {
     const id = state.pendingReply.id;
     if (await update(next => finishScene(next,id))) {
+      sfx.play('arrive');
       answerCache.clear(state.id);
       replyError = ''; show(); announce(state.turn + '턴 장면을 마쳤어.');
       content.focus({preventScroll:true});
@@ -1124,6 +1246,7 @@ document.addEventListener('click',async event => {
 });
 document.addEventListener('click',event => {
   if (!event.target.closest?.('[data-act="theme-toggle"]')) return;
+  sfx.play('click');
   queueMicrotask(() => {
     const isDay = document.documentElement.dataset.theme === 'day';
     showToast('THEME', isDay ? '아이스 슬레이트(SLATE) 도시에 모드' : '옵시디언 다크(NIGHT) 도시에 모드');
@@ -1131,6 +1254,15 @@ document.addEventListener('click',event => {
 });
 document.addEventListener('input',event => {
   if (event.target.id === 'draft') { rememberDraft(event.target); updateSendButton(); }
+  if (event.target.matches?.('[data-sfx-volume]')) {
+    sfx.setVolume(Number(event.target.value) / 100);
+    syncSfxUI();
+  }
+});
+document.addEventListener('change',event => {
+  if (event.target.matches?.('[data-sfx-volume]')) {
+    sfx.play('click');
+  }
 });
 document.addEventListener('keydown',event => {
   if (event.target.id === 'draft') {

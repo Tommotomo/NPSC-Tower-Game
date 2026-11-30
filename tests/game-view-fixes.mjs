@@ -14,6 +14,8 @@ import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {renderPresenceIntelPanel} from '../dist/ui/tactical-intel.js';
 import {characterView, companionView, journalView, sceneReading} from '../dist/ui/views.js';
 import {fieldKitPanel} from '../dist/ui/field-kit.js';
+import {gameSettingsView} from '../dist/ui/game-settings.js';
+import {createSfx, looksLikeDiceDeclaration, SFX_CATALOG, sfxHeaderButton} from '../dist/ui/sfx.js';
 
 function installStorage() {
   const records = new Map();
@@ -389,4 +391,103 @@ test('accepted quests can be cancelled from both field kit and HUD, resetting RP
     () => performFieldAction(claimedRun, {type: 'cancel', id: 'oven-shift', expectedRevision: claimedRun.field.revision}),
     /진행 중인 의뢰만 취소/,
   );
+});
+
+function fakeAudioContext() {
+  let oscCount = 0;
+  let noiseCount = 0;
+  const param = (v = 0) => ({
+    value: v,
+    setValueAtTime(next) { this.value = next; },
+    linearRampToValueAtTime(next) { this.value = next; },
+    exponentialRampToValueAtTime(next) { this.value = next; },
+    setTargetAtTime(next) { this.value = next; },
+  });
+  const masterGains = [];
+  return {
+    state: 'running',
+    sampleRate: 44100,
+    currentTime: 0,
+    destination: {},
+    stats: () => ({oscCount, noiseCount, masterGains}),
+    resume: async () => {},
+    createGain() {
+      const node = {gain: param(1), connect() {}};
+      masterGains.push(node);
+      return node;
+    },
+    createDynamicsCompressor() {
+      return {threshold: param(0), knee: param(0), ratio: param(1), attack: param(0), release: param(0), connect() {}};
+    },
+    createBiquadFilter() {
+      return {type: 'lowpass', frequency: param(1000), Q: param(1), connect() {}};
+    },
+    createOscillator() {
+      oscCount++;
+      return {type: 'sine', frequency: param(440), connect() {}, start() {}, stop() {}};
+    },
+    createBuffer(channels, length, sampleRate) {
+      const data = new Float32Array(length);
+      return {duration: length / sampleRate, getChannelData: () => data};
+    },
+    createBufferSource() {
+      noiseCount++;
+      return {buffer: null, connect() {}, start() {}, stop() {}};
+    },
+  };
+}
+
+test('Web Audio SFX engine synthesizes all sound effects, respects ON/OFF & volume, and renders settings UI', () => {
+  installStorage();
+  const audioCtx = fakeAudioContext();
+  const engine = createSfx({storage: globalThis.localStorage, createContext: () => audioCtx});
+
+  assert.deepEqual(engine.getSettings(), {enabled: true, volume: 0.7});
+  assert.equal(engine.play('nonexistent'), false);
+
+  // Every catalog SFX and specialized item flavor synthesizes cleanly.
+  for (const entry of SFX_CATALOG) {
+    assert.equal(engine.play(entry.id), true, `failed to play ${entry.id}`);
+  }
+  for (const itemId of ['item.potion.01', 'item.field.bell', 'item.field.candle', 'item.field.hammer', 'item.field.scroll']) {
+    assert.equal(engine.play('use', {itemId}), true, `failed to play item ${itemId}`);
+  }
+  const {oscCount, noiseCount} = audioCtx.stats();
+  assert.ok(oscCount > 25, 'expected oscillators to be scheduled across SFX');
+  assert.ok(noiseCount > 10, 'expected noise bursts for footsteps/paper/dice');
+
+  // Toggle OFF blocks playback and persists across reload.
+  engine.toggleEnabled();
+  assert.equal(engine.getSettings().enabled, false);
+  assert.equal(engine.play('dice'), false);
+
+  // Setting a positive volume clamps properly, auto-enables, and persists.
+  engine.setVolume(1.4);
+  assert.deepEqual(engine.getSettings(), {enabled: true, volume: 1});
+  engine.setVolume(0.35);
+  assert.deepEqual(engine.getSettings(), {enabled: true, volume: 0.35});
+
+  const reloaded = createSfx({storage: globalThis.localStorage, createContext: () => fakeAudioContext()});
+  assert.deepEqual(reloaded.getSettings(), {enabled: true, volume: 0.35});
+
+  // Dice declaration helper detects TRPG roll prompts accurately.
+  assert.equal(looksLikeDiceDeclaration('1d6 주사위를 굴려 본다.'), true);
+  assert.equal(looksLikeDiceDeclaration('다이스 판정을 시도한다.'), true);
+  assert.equal(looksLikeDiceDeclaration('빵을 나눠 먹으며 이야기를 듣는다.'), false);
+
+  // Header toggle and Game Settings view render ON/OFF, slider, and preview controls.
+  assert.match(sfxHeaderButton({enabled: true, volume: 0.35}), /data-act="toggle-sfx"/);
+  assert.match(sfxHeaderButton({enabled: true, volume: 0.35}), /SFX/);
+  assert.match(sfxHeaderButton({enabled: false, volume: 0.35}), /MUTE/);
+
+  const settingsHtml = gameSettingsView({state: null, sfxSettings: {enabled: true, volume: 0.35}});
+  assert.match(settingsHtml, /data-act="toggle-sfx"/);
+  assert.match(settingsHtml, /data-sfx-volume/);
+  assert.match(settingsHtml, /value="35"/);
+  assert.match(settingsHtml, /35%/);
+  assert.match(settingsHtml, /data-act="test-sfx" data-id="dice"/);
+
+  const mutedHtml = gameSettingsView({state: null, sfxSettings: {enabled: false, volume: 0.35}});
+  assert.match(mutedHtml, /효과음 꺼짐/);
+  assert.match(mutedHtml, />OFF</);
 });

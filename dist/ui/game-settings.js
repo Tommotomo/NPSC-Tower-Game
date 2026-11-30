@@ -2,9 +2,41 @@ import {placeById} from '../game/data.js';
 import {actionButton, actionLink, escapeHTML as h} from './shared.js';
 import {playerEditor} from './player-editor.js';
 import {modelSettingsPanel} from './model-settings.js';
+import {sfx} from './sfx.js';
 
 export const GAME_SETTINGS_ICON = 'settings';
 const savedAt = new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short'});
+const sfxPreviews = [
+  ['click', '클릭'],
+  ['footstep', '발걸음'],
+  ['dice', '다이스'],
+  ['questClaim', '보상'],
+  ['use', '물약'],
+];
+
+function sfxSettingsSection(audio) {
+  const enabled = Boolean(audio?.enabled);
+  const pct = Math.round(Math.max(0, Math.min(1, Number(audio?.volume ?? 0.7))) * 100);
+  const on = enabled && pct > 0;
+  const previews = sfxPreviews.map(([id, label]) =>
+    `<button type="button" class="tower-btn secondary sfx-preview-btn" data-act="test-sfx" data-id="${h(id)}"${id === 'use' ? ' data-item-id="item.potion.01"' : ''}${on ? '' : ' disabled'}>${h(label)}</button>`
+  ).join('');
+  return `<section class="sfx-settings-section"><h3>효과음</h3>
+    <p>클릭, 주사위 판정, 구역 이동 발걸음, 의뢰·상점·아이템 효과음을 켜거나 볼륨을 조절할 수 있어.</p>
+    <div class="sfx-settings-controls">
+      <button type="button" class="tower-btn ${on ? '' : 'secondary'} sfx-power-btn" data-act="toggle-sfx" aria-pressed="${on}">${on ? '효과음 켜짐' : '효과음 꺼짐'}</button>
+      <label class="sfx-volume-row">
+        <span class="sfx-volume-label">볼륨</span>
+        <input type="range" class="sfx-volume-slider" name="sfxVolume" min="0" max="100" step="5" value="${pct}" data-sfx-volume aria-label="효과음 볼륨">
+        <output class="sfx-volume-value dossier-mono" data-sfx-value>${on ? pct + '%' : 'OFF'}</output>
+      </label>
+    </div>
+    <div class="sfx-preview-row" role="group" aria-label="효과음 미리듣기">
+      <small>미리듣기</small>
+      <div class="settings-actions">${previews}</div>
+    </div>
+  </section>`;
+}
 
 function slotLocation(record) {
   return [placeById[record.place]?.name, record.turn + '턴'].filter(Boolean).join(' · ');
@@ -22,7 +54,7 @@ function recordList(records, busy) {
   }).join('') + '</ul>';
 }
 
-export function gameSettingsView({state,records=[],editDraft=null,guide,preview=false,busy=false,modelOpen=false,returnToGuide=false}) {
+export function gameSettingsView({state,records=[],editDraft=null,guide,preview=false,busy=false,modelOpen=false,returnToGuide=false,sfxSettings=sfx.getSettings()}) {
   if (modelOpen) return modelSettingsPanel(preview,returnToGuide);
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
@@ -39,6 +71,7 @@ export function gameSettingsView({state,records=[],editDraft=null,guide,preview=
   }
   return `<div class="vx-sheet game-settings">
     ${current}
+    ${sfxSettingsSection(sfxSettings)}
     <section><h3>모델 연결과 롤플레이 지침</h3>
       <div class="settings-actions">${actionButton('모델·API 키 설정','model-settings','adjustments','tower-btn secondary')}</div>
     </section>
