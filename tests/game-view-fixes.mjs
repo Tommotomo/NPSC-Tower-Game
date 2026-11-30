@@ -12,10 +12,11 @@ import {readPlayerForm} from '../dist/ui/player-editor.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {renderPresenceIntelPanel} from '../dist/ui/tactical-intel.js';
-import {characterView, companionView, journalView, sceneReading} from '../dist/ui/views.js';
+import {characterView, companionView, journalView, sceneReading, sceneView} from '../dist/ui/views.js';
 import {fieldKitPanel} from '../dist/ui/field-kit.js';
 import {gameSettingsView} from '../dist/ui/game-settings.js';
 import {createSfx, looksLikeDiceDeclaration, SFX_CATALOG, sfxHeaderButton} from '../dist/ui/sfx.js';
+import {createDisplayPrefs, LAYOUT_WIDTHS, SCENE_FONT_SIZES} from '../dist/ui/display-prefs.js';
 
 function installStorage() {
   const records = new Map();
@@ -490,4 +491,46 @@ test('Web Audio SFX engine synthesizes all sound effects, respects ON/OFF & volu
   const mutedHtml = gameSettingsView({state: null, sfxSettings: {enabled: false, volume: 0.35}});
   assert.match(mutedHtml, /효과음 꺼짐/);
   assert.match(mutedHtml, />OFF</);
+});
+
+test('layout width presets (full/1600/1400/1200) and scene font size dropdown persist and render in settings and scene header', () => {
+  installStorage();
+  const styles = new Map();
+  const fakeRoot = {
+    dataset: {},
+    style: {setProperty: (k, v) => styles.set(k, v)},
+  };
+  const prefs = createDisplayPrefs({storage: globalThis.localStorage, root: fakeRoot});
+  assert.deepEqual(prefs.get(), {layoutWidth: 'full', sceneFontSize: 15});
+  assert.equal(fakeRoot.dataset.layoutWidth, 'full');
+  assert.equal(styles.get('--layout-max-width'), 'none');
+  assert.equal(styles.get('--scene-font-size'), '15px');
+
+  for (const [id, expectedMax] of [['wide', '1600px'], ['normal', '1400px'], ['narrow', '1200px'], ['full', 'none']]) {
+    prefs.setLayoutWidth(id);
+    assert.equal(fakeRoot.dataset.layoutWidth, id);
+    assert.equal(styles.get('--layout-max-width'), expectedMax);
+  }
+  prefs.setLayoutWidth('normal');
+  prefs.setSceneFontSize(17);
+  assert.equal(styles.get('--scene-font-size'), '17px');
+
+  // Invalid values fall back cleanly to defaults without corrupting saved state.
+  const reloaded = createDisplayPrefs({storage: globalThis.localStorage, root: fakeRoot});
+  assert.deepEqual(reloaded.get(), {layoutWidth: 'normal', sceneFontSize: 17});
+  assert.deepEqual(LAYOUT_WIDTHS.map(w => w.id), ['full', 'wide', 'normal', 'narrow']);
+  assert.ok(SCENE_FONT_SIZES.includes(15) && SCENE_FONT_SIZES.includes(18));
+
+  const settingsHtml = gameSettingsView({state: null, displaySettings: {layoutWidth: 'normal', sceneFontSize: 17}});
+  assert.match(settingsHtml, /data-act="set-layout-width" data-id="full"/);
+  assert.match(settingsHtml, /data-act="set-layout-width" data-id="wide"[^>]*><strong>넓음<\/strong><small[^>]*>1600px<\/small>/);
+  assert.match(settingsHtml, /data-act="set-layout-width" data-id="normal" aria-pressed="true"/);
+  assert.match(settingsHtml, /data-act="set-layout-width" data-id="narrow"[^>]*><strong>좁게<\/strong><small[^>]*>1200px<\/small>/);
+  assert.match(settingsHtml, /data-scene-font-size/);
+  assert.match(settingsHtml, /<option value="17" selected>17px<\/option>/);
+
+  const state = createGame({name: '단비'});
+  const viewHtml = sceneView({state, companion: null});
+  assert.match(viewHtml, /data-scene-font-size/);
+  assert.match(viewHtml, /id="draft"[^>]*rows="2"/);
 });

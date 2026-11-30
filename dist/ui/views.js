@@ -17,6 +17,7 @@ import { sceneSpeaker } from '../game/scene-memory.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { gameNumber } from './play-motion.js';
 import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-intel.js';
+import { sceneFontSelectHTML } from './display-prefs.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -156,7 +157,7 @@ export function sceneWriter(state, pickerHTML='') {
     <div class="vx-compose-box">
       <button type="button" id="stance-btn" class="stance-btn dossier-mono" data-act="cycle-stance" title="행동 태그 전환">대화</button>
       <label class="sr-only" for="draft">말이나 행동 직접 입력</label>
-      <textarea class="composer-input" id="draft" name="draft" rows="1" maxlength="2000" placeholder="${h(sceneWriterPlaceholder(state))}">${h(state.ui.draft)}</textarea>
+      <textarea class="composer-input" id="draft" name="draft" rows="2" maxlength="2000" placeholder="${h(sceneWriterPlaceholder(state))}">${h(state.ui.draft)}</textarea>
       <div class="composer-actions"><div class="composer-model" data-composer-model>${pickerHTML}</div>
         ${renderButton({type:'submit',className:'vx-send dossier-mono',
           contentHTML:'<span>SEND</span><span aria-hidden="true">↗</span>',
@@ -290,7 +291,13 @@ export function sceneView({state, companion, expanded = false, statusTab = 'stat
       <article class="stage-reading" aria-labelledby="stage-reading-title">
         <header class="stage-reading-head hatch-strip">
           <h2 id="stage-reading-title" class="dossier-mono">[ ↘ NARRATIVE // ${h(sceneReadingTitle(state))} ]</h2>
-          <span class="dossier-mono stage-turn-pill">${state.turn ? 'T-' + String(state.turn).padStart(2, '0') : 'PRL'}</span>
+          <div class="stage-reading-tools">
+            <label class="stage-font-picker" title="현재 장면 글자 크기">
+              <span class="dossier-mono stage-font-k">FONT</span>
+              ${sceneFontSelectHTML(undefined, {compact: true})}
+            </label>
+            <span class="dossier-mono stage-turn-pill">${state.turn ? 'T-' + String(state.turn).padStart(2, '0') : 'PRL'}</span>
+          </div>
         </header>
         <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion)}</div>
       </article>

@@ -50,8 +50,40 @@
 .app .scene-wa-select wa-option::part(label) { flex: 1; order: 1; white-space: normal; }
 .app .scene-wa-select wa-option::part(checked-icon) { order: 2; width: 15px; color: var(--console-accent-text); }
 .scene-wa-expand, .scene-wa-expand .icon { display: inline-flex; width: 15px; height: 15px; }
-.tower-app .composer-model .model-quick-select { --ui-control-height: var(--game-compact-height); font-size: .86rem; }
-.tower-app .composer-model .model-quick-select::part(combobox) { min-height: 32px; padding-inline: 7px; border-color: transparent; background: transparent; }
+.tower-app .composer-model .model-quick-select {
+  --ui-control-height: 22px;
+  --wa-form-control-padding-inline: 5px;
+  --wa-form-control-value-line-height: 1.2;
+  font-size: 10px;
+}
+.tower-app .composer-model .model-quick-select::part(combobox) {
+  min-height: 22px;
+  height: 22px;
+  padding-inline: 5px;
+  gap: 2px;
+  border-color: var(--border-hair, var(--console-border));
+  background: var(--bg-panel, transparent);
+}
+.tower-app .composer-model .model-quick-select::part(display-input) {
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink-secondary, var(--field-muted));
+}
+.tower-app .composer-model .model-quick-select::part(listbox) {
+  min-width: max(100%, 14rem);
+  font-size: 11.5px;
+}
+.tower-app .composer-model .model-quick-select wa-option {
+  min-height: 28px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+.tower-app .composer-model .model-quick-select .scene-wa-expand,
+.tower-app .composer-model .model-quick-select .scene-wa-expand .icon {
+  width: 10px;
+  height: 10px;
+}
 .tower-app .composer-model .model-quick-select:is(:hover,:focus-within,[open])::part(combobox) { border-color: var(--console-border); background: var(--field-faint); }
 .app .reply-controls .reply-actions { margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) {

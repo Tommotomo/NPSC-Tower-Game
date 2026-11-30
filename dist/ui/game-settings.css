@@ -100,7 +100,44 @@ html[data-skin="field"] .top-actions .settings-toggle {
 .sfx-preview-row small { color: var(--field-muted); font-size: .78rem; }
 .sfx-preview-btn { min-height: 30px; padding: 4px 9px; font-size: .78rem; }
 
+.display-setting-group { display: grid; gap: 6px; min-width: 0; }
+.display-setting-label { font-size: .82rem; font-weight: 650; color: var(--console-secondary); }
+.layout-width-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.game-settings .layout-width-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 6px 4px;
+  text-align: center;
+}
+.game-settings .layout-width-btn strong { font-size: .84rem; line-height: 1.25; }
+.game-settings .layout-width-btn small { font-size: .7rem; opacity: .78; line-height: 1.2; }
+.display-font-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.settings-font-select {
+  min-width: 132px;
+  height: 34px;
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--border-strong, var(--console-border));
+  background: var(--bg-input, var(--console-well));
+  color: var(--field-ink, var(--ink-primary));
+  font: 600 .85rem/1.3 var(--dossier-font, var(--field-type));
+  cursor: pointer;
+}
+
 @media (max-width: 420px) {
   .provider-key-row { grid-template-columns: minmax(0,1fr); }
   .sfx-settings-controls { grid-template-columns: minmax(0,1fr); }
+  .layout-width-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

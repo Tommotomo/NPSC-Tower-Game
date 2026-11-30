@@ -24,6 +24,7 @@ import {knownRoute, renderMap} from './ui/map.js';
 import {bindModelPicker, modelPicker, replyControls} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
+import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
 import {fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {bindPlayMotion} from './ui/play-motion.js';
@@ -148,6 +149,19 @@ function toggleSfx(trigger) {
   if (on) sfx.play('click');
   showToast(on ? 'SFX ON' : 'SFX OFF', on ? `효과음 켜짐 (${pct}%)` : '효과음을 껐습니다.');
   if (trigger?.id === 'sfx-toggle') $('sfx-toggle')?.focus({preventScroll:true});
+}
+
+function syncDisplayPrefsUI() {
+  const {layoutWidth, sceneFontSize} = displayPrefs.get();
+  for (const btnNode of document.querySelectorAll('[data-act="set-layout-width"]')) {
+    const selected = btnNode.dataset.id === layoutWidth;
+    btnNode.setAttribute('aria-pressed', String(selected));
+    btnNode.classList.toggle('secondary', !selected);
+  }
+  for (const selectNode of document.querySelectorAll('[data-scene-font-size]')) {
+    if (selectNode.value !== String(sceneFontSize)) selectNode.value = String(sceneFontSize);
+  }
+  syncHeaderHeight();
 }
 
 function announce(message) { $('announcement').textContent = message; }
@@ -1025,6 +1039,14 @@ document.addEventListener('click',async event => {
   const {act:action,id} = button.dataset;
   if (action === 'toggle-sfx') {toggleSfx(button); return;}
   if (action === 'test-sfx') {sfx.play(id, {itemId: button.dataset.itemId}); return;}
+  if (action === 'set-layout-width') {
+    const prefs = displayPrefs.setLayoutWidth(id);
+    const info = layoutWidthInfo(prefs.layoutWidth);
+    syncDisplayPrefsUI();
+    sfx.play('click');
+    showToast('LAYOUT', `화면 너비: ${info.label} (${info.caption})`);
+    return;
+  }
   if (action === 'dismiss') {sfx.play('click'); button.closest('[role="alert"]').hidden = true; return;}
   if (action === 'open-panel') {
     if (switching && !playing()) return;
@@ -1262,6 +1284,12 @@ document.addEventListener('input',event => {
 document.addEventListener('change',event => {
   if (event.target.matches?.('[data-sfx-volume]')) {
     sfx.play('click');
+  }
+  if (event.target.matches?.('[data-scene-font-size]')) {
+    const {sceneFontSize} = displayPrefs.setSceneFontSize(event.target.value);
+    syncDisplayPrefsUI();
+    sfx.play('click');
+    showToast('FONT SIZE', `현재 장면 글자 크기: ${sceneFontSize}px`);
   }
 });
 document.addEventListener('keydown',event => {

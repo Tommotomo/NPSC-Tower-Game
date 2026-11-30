@@ -3,6 +3,7 @@ import {actionButton, actionLink, escapeHTML as h} from './shared.js';
 import {playerEditor} from './player-editor.js';
 import {modelSettingsPanel} from './model-settings.js';
 import {sfx} from './sfx.js';
+import {displayPrefs, LAYOUT_WIDTHS, sceneFontSelectHTML} from './display-prefs.js';
 
 export const GAME_SETTINGS_ICON = 'settings';
 const savedAt = new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short'});
@@ -54,7 +55,26 @@ function recordList(records, busy) {
   }).join('') + '</ul>';
 }
 
-export function gameSettingsView({state,records=[],editDraft=null,guide,preview=false,busy=false,modelOpen=false,returnToGuide=false,sfxSettings=sfx.getSettings()}) {
+function displaySettingsSection(display) {
+  const activeWidth = display?.layoutWidth || 'full';
+  const buttons = LAYOUT_WIDTHS.map(option => {
+    const selected = option.id === activeWidth;
+    return `<button type="button" class="tower-btn ${selected ? '' : 'secondary'} layout-width-btn" data-act="set-layout-width" data-id="${h(option.id)}" aria-pressed="${selected}"><strong>${h(option.label)}</strong><small class="dossier-mono">${h(option.caption)}</small></button>`;
+  }).join('');
+  return `<section class="display-settings-section"><h3>화면 · 읽기 설정</h3>
+    <p>헤더와 본문 그리드의 최대 가로 너비와 현재 장면 본문 글자 크기를 조절할 수 있어.</p>
+    <div class="display-setting-group">
+      <span class="display-setting-label">레이아웃 너비</span>
+      <div class="layout-width-grid" role="group" aria-label="레이아웃 가로 너비">${buttons}</div>
+    </div>
+    <label class="display-font-row">
+      <span class="display-setting-label">현재 장면 글자 크기</span>
+      ${sceneFontSelectHTML(display?.sceneFontSize)}
+    </label>
+  </section>`;
+}
+
+export function gameSettingsView({state,records=[],editDraft=null,guide,preview=false,busy=false,modelOpen=false,returnToGuide=false,sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
   if (modelOpen) return modelSettingsPanel(preview,returnToGuide);
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
@@ -71,6 +91,7 @@ export function gameSettingsView({state,records=[],editDraft=null,guide,preview=
   }
   return `<div class="vx-sheet game-settings">
     ${current}
+    ${displaySettingsSection(displaySettings)}
     ${sfxSettingsSection(sfxSettings)}
     <section><h3>모델 연결과 롤플레이 지침</h3>
       <div class="settings-actions">${actionButton('모델·API 키 설정','model-settings','adjustments','tower-btn secondary')}</div>
