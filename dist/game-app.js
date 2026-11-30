@@ -569,7 +569,7 @@ async function transactField(button) {
   if (!await update(next => { receipt = performFieldAction(next,{type,id,expectedRevision:Number(revision)}); })) return;
   fieldFeedback = receipt;
   show();
-  showToast(type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : 'QUEST', receipt);
+  showToast(type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST', receipt);
   if (fromModal) {
     const body = peek.querySelector('.tool-body');
     if (body) body.scrollTop = scroll;

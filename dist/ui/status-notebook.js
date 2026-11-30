@@ -282,6 +282,10 @@ function questSheet(state, model) {
         : live?.action === 'accept'
           ? `<button type="button" class="sb-quest-action-btn dossier-mono" data-act="field-action" data-command="accept" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}"${live.blocked ? ` disabled title="${h(live.blocked)}"` : ''}>수락</button>`
           : '';
+      const cancelBtn = live?.canCancel
+        ? `<button type="button" class="sb-quest-action-btn is-cancel dossier-mono" data-act="field-action" data-command="cancel" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}" aria-label="${h(quest.name + ' · 의뢰 중단')}"${live.cancelBlocked ? ` disabled title="${h(live.cancelBlocked)}"` : ''}>중단</button>`
+        : '';
+      const hint = (live?.action === 'claim' && live.blocked) || (!live?.action && live?.canCancel && live.cancelBlocked) || '';
       return `<article class="sb-quest-card is-field${qDone ? ' is-done' : ''}">
         <div class="sb-quest-top">
           <span class="sb-quest-kind dossier-mono">현장 의뢰</span>
@@ -295,9 +299,9 @@ function questSheet(state, model) {
         })}
         <div class="sb-quest-foot">
           <span class="sb-quest-reward" ${helper}>보상: <b>${h(quest.rewardLabel)}</b></span>
-          <div class="sb-quest-actions">${actionBtn}${actionButton('의뢰함 ↗', 'open-panel', '', 'sb-map-link dossier-mono', 'data-id="field" data-field-tab="quests"')}</div>
+          <div class="sb-quest-actions">${actionBtn}${cancelBtn}${actionButton('의뢰함 ↗', 'open-panel', '', 'sb-map-link dossier-mono', 'data-id="field" data-field-tab="quests"')}</div>
         </div>
-        ${live?.action === 'claim' && live.blocked ? `<p class="sb-quest-hint" ${helper}>${h(live.blocked)}</p>` : ''}
+        ${hint ? `<p class="sb-quest-hint" ${helper}>${h(hint)}</p>` : ''}
       </article>`;
     }).join('')
     : `<div class="sb-empty-box">현재 구역에 수락할 현장 의뢰가 없습니다.</div>`;

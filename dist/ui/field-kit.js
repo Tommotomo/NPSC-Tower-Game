@@ -7,7 +7,7 @@ import {renderMoney} from './money.js';
 
 const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방']];
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
-const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', buy:'1개 구매', use:'사용'};
+const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
 const pixel = (src, cls) => '<img class="' + cls + '" src="' + h(src) + '" alt="" draggable="false">';
 const shopCoin = denominations.find(unit => unit.id === 'gold');
@@ -63,6 +63,18 @@ function questCard(quest, revision) {
   const progress = status === 'claimed' ? h(quest.progress) :
     gameNumber('quest:'+quest.id+':steps',quest.completedSteps)+' / '+h(quest.totalSteps)+' · '+h(quest.nextStep);
   const button = operation(quest, revision, quest.name + ' · ' + (commandNames[quest.action] || ''));
+  const cancelButton = quest.canCancel
+    ? actionButton(
+      commandNames.cancel,
+      'field-action',
+      '',
+      'tower-btn secondary kit-action kit-cancel',
+      'data-command="cancel" data-id="' + h(quest.id) + '" data-revision="' + h(revision) +
+        '" aria-label="' + h(quest.name + ' · ' + commandNames.cancel) + '"' + (quest.cancelBlocked ? ' disabled' : ''),
+    )
+    : '';
+  const actions = cancelButton || button ? '<div class="kit-settle-actions">' + cancelButton + button + '</div>' : '';
+  const hint = (quest.action && quest.blocked) || (!quest.action && quest.canCancel && quest.cancelBlocked) || '';
   const checklist = status !== 'claimed' && quest.steps?.length
     ? '<ul class="kit-checklist">' + quest.steps.map(step =>
       '<li class="' + (step.done ? 'is-done' : '') + '"><span>' + (step.done ? '✓' : '·') + '</span>' + h(step.label) + '</li>'
@@ -77,8 +89,8 @@ function questCard(quest, revision) {
     checklist +
     '<p class="kit-progress">' + progress + '</p>' +
     '<div class="kit-settle"><span><small>보상</small>' + renderMoney(quest.rewardAmount) +
-      (quest.rewardItem ? '<strong>· '+h(quest.rewardItem)+' ×1</strong>' : '') + '</span>' + button + '</div>' +
-    (quest.action && quest.blocked ? '<p class="kit-hint">' + h(quest.blocked) + '</p>' : '') + '</article>';
+      (quest.rewardItem ? '<strong>· '+h(quest.rewardItem)+' ×1</strong>' : '') + '</span>' + actions + '</div>' +
+    (hint ? '<p class="kit-hint">' + h(hint) + '</p>' : '') + '</article>';
 }
 
 function questList(model, place) {

@@ -62,6 +62,10 @@ function cityRecords(s) {
       completedQuests.delete('courier');
       for (const key of [...questSteps]) if (key.startsWith('courier:')) questSteps.delete(key);
     }
+    if (entry.fieldAction==='cancel' && entry.fieldId) {
+      completedQuests.delete(entry.fieldId);
+      for (const key of [...questSteps]) if (key.startsWith(entry.fieldId+':')) questSteps.delete(key);
+    }
     if (entry.questProgress?.questId) {
       const {questId, stepIndex, completed} = entry.questProgress;
       if (completed) completedQuests.add(questId);
@@ -150,8 +154,10 @@ function questView(s,q,records) {
   const item=q.item && byId.get(prefix+q.item);
   const totalSteps=q.steps.length;
   const nextStep=steps.find(step=>!step.done)?.label || '목표 달성';
+  const canCancel=current==='active';
   return {
-    id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,
+    id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,canCancel,
+    cancelBlocked:canCancel && s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '',
     rewardAmount:q.coins, rewardItem:item?.name,
     rewardLabel:formatMoney(q.coins)+(item?' · '+item.name+' ×1':''),
     origin:q.place,returnTo:q.returnTo,location:placeById[action==='accept'?q.place:q.returnTo].name,
@@ -213,18 +219,24 @@ export function performFieldAction(s,{type,id,expectedRevision}={}) {
   if (s.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (expectedRevision!==s.field.revision) throw Error('현장 상황이 바뀌었어. 다시 확인해 줘.');
   let message;
-  if (type==='accept' || type==='claim') {
+  if (type==='accept' || type==='claim' || type==='cancel') {
     const quest=questById.get(id);
-    const view=quest && questView(s,quest,cityRecords(s));
-    if (!view || view.action!==type || view.blocked) throw Error(view?.blocked || '지금 진행할 수 없는 의뢰야.');
-    if (type==='accept') {
-      s.field.quests[id]='active';message=quest.name+' 의뢰를 받았다.';
+    if (type==='cancel') {
+      if (!quest || s.field.quests[id]!=='active') throw Error('진행 중인 의뢰만 취소할 수 있어.');
+      delete s.field.quests[id];
+      message=quest.name+' 의뢰를 중단했다.';
     } else {
-      s.field.coins+=quest.coins;
-      if (quest.item) {const key=prefix+quest.item;s.items[key]=(s.items[key]||0)+1;}
-      if (id==='courier') {s.field.trips++;delete s.field.quests.courier;}
-      else s.field.quests[id]='claimed';
-      message=quest.name+' 완료 · '+view.rewardLabel+' 획득.';
+      const view=quest && questView(s,quest,cityRecords(s));
+      if (!view || view.action!==type || view.blocked) throw Error(view?.blocked || '지금 진행할 수 없는 의뢰야.');
+      if (type==='accept') {
+        s.field.quests[id]='active';message=quest.name+' 의뢰를 받았다.';
+      } else {
+        s.field.coins+=quest.coins;
+        if (quest.item) {const key=prefix+quest.item;s.items[key]=(s.items[key]||0)+1;}
+        if (id==='courier') {s.field.trips++;delete s.field.quests.courier;}
+        else s.field.quests[id]='claimed';
+        message=quest.name+' 완료 · '+view.rewardLabel+' 획득.';
+      }
     }
   } else if (type==='buy' || type==='use') {
     const item=byId.get(id);

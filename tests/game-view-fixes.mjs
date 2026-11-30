@@ -293,3 +293,100 @@ test('static hosting 404 falls back to browser-local model settings, unlocks inp
   assert.equal(saved.roleplayInstructions, '간결한 문체로 서술해 줘.');
   assert.equal(reloaded.status.phase, 'ready');
 });
+
+test('accepted quests can be cancelled from both field kit and HUD, resetting RP progress cleanly', () => {
+  installStorage();
+  const state = createGame({name: '단비'});
+
+  // Offered quest cannot be cancelled before accepting.
+  const offered = fieldView(state).quests.find(q => q.id === 'oven-shift');
+  assert.equal(offered.status, 'offered');
+  assert.equal(offered.canCancel, false);
+  assert.throws(
+    () => performFieldAction(state, {type: 'cancel', id: 'oven-shift', expectedRevision: state.field.revision}),
+    /진행 중인 의뢰만 취소/,
+  );
+
+  // Accepting enables cancel button in both field kit modal and left HUD 02 임무 tab.
+  performFieldAction(state, {type: 'accept', id: 'oven-shift', expectedRevision: state.field.revision});
+  const active = fieldView(state).quests.find(q => q.id === 'oven-shift');
+  assert.equal(active.status, 'active');
+  assert.equal(active.canCancel, true);
+  assert.match(fieldKitPanel(state, 'quests'), /data-command="cancel" data-id="oven-shift"/);
+  assert.match(fieldKitPanel(state, 'quests'), /의뢰 중단/);
+  assert.match(renderStatusNotebook(state, 'quest'), /data-command="cancel" data-id="oven-shift"/);
+  assert.match(renderStatusNotebook(state, 'quest'), />중단<\/button>/);
+
+  // While a scene reply is pending, cancel is blocked and disabled in UI.
+  advanceScene(state, {kind: 'act', text: '화덕에서 야간 짐꾼을 만나 빵을 나누고 교대 몫을 전해 들었다.', expectedTurn: state.turn}, true);
+  const pendingView = fieldView(state).quests.find(q => q.id === 'oven-shift');
+  assert.ok(pendingView.cancelBlocked);
+  assert.throws(
+    () => performFieldAction(state, {type: 'cancel', id: 'oven-shift', expectedRevision: state.field.revision}),
+    /진행 중인 장면을 먼저/,
+  );
+
+  // Finishing RP makes quest ready; both claim and cancel buttons are available.
+  finishScene(state, state.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '야간 짐꾼이 반달 빵을 나누며 늦은 교대 몫을 전해 주었다.',
+      dialogue: [{speaker: '야간 짐꾼', text: '두 덩이 남겨 두라고 전해 줘.'}],
+    }),
+  });
+  const ready = fieldView(state).quests.find(q => q.id === 'oven-shift');
+  assert.equal(ready.status, 'ready');
+  assert.equal(ready.canCancel, true);
+  assert.match(fieldKitPanel(state, 'quests'), /data-command="cancel" data-id="oven-shift"/);
+  assert.match(fieldKitPanel(state, 'quests'), /data-command="claim" data-id="oven-shift"/);
+  assert.match(renderStatusNotebook(state, 'quest'), /data-command="cancel" data-id="oven-shift"/);
+  assert.match(renderStatusNotebook(state, 'quest'), /data-command="claim" data-id="oven-shift"/);
+
+  // Cancelling removes active state, resets RP progress, logs cancel, and survives save/load.
+  const receipt = performFieldAction(state, {type: 'cancel', id: 'oven-shift', expectedRevision: state.field.revision});
+  assert.match(receipt, /의뢰를 중단했다/);
+  assert.equal(state.field.quests['oven-shift'], undefined);
+  assert.equal(state.log.at(-1).fieldAction, 'cancel');
+  assert.equal(state.log.at(-1).fieldId, 'oven-shift');
+
+  saveGame(state);
+  const restored = loadGame();
+  const reoffered = fieldView(restored).quests.find(q => q.id === 'oven-shift');
+  assert.equal(reoffered.status, 'offered');
+  assert.equal(reoffered.canCancel, false);
+  assert.equal(reoffered.completedSteps, 0);
+
+  // Re-accepting starts fresh (not pre-completed by the cancelled attempt).
+  performFieldAction(restored, {type: 'accept', id: 'oven-shift', expectedRevision: restored.field.revision});
+  const freshActive = fieldView(restored).quests.find(q => q.id === 'oven-shift');
+  assert.equal(freshActive.status, 'active');
+  assert.equal(freshActive.completedSteps, 0);
+
+  // Moving to another place and cancelling drops it from carried quests.
+  advanceScene(restored, {kind: 'move', place: 'hall', expectedTurn: restored.turn}, false);
+  assert.ok(fieldView(restored).quests.some(q => q.id === 'oven-shift'));
+  performFieldAction(restored, {type: 'cancel', id: 'oven-shift', expectedRevision: restored.field.revision});
+  assert.ok(!fieldView(restored).quests.some(q => q.id === 'oven-shift'));
+
+  // Claimed (both repeatable courier and permanently claimed quests) cannot be cancelled.
+  const training = createTrainingGame({name: '단비'});
+  advanceScene(training, {kind: 'move', place: 'prep', expectedTurn: training.turn}, false);
+  performFieldAction(training, {type: 'accept', id: 'courier', expectedRevision: training.field.revision});
+  advanceScene(training, {kind: 'move', place: 'hall', expectedTurn: training.turn}, false);
+  performFieldAction(training, {type: 'claim', id: 'courier', expectedRevision: training.field.revision});
+  assert.throws(
+    () => performFieldAction(training, {type: 'cancel', id: 'courier', expectedRevision: training.field.revision}),
+    /진행 중인 의뢰만 취소/,
+  );
+
+  // Permanently claimed quest has canCancel: false and throws if cancel is attempted.
+  const claimedRun = createGame({name: '단비'});
+  performFieldAction(claimedRun, {type: 'accept', id: 'oven-shift', expectedRevision: claimedRun.field.revision});
+  advanceScene(claimedRun, {kind: 'act', text: '화덕에서 제분공의 국병을 맡고 교대 몫을 전해 들었다.', expectedTurn: claimedRun.turn}, false);
+  performFieldAction(claimedRun, {type: 'claim', id: 'oven-shift', expectedRevision: claimedRun.field.revision});
+  assert.equal(fieldView(claimedRun).quests.find(q => q.id === 'oven-shift').canCancel, false);
+  assert.throws(
+    () => performFieldAction(claimedRun, {type: 'cancel', id: 'oven-shift', expectedRevision: claimedRun.field.revision}),
+    /진행 중인 의뢰만 취소/,
+  );
+});

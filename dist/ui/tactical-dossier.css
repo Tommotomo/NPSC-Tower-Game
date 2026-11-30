@@ -1189,8 +1189,10 @@ html[data-skin="field"] .status-notebook .sb-facts > div {
 .sb-quest-reward b { color: var(--ink-primary); }
 .sb-quest-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 6px;
   flex: none;
 }
 .sb-quest-action-btn {
@@ -1206,6 +1208,17 @@ html[data-skin="field"] .status-notebook .sb-facts > div {
   border-color: var(--point);
   background: var(--point);
   color: #ffffff;
+}
+.sb-quest-action-btn.is-cancel {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--ink-secondary);
+}
+.sb-quest-action-btn.is-cancel:hover:not(:disabled) {
+  border-color: var(--point-border);
+  background: var(--point-soft);
+  color: var(--point-text);
+  filter: none;
 }
 .sb-quest-action-btn:hover:not(:disabled) {
   filter: brightness(1.08);
