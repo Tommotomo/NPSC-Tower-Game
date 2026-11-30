@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795995779632,
+      "tag": "0000_game_model_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795995918913,
+      "tag": "0001_game_roleplay_instructions",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796000000000,
+      "tag": "0002_registered_models",
+      "breakpoints": true
+    }
+  ]
+}

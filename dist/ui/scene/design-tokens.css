@@ -1,0 +1,64 @@
+/* Scene's interface scale. Reading preferences remain separate --general-size, etc. */
+:root {
+  /* Neutral tooltips and light-surface scrollbars. */
+  --ui-tooltip-background: rgb(24 26 25 / 90%);
+  --ui-tooltip-text: #f6f7f6;
+  --ui-tooltip-border: rgb(8 10 9 / 16%);
+  --ui-scroll-thumb: rgb(24 26 25 / 14%);
+  --ui-scroll-thumb-active: rgb(24 26 25 / 48%);
+  scrollbar-color: var(--ui-scroll-thumb) transparent;
+  --ui-type-display: 28px;
+  --ui-type-page: 24px;
+  --ui-type-title: 16px;
+  --ui-type-section: 14px;
+  --ui-type-body: 13px;
+  --ui-type-label: 12px;
+  --ui-type-meta: 11px;
+  --ui-type-eyebrow: 10px;
+  --ui-weight-regular: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-semibold: 600;
+  --ui-weight-bold: 700;
+  --ui-weight-display: 900;
+  --ui-leading-title: 1.35;
+  --ui-leading-control: 1.4;
+  --ui-leading-body: 1.6;
+  --ui-leading-meta: 1.45;
+  --ui-tracking-title: -.025em;
+  --ui-tracking-label: .08em;
+  --ui-icon-small: 16px;
+  --ui-icon-default: 18px;
+  --ui-icon-feature: 32px;
+  --ui-icon-stroke: 1.5px;
+  --ui-control-height: 40px;
+  --ui-control-compact: 32px;
+  --ui-radius-control: 8px;
+  --ui-radius-panel: 12px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+}
+
+.app[data-dark="true"] {
+  --ui-scroll-thumb: rgb(244 246 245 / 52%);
+  --ui-scroll-thumb-active: rgb(244 246 245 / 76%);
+}
+
+.app {
+  --ui-font: var(--scene-font), sans-serif;
+  --ui-text-secondary: color-mix(in srgb, var(--muted) 80%, var(--ink));
+  --ui-accent-text: color-mix(in srgb, var(--accent) 72%, var(--ink));
+  --ui-action-border: var(--line);
+  --ui-shadow-panel: 0 10px 32px #00000018, 0 2px 6px #00000008;
+  --wa-font-family-body: var(--ui-font);
+  --wa-font-family-heading: var(--ui-font);
+  --wa-font-size-small: var(--ui-type-label);
+  --wa-font-size-medium: var(--ui-type-body);
+  --wa-font-weight-normal: var(--ui-weight-regular);
+  --wa-font-weight-semibold: var(--ui-weight-semibold);
+  --wa-font-weight-bold: var(--ui-weight-bold);
+  --wa-form-control-height-medium: var(--ui-control-height);
+}

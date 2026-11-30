@@ -1,0 +1,268 @@
+import {placeById, PRACTICE} from '../game/data.js';
+import {fieldView} from '../game/field-kit.js';
+import {floorSceneContext} from '../game/floor-world.js';
+import {isCampaignOpening} from '../game/campaign-opening.js';
+import {partyRoster, scenePerson} from '../game/party.js';
+import {statusData} from './status-data.js';
+import {actionButton, escapeHTML as h} from './shared.js';
+
+export function showToast(badge, text) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const item = document.createElement('div');
+  item.className = 'dossier-toast';
+  item.innerHTML = `<span class="dossier-toast-badge">${h(badge)}</span><span>${h(text)}</span>`;
+  container.appendChild(item);
+  while (container.children.length > 3) container.firstElementChild.remove();
+  window.setTimeout(() => item.remove(), 3400);
+}
+
+export function operatorPortraitSVG(presetId = '') {
+  const hair = presetId === 'baek-eunjae' ? '#d4d8de' : presetId === 'yeon-woojin' ? '#2c313a' : '#181a1f';
+  const coat = presetId === 'yeon-woojin' ? '#cfd4dc' : '#262930';
+  const eyes = presetId === 'baek-youngwon' ? '#7ea8be' : presetId === 'baek-eunjae' ? '#eef0f3' : '#181a1f';
+  return `<svg viewBox="0 0 64 64" class="dossier-portrait-svg" aria-hidden="true">
+    <rect width="64" height="64" fill="#171a1f"/>
+    <line x1="0" y1="16" x2="64" y2="16" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+    <line x1="16" y1="0" x2="16" y2="64" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+    <circle cx="32" cy="23" r="10" fill="#d8d4d0"/>
+    <path d="M21 24 C20 13, 28 9, 35 10 C42 11, 45 17, 43 25 C41 18, 37 16, 32 16 C27 16, 23 19, 21 24Z" fill="${hair}"/>
+    <rect x="27" y="23" width="3" height="1.6" fill="${eyes}"/>
+    <rect x="34" y="23" width="3" height="1.6" fill="${eyes}"/>
+    <path d="M12 64 C14 46, 22 40, 32 40 C42 40, 50 46, 52 64 Z" fill="${coat}"/>
+    <path d="M25 40 L32 51 L39 40 L36 38 L32 45 L28 38 Z" fill="var(--point)"/>
+  </svg>`;
+}
+
+export function npcPortraitSVG(name = '') {
+  const hash = [...String(name)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const hair = hash % 3 === 0 ? '#232830' : hash % 3 === 1 ? '#3b424c' : '#1c2128';
+  return `<svg viewBox="0 0 64 64" class="dossier-portrait-svg" aria-hidden="true">
+    <rect width="64" height="64" fill="#171c22"/>
+    <line x1="0" y1="20" x2="64" y2="20" stroke="rgba(126,168,190,0.08)" stroke-width="1"/>
+    <circle cx="32" cy="23" r="10" fill="#d4d0cc"/>
+    <path d="M20 22 C22 10, 32 8, 42 13 C45 16, 45 22, 43 26 C40 18, 34 16, 26 17 Z" fill="${hair}"/>
+    <rect x="27" y="23" width="3" height="1.8" fill="var(--sub)"/>
+    <rect x="34" y="23" width="3" height="1.8" fill="var(--sub)"/>
+    <path d="M12 64 C14 46, 22 40, 32 40 C42 40, 50 46, 52 64 Z" fill="#323740"/>
+    <path d="M22 42 L32 54 L42 42" fill="none" stroke="var(--sub)" stroke-width="1.8"/>
+  </svg>`;
+}
+
+export function objectiveTargetRoom(state) {
+  if (!state) return 'bellgate';
+  const here = placeById[state.place];
+  const known = new Set([state.place, ...(state.discovered || []), ...(state.visited || []), ...(here?.exits || [])]);
+  if (isCampaignOpening(state)) return known.has('redforge') ? 'redforge' : state.place;
+  if (!here?.region) {
+    if (!state.completed && known.has('gate')) return 'gate';
+    if (state.completed && known.has('hall')) return 'hall';
+  }
+  const field = fieldView(state);
+  const ready = field.quests.find(q => q.status === 'ready' && known.has(q.returnTo));
+  if (ready) return ready.returnTo;
+  const active = field.quests.find(q => q.status === 'active' && known.has(q.returnTo));
+  if (active) return active.returnTo;
+  const nextExit = (here?.exits || []).find(id => !state.visited?.includes(id) && known.has(id));
+  return nextExit || state.place;
+}
+
+export function collectFieldClues(state) {
+  if (!state) return [];
+  const here = placeById[state.place];
+  const discoveries = new Set(state.field?.discoveries || []);
+  const cityEvents = new Set();
+  const usedItems = new Set();
+  let hallInspected = false;
+  for (const entry of state.log || []) {
+    if (entry.place === 'hall' && entry.sceneAction === 'inspect') hallInspected = true;
+    if (entry.role === 'system' && entry.cityEvent) cityEvents.add(entry.cityEvent);
+    if (entry.role === 'system' && entry.fieldAction === 'use' && entry.fieldId) usedItems.add(entry.fieldId);
+  }
+
+  if (!here?.region) {
+    const clues = [
+      {
+        id: 'prep-plan',
+        code: 'CL-01',
+        title: '준비실의 접힌 도면',
+        desc: '작업대 위 도면 귀퉁이의 쇳가루 지문과 반달 홈 위치. 문지방 조사 판정에 +1 보정을 준다.',
+        hint: '준비실 작업대에서 도면을 조사하면 해금된다.',
+        unlocked: Boolean(state.practice?.prepared),
+      },
+      {
+        id: 'hall-line',
+        code: 'CL-02',
+        title: '바닥의 가느다란 선',
+        desc: '중앙 홀 아치 아래 돌바닥 틈새를 따라 통로 입구 문지방까지 뻗은 미세 각인.',
+        hint: '중앙 홀에서 바닥의 선을 조사하면 해금된다.',
+        unlocked: hallInspected,
+      },
+      {
+        id: 'gate-rune',
+        code: 'CL-03',
+        title: PRACTICE.title,
+        desc: '통로 입구 문지방의 반달 모양 흠집과 맞물리는 황동 표식. 연습층 진입을 인증한다.',
+        hint: '통로 입구에서 문지방의 표식을 조사해 완료하면 해금된다.',
+        unlocked: Boolean(state.completed),
+      },
+      {
+        id: 'gate-draft',
+        code: 'CL-04',
+        title: discoveries.has('tracing') ? '문지방 탁본 기록' : '숨은 바람길과 울림',
+        desc: discoveries.has('tracing')
+          ? '도면의 반달과 실제 문지방 홈을 겹쳐 뜬 탁본 기록. 중앙 홀 의뢰와 연결된다.'
+          : discoveries.has('wick')
+            ? '촛불이 기운 자리에서 통로 아래 숨은 통풍구를 확인했다. 문지방 조사에 +1.'
+            : '양초나 탁본 두루마리, 신호 방울 같은 현장 도구로 통로의 숨은 구조를 밝힐 수 있다.',
+        hint: '준비실 보급품(탁본 두루마리·밀랍 양초·신호 방울)을 통로 입구에서 사용하면 해금된다.',
+        unlocked: discoveries.has('tracing') || discoveries.has('wick') || discoveries.has('gateBell'),
+      },
+    ];
+    return clues;
+  }
+
+  const floor = floorSceneContext(state);
+  const clues = [
+    {
+      id: 'sector-situation',
+      code: 'CL-01',
+      title: floor.situation,
+      desc: floor.beat,
+      hint: '현재 구역의 현장 상황이다.',
+      unlocked: true,
+    },
+  ];
+  if (floor.boss) {
+    clues.push({
+      id: 'floor-threat',
+      code: 'CL-02',
+      title: floor.boss.name || '외곽 징후 포착',
+      desc: floor.boss.evidence,
+      hint: '동네 둘러보기로 외곽 현장을 확인하면 상세가 갱신된다.',
+      unlocked: true,
+    });
+  } else if (state.place === 'bellgate') {
+    clues.push(
+      {
+        id: 'bellgate-bread',
+        code: 'CL-02',
+        title: '맷돌골 화덕의 반달빵',
+        desc: '공동 화덕 돌턱의 따뜻한 빵과 교대 짐꾼들의 탑문 소식.',
+        hint: '종문성에서 동네 둘러보기로 화덕 주변을 살피면 해금된다.',
+        unlocked: cityEvents.has('share-bread'),
+      },
+      {
+        id: 'bellgate-bottle',
+        code: 'CL-03',
+        title: '푸른 끈 국병의 행선지',
+        desc: '맷돌골 제분공이 맡긴 푸른 끈 국병. 중층 돛나루의 잔교 식당으로 전해 달라는 부탁이다.',
+        hint: '종문성 화덕 곁에서 제분공과 이야기를 나누면 해금된다.',
+        unlocked: cityEvents.has('carry-bottle') || cityEvents.has('return-bottle'),
+      },
+    );
+  }
+  const latestFieldFinding = (state.log || []).findLast(entry => entry.role === 'system' && entry.fieldAction === 'use' && entry.place === state.place);
+  clues.push({
+    id: 'local-finding',
+    code: 'CL-' + String(clues.length + 1).padStart(2, '0'),
+    title: latestFieldFinding ? '현장 도구 기록' : '미발견 현장 단서',
+    desc: latestFieldFinding ? latestFieldFinding.text : '이 구역의 보급품을 현장에서 사용하면 기록이 남는다.',
+    hint: '현재 구역 상점의 물품을 가방에서 사용하면 해금된다.',
+    unlocked: Boolean(latestFieldFinding) || usedItems.size > 0,
+  });
+  return clues;
+}
+
+export function renderPresenceIntelPanel(state) {
+  const model = statusData(state);
+  const roster = partyRoster(state);
+  const focus = scenePerson(state);
+  const nearby = model.nearby || [];
+  const relationMap = new Map((model.reportedRelationships || []).map(row => [row.name, row.value]));
+  const activeCount = nearby.length;
+
+  const badgeHTML = activeCount > 0
+    ? `<span class="dossier-mono presence-count is-active">● ${activeCount} ACTIVE</span>`
+    : `<span class="dossier-mono presence-count">○ 0 ACTIVE</span>`;
+
+  let peopleHTML;
+  if (!activeCount) {
+    peopleHTML = `
+      <div class="presence-empty">
+        <div class="presence-empty-title">현재 대면 중인 인물이 없습니다</div>
+        <div class="presence-empty-sub">주변 조사, 인접 구역 이동 또는 만남 관리에서 인물을 불러올 수 있습니다.</div>
+        ${actionButton('만남·동행 관리 ›', 'open-panel', '', 'presence-manage-inline', 'data-id="companion"')}
+      </div>
+    `;
+  } else {
+    peopleHTML = nearby.slice(0, 3).map((person, index) => {
+      const isTraveller = roster.travellers.includes(person.name);
+      const isHelper = roster.helpers.includes(person.name);
+      const isFocus = focus?.name === person.name;
+      const statusLabel = isTraveller ? '동행 중' : isHelper ? '현장 협력' : isFocus ? '대화 중' : '현장 조우';
+      const relLabel = relationMap.get(person.name);
+      const bondPct = relLabel ? 78 : isTraveller ? 68 : isHelper ? 60 : 45;
+      const bondText = relLabel || (isTraveller ? '동행' : isHelper ? '협력' : '조우');
+      const code = `NPC-${String(index + 1).padStart(2, '0')}`;
+      return `
+        <article class="presence-card">
+          <div class="presence-card-top">
+            <div class="presence-avatar">${npcPortraitSVG(person.name)}</div>
+            <div class="presence-meta">
+              <div class="presence-name-row">
+                <strong class="presence-name">[ ${h(person.name)} ]</strong>
+                <span class="dossier-mono presence-status">${h(statusLabel)}</span>
+              </div>
+              <div class="dossier-mono presence-role">${code} // ${h(person.role || '현장 인물')}</div>
+              <div class="presence-bond">
+                <span class="dossier-mono presence-bond-k">REL</span>
+                <div class="presence-bond-track"><div class="presence-bond-fill" style="width:${bondPct}%"></div></div>
+                <span class="dossier-mono presence-bond-v">${h(bondText)}</span>
+              </div>
+            </div>
+          </div>
+          ${person.speech ? `<p class="presence-quote">"${h(person.speech)}"</p>` : ''}
+        </article>
+      `;
+    }).join('');
+  }
+
+  const clues = collectFieldClues(state);
+  const unlockedCount = clues.filter(c => c.unlocked).length;
+  const cluesHTML = `
+    <div class="intel-clues">
+      <div class="intel-clues-head dossier-mono">
+        <span>FIELD CLUES</span>
+        <span class="intel-clues-count">${unlockedCount} / ${clues.length}</span>
+      </div>
+      <div class="intel-clues-list">
+        ${clues.map(c => `
+          <button type="button" class="intel-clue-btn${c.unlocked ? ' is-open' : ''}" data-act="inspect-clue" data-clue-id="${h(c.id)}" data-clue-code="${h(c.code)}" data-clue-title="${h(c.unlocked ? c.title : '미발견 단서')}" data-clue-desc="${h(c.unlocked ? c.desc : c.hint)}">
+            <span class="intel-clue-row">
+              <span class="intel-clue-name"><span class="dossier-mono intel-clue-code">${h(c.code)}</span>${h(c.unlocked ? c.title : '미발견 단서')}</span>
+              <span class="dossier-mono intel-clue-state">${c.unlocked ? 'OPEN' : 'LOCK'}</span>
+            </span>
+            ${c.unlocked ? `<span class="intel-clue-desc">${h(c.desc)}</span>` : ''}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  return `
+    <section class="dossier-panel presence-panel" aria-label="현장 대면 및 단서">
+      <div class="dossier-panel-head hatch-strip">
+        <span class="dossier-stamp">[ ↘ PRESENCE // INTEL ]</span>
+        <div class="presence-head-actions">
+          ${badgeHTML}
+          ${actionButton('MANAGE ›', 'open-panel', '', 'presence-manage-btn dossier-mono', 'data-id="companion" aria-label="동반자 및 만남 관리 열기"')}
+        </div>
+      </div>
+      <div class="presence-body">
+        ${peopleHTML}
+        ${cluesHTML}
+      </div>
+    </section>
+  `;
+}

@@ -1,0 +1,533 @@
+import {bindModelPicker, modelPicker} from './reply-controls.js';
+import './scene/vendor/components/select.js';
+import {createGame, createTrainingGame, updatePlayerProfile} from '../game/engine.js';
+import {placeById, PLACES, PRESETS} from '../game/data.js';
+import {getSceneChoices} from '../game/choices.js';
+import {advanceScene, campaignEntry, finishScene, sceneAction} from '../game/reply-turn.js';
+import {changeParty, scenePerson} from '../game/party.js';
+import {campaignStartView, focusPartyMember, readPartyAction, readPartyStart, syncPartyPicker} from './party-controls.js';
+import {playerEdits} from '../game/player-profile.js';
+import {fieldView, performFieldAction} from '../game/field-kit.js';
+import {fieldKitPanel} from './field-kit.js';
+import {renderStatusNotebook, selectStatusTab} from './status-notebook.js';
+import {gameSettingsView} from './game-settings.js';
+import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './model-settings.js';
+import {createView, characterView, companionView, journalView, stayButton, cityDiscoveryControls,
+  sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
+import {bindPlayMotion} from './play-motion.js';
+import {bindJournalSearch, refreshOpenJournal} from './scene-archive.js';
+import {renderMap} from './map.js';
+import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
+import {themeButton} from './theme.js';
+import {objectiveTargetRoom, showToast} from './tactical-intel.js';
+import {bindPlayerBuilder, onPlayerResourceInput, readPlayerForm} from './player-editor.js';
+import {createCharacterGuide} from '../game/character-guide.js';
+import {requestDemoCharacterGuide} from './character-guide-demo.js';
+
+const scene = document.getElementById('preview-scene');
+const kit = document.getElementById('preview-kit');
+const notebook = document.getElementById('preview-status');
+const errorBox = document.getElementById('preview-alert');
+const announcement = document.getElementById('announcement');
+const tabs = ['quests','shop','bag'];
+const requested = new URLSearchParams(location.search).get('view');
+const guideExample = requested === 'character-guide';
+let setup = guideExample ? 'registration' : requested === 'campaign-start' ? 'entry' : '';
+let training = setup === 'entry' || ['quests','shop','bag','journal'].includes(requested);
+const marketExample = requested === 'floor-market';
+const modelExample = requested === 'model-settings';
+const demoModel = createDemoModelClient();
+let modelOpen = modelExample;
+let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
+let statusTab = requested === 'companion' ? 'relations' : 'status', tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
+let editGuide = null, editStart = null, guideSettingsReturn = null;
+let feedback = '', sceneNote = '';
+let routeMap = null;
+const exampleProfile = requested === 'motion'
+  ? {name:'예시 등반자',sheet:{resources:{hp:72,maxHp:100,mp:24,maxMp:40}}}
+  : {presetId:'baek-youngwon'};
+let state = (training ? createTrainingGame : createGame)(exampleProfile);
+state.ui.replyMode = 'ai';
+const records = new Map([[state.id,state]]);
+let registration = createCharacterGuide();
+const presetDrafts = new Map();
+const motion = bindPlayMotion(document,() => state.id);
+let shownTurn, shownPlace, shownTool, notebookMarkup;
+const journalSearch = bindJournalSearch(kit,() => state);
+const toolViews = {
+  settings: ['게임 설정', gameSettingsView], character: ['등반자', characterView], companion: ['동반자', companionView], journal: ['등반 일지', journalView],
+};
+
+function explore(kind, place, extra={}) {
+  advanceScene(state,{kind,place,...extra,expectedTurn:state.turn},false);
+}
+
+function useCounter(type, id) {
+  return performFieldAction(state,{type,id,expectedRevision:fieldView(state).revision});
+}
+
+// Each example is played forward using the same actions as the game.
+// Keep this state in memory so a design review never touches a saved slot.
+function startExample() {
+  if (requested === 'companion') {
+    changeParty(state,'join','원새벽');
+    changeParty(state,'join','단우주');
+    changeParty(state,'meet','윤슬');
+    advanceScene(state,{kind:'act',text:'윤슬과 이번 짐 정리에 협력한다.',expectedTurn:state.turn},true);
+    // A scripted reply demonstrates the production RP path without contacting a model.
+    const evidence='윤슬은 등반자와 짐을 함께 옮기며 협력을 시작했다.';
+    finishScene(state,state.pendingReply.id,{provider:'demo',model:'demo',text:JSON.stringify({
+      gm:'밀 다리 위로 짐수레가 들어온다. '+evidence,companion:'젖은 밀자루는 이쪽에 세워 두면 돼요.',
+      partyEvents:[{action:'cooperate',person:'윤슬',evidence}],
+    })});
+    return;
+  }
+  if (marketExample) {
+    explore('move','redforge');
+    return;
+  }
+  if (requested === 'journal') {
+    explore('act',state.place,{text:'라온, 태엽새의 눈은 뭘로 만들었어?'});
+    explore('move','prep');
+    explore('act',state.place,{text:'여기서 잠깐 쉬면서 얘기하자.'});
+    return;
+  }
+  if (tab === 'quests') return;
+  if (tab === 'bag') useCounter('accept','tracing');
+  explore('move','prep');
+  if (tab === 'shop') return;
+  useCounter('buy','item.field.scroll');
+  useCounter('buy','item.field.candle');
+  explore('inspect');
+  explore('move','hall');
+  explore('move','gate');
+  sceneNote = '준비실에서 도면을 확인하고 빈 두루마리와 양초를 챙겨 온 장면이야.';
+}
+
+function renderScene() {
+  notebook.hidden = Boolean(setup);
+  kit.hidden = Boolean(setup);
+  if (setup === 'entry') {
+    if (!scene.querySelector('#campaign-start-form')) scene.innerHTML = campaignStartView(state);
+    return;
+  }
+  if (setup === 'registration') {
+    scene.innerHTML = createView({form:registration.draft,guide:registration,presets:PRESETS,preview:true}) +
+      actionButton('게임 설정으로','cancel-campaign-start','','tower-btn secondary preview-tool-back');
+    return;
+  }
+  const here = placeById[state.place];
+  const inspect = sceneAction(state);
+  const controls = [stayButton(state)];
+  const route = routeMap ? renderMap({places:PLACES.filter(place => state.discovered.includes(place.id) || here.exits.includes(place.id)),current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,...routeMap}) : '';
+  if (inspect) controls.push(actionButton(inspect.label,'preview-inspect','search','tower-btn'));
+  controls.push(sceneExitButtons(state,'preview-move'));
+  const reading = training ? '' : '<article class="stage-reading"><header class="stage-reading-head"><h2>'+
+    h(sceneReadingTitle(state))+'</h2></header><div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover')+'</div></article>'+sceneWriter(state);
+  scene.innerHTML = sceneArtwork(state,{controls:false})+
+    '<div class="preview-field-controls">'+(training ? '<p>'+h(here.description)+'</p>' : '')+'<nav aria-label="현장 행동">'+controls.join('')+'</nav>'+(training ? cityDiscoveryControls(state,'preview-discover') : '')+
+    (sceneNote ? '<p class="preview-scene-note">'+h(sceneNote)+'</p>' : '')+'</div>' + reading +
+    (routeMap ? '<div class="preview-map">'+route+actionButton('지도 닫기','preview-close-map','x','tower-btn secondary')+'</div>' : '');
+  paintPreviewPicker();
+  if (shownPlace && shownPlace !== state.place) motion.reveal(scene.querySelector('.vx-scene-art'));
+  if (shownTurn != null && shownTurn !== state.turn) motion.reveal(scene.querySelector('.stage-prose, .preview-scene-note'));
+  shownTurn = state.turn;
+  shownPlace = state.place;
+  motion.sync();
+}
+
+function paintPreviewPicker() {
+  const host = scene.querySelector('[data-composer-model]');
+  if (host) host.innerHTML = modelPicker(demoModel.status,{practice:state.ui.replyMode!=='ai'});
+}
+bindModelPicker(scene,demoModel,async pair=>{
+  if (pair) await demoModel.selectModel(pair.provider,pair.model);
+  state.ui.replyMode = pair ? 'ai' : 'practice';
+  announcement.textContent = pair ? pair.model+' 모델을 선택했어.' : '기본 서술을 선택했어.';
+});
+function renderKit(force=false) {
+  const view = tool + '/' + (tool === 'field' ? tab : tool === 'settings' && editGuide ? 'edit' : '');
+  const changedView = shownTool && shownTool !== view;
+  shownTool = view;
+  motion.sync();
+  kit.classList.toggle('play-tool',tool !== 'field');
+  if (tool === 'field') {
+    kit.setAttribute('aria-label','현장 수첩');
+    kit.innerHTML = fieldKitPanel(state,tab,{feedback,id:'preview-kit-panel'});
+    if (changedView) motion.reveal(kit.querySelector('.kit-page'));
+    return;
+  }
+  const [label,render] = toolViews[tool];
+  if (tool === 'settings' && modelOpen && kit.querySelector('[data-model-settings]')) return;
+  kit.setAttribute('aria-label',label);
+  if (!force && tool === 'settings' && editGuide && kit.querySelector('#edit-player-form')) return;
+  const slots = tool === 'settings' ? [...records.values()].map(({id,player,place,turn,updatedAt})=>({id,name:player.name,place,turn,updatedAt})) : [];
+  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft:editGuide?.draft,guide:editGuide,preview:true,modelOpen,returnToGuide:Boolean(guideSettingsReturn)});
+  if (tool === 'journal' && refreshOpenJournal(kit,body)) return;
+  kit.innerHTML = '<header class="drawer-top"><h2>'+h(label)+'</h2></header>' +
+    '<div class="tool-body">'+body+'</div>' +
+    actionButton('현장 수첩으로','open-panel','book','tower-btn secondary preview-tool-back','data-id="field"');
+  if (tool === 'settings' && modelOpen) mountModelSettings(kit.querySelector('[data-model-settings]'),demoModel,{preview:true,onSaved:(_settings,{activate})=>{
+    if (activate) state.ui.replyMode = 'ai';
+    paintPreviewPicker();
+  }});
+  if (changedView) motion.reveal(kit.querySelector('.tool-body'));
+}
+
+function renderNotebook() {
+  const markup = renderStatusNotebook(state,statusTab,{id:'preview-notebook'});
+  if (notebookMarkup !== markup) notebook.innerHTML = markup;
+  notebookMarkup = markup;
+  motion.sync();
+}
+
+function playWords(words,turn) {
+  if (training || !words?.trim() || turn !== state.turn) return;
+  try {
+    advanceScene(state,{kind:'act',text:words,expectedTurn:turn},false);
+    routeMap = null;
+    sceneNote = '';
+    errorBox.hidden = true;
+    renderScene();
+    renderKit();
+    renderNotebook();
+    announcement.textContent = placeById[state.place].name+'에서 '+state.turn+'턴을 마쳤어.';
+    scene.querySelector('#draft')?.focus({preventScroll:true});
+  } catch (error) {
+    errorBox.hidden = false;
+    errorBox.textContent = error.message;
+  }
+}
+
+function refocus(button) {
+  const scope = ['pick','map-view','zoom','show-place'].includes(button.dataset.act) || (button.dataset.act.startsWith('preview-') || button.dataset.act === 'toggle-stay') ? scene : kit;
+  const matches = [...scope.querySelectorAll('button[data-act]:enabled')];
+  const same = matches.find(b => b.dataset.act === button.dataset.act && b.dataset.id === button.dataset.id && b.dataset.command === button.dataset.command);
+  const next = same || matches.find(b => button.dataset.id && b.dataset.id === button.dataset.id) ||
+    matches.find(b => b.getAttribute('aria-selected') === 'true') || matches[0];
+  next?.focus({preventScroll:true});
+}
+
+function showRecord(next) {
+  state = next;
+  records.set(state.id,state);
+  training = Boolean(campaignEntry(state));
+  setup = '';
+  builder.cancel();
+  editGuide = editStart = guideSettingsReturn = null;
+  tool = 'settings';
+  routeMap = null;
+  sceneNote = feedback = '';
+  errorBox.hidden = true;
+  renderScene();
+  renderKit();
+  renderNotebook();
+  kit.querySelector('[data-act="edit-player"]')?.focus({preventScroll:true});
+}
+
+function onClick(event) {
+  const button = event.target.closest('button[data-act]');
+  if (!button || button.disabled) return;
+  const {act,id,command,revision} = button.dataset;
+  if (act === 'close-model-settings' && guideSettingsReturn) {
+    unmountModelSettings(kit.querySelector('[data-model-settings]'));
+    modelOpen = false;
+    setup = guideSettingsReturn === 'create-form' ? 'registration' : '';
+    guideSettingsReturn = null;
+    renderScene();
+    renderKit(true);
+    (scene.querySelector('[name="guideAnswer"]') || kit.querySelector('[name="guideAnswer"]'))?.focus();
+    return;
+  }
+  if (act === 'model-settings' || act === 'close-model-settings') {
+    modelOpen=act==='model-settings';
+    if (!modelOpen) unmountModelSettings(kit.querySelector('[data-model-settings]'));
+    renderKit();
+    kit.querySelector(modelOpen ? '.model-settings-form' : '[data-act="model-settings"]')?.focus({preventScroll:true});
+    return;
+  }
+  if (act === 'new' || act === 'restart-profile') {
+    setup = 'registration';
+    builder.cancel();
+    registration = createCharacterGuide(act === 'restart-profile' ? state.player : {});
+    presetDrafts.clear();
+    errorBox.hidden = true;
+    renderScene();
+    scene.querySelector('[name="guideAnswer"]')?.focus();
+    return;
+  }
+  if (act === 'origin' && setup === 'registration') {
+    builder.cancel();
+    presetDrafts.set(registration.draft.presetId || 'custom',registration);
+    const preset = PRESETS.find(item => item.id === id);
+    registration = presetDrafts.get(id) || createCharacterGuide(preset ? {...preset,presetId:id} : {});
+    renderScene();
+    scene.querySelector('[data-act="origin"][aria-pressed="true"]').focus({preventScroll:true});
+    return;
+  }
+  if (act === 'slot' && records.has(id)) {
+    showRecord(records.get(id));
+    return;
+  }
+  if (act === 'preview-move' && id === 'bellgate' && campaignEntry(state) === 'bellgate') {
+    setup = 'entry';
+    errorBox.hidden = true;
+    renderScene();
+    scene.querySelector('[name="partyChoice"]').focus();
+    return;
+  }
+  if (act === 'cancel-campaign-start') {
+    const registering = setup === 'registration';
+    if (registering) {
+      builder.cancel();
+      tool='settings';
+    }
+    setup = '';
+    renderScene();
+    if (registering) renderKit(true);
+    const control = registering ? kit.querySelector('[data-act="new"]') : scene.querySelector('[data-act="preview-move"][data-id="bellgate"]');
+    control?.focus();
+    return;
+  }
+  if (act === 'party-change') {
+    try {
+      const {action,name} = readPartyAction(button);
+      changeParty(state,action,name);
+      errorBox.hidden = true;
+      renderScene();
+      renderKit();
+      renderNotebook();
+      focusPartyMember(kit,name);
+    } catch (error) {
+      errorBox.hidden = false;
+      errorBox.textContent = error.message;
+    }
+    return;
+  }
+  if (act === 'choose' && scene.contains(button)) {
+    playWords(getSceneChoices(state)[Number(id)],Number(button.dataset.turn));
+    return;
+  }
+  if (act === 'edit-player' || act === 'cancel-player-edit') {
+    if (tool !== 'settings' || (act === 'edit-player' && state.pendingReply)) return;
+    builder.cancel();
+    editStart = act === 'edit-player' ? state.player : null;
+    editGuide = editStart ? createCharacterGuide(editStart) : null;
+    errorBox.hidden = true;
+    renderKit(true);
+    kit.querySelector(editGuide ? '[name="guideAnswer"]' : '[data-act="edit-player"]')?.focus();
+    return;
+  }
+  if (act === 'cycle-stance') {
+    const stances = ['대화', '관찰', '행동'];
+    const next = stances[(stances.indexOf(button.textContent.trim()) + 1) % stances.length];
+    button.textContent = next;
+    return;
+  }
+  if (act === 'inspect-clue') {
+    showToast(`${button.dataset.clueCode || 'INTEL'} // ${button.dataset.clueTitle || '단서'}`, button.dataset.clueDesc || '');
+    return;
+  }
+  if (act === 'focus-objective') {
+    const target = objectiveTargetRoom(state);
+    routeMap = {selected: target, view: 'map', zoom: 1};
+    renderScene();
+    showToast('TARGET', `지도에서 [${placeById[target].name}] 지점을 표시했습니다.`);
+    return;
+  }
+  if (!['toggle-stay','preview-discover','status-tab','open-panel','field-tab','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
+  errorBox.hidden = true;
+  try {
+    if (act === 'toggle-stay') {
+      state.ui.stay = state.ui.stay !== true;
+      renderScene();
+      refocus(button);
+      return;
+    }
+    if (act === 'status-tab') {
+      if (id !== statusTab && selectStatusTab(notebook.querySelector('.status-notebook'),id)) {
+        statusTab = id;
+        motion.reveal(notebook.querySelector('.sb-page:not([hidden])'));
+        motion.sync();
+      }
+      return;
+    } else if (act === 'open-panel' && id !== 'map') {
+      if (id !== 'field' && !Object.hasOwn(toolViews,id)) return;
+      if (tool === 'settings' && id !== 'settings') builder.cancel();
+      if (tool === 'settings' && id !== 'settings' && modelOpen) {
+        unmountModelSettings(kit.querySelector('[data-model-settings]'));
+        modelOpen=false;
+        guideSettingsReturn=null;
+      }
+      tool = id;
+      if (id === 'field' && tabs.includes(button.dataset.fieldTab)) tab = button.dataset.fieldTab;
+      feedback = '';
+      renderKit();
+      (kit.querySelector('[role="tab"][aria-selected="true"]') || kit).focus();
+      return;
+    } else if (act === 'field-tab' && tabs.includes(id)) {
+      if (tab === id) return;
+      tab = id;
+      feedback = '';
+      renderKit();
+    } else if (act === 'field-action') {
+      feedback = performFieldAction(state,{type:command,id,expectedRevision:Number(revision)});
+      renderKit();
+      renderScene();
+      renderNotebook();
+    } else if (['pick','map-view','zoom'].includes(act) && routeMap) {
+      const previousView = routeMap.view;
+      if (act === 'pick' && Object.hasOwn(placeById,id)) routeMap.selected = id;
+      if (act === 'map-view') routeMap.view = id === 'list' ? 'list' : 'map';
+      if (act === 'zoom' && [1,1.5,2].includes(Number(id))) routeMap.zoom = Number(id);
+      renderScene();
+      if (previousView !== routeMap.view) motion.reveal(scene.querySelector('.floor-map__panel:not([hidden])'));
+    } else if (act === 'preview-close-map') {
+      routeMap = null;
+      renderScene();
+      if (mapTrigger?.isConnected) mapTrigger.focus();
+      return;
+    } else if (act === 'show-place' || (act === 'open-panel' && id === 'map')) {
+      mapTrigger = button;
+      const known = state.discovered.includes(id) || placeById[state.place].exits.includes(id);
+      const selected = act === 'show-place' && known ? id : state.place;
+      routeMap = {selected,view:'map',zoom:1};
+      if (kit.contains(button) && act === 'show-place' && tool === 'field') {
+        sceneNote = known ? placeById[id].name+'의 상점 위치를 표시했어.' : '현재 위치에서 발견한 지점까지 표시돼.';
+      }
+      renderScene();
+      scene.querySelector('.floor-map__pin[aria-pressed="true"]')?.focus();
+      announcement.textContent = placeById[selected].name + ' 지도 열람 중';
+      return;
+    } else {
+      const moving = act === 'preview-move';
+      routeMap = null;
+      if (act === 'preview-discover') explore('discover',state.place,{discovery:id});
+      else explore(moving ? 'move' : 'inspect', id);
+      feedback = '';
+      sceneNote = '';
+      if (training && !moving) {
+        const entries = state.log.filter(entry => entry.turn === state.turn);
+        sceneNote = (entries.findLast(entry => entry.role === 'system' || entry.role === 'roll') || entries.find(entry => entry.role === 'gm'))?.text || '';
+      }
+      renderScene();
+      renderKit();
+      renderNotebook();
+      announcement.textContent = sceneNote || placeById[state.place].name + '에 도착했어.';
+    }
+    refocus(button);
+  } catch (error) {
+    errorBox.hidden = false;
+    errorBox.textContent = error.message;
+  }
+}
+
+const builder = bindPlayerBuilder(document,{
+  getGuide:form=>form.id === 'create-form' ? registration : editGuide,
+  changed(form,guide,{render}) {
+    if (form.id === 'create-form') {
+      registration=guide;
+      if (render) renderScene();
+    } else {
+      editGuide=guide;
+      if (render) renderKit(true);
+    }
+  },
+  request:requestDemoCharacterGuide,
+  openSettings(button) {
+    guideSettingsReturn=button.form.id;
+    setup='';
+    tool='settings';
+    modelOpen=true;
+    renderScene();
+    renderKit(true);
+    kit.querySelector('[data-act="close-model-settings"]')?.focus();
+  },
+});
+
+document.getElementById('theme-control').innerHTML = themeButton();
+scene.addEventListener('input',event => {
+  if (event.target.id !== 'draft') return;
+  state.ui.draft = event.target.value;
+  scene.querySelector('#scene-send').disabled = !state.ui.draft.trim();
+});
+scene.addEventListener('keydown',event => {
+  if (event.target.id === 'draft' && event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    event.target.form.requestSubmit();
+  }
+});
+scene.addEventListener('submit',event => {
+  if (event.target.id === 'create-form') {
+    event.preventDefault();
+    try {
+      showRecord(createGame(readPlayerForm(event.target,registration),readPartyStart(event.target)));
+      announcement.textContent = '새 예시 등반 기록을 열었어.';
+    } catch (error) {
+      errorBox.hidden = false;
+      errorBox.textContent = error.message;
+    }
+    return;
+  }
+  if (event.target.id === 'campaign-start-form') {
+    event.preventDefault();
+    try {
+      explore('start-campaign','bellgate',{partyStart:readPartyStart(event.target)});
+      setup = '';
+      training = false;
+      tool = 'companion';
+      routeMap = null;
+      sceneNote = '';
+      feedback = '';
+      errorBox.hidden = true;
+      renderScene();
+      renderKit();
+      renderNotebook();
+      announcement.textContent = '종문성에서 본편을 시작했어.';
+      scene.querySelector('#draft')?.focus({preventScroll:true});
+    } catch (error) {
+      errorBox.hidden = false;
+      errorBox.textContent = error.message;
+    }
+    return;
+  }
+  if (event.target.id !== 'action-form') return;
+  event.preventDefault();
+  playWords(event.target.elements.draft.value,Number(event.target.dataset.turn));
+});
+document.addEventListener('keydown',tabsKeydown);
+document.addEventListener('click',onClick);
+document.addEventListener('input',syncPartyPicker);
+document.addEventListener('change',syncPartyPicker);
+document.addEventListener('input',onPlayerResourceInput);
+
+kit.addEventListener('submit',event => {
+  const form = event.target;
+  if (form.id !== 'edit-player-form') return;
+  event.preventDefault();
+  if (!editGuide || state.pendingReply) return;
+  try {
+    updatePlayerProfile(state,playerEdits(editStart,readPlayerForm(form,editGuide)));
+    editGuide = editStart = null;
+    errorBox.hidden = true;
+    renderKit();
+    renderNotebook();
+    kit.querySelector('[data-act="edit-player"]')?.focus();
+    announcement.textContent = '이 예시에 등반자 정보를 저장했어.';
+  } catch (error) {
+    errorBox.hidden = false;
+    errorBox.textContent = error.message;
+  }
+});
+try {
+  startExample();
+  if (guideExample || requested === 'settings') document.getElementById('preview-description').textContent = '이곳의 문답은 샘플 응답을 사용해. 본편에서는 연결한 AI가 답을 다듬고 다음 질문을 제안해.';
+  document.getElementById('example-title').textContent = guideExample ? '등반자 만들기' : requested === 'companion' ? '동행과 현장 협력' : marketExample ? '층별 의뢰와 상점' : modelExample ? '모델 연결 조작 예시' : requested === 'settings' ? '게임 설정 조작 예시' : requested === 'campaign-start' ? '본편 첫 만남 조작 예시' : requested === 'motion' ? '바이탈 조작 예시' : training ? '연습층 조작 예시' : '본편 조작 예시';
+  notebook.parentElement.dataset.example = ['status','motion'].includes(requested) ? 'status' : 'field';
+  renderScene();
+  renderKit();
+  renderNotebook();
+} catch (error) {
+  errorBox.hidden = false;
+  errorBox.textContent = error.message;
+}

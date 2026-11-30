@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createGame,PLACES} from '../dist/game/engine.js';
+import {applyScenePartyAction,changeParty,listPartyNames} from '../dist/game/party.js';
+import {readPartyAction,startPartyControls} from '../dist/ui/party-controls.js';
+import {characterView,companionView,journalView,sceneReading,sceneWriterPlaceholder} from '../dist/ui/views.js';
+import {statusData} from '../dist/ui/status-data.js';
+import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
+
+test('creation offers a solo start, independent travel, a custom name and every other atlas person',()=>{
+  const blank = startPartyControls({name:'남라온'});
+  for (const name of listPartyNames('남라온')) assert.ok(blank.includes('value="'+name+'"'));
+  assert.doesNotMatch(blank,/value="남라온"/);
+  assert.match(blank,/value="@empty" selected>혼자 시작/);
+  assert.match(blank,/name="travelTogether" disabled/);
+  const custom = startPartyControls({name:'등반자',firstMeeting:'<유리>',travelTogether:true});
+  assert.match(custom,/value="@custom" selected/);
+  assert.match(custom,/value="&lt;유리&gt;"/);
+  assert.match(custom,/name="travelTogether" checked/);
+});
+
+test('solo, meetings and followers project independently across the scene and player tools',()=>{
+  const state = createGame({name:'새 등반자'});
+  const ctx = {state,places:PLACES,search:{}};
+  assert.equal(statusData(state).party.length,0);
+  assert.match(companionView(ctx),/대화 상대<\/dt><dd>없음/);
+  assert.doesNotMatch(sceneWriterPlaceholder(state),/남라온/);
+  assert.match(characterView(ctx),/혼자 이동/);
+  assert.match(journalView(ctx),/혼자 이동/);
+  changeParty(state,'meet','원새벽');
+  assert.match(companionView(ctx),/data-command="join" data-name="원새벽"/);
+  assert.deepEqual(statusData(state).party,[]);
+  changeParty(state,'join','원새벽');
+  changeParty(state,'meet','<유리>');
+  const panel=companionView(ctx);
+  assert.match(panel,/data-command="join" data-name="&lt;유리&gt;"/);
+  assert.match(panel,/data-command="dismiss" data-name="&lt;유리&gt;"/);
+  assert.match(panel,/data-command="leave" data-name="원새벽"/);
+  assert.doesNotMatch(panel,/도시록에서 인물 기록 열기/);
+  assert.match(sceneWriterPlaceholder(state),/^<유리>/);
+  assert.deepEqual(statusData(state).nearby.map(({name})=>name),['<유리>','원새벽']);
+  assert.match(characterView(ctx),/동행 중인 인물<\/dt><dd>원새벽/);
+  changeParty(state,'dismiss','<유리>');
+  assert.deepEqual(statusData(state).pastPeople.map(({name})=>name),['<유리>']);
+  assert.match(sceneWriterPlaceholder(state),/^원새벽/);
+});
+
+test('dialogue keeps its original speaker and confirmed relationships stay distinct from handwritten notes',()=>{
+  const state=createGame({name:'초롱',sheet:{relationships:'어릴 적의 인연',level:'2',rank:'견습',title:'첫발'}},{firstMeeting:'남라온'});
+  changeParty(state,'join','원새벽');
+  const at={place:state.place,turn:state.turn};
+  state.log.push({...at,id:crypto.randomUUID(),role:'companion',speaker:'원새벽',text:'다시 만나자.'});
+  for (const value of ['동료','친구']) {
+    state.log.push({...at,id:crypto.randomUUID(),role:'system',text:'원새벽과의 관계 · '+value,
+      rpChange:{field:'relationship',person:'원새벽',value}});
+  }
+  changeParty(state,'leave','원새벽');
+  const book=statusData(state);
+  assert.deepEqual(book.reportedRelationships,[{name:'원새벽',value:'친구',turn:0}]);
+  assert.equal(book.relationships,'어릴 적의 인연');
+  for (const field of ['level','rank','title']) {
+    assert.equal(book.identity.fields.find(([key])=>key===field)[2],state.player.sheet[field]);
+  }
+  const history=sceneReading(state);
+  assert.match(history,/<blockquote><span>남라온<\/span>/);
+  assert.match(history,/<blockquote><span>원새벽<\/span><p>다시 만나자/);
+  const html=renderStatusNotebook(state,'relations');
+  for (const fact of ['이전에 만난 인물','친구','어릴 적의 인연','역할극 기록']) assert.ok(html.includes(fact));
+});
+
+test('group actions and committed story introductions share the play, journal and relationship panels',()=>{
+  const state=createGame({name:'단비'});
+  changeParty(state,'join','원새벽');
+  changeParty(state,'join','단우주');
+  const at={turn:state.turn,place:state.place};
+  const id=crypto.randomUUID();
+  state.log.push({...at,id,role:'player',text:'이번 일을 함께하자.'});
+  const evidence='사공묵이 짐수레 곁에서 단비와 인사를 나눴다.';
+  assert.ok(applyScenePartyAction(state,'meet','사공묵',{source:'ai',replyTo:id,evidence}));
+  assert.ok(applyScenePartyAction(state,'cooperate','사공묵',{source:'ai',replyTo:id,evidence:'함께 짐을 싣기 시작했다.'}));
+  for (const [speaker,text] of [['사공묵','왼쪽 손잡이를 잡을게.'],['원새벽','그럼 오른쪽은 내가 맡을게.']]) {
+    state.log.push({...at,id:crypto.randomUUID(),role:'companion',speaker,text,replyTo:id});
+  }
+  const ctx={state,places:PLACES,search:{query:'사공묵'}};
+  const panel=companionView(ctx);
+  for (const name of ['원새벽','단우주']) assert.ok(panel.includes('data-command="leave" data-name="'+name+'"'));
+  assert.match(panel,/data-command="end-cooperation" data-name="사공묵"/);
+  assert.ok(panel.includes(evidence));
+  assert.ok(!panel.includes('불사기사'));
+  assert.ok(!panel.includes('등반 전 인연'));
+  assert.deepEqual(statusData(state).party,['원새벽','단우주']);
+  assert.deepEqual(statusData(state).helpers,['사공묵']);
+  assert.ok(renderStatusNotebook(state,'relations').includes('현장 협력 중'));
+  assert.match(characterView(ctx),/원새벽, 단우주/);
+  assert.match(journalView(ctx),/현장 협력<\/dt><dd>사공묵/);
+  for (const [name,words] of [['사공묵','왼쪽 손잡이를'],['원새벽','그럼 오른쪽은']]) {
+    assert.ok(sceneReading(state).includes('<blockquote><span>'+name+'</span><p>'+words));
+    assert.ok(journalView(ctx).includes('<strong>'+name+'</strong><p>'+words));
+  }
+  changeParty(state,'dismiss','사공묵');
+  const after=companionView(ctx);
+  assert.ok(!after.includes('data-party-member="사공묵"'));
+  assert.ok(after.includes('role="group" aria-label="만난 인물"') && after.includes('value="@met:사공묵"'));
+  assert.ok(statusData(state).pastPeople.some(p=>p.name==='사공묵'));
+  assert.deepEqual(statusData(state).party,['원새벽','단우주']);
+  assert.ok(renderStatusNotebook(state,'relations').includes('이전 협력'));
+  changeParty(state,'leave','원새벽');
+  assert.deepEqual(statusData(state).party,['단우주']);
+  assert.ok(renderStatusNotebook(state,'relations').includes('이전 동행'));
+  assert.deepEqual(readPartyAction({dataset:{command:'meet',name:'원새벽'}}),{action:'meet',name:'원새벽'});
+});

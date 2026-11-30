@@ -1,0 +1,19 @@
+@import url('./scene/design-tokens.css');
+@import url('./scene/design-system.css');
+
+/* The original design-system stylesheet defines the icon sizing within .app.
+   A dialog can also be mounted beside the shell. */
+:where(.scene-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--ui-icon-default);
+  height: var(--ui-icon-default);
+}
+
+:where(.scene-icon) > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

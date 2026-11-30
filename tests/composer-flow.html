@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>장면 입력 회귀 검사</title>
+<!-- Serve the project root over localhost and open /tests/composer-flow.html. -->
+<h1>장면 입력 회귀 검사</h1>
+<output id="report">검사 중…</output>
+<iframe id="game" title="격리된 연습층" style="width:100%;height:70vh"></iframe>
+<script type="module">
+const frame = document.querySelector('#game');
+const output = document.querySelector('#report');
+const requests = [];
+const records = new Map();
+const model = 'tower-example';
+const otherModel = 'tower-example-mini';
+let selectedModel = model;
+const settings = () => ({provider:'openai',model:selectedModel,configuredProviders:['openai'],
+  registeredModels:[model,otherModel].map(model=>({provider:'openai',model}))});
+const options = ['라온에게 수정을 고른 이유를 묻는다.', '창가에서 날개의 경첩을 살펴본다.'];
+const testSession = new Map();
+const app = new URL('../dist/',location.href);
+
+function assert(value,message) {
+  if (!value) throw new Error(message);
+}
+async function until(condition,message) {
+  for (let i=0;i<100;i++) {
+    if (condition()) return;
+    await new Promise(resolve=>setTimeout(resolve,50));
+  }
+  throw new Error(message);
+}
+window.setupPlaytest = w => {
+  // The chronicle test covers native IndexedDB. Here the isolated local
+  // fallback lets the mock inspect each completed offline/AI transaction.
+  Object.defineProperty(w,'indexedDB',{value:undefined});
+  Object.defineProperty(w,'sessionStorage',{value:{
+    getItem:k=>testSession.get(k)??null,setItem:(k,v)=>testSession.set(k,String(v)),removeItem:k=>testSession.delete(k),
+  }});
+  Object.defineProperty(w,'localStorage',{value:{
+    get length(){return records.size;}, key:i=>[...records.keys()][i],
+    getItem:key=>records.get(key)??null, setItem:(key,value)=>records.set(key,value), removeItem:key=>records.delete(key)
+  }});
+  const fetchAsset = w.fetch.bind(w);
+  w.fetch = async (url,init) => {
+    if (!String(url).startsWith('/api/game-model/')) return fetchAsset(url,init);
+    if (url==='/api/game-model/settings' && init.method==='GET') {
+      return Response.json(settings());
+    }
+    if (url==='/api/game-model/selection' && init.method==='PUT') {
+      const selection = JSON.parse(init.body);
+      assert(selection.provider==='openai' && [model,otherModel].includes(selection.model),'등록한 모델 선택');
+      selectedModel = selection.model;
+      return Response.json(settings());
+    }
+    if (url==='/api/game-model/models') return Response.json({models:[{id:model,label:model}]});
+    const packet = JSON.parse(JSON.parse(init.body).prompt);
+    const result = value => Response.json({model,provider:'openai',text:JSON.stringify(value)});
+    if (url==='/api/game-model/guide') {
+      const {requestDemoCharacterGuide}=await import(new URL('ui/character-guide-demo.js',app));
+      return result(await requestDemoCharacterGuide({answer:packet.answer,draft:packet.current,
+        fields:packet.editableFields.map(f=>f.key),nextFields:packet.nextFields.map(f=>f.key)}));
+    }
+    assert(url==='/api/game-model/scene' && init.method==='POST','알 수 없는 모델 요청');
+    if (!packet.thisTurn) {
+      const name=packet.party.meeting;
+      const lead='종문성의 첫 손님이 건넨 자개단추가 아침 빛에 하얗게 반짝인다. ';
+      const middle='성문 앞으로 지나가는 짐수레에는 손바닥만 한 조개 무늬가 몇 번이고 찍혔다. 젖은 천막 아래서 멈춰 선 바퀴 옆으로 종이 한 장이 천천히 밀려 나온다. ';
+      return result({title:'성문의 자개단추',gm:lead+middle.repeat(11)+(name ? name+'가 다가와 인사를 건넨다.' : ''),
+        companion:name ? '저 무늬를 본 적 있어?' : '',choices:['자개 무늬가 있는 종이를 살핀다.','성문에 선 상인에게 물어본다.']});
+    }
+    return new Promise((resolve,reject) => {
+      const body=JSON.parse(init.body);
+      assert(body.expectedProvider==='openai' && body.expectedModel===model,'선택한 모델 고정');
+      requests.push({...body,finish:text=>resolve(Response.json({text,model,provider:'openai'}))});
+      init.signal.addEventListener('abort',()=>reject(new DOMException('aborted','AbortError')),{once:true});
+    });
+  };
+  w.open = () => {throw Error('모델 설정이 새 창을 열었어.');};
+};
+
+try {
+  const html = await (await fetch(new URL('index.html',app))).text();
+  const page = new DOMParser().parseFromString(html,'text/html');
+  const base = page.createElement('base');
+  base.href = app.href;
+  const setup = page.createElement('script');
+  setup.textContent = 'parent.setupPlaytest(window)';
+  page.head.prepend(base,setup);
+  frame.srcdoc = '<!doctype html>'+page.documentElement.outerHTML;
+  const find = selector=>frame.contentDocument.querySelector(selector);
+  const choices = ()=>[...frame.contentDocument.querySelectorAll('[data-act="choose"]')];
+  const state = ()=>JSON.parse(records.get('npsc:tower:training:save:'+records.get('npsc:tower:training:active'))||'null');
+  await until(()=>find('#create-form'),'등반자 등록 화면 없음');
+  function fill(form,key,value) {
+    const input=form.elements.namedItem(key);
+    input.value=key==='partyChoice' && !value ? '@empty' : value;
+    input.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  }
+  const action=(id,act)=>find('#'+id+' [data-act="guide-'+act+'"]');
+  async function propose(id,text) {
+    fill(find('#'+id),'guideAnswer',text);
+    action(id,'propose').click();
+    await until(()=>action(id,'accept'),'AI 설정 제안 없음');
+  }
+  function review(id) {
+    for(let i=0;i<3 && action(id,'skip');i++) action(id,'skip').click();
+    assert(action(id,'edit-numbers'),'설정 검토와 마지막 수치 선택 없음');
+  }
+  let create=find('#create-form');
+  assert(!create.elements.WIS,'문답 이전에 능력치 입력 노출');
+  const firstAnswer='이름은 달래, 메모는 손님에게 받은 자개단추를 아낀다.';
+  fill(create,'guideAnswer',firstAnswer);
+  find('[data-act="origin"][data-id="baek-youngwon"]').click();
+  assert(find('#create-form').textContent.includes('백영원'),'프리셋 초안 복원');
+  find('[data-act="origin"][data-id="custom"]').click();
+  assert(find('#create-form').elements.guideAnswer.value===firstAnswer,'직접 작성한 답변 보존');
+  await propose('create-form',firstAnswer);
+  action('create-form','accept').click();
+  review('create-form');
+  assert(find('#create-form').textContent.includes('자개단추'),'검토에 반영된 설정');
+  action('create-form','edit-numbers').click();
+  create=find('#create-form');
+  fill(create,'STR','0'); fill(create,'WIS','15'); fill(create,'hp','0'); fill(create,'maxHp','18');
+  const oldCreate=create;
+  frame.srcdoc=frame.srcdoc;
+  await until(()=>find('#create-form') && find('#create-form')!==oldCreate,'작성 중인 생성 문답 복원');
+  create=find('#create-form');
+  assert(create.dataset.guideStep==='numbers' && create.elements.WIS.value==='15','새로고침 후 숫자 문답 복원 실패');
+  fill(create,'hp','21');
+  action('create-form','save-numbers').click();
+  assert(!create.elements.hp.validity.valid && state()===null,'잘못 입력한 HP 검증');
+  fill(create,'hp','0');
+  action('create-form','save-numbers').click();
+  create=find('#create-form');
+  assert(create.elements.partyChoice.value==='@empty' && create.elements.travelTogether.disabled,'기본 시작은 혼자');
+  fill(create,'partyChoice','남라온');
+  create.elements.travelTogether.click();
+  create.requestSubmit();
+  await until(()=>find('#draft'),'등반자 생성 저장 실패');
+  assert(state().player.sheet.stats.STR===0 && state().player.sheet.stats.DEX===null && state().player.sheet.resources.hp===0,'시작 능력치와 미정 구분');
+  assert(state().turn===0 && state().place==='bellgate' && state().visited.join()==='bellgate','새 등반자의 종문성 0턴');
+  assert(state().encounter==='남라온' && state().companion==='남라온','선택한 첫 만남과 동행 저장');
+  assert(find('#stage-reading-title').textContent.includes('성문의 자개단추'),'프롤로그 제목');
+  let draft = find('#draft');
+  const first='라온, 태엽새의 눈은 왜 수정이야?', next='그럼 비가 와도 잘 보일까?';
+  assert(draft&&choices().length===2,'프롤로그에 입력창과 두 선택지가 있어야 함');
+  function type(text) { draft.focus(); draft.value=text; draft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true})); }
+  async function checkRequest(index,text) {
+    await until(()=>requests.length===index+1,'선언 저장 및 요청 전송 실패');
+    assert(requests.length===index+1 && JSON.parse(requests[index].prompt).thisTurn.declaration===text,'한 번만 정확한 선언 전송');
+  }
+  async function finish(turn) {
+    const request=requests.at(-1);
+    request.finish(JSON.stringify({gm:'수정판 안에서 은빛 반사가 가늘게 떨린다.',companion:'빛은 한 줄기만 있어도 돼.',choices:options}));
+    await until(()=>state()?.turn===turn&&!state().pendingReply,'턴 완료 실패');
+    assert(find('#draft')===draft,'대기 중 작성하던 입력창 노드 교체됨');
+  }
+  type(first);
+  const picker = () => find('#action-form [name="playModel"]');
+  async function pick(value) {
+    const field = picker();
+    field.value = value;
+    field.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+    await until(()=>picker()?.value===value && !picker().disabled && state().ui.replyMode===(value==='@practice' ? 'practice' : 'ai'),'입력창 모델 선택 '+value);
+  }
+  await until(()=>picker()?.querySelector('wa-option[value="openai/'+model+'"]'),'등록 모델 로딩');
+  await pick('openai/'+otherModel);
+  await pick('@practice');
+  await pick('openai/'+model);
+  assert(find('#draft')===draft && draft.value===first && !requests.length,'모델 변경이 직접 입력·턴을 보존');
+  assert(!find('#reply-controls').childElementCount && !find('.play-stage [data-act="model-settings"]'),'중복 설정 버튼과 대기 줄 숨김');
+  find('#game-settings-button').click();
+  await until(()=>find('#map-dialog[open] [data-act="model-settings"]'),'게임 설정 열기');
+  find('#map-dialog [data-act="model-settings"]').click();
+  await until(()=>find('#map-dialog[open] [data-model-settings] wa-select[name="provider"]'),'게임 자체 모델 설정');
+  find('#map-dialog [data-act="close-panel"]').click();
+  await until(()=>!find('#map-dialog').open,'게임 모델 설정 닫기');
+  find('#action-form').requestSubmit();
+  find('#action-form').requestSubmit();
+  await checkRequest(0,first);
+  type(next);
+  await finish(1);
+  assert(draft.value===next,'응답 도착 시 작성 중이던 후속 입력 손실');
+  find('#action-form').requestSubmit();
+  await checkRequest(1,next);
+  assert(requests[1].prompt.includes(first),'후속 요청에 앞선 발화 누락');
+  await finish(2);
+  find('#topbar [data-act="open-panel"][data-id="character"]').click();
+  assert(!find('[data-act="edit-player"]') && !find('[data-act="new"]'),'등반자 열람 화면에 기록 관리 노출');
+  find('#game-settings-button').click();
+  await until(()=>find('#map-dialog[open] [data-act="edit-player"]'),'게임 설정의 프로필 편집 진입점 없음');
+  find('[data-act="edit-player"]').click();
+  await propose('edit-player-form','메모는 취소할 설정');
+  find('[data-act="cancel-player-edit"]').click();
+  assert(!find('#edit-player-form') && state().player.sheet.notes.includes('자개단추'),'편집 취소가 원문을 바꿈');
+  find('[data-act="edit-player"]').click();
+  await propose('edit-player-form','이름은 달빛, 메모는 조개 나침반은 아버지의 유품이다.');
+  action('edit-player-form','accept').click();
+  review('edit-player-form'); action('edit-player-form','keep-numbers').click();
+  find('#edit-player-form').requestSubmit();
+  await until(()=>!find('#edit-player-form') && state().player.name==='달빛','캐릭터 편집 저장');
+  assert(state().turn===2 && requests.length===2 && state().player.sheet.notes.includes('조개 나침반'),'편집이 턴/모델 사용 또는 메모 누락');
+  if (find('#map-dialog').open) {
+    find('#map-dialog [data-act="close-panel"]').click();
+    await until(()=>!find('#map-dialog').open,'등반자 창 닫기');
+  }
+  for (const [index,text] of options.entries()) {
+    const pair = choices();
+    assert(pair.length===2 && pair.every((b,i)=>b.querySelector('.choice-text').textContent===options[i] && b.querySelector('.choice-marker').textContent===['A.','B.'][i]),'실제 모델의 선택지 두 개 표시');
+    pair[index].click();
+    find('#action-form').requestSubmit();
+    await checkRequest(2+index,text);
+    await finish(3+index);
+  }
+  assert(state().log.filter(line=>line.role==='player').length===4,'동일 선언의 중복 턴');
+  assert(JSON.stringify(JSON.parse(requests[2].prompt).player).includes('조개 나침반'),'다음 모델 요청에서 수정된 캐릭터 시트 누락');
+  const htmlDocument = frame.srcdoc;
+  type('이 기록에서 다시 만나자.');
+  frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('pagehide'));
+  frame.srcdoc=htmlDocument;
+  await until(()=>find('#draft') && find('#draft')!==draft && picker()?.value==='openai/'+model,'새로 열 때 자동 연결');
+  draft=find('#draft');
+  assert(draft.value==='이 기록에서 다시 만나자.' && state().turn===4 && requests.length===4,'자동 연결에 과금이나 팝업이 없어야 함');
+  find('#action-form').requestSubmit(); await checkRequest(4,'이 기록에서 다시 만나자.');
+  const interrupted=state().pendingReply.id;
+  frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('pagehide'));
+  frame.srcdoc=htmlDocument;
+  await until(()=>find('#draft') && find('#draft')!==draft && find('[data-act="retry-ai"]'),'중단한 턴에서 복구');
+  draft=find('#draft');
+  assert(requests.length===5 && state().pendingReply.id===interrupted && state().turn===4,'대기 중 재접속은 모델을 재호출하지 않아야 함');
+  find('[data-act="retry-ai"]').click();
+  await checkRequest(5,'이 기록에서 다시 만나자.');
+  await finish(5);
+  const travel='노을쇠로 이동한다.';
+  type(travel);
+  find('#action-form').requestSubmit();
+  await checkRequest(6,travel);
+  const stagedMove=state().pendingReply.id;
+  const wrongArrival=requests.at(-1);
+  wrongArrival.finish(JSON.stringify({gm:'당신은 돛나루에 도착했다.',companion:''}));
+  await until(()=>find('#reply-controls')?.textContent.includes('모델이 서술한 도착지(돛나루)') && find('[data-act="retry-ai"]'),'어긋난 도착지의 모델 재요청 안내');
+  assert(requests.length===7 && state().turn===5 && state().place==='bellgate' && state().pendingReply.id===stagedMove,'위치 오류에서 턴 진행이나 모델 자동 재요청');
+  find('[data-act="retry-ai"]').click();
+  await checkRequest(7,travel);
+  assert(JSON.parse(requests.at(-1).prompt).location.name==='노을쇠','재요청한 목적지');
+  const corrected=requests.at(-1);
+  corrected.finish(JSON.stringify({gm:'당신은 노을쇠에 도착했다.',companion:''}));
+  await until(()=>state().turn===6 && state().place==='redforge' && !state().pendingReply,'같은 이동을 한 번만 완료');
+  assert(requests.length===8 && state().log.filter(line=>line.text==='종문성 → 노을쇠').length===1,'이동이나 모델 요청 중복');
+  const {createTrainingGame,createGame,moveTo}=await import(new URL('game/engine.js',app));
+  const old=createTrainingGame({name:'이전 등반자'});
+  moveTo(old,'prep');
+  old.ui.draft='연습 때 남긴 한마디';
+  const oldLines=JSON.stringify(old.log);
+  const trainingKey='npsc:tower:training:save:'+old.id;
+  records.set(trainingKey,JSON.stringify(old)); records.set('npsc:tower:training:active',old.id);
+  frame.srcdoc=htmlDocument;
+  await until(()=>find('#draft') && find('#draft')!==draft,'이전 슬롯 불러오기');
+  assert(state().turn===1 && find('#draft').value===old.ui.draft && state().place==='prep','기존 위치·턴·초안 복원');
+  async function campaignControl() {
+    if (!find('[data-act="campaign-entry"]')) {
+      find('#topbar [data-act="open-panel"][data-id="character"]').click();
+      await until(()=>find('[data-act="campaign-entry"]'),'기존 등반자 본편 진입점');
+    }
+    find('[data-act="campaign-entry"]').click();
+  }
+  await campaignControl();
+  await until(()=>state().place==='hall' && state().turn===2,'중앙 홀 경유');
+  const beforeEntry=records.get(trainingKey);
+  await campaignControl();
+  await until(()=>find('#campaign-start-form'),'기존 등반자의 첫 만남 선택');
+  assert(state().place==='hall' && state().turn===2 && state().companion==='남라온','선택 전 기존 기록 유지');
+  find('#campaign-start-form [data-act="cancel-campaign-start"]').click();
+  await until(()=>!find('#campaign-start-form'),'본편 진입 취소');
+  assert(records.get(trainingKey)===beforeEntry,'본편 진입 취소가 기존 슬롯을 변경함');
+  await campaignControl();
+  await until(()=>find('#campaign-start-form'),'본편 진입 선택 다시 열기');
+  const entry=find('#campaign-start-form');
+  fill(entry,'partyChoice','@custom');fill(entry,'partyCustom','길잡이 여울');
+  entry.requestSubmit();
+  await until(()=>state().place==='bellgate' && state().turn===3,'종문성 본편 진입');
+  assert(state().encounter==='길잡이 여울' && state().companion===null,'본편의 대화 상대와 동행 여부 저장');
+  assert(state().id===old.id && state().log.filter(line=>line.campaignStart).length===1 && JSON.stringify(state().log.slice(0,old.log.length))===oldLines,'동일 슬롯의 원문과 전환 기록');
+  find('[data-act="move"][data-id="redforge"]').click();
+  await until(()=>state().place==='redforge' && state().turn===4,'첫 하층 노을쇠 진입');
+  assert(state().log.filter(line=>line.firstAscent).length===1 && state().ui.draft===old.ui.draft && !state().completed,'첫 입탑과 연습 상태 독립');
+  const oldTrip=structuredClone(state());
+  find('#game-settings-button').click();
+  await until(()=>find('#map-dialog[open] [data-act="new"]'),'게임 설정에서 새 등반 기록 만들기');
+  find('#map-dialog [data-act="new"]').click();
+  await until(()=>find('#create-form'),'새 기록 등록 화면');
+  await propose('create-form','이름은 새봄, 메모는 나침반을 고치는 사람');
+  action('create-form','accept').click();
+  review('create-form'); action('create-form','edit-numbers').click();
+  fill(find('#create-form'),'WIS','12'); action('create-form','save-numbers').click();
+  const freshForm=find('#create-form');
+  fill(freshForm,'partyChoice','백해든');freshForm.elements.travelTogether.click();
+  freshForm.requestSubmit();
+  await until(()=>state()?.player.name==='새봄','설정에서 새 기록 시작');
+  assert(state().id!==oldTrip.id && state().place==='bellgate' && state().encounter==='백해든' && state().companion==='백해든','새 슬롯의 첫 만남과 동행');
+  assert(JSON.parse(records.get(trainingKey)).log.length===oldTrip.log.length,'새 등반 기록이 이전 기록을 덮어씀');
+
+  const previousId=state().id;
+  find('#game-settings-button').click();
+  await until(()=>find('#map-dialog[open] [data-act="restart-profile"]'),'현재 등반자로 새 기록 만들기');
+  find('#map-dialog [data-act="restart-profile"]').click();
+  await until(()=>find('#create-form'),'현재 프로필을 복사한 등록 화면');
+  review('create-form'); action('create-form','edit-numbers').click();
+  assert(find('#create-form').elements.WIS.value==='12','복사한 능력치');
+  action('create-form','save-numbers').click();
+  const copied=find('#create-form');
+  assert(copied.textContent.includes('새봄') && copied.textContent.includes('나침반을 고치는 사람'),'복사한 프로필');
+  fill(copied,'partyChoice','');copied.requestSubmit();
+  await until(()=>state()?.id!==previousId && state().player.name==='새봄' && state().companion===null,'같은 프로필로 혼자 새로 시작');
+  assert(state().turn===0 && state().encounter===null && JSON.parse(records.get('npsc:tower:training:save:'+previousId)).companion==='백해든','각 슬롯의 첫 만남과 동행 독립');
+
+  const forced=createGame({name:'옛 등반자'},{firstMeeting:'남라온'});
+  forced.companion='남라온';delete forced.encounter;
+  for (const line of forced.log) {delete line.openingChoice;delete line.partyAction;delete line.person;delete line.speaker;}
+  const forcedKey='npsc:tower:training:save:'+forced.id,oldForcedRecord=JSON.stringify(forced);
+  records.set(forcedKey,oldForcedRecord);records.set('npsc:tower:training:active',forced.id);
+  frame.srcdoc=htmlDocument;
+  await until(()=>find('#campaign-start-form'),'예전 고정 도입을 열었을 때 선택 제공');
+  find('#campaign-start-form [data-act="cancel-campaign-start"]').click();
+  await until(()=>!find('#campaign-start-form') && find('#draft'),'기존 기록 이어하기');
+  const retained=state(), keptRecord=records.get(forcedKey);
+  assert(retained.id===forced.id && retained.turn===0 && retained.companion==='남라온' &&
+    JSON.stringify(retained.log.map(line=>[line.id,line.text]))===JSON.stringify(forced.log.map(line=>[line.id,line.text])) &&
+    !retained.pendingReply,'기존 기록 이어하기가 원래 턴·동행·대사를 변경함');
+  find('#topbar [data-act="open-panel"][data-id="character"]').click();
+  const rechoose=()=>[...frame.contentDocument.querySelectorAll('button[data-act]')].find(button=>button.dataset.act==='reselect-opening');
+  await until(rechoose,'기존 고정 도입에서 첫 만남 다시 고르기');rechoose().click();
+  await until(()=>find('#campaign-start-form'),'다시 고르기에서 첫 만남 선택');
+  const reopened=find('#campaign-start-form');fill(reopened,'partyChoice','');reopened.requestSubmit();
+  await until(()=>state()?.player.name==='옛 등반자' && state().id!==forced.id && state().companion===null,'기존 기록에서 혼자 시작한 새 슬롯');
+  assert(state().turn===0 && state().place==='bellgate' && state().encounter===null && records.get(forcedKey)===keptRecord,'혼자 시작과 원래 기록 보존');
+  output.textContent = 'PASS · 게임 설정의 새 기록·프로필 편집, 옛 고정 도입에서 첫 만남 재선택, 종문성 시작, 기존 등반자 본편 전환과 첫 입탑, 캐릭터 문답·편집·취소·다음 장면 반영, 전송 버튼 옆 모델·기본 서술 전환, 설정 닫은 뒤 대화, 초안 보존과 A·B 선택지 전송, 새로고침, 중단한 턴 수동 복구';
+} catch (error) {
+  output.textContent = 'FAIL · '+error.message;
+  throw error;
+}
+</script>
+</html>

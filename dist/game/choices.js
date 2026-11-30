@@ -1,0 +1,154 @@
+import {partyChoices} from './party-story.js';
+import {scenePerson} from './party.js';
+import {campaignChoices} from './campaign-opening.js';
+
+// A choice is a declaration in the player's voice. It never applies a game effect itself.
+export function readChoicePair(value) {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const pair = [];
+  for (const choice of value) {
+    if (typeof choice !== 'string' || /[\u0000-\u001f\u007f<>]|\[\[|\]\]/u.test(choice)) return null;
+    const label = choice.trim();
+    if (label.length < 2 || label.length > 110 || !/[가-힣]/u.test(label)) return null;
+    pair.push(label);
+  }
+  const key = text => text.normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu,'');
+  return key(pair[0]) !== key(pair[1]) ? pair : null;
+}
+
+const authored = {
+  hall: [
+    ['아치 아래에서 돌아오는 발소리를 가만히 들어 본다.', '라온아, 네 새한테도 이 소리가 들릴까?'],
+    ['바닥의 가는 선을 손끝으로 짚어 본다.', '라온아, 너는 여기서 뭐가 제일 먼저 눈에 띄었어?'],
+  ],
+  foldedPlan: [
+    ['작업대의 접힌 도면을 조심해서 펼쳐 본다.', '라온아, 이 쇳가루는 뭘 손질하다 나온 걸까?'],
+    ['작업대 모서리에 남은 자국을 빛에 비춰 본다.', '라온아, 나라면 종이부터 볼 텐데 넌 어때?'],
+  ],
+  openPlan: [
+    ['펼친 도면에서 두 선이 만나는 자리를 짚어 본다.', '라온아, 도면을 그린 장인은 왜 여기를 접어 뒀을까?'],
+    ['도면 가장자리와 작업대에 남은 흔적을 비교한다.', '라온아, 이 기호를 네 말로 풀어서 들려줄래?'],
+  ],
+  threshold: [
+    ['문지방의 반달 자국을 옆에서 비춰 살핀다.', '라온아, 문 밑에서 들리는 건 바람 소리일까?'],
+    ['철살에 귀를 가까이 대고 소리가 나는 쪽을 찾는다.', '라온아, 저 빛이 흔들리는지 같이 봐 줄래?'],
+  ],
+  retry: [
+    ['방금 드러난 홈을 손끝으로 짚어 다시 살핀다.', '라온아, 아까 표식이 움찔했을 때 뭘 봤어?'],
+    ['먼지를 털고 문지방의 가장자리를 따라가 본다.', '라온아, 새가 앉은 쪽에서 보면 홈이 어떻게 보여?'],
+  ],
+  done: [
+    ['열린 함 가장자리의 둥근 자국을 수첩에 그린다.', '라온아, 아까 네가 먼저 알아챈 게 뭐였어?'],
+    ['함이 열렸던 자리에 귀를 대고 소리가 잦아들었는지 듣는다.', '라온아, 오늘 본 것 중에 네 작업대에 가져가고 싶은 생각이 있어?'],
+  ],
+  clockbird: [
+    ['태엽새의 눈을 불빛 쪽에서 들여다본다.', '라온아, 이 새를 처음 만들었을 때도 잘 날았어?'],
+    ['새가 날개를 접을 때 어느 관절부터 움직이는지 본다.', '라온아, 네가 이 새에서 제일 아끼는 부분은 어디야?'],
+  ],
+};
+
+const conversation = {
+  stay: [
+    ['라온아, 공구 중에 남 손에는 잘 안 맡기는 게 있어?', '여기 조금 더 머물면서 아무 말 없이 쉰다.'],
+    ['라온아, 손질할 때 나는 소리 중에 네가 제일 좋아하는 건 뭐야?', '수첩에 태엽새 옆모습을 그린다.'],
+    ['라온아, 탑에 오기로 했을 때부터 이 새랑 같이였어?', '태엽새에게 맞춰 손끝으로 박자를 두드린다.'],
+  ],
+  quiet: [
+    ['조금 더 말없이 기다린다.', '라온아, 새를 손질하는 걸 옆에서 봐도 돼?'],
+    ['라온 옆에서 가만히 숨을 고른다.', '라온아, 이렇게 쉬는 동안 넌 무슨 생각을 해?'],
+    ['공구 가방 옆에 그대로 머문다.', '라온아, 지금은 네 얘기를 좀 더 듣고 싶어.'],
+  ],
+  craft: [
+    ['라온아, 그 깃 끼우는 방법을 보여 줄래?', '라온이 움직이는 손을 수첩에 그린다.'],
+    ['라온아, 그 공구는 어떻게 다루는지 가르쳐 줘.', '새가 움직일 때 나는 소리를 들어 본다.'],
+    ['라온아, 새를 손질하는 다음 동작도 보여 줘.', '손을 멈추고 새 옆에서 잠시 기다린다.'],
+  ],
+  promise: [
+    ['라온아, 우리가 무슨 약속을 했는지 기억해?', '그 얘기를 마저 하고 라온 곁에서 조용히 쉰다.'],
+    ['지난번 내 약속을 같이 떠올려 볼래?', '라온아, 이제 네 얘기를 들어도 좋을까?'],
+  ],
+  song: [
+    ['손끝으로 박자를 조금 바꿔 본다.', '손을 멈추고 마지막 소리가 가라앉을 때까지 기다린다.'],
+    ['이번에는 라온이 치는 박자를 따라간다.', '라온아, 네 새를 손질하는 소리도 이 박자랑 비슷해?'],
+  ],
+  bellgate: [
+    ['라온아, 맷돌골 사람들은 자기 빵을 어떻게 알아봐?', '라온이 낼 만한 빵 표를 수첩에 그린다.'],
+    ['라온아, 교대가 늦은 사람 빵은 누가 맡아 둬?', '여기서 조용히 기다린다.'],
+    ['라온아, 밀 다리가 닫히면 구워 둔 빵은 어떻게 될까?', '무릎을 두드리며 작은 박자를 맞춘다.'],
+  ],
+  redforge: [
+    ['라온아, 골목 종이랑 도시락은 무슨 관계야?', '눈을 감고 소리 사이의 간격을 듣는다.'],
+    ['라온아, 수리 선반에 맡긴 경첩에서 뭐가 궁금해?', '라온에게 공구를 어떻게 다루는지 배워 본다.'],
+    ['라온아, 여기 사람들은 광차가 오는 걸 어떻게 알아?', '가방 옆에 앉아 잠시 쉰다.'],
+  ],
+  sailport: [
+    ['라온아, 여기선 왜 국병에 끈을 달아?', '손가락을 겹쳐 새 모양 손그림자를 만든다.'],
+    ['라온아, 우편 계단에서 무슨 놀이를 해?', '라온 곁에 조용히 머문다.'],
+    ['라온아, 기다리던 배가 늦으면 국병은 어떻게 해?', '수첩에 손그림자 모양을 그린다.'],
+  ],
+  floodgarden: [
+    ['라온아, 빈 사발로 어떻게 저녁 초대를 해?', '손바닥에 놀이판을 그린다.'],
+    ['라온아, 물때가 바뀌면 물길도 달라져?', '라온 옆에 앉아 잠시 쉰다.'],
+    ['라온아, 마른 뜰에서 돌금으로 어떻게 놀아?', '아무 말 없이 가만히 기다린다.'],
+  ],
+};
+
+function responsePair(line) {
+  if (line?.role !== 'companion' || !/[?？]\s*$/.test(line.text)) return null;
+  if (/뭐가 먼저|눈에 들어/.test(line.text)) return ['두 번째 소리부터 들렸어.', '나는 바닥에 반짝이는 꽃이 먼저였어.'];
+  if (/양념|매운/.test(line.text) && /어느 쪽/.test(line.text)) return ['나는 순한 맛이 좋아.', '난 매운 게 좋아.'];
+  if (/소리가 어떻게 달라|들어 줄래/.test(line.text)) return ['전보다 두 번 울리는 것 같아.', '아직은 잘 모르겠어. 한 번 더 들어 볼게.'];
+  if (/같은 박자|두드릴|마지막 소리/.test(line.text)) return ['응, 마지막 박자가 같았어.', '아니, 두 번째가 조금 늦었어.'];
+  if (/새처럼 보여/.test(line.text)) return ['응, 새 부리가 제일 먼저 보여.', '아니, 토끼 귀처럼 보여.'];
+  if (/뭐부터 놓을래/.test(line.text)) return ['나는 돌 하나부터 놓을래.', '난 라온이 먼저 놓는 걸 볼래.'];
+  if (/한 손 보태도|손이 필요한|어디까지만 같이/.test(line.text)) return ['응, 곁에서 같이 봐 줘.', '아니, 지금은 내 얘기만 들어 줘.'];
+  return null;
+}
+
+function localContext(state, latestPlayer, latestReply) {
+  const topic = latestReply?.topic?.split('.')[0];
+  if (['wait','rest','hold'].includes(topic)) return 'quiet';
+  if (['craft','repair','draw'].includes(topic)) return 'craft';
+  if (['promise','recall'].includes(topic)) return 'promise';
+  if (topic === 'music') return 'song';
+  if (topic === 'city') return Object.hasOwn(conversation, latestReply.topic.split('.')[1]) ? latestReply.topic.split('.')[1] : 'stay';
+  if (state.ui.stay || ['answer','share','comfort','food','feeling'].includes(topic)) return 'stay';
+  if (Object.hasOwn(conversation,state.place)) return state.place;
+
+  if (latestPlayer && /태엽새|새의 눈|수정판|새의 날개/.test(latestPlayer.text)) return 'clockbird';
+  if (state.place === 'prep') return state.practice.prepared ? 'openPlan' : 'foldedPlan';
+  if (state.place === 'gate') return state.completed ? 'done' : state.practice.attempts ? 'retry' : 'threshold';
+  return 'hall';
+}
+
+export function getSceneChoices(state) {
+  const turn = state.log.filter(entry => entry.turn === state.turn && entry.place === state.place);
+  // A menu change supersedes earlier choices. RP receipts belong to the scene that offered them.
+  const current = turn.slice(turn.findLastIndex(entry => entry.partyAction && !entry.replyTo && entry.source !== 'ai' && entry.source !== 'local') + 1);
+  for (const line of current) {
+    if (line.source !== 'ai' || (state.ui.stay && line.localOffer)) continue;
+    const pair = readChoicePair(line.choices);
+    if (pair && !(state.ui.stay && pair.some(label => /(?:장소|도시|입구|준비실|중앙 홀|골목|다음 층).{0,5}(?:이동|향한|간다|떠난)|(?:다음|새로운)\s*(?:임무|목표|장소)|문지방.{0,7}(?:다시 조사|조사한다)|도면을 (?:펼|조사)/u.test(label)))) return pair;
+  }
+  const pair=localChoices(state,current);
+  const offer=!state.ui.stay && current.find(line=>line.localOfferLabel);
+  if (!offer) return pair;
+  const other=pair.findLast(text=>text!==offer.localOfferLabel);
+  return other ? [offer.localOfferLabel, other] : pair;
+}
+
+function localChoices(state,current) {
+  const player = current.find(entry => entry.role === 'player');
+  const response = current.findLast(entry => entry.role === 'companion' || entry.role === 'gm');
+  const opening = campaignChoices(state,response);
+  if (opening) return opening;
+  if (scenePerson(state)?.name !== '남라온') return partyChoices(state);
+  const answers = responsePair(response);
+  if (answers) return answers;
+  const context = localContext(state,player,response);
+  const variants = conversation[context] || authored[context];
+  const recent = state.log.filter(entry => entry.role === 'player' && entry.place === state.place).slice(-4);
+  const options = variants.map((_,offset)=>variants[(state.turn+offset)%variants.length]);
+  const pair = options.find(pair=>!recent.some(line=>pair.includes(line.text))) || options.find(pair=>!pair.includes(player?.text)) || options[0];
+  return [...pair];
+}

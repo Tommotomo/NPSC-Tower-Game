@@ -1,0 +1,66 @@
+.game-settings,
+.game-settings > section,
+.settings-records {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  min-width: 0;
+}
+.game-settings > section + section {
+  border-top: 1px solid var(--field-line);
+  padding-block-start: 14px;
+}
+.game-settings p, .game-settings ul { margin: 0; }
+.game-settings p, .settings-records small { color: var(--console-secondary); }
+.settings-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.settings-current strong { color: var(--field-ink); overflow-wrap: anywhere; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.settings-records { list-style: none; padding: 0; }
+.settings-records li { display: grid; gap: 3px; min-width: 0; }
+.settings-records small { font-size: .8rem; }
+.game-settings .settings-records .tower-btn {
+  justify-content: flex-start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+html[data-skin="field"] .top-actions .settings-toggle {
+  justify-content: center;
+  border: 1px solid var(--field-line);
+}
+
+.model-settings-form, .model-settings-fields, [data-model-remove] {
+  display: grid; gap: 9px; min-width: 0;
+}
+.model-settings-fields { margin: 0; padding: 0; border: 0; }
+.model-settings-fields .player-question > span { display: flex; gap: 8px; align-items: baseline; }
+.model-settings-fields .player-question small { color: var(--field-muted); font-weight: 400; }
+.model-settings-form [hidden] { display: none !important; }
+.model-settings-form .vx-field-note, .model-settings-message {
+  color: var(--field-muted); line-height: 1.5; overflow-wrap: anywhere;
+}
+.model-settings-form p[data-model-error] { color: var(--console-accent-text); }
+.model-settings-message:empty { display: none; }
+.model-settings-fields :is(input,select) { min-width: 0; max-width: 100%; box-sizing: border-box; }
+
+.model-instructions { border-top: 1px solid var(--field-line); padding-top: 14px; margin-top: 14px; }
+.model-instructions textarea { resize: vertical; line-height: 1.55; box-sizing: border-box; }
+.model-instructions-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.model-instructions-actions small { color: var(--field-muted); }
+
+.model-config-section, .provider-keys { display: grid; gap: 9px; min-width: 0; }
+.model-config-section h4 { margin: 0; font: inherit; font-weight: 700; color: var(--field-ink); }
+.model-config-section + .model-config-section { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--field-line); }
+.provider-key-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 5px 8px; }
+.provider-key-row .settings-actions { align-items: center; }
+.provider-key-row .tower-btn, .registered-models .tower-btn { padding-inline: 9px; }
+.provider-key-row .key-confirm { grid-column: 1 / -1; }
+.provider-key-row .key-confirm p { margin-bottom: 6px; }
+.registered-models { display: grid; padding: 0; list-style: none; }
+.registered-models li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-block: 5px; border-top: 1px solid var(--field-line); }
+.registered-models li span { min-width: 0; overflow-wrap: anywhere; }
+.model-instructions textarea[aria-invalid="true"] { border-color: var(--console-accent-text); }
+@media (max-width: 420px) {
+  .provider-key-row { grid-template-columns: minmax(0,1fr); }
+}

@@ -1,0 +1,51 @@
+.party-picker {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--field-line);
+  background: var(--field-faint);
+}
+.party-picker legend { padding-inline: 4px; color: var(--console-accent-text); font-weight: 700; }
+html[data-skin="field"] :is(.party-picker,.model-settings-fields) .player-question {
+  display: grid; gap: 4px; min-width: 0; margin: 0;
+}
+html[data-skin="field"] .party-picker [hidden] { display: none; }
+:is(.party-picker,.model-settings-fields) .player-question > span { color: var(--field-ink); font-weight: 650; }
+html[data-skin="field"] :is(.party-picker,.model-settings-fields) :is(input[type="text"],input[type="password"],textarea) {
+  width: 100%; min-height: 36px; padding: 6px 8px; margin: 0;
+  border: 1px solid var(--console-border); border-radius: 0; color: var(--field-ink);
+  background-color: var(--field-panel); font: inherit;
+}
+.party-follow { display: flex; gap: 7px; align-items: center; color: var(--field-ink); }
+.party-follow:has(input:disabled) { color: var(--field-muted); }
+.party-follow input { margin: 0; accent-color: var(--field-accent); }
+.party-picker .tower-btn { justify-self: start; margin: 0; }
+.party-arrangement { display: grid; gap: 8px; margin-bottom: 18px; }
+.party-arrangement :is(h3,dl) { margin: 0; }
+.party-roster { display: grid; gap: 4px; min-width: 0; }
+.party-member > summary { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.party-member > summary small { color: var(--field-muted); margin-inline-start: auto; text-align: end; }
+.party-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; }
+
+html[data-skin="field"] .campaign-start {
+  box-sizing: border-box;
+  width: min(100%, 580px);
+  margin: clamp(20px, 6vh, 64px) auto;
+  padding: clamp(18px, 3vw, 34px);
+  border: 1px solid var(--field-line);
+  background: var(--field-panel);
+  color: var(--field-ink);
+}
+html[data-skin="field"] .campaign-start .vx-form-heading h2 {
+  font: 700 clamp(24px, 3vw, 34px)/1.3 var(--field-type);
+  overflow-wrap: anywhere;
+}
+html[data-skin="field"] .campaign-start .vx-form-heading p {
+  margin-bottom: 18px;
+  color: var(--field-muted);
+}
+.preview-layout:has(:is(#campaign-start-form,#create-form)) { display: block; }
+.preview-layout:has(:is(#campaign-start-form,#create-form)) .preview-scene { background: transparent; border: 0; }
+.preview-layout :is(.preview-status,.preview-kit)[hidden] { display: none; }

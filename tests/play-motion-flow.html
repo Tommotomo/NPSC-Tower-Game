@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>플레이 숫자 모션 회귀 검사</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 12px; }
+  h1 { font-size: 1.15rem; }
+  .viewport { overflow-x: auto; }
+  iframe { display: block; width: 1320px; height: 740px; border: 1px solid #888; }
+</style>
+<h1>플레이 숫자 모션 회귀 검사</h1>
+<output id="report" role="status">검사 중…</output>
+<div class="viewport"><iframe id="game" title="격리된 게임"></iframe></div>
+<script type="module">
+// From the repository use /tests/play-motion-flow.html. For a static copy
+// under the published document root, append ?site to use that root as dist/.
+const app = new URL(new URL(location.href).searchParams.has('site') ? '../' : '../dist/',location.href);
+const frame = document.querySelector('#game');
+const report = document.querySelector('#report');
+const activeKey = 'npsc:tower:training:active';
+const slotKey = id => 'npsc:tower:training:save:'+id;
+const pause = ms => new Promise(resolve=>setTimeout(resolve,ms));
+const check = (ok,detail) => { if (!ok) throw Error(detail); };
+
+async function until(predicate,detail) {
+  const end=performance.now()+6000;
+  do { if (predicate()) return; await pause(12); } while (performance.now()<end);
+  throw Error(detail);
+}
+function storage(entries = new Map()) {
+  return {
+    get length(){return entries.size;},
+    key:i=>Array.from(entries.keys())[i] ?? null,
+    getItem:key=>entries.get(String(key)) ?? null,
+    setItem:(key,value)=>entries.set(String(key),String(value)),
+    removeItem:key=>entries.delete(String(key)),
+    clear:()=>entries.clear(),
+  };
+}
+function isolate(w,records,reduced) {
+  Object.defineProperty(w,'localStorage',{value:storage(records)});
+  Object.defineProperty(w,'sessionStorage',{value:storage()});
+  Object.defineProperty(w,'indexedDB',{value:undefined});
+  // Use the actual game modules and local artwork. A mock slot in practice
+  // mode never needs a remote model, popup, or writable service.
+  w.open=()=>{throw Error('예상 밖의 외부 창');};
+  const nativeQuery=w.matchMedia.bind(w);
+  w.matchMedia=query=>{
+    if (!query.includes('prefers-reduced-motion')) return nativeQuery(query);
+    const result=new w.EventTarget();
+    return Object.assign(result,{
+      media:query,matches:query.includes('no-preference') ? !reduced : reduced,
+      addListener:fn=>result.addEventListener('change',fn),removeListener:fn=>result.removeEventListener('change',fn),
+    });
+  };
+}
+function numeric(text) {
+  const normalized=text.trim().replaceAll(',','');
+  return /^-?\d+$/.test(normalized) ? Number(normalized) : NaN;
+}
+
+async function run(page,engine,reduced) {
+  const mode=reduced ? '모션 줄이기' : '기본 모션';
+  report.textContent=mode+' 검사 중…';
+  const first=engine.createTrainingGame({name:'밤비',sheet:{resources:{hp:12,maxHp:100,mp:8,maxMp:100}}});
+  engine.moveTo(first,'prep');
+  const second=engine.createGame({name:'솔빛',sheet:{resources:{hp:3,maxHp:50,mp:2,maxMp:20}}});
+  const records=new Map([[activeKey,first.id],[slotKey(first.id),JSON.stringify(first)],[slotKey(second.id),JSON.stringify(second)]]);
+  const state=()=>JSON.parse(records.get(slotKey(records.get(activeKey))));
+  window.initializeMotionTest=w=>isolate(w,records,reduced);
+  const previous=frame.contentDocument;
+  frame.srcdoc=page;
+  const doc=()=>frame.contentDocument;
+  const find=selector=>doc()?.querySelector(selector);
+  const act=(action,id)=>'[data-act="'+action+'"]'+(id?'[data-id="'+id+'"]':'');
+  async function click(selector) {
+    await until(()=>find(selector) && !find(selector).disabled,mode+' 버튼 없음 '+selector);
+    find(selector).click();
+  }
+  async function adjustResources(values) {
+    for (const step of ['identity','motive','approach']) {
+      await click('#edit-player-form[data-guide-step="'+step+'"] '+act('guide-skip'));
+    }
+    await click('#edit-player-form '+act('guide-edit-numbers'));
+    const editor=find('#edit-player-form');
+    for (const [key,value] of Object.entries(values)) fill(editor.elements[key],value);
+    await click('#edit-player-form '+act('guide-save-numbers'));
+    await click('#edit-player-form button[type="submit"]');
+  }
+  function fill(control,value) {
+    control.value=String(value);
+    control.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  }
+  await until(()=>doc()!==previous && find('#draft') && find('#play-status-rail'),mode+' 게임 시작 실패');
+  const w=frame.contentWindow;
+  const samples=[];
+  const keys=['hp','mp','coin','turn'];
+  function numbers(key) {
+    return Array.from(doc().querySelectorAll('[data-game-number="'+key+'"]')).filter(node=>node.getClientRects().length);
+  }
+  function readings(key) {
+    return numbers(key).map(node=>{
+      const visual=node.querySelector('[data-number-visual]');
+      const accessible=node.querySelector('.sr-only');
+      check(visual?.getAttribute('aria-hidden')==='true' && accessible,mode+' 숫자 접근성 구성 '+key);
+      const target=Number(node.dataset.gameValue);
+      check(numeric(accessible.textContent)===target,mode+' 접근성 값 불일치 '+key);
+      return {key,target,shown:numeric(visual.textContent)};
+    });
+  }
+  let observationFailure;
+  function sample() {
+    try {
+      for (const key of keys) for (const entry of readings(key)) {
+        check(Number.isSafeInteger(entry.shown),mode+' 시각값이 정수가 아님 '+key);
+        if (reduced) check(entry.shown===entry.target,mode+'에서 중간값 표시 '+key);
+        if (key==='hp') samples.push(entry);
+      }
+    } catch (error) {observationFailure ??= error;}
+  }
+  function stable(key,value) {
+    if (observationFailure) throw observationFailure;
+    const list=readings(key);
+    return list.length>0 && list.every(s=>s.target===value && s.shown===value);
+  }
+  const observer=new w.MutationObserver(sample);
+  observer.observe(doc().getElementById('game'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-game-value']});
+  const panel=id=>click('#topbar '+act('open-panel',id));
+  const railTab=id=>click('#play-status-rail '+act('status-tab',id));
+  try {
+    await until(()=>stable('hp',12)&&stable('mp',8)&&stable('turn',first.turn),mode+' 초기 수치');
+    await railTab('currency');
+    await panel('field');
+    await click(act('field-tab','shop'));
+    const shopPrice=()=>find('.kit-item .kit-price')?.textContent;
+    const price=shopPrice();
+    check(price && state().field.coins===8,mode+' 구매 전 가격과 잔액');
+    await click(act('field-action','item.field.scroll')+'[data-command="buy"]');
+    await until(()=>state().field.coins===6 && stable('coin',6),mode+' 구매 후 동전');
+    check(state().items['item.field.scroll']===1 && state().turn===first.turn && shopPrice()===price,mode+' 구매 가격·수량·턴');
+    await railTab('status');
+    await click('#game-settings-button');
+    await click(act('edit-player'));
+    await adjustResources({hp:89,mp:0});
+    await until(()=>state().player.sheet.resources.hp===89 && !find('#edit-player-form'),mode+' 프로필 저장');
+    if (!reduced) {
+      await until(()=>samples.some(s=>s.target===89 && s.shown>12 && s.shown<89),mode+' HP 증감의 중간 프레임 없음');
+    }
+    // These actions rebuild the notebook/tool surfaces while the normal-motion
+    // count is in flight. They must not commit a second profile edit or turn.
+    if (find('#map-dialog').open) {
+      await click('#map-dialog '+act('close-panel'));
+      await until(()=>!find('#map-dialog').open,mode+' 게임 설정 닫기');
+    }
+    await railTab('relations');
+    await panel('journal');
+    await railTab('status');
+    await panel('character');
+    await until(()=>stable('hp',89) && stable('mp',0),mode+' 탭 교체 후 HP·MP');
+    check(state().turn===first.turn && state().field.coins===6,mode+' 편집이 턴/동전을 변경함');
+
+    const text='라온아, 준비실에서 무슨 소리가 들려?';
+    fill(find('#draft'),text);
+    find('#action-form').requestSubmit();
+    await until(()=>state().turn===first.turn+1 && stable('turn',state().turn),mode+' 발화 턴');
+    check(state().log.filter(line=>line.role==='player' && line.text===text).length===1,mode+' 선언 중복 또는 누락');
+
+    async function switchSlot(to) {
+      if (!find('#map-dialog[open] '+act('slot',to.id))) await click('#game-settings-button');
+      const button=act('slot',to.id);
+      await until(()=>find(button),mode+' 다른 슬롯이 없음');
+      const list=find(button).closest('details');
+      if (list) list.open=true;
+      await click(button);
+      await until(()=>state().id===to.id && find('.sb-id-head h2')?.textContent===to.player.name,mode+' 슬롯 전환');
+    }
+    // Start a second change, then switch slots before waiting for the visual
+    // value to settle. A queued frame from the old player must not reach the new one.
+    await click('#game-settings-button');
+    await click(act('edit-player'));
+    await adjustResources({hp:51});
+    await until(()=>state().player.sheet.resources.hp===51 && !find('#edit-player-form'),mode+' 두 번째 편집');
+    await switchSlot(second);
+    await until(()=>stable('hp',3) && stable('mp',2),mode+' 새 슬롯 수치');
+    const steady=samples.length;
+    await switchSlot(first);
+    await until(()=>stable('hp',51) && stable('mp',0) && stable('turn',first.turn+1),mode+' 원래 슬롯 복귀');
+    await pause(500);
+    check(!samples.some(s=>s.target===3 && s.shown!==3) && samples.slice(steady).every(s=>s.target!==51 || s.shown===51),
+      mode+' 다른 슬롯의 수치로 시작하거나 늦게 덮어씀');
+    check(stable('hp',51) && state().turn===first.turn+1 && state().field.coins===6,mode+' 전환 후 확정 상태');
+    if (observationFailure) throw observationFailure;
+  } finally {observer.disconnect();}
+}
+try {
+  const engine=await import(new URL('game/engine.js',app));
+  const source=await fetch(new URL('index.html',app));
+  check(source.ok,'실제 게임 페이지를 불러오지 못함');
+  const page=new DOMParser().parseFromString(await source.text(),'text/html');
+  check(page.querySelector('script[src="./game-app.js"]'),'실제 게임 진입점 없음');
+  const base=page.createElement('base');base.href=app.href;
+  const setup=page.createElement('script');setup.textContent='parent.initializeMotionTest(window)';
+  page.head.prepend(base,setup);
+  const html='<!doctype html>'+page.documentElement.outerHTML;
+  await run(html,engine,false);
+  await run(html,engine,true);
+  report.textContent='PASS · 기본 모션과 모션 줄이기, 실제 구매·프로필 편집·발화, 빠른 탭 전환·슬롯 왕복, 접근성 수치';
+} catch (error) {report.textContent='FAIL · '+error.message;throw error;}
+</script>
+</html>

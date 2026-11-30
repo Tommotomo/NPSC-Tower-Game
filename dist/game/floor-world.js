@@ -1,0 +1,150 @@
+// The bronze automaton and two-bell stretcher crossing are from the tower
+// design's old bell stairs. The other two creatures live outside the inhabited
+// port and garden. None of these side passages gates travel between the cities.
+import {placeById} from './data.js';
+
+const outskirts = {
+  redforge: {
+    zone:'하층 · 노을쇠', name:'청동 자동인형', people:['종루의 종지기'],
+    signs:{
+      situation:'엇박자로 울리는 옛 종루',
+      beat:'광차가 멎었는데도 옛 계단에서 쇠 부딪는 소리가 돌아온다. 종지기가 수레를 뒤로 물리고 계단참을 가리킨다.',
+      evidence:'큰 종 한 번에 무거운 것이 옛 계단을 가로막는 소리가 난다.',
+    },
+    trace:{
+      label:'옛 계단참에서 쇳소리가 나는 곳을 살핀다',
+      aliases:['계단참의 쇳소리를 조사한다','옛 계단참의 쇳소리를 살핀다','계단참에서 쇳소리가 나는 곳을 살핀다'],
+      prose:'큰 종의 떨림이 끝나기도 전에 돌계단 한 줄이 반 바퀴 돈다. 그 끝에 서 있던 청동 자동인형이 긴 방패를 가로눕힌다. 착, 하고 방패 가장자리가 계단참의 홈에 맞물린다. 노을쇠로 돌아가는 골목은 열려 있지만 오래된 호송길에선 들것꾼 둘이 발을 멈춘다.\n\n종지기가 계단 벽에 난 자국을 소매로 닦는다. 들것 그림 옆에 작은 종 두 개가 새겨져 있다. 그가 허리의 손종을 풀어 벽의 고리에 걸어 둔다. 들것 앞사람이 손잡이를 바꿔 쥐고 계단 건너편을 본다.',
+      receipt:'큰 종에 방패를 내리는 청동 자동인형을 옛 계단참에서 목격했다. 들것 벽화에는 작은 종 두 개가 새겨져 있다.',
+    },
+    sighted:{
+      situation:'방패 앞에 멈춘 들것',
+      beat:'들것꾼이 발끝으로 계단의 흔들림을 짚는다. 종지기는 벽화 밑 손종이 돌에 부딪히지 않도록 종채를 잡아 준다.',
+      evidence:'계단참을 지키는 청동 자동인형을 보았다. 들것꾼 옆에 손종이 걸려 있다.',
+    },
+    response:{
+      label:'작은 종을 두 번 울려 들것을 건너게 한다',
+      aliases:['작은 종을 두 번 울린다','손종을 두 번 울린다','작은 종을 두 번 친다'],
+      prose:'손종의 첫 소리에 청동 자동인형의 고개가 들것 쪽으로 돌아간다. 두 번째 소리가 퍼지자 방패를 세워 돌계단 한쪽을 받친다. 들것꾼이 앞뒤 보폭을 맞춰 좁은 틈을 지난다. 누워 있던 사람이 담요 밖으로 손을 내밀어 손종 쪽을 향해 한 번 펴 보인다.\n\n마지막 발이 계단참을 떠나자 방패가 제자리로 내려온다. 종지기는 손종을 고리에 다시 건다. 건너편에서 들것을 내려놓는 소리가 나고 그제야 이쪽 짐꾼들이 참았던 숨을 내쉰다.',
+      receipt:'손종 두 번으로 들것 한 대가 옛 계단을 건넜다. 청동 자동인형은 계단참으로 돌아갔다.',
+    },
+    responded:{
+      situation:'옛 계단을 건넌 들것',
+      beat:'건너편 짐꾼들이 들것을 수레에 올린다. 종지기는 걸어 둔 손종 아래에 얇은 천을 감아 바람에 울리는 것을 막는다.',
+      evidence:'들것 호송을 마쳤다. 청동 자동인형은 여전히 옛 계단참을 지킨다.',
+    },
+  },
+  sailport: {
+    zone:'중층 · 돛나루', name:'흰돛가오리', people:['바깥 잔교의 돛지기'],
+    signs:{
+      situation:'거꾸로 부푸는 돛',
+      beat:'항구 안쪽 깃발은 축 늘어졌는데 바깥 잔교의 돛 한 장만 팽팽해진다. 돛지기가 밧줄을 풀다 말고 손바닥을 들어 보인다.',
+      evidence:'바깥 잔교에서 바람을 거슬러 움직이는 넓은 그림자가 보인다.',
+    },
+    trace:{
+      label:'바깥 잔교에서 돛을 스치는 그림자를 살핀다',
+      aliases:['돛을 스치는 그림자를 살핀다','바깥 잔교의 그림자를 조사한다','돛 위의 그림자를 확인한다'],
+      prose:'양쪽 돛 사이에 난 틈으로 흰 빛 한 줄이 지나간다. 천이 찢어진 줄 알았던 자리가 벌어지자 가오리 날개 끝이 드러난다. 한쪽 날개만 펴도 돛대 둘 사이를 덮는다. 흰돛가오리가 날개를 한 번 비틀 때마다 잔교 바깥으로 내건 돛이 뒤집혀 아래쪽 가로대에 걸린다.\n\n돛지기가 빈 손잡이를 올려다본다. 건너편 배에선 안쪽 돛에 가려 이쪽 손짓을 볼 수 없다. 그는 난간 앞의 높은 신호 고리를 내려 주고 두 손으로 감아 쥐는 시늉을 한다. 돛을 낮출 때 쓰는 표지다.',
+      receipt:'바깥 잔교의 돌풍을 일으키는 흰돛가오리를 목격했다. 맞은편 배는 높은 고리의 감기 신호를 볼 수 있다.',
+    },
+    sighted:{
+      situation:'가로대에 걸린 바깥 돛',
+      beat:'건너편 선원이 다시 돛줄을 잡는다. 돛지기는 깃줄이 보일 만큼만 푸른 천을 들어 올린다.',
+      evidence:'흰돛가오리의 날갯바람이 바깥 돛을 밀어 올린다. 배의 선원이 신호 고리를 보고 있다.',
+    },
+    response:{
+      label:'신호 고리를 당겨 바깥 돛을 감게 한다',
+      aliases:['신호 고리를 당긴다','돛 감기 신호를 보낸다','바깥 돛을 감으라는 신호를 보낸다'],
+      prose:'고리를 당기자 푸른 천이 짧게 두 번 말렸다 풀린다. 맞은편 배의 선원이 돛을 가슴 높이까지 감는다. 날갯바람이 천 대신 빈 돛대 사이를 빠져나가고, 걸려 있던 가로대가 난간에서 한 뼘 떨어진다.\n\n흰돛가오리는 바람이 바뀐 쪽으로 몸을 기울여 바깥 잔교 너머를 지난다. 선원은 감은 돛을 묶고 빈손을 머리 위로 든다. 돛지기는 그제야 자기 손등에 감고 있던 줄을 풀어 놓는다.',
+      receipt:'감기 신호를 보내 바깥 돛의 가로대를 풀었다. 흰돛가오리는 잔교 너머 바람길을 따라갔다.',
+    },
+    responded:{
+      situation:'다시 열린 바깥 잔교',
+      beat:'돛지기가 난간 아래로 굴러갔던 짐통을 세운다. 구름 사이로 흰 날개가 보일 때마다 배들은 바깥 돛을 낮게 잡는다.',
+      evidence:'신호를 받은 배가 돛을 감아 위험을 넘겼다. 흰돛가오리는 바깥 바람길에 있다.',
+    },
+  },
+  floodgarden: {
+    zone:'상층 · 물버들뜰', name:'수문등거북', people:['바깥 수문의 뱃사공'],
+    signs:{
+      situation:'눈금보다 먼저 차오른 물',
+      beat:'수위 말뚝은 한 뼘 비어 있는데 거룻배 뒤로만 물이 솟는다. 사공이 닻줄을 놓고 수문 바깥쪽 가지를 노 끝으로 짚는다.',
+      evidence:'바깥 수문 앞에서 떠내려온 버드나무 가지가 물결을 거슬러 선다.',
+    },
+    trace:{
+      label:'바깥 수문에서 가지가 치솟는 자리를 살핀다',
+      aliases:['바깥 수문의 가지를 조사한다','물 위로 솟는 버들가지를 살핀다','수문에서 가지가 솟는 곳을 살핀다'],
+      prose:'물살이 한 번 돌아 나가자 진흙 묻은 등딱지 한 장이 드러난다. 바위처럼 보였던 등이 숨을 쉴 때마다 들리고, 그 위에 낀 버드나무 가지가 수문 빗장의 고리를 밀어 올린다. 사공이 노를 거두며 짧게 이름을 댄다. “수문등거북.”\n\n사공은 둑 위에 묶인 줄을 슬쩍 당겨 본다. 등딱지가 아니라 가지 끝이 들린다. 줄을 잡아당겨 바깥 물길을 향해 흘려보낼 수 있는 각도다. 빗장 아래 배가 한 척 매여 있고, 배 주인은 노를 든 채 다음 물결을 기다린다.',
+      receipt:'바깥 수문에서 수문등거북을 목격했다. 등딱지에 걸친 가지가 빗장 고리를 밀고 있다.',
+    },
+    sighted:{
+      situation:'빗장을 밀어 올리는 버들가지',
+      beat:'수문 빗장이 도로 가라앉기 직전 사공이 가지에 건 줄을 둑 위로 밀어 준다. 배 주인이 노로 배 옆을 받친다.',
+      evidence:'수문등거북과 빗장 사이에 버들가지가 걸렸다. 둑 위에서 가지를 건 줄이 닿는다.',
+    },
+    response:{
+      label:'줄을 당겨 걸린 가지를 바깥 물길로 흘려보낸다',
+      aliases:['걸린 버들가지를 줄로 당긴다','줄을 당겨 버들가지를 빼낸다','버들가지를 바깥 물길로 흘려보낸다'],
+      prose:'줄이 팽팽해지면서 가지 끝이 수문 고리에서 미끄러져 나온다. 거친 껍질이 돌을 한 번 긁고, 다음 물결에 가지가 바깥 물길로 돌아눕는다. 빗장은 덜컥 소리를 내며 아래칸에 안착한다.\n\n수문등거북은 등딱지에 붙어 있던 마지막 잎까지 털어 내고 깊은 물로 내려간다. 배 주인이 노로 말뚝을 밀어 배를 띄운다. 사공은 남은 줄을 둥글게 말면서 이번에는 배가 만든 작은 파문만 따라가는지 수위 눈금을 오래 살핀다.',
+      receipt:'줄로 버들가지를 빼내 수문 빗장을 내렸다. 수문등거북은 다치지 않고 바깥 물로 잠겼다.',
+    },
+    responded:{
+      situation:'제자리에 내려온 수문 빗장',
+      beat:'사공이 눈금 옆에 걸린 잔가지를 걷어 낸다. 나란히 매였던 배 두 척이 차례로 빗장 아래를 지난다.',
+      evidence:'빗장 고리에서 가지를 치웠다. 수문등거북은 바깥 물로 돌아갔다.',
+    },
+  },
+};
+
+function progress(state) {
+  const floor = outskirts[state.place];
+  if (!floor) return null;
+  const id = state.place;
+  const receipt = state.log.findLast(line => line.role === 'system' && line.place === id
+    && (line.cityEvent === id+'-trace' || line.cityEvent === id+'-response'));
+  const stage = !receipt ? 'signs' : receipt.cityEvent === id+'-trace' ? 'sighted' : 'responded';
+  return {floor, stage};
+}
+
+export function floorEncounter(state) {
+  if (state.pendingReply) return null;
+  const local = progress(state);
+  if (!local || local.stage === 'responded') return null;
+  const action = local.stage === 'signs' ? 'trace' : 'response';
+  return {id:state.place+'-'+action, place:state.place, people:local.floor.people, invitation:local.floor[local.stage].beat, ...local.floor[action]};
+}
+
+export function floorActions(state) {
+  const encounter = floorEncounter(state);
+  return encounter ? [{id:encounter.id,label:encounter.label}] : [];
+}
+
+export function floorSceneContext(state) {
+  const local = progress(state);
+  if (local) {
+    const {floor,stage} = local;
+    const {situation,beat,evidence} = floor[stage];
+    return {zone:floor.zone,situation,beat,boss:{stage,name:stage==='signs' ? null : floor.name,evidence}};
+  }
+  if (state.place === 'bellgate') {
+    const errand = state.log.findLast(line => line.role === 'system' && ['share-bread','carry-bottle','return-bottle'].includes(line.cityEvent));
+    const current = {
+      'share-bread':['야간 짐꾼의 교대','화덕지기가 돌턱에 남긴 빵을 나눠 담는다. 빈 광주리를 든 다음 교대 짐꾼이 자리를 비켜 달라고 손을 든다.'],
+      'carry-bottle':['국병을 보낸 공동 화덕','제분공이 병을 감쌌던 밀자루 천을 정리하고 새로 구운 빵을 꺼낸다. 그는 다리 쪽을 한 번 더 돌아본다.'],
+      'return-bottle':['저녁 준비에 들어간 화덕','굽던 빵을 걷어 낸 화덕지기가 널빤지를 두드린다. 다리 건너에서 빈 반죽통을 실은 수레가 답하듯 덜컹거린다.'],
+    }[errand?.cityEvent] || ['밀 다리의 짐 교대','제분공이 젖은 자루 한 귀를 걷는다. 수레꾼이 마른 널빤지를 양팔에 끼고 밀 다리의 인부를 부른다.'];
+    return {zone:'탑 바깥 · 종문성',situation:current[0],beat:current[1],boss:null};
+  }
+  const training = {
+    hall:state.place === 'hall' && state.log.some(line=>line.place==='hall' && line.sceneAction==='inspect')
+      ? ['조사한 바닥의 가는 선','아치에서 돌아온 빛이 돌과 청동의 경계를 지난다. 조사했던 가는 선이 작업대 쪽 홈과 잠깐 나란해 보인다.']
+      : ['청동 꽃잎 아래의 울림','회랑 쪽 깃발이 들릴 때마다 청동 꽃잎 한 장이 바닥을 가볍게 친다. 아치의 메아리가 잦아들자 숨었던 박자가 또렷해진다.'],
+    prep:state.practice?.prepared
+      ? ['펼친 문지방 도면','펴 둔 도면의 접힌 자국이 창빛을 받는다. 종이가 다시 말리려 하며 모서리를 누른 추 아래에서 살짝 미끄러진다.']
+      : ['추 아래 접힌 양피지','작업대가 가볍게 울린다. 청동 추 아래의 양피지 한 귀가 일어나더니 아직 쇳가루가 앉지 않은 획을 드러낸다.'],
+    gate:state.completed
+      ? ['맞물린 문지방 표식','불빛이 맞물린 황동 표식을 지날 때 열린 함의 그늘이 돌바닥에 어른거린다.']
+      : ['틈이 벌어진 문지방','화로의 불길이 기울자 문 아래 어긋난 두 줄 가운데 하나만 밝아진다. 문지방 안쪽에서 짧은 딸깍 소리가 난다.'],
+  }[state.place];
+  return {zone:'연습층 · '+placeById[state.place].name,situation:training[0],beat:training[1],boss:null};
+}

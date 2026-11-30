@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko" data-skin="field">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1114">
+<script src="./ui/theme-init.js"></script>
+<title>플레이 조작 예시 · NPSC 탑 등반</title>
+<meta name="description" content="등반 상태를 확인하고 종문성의 첫 장면과 층별 의뢰·상점·도구를 직접 체험하는 조작 예시.">
+<link rel="icon" href="./assets/emblem.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./ui/shared.css">
+<link rel="stylesheet" href="./ui/app.css">
+<link rel="stylesheet" href="./ui/map.css">
+<link rel="stylesheet" href="./ui/views.css">
+<link rel="stylesheet" href="./ui/tower.css">
+<link rel="stylesheet" href="./ui/pixel-type.css">
+<link rel="stylesheet" href="./ui/observation.css">
+<link rel="stylesheet" href="./ui/field-kit.css">
+<link rel="stylesheet" href="./ui/field-preview.css">
+<link rel="stylesheet" href="./ui/floating-scrollbars.css">
+<link rel="stylesheet" href="./ui/status-notebook.css">
+<link rel="stylesheet" href="./ui/sidebar-type.css">
+<link rel="stylesheet" href="./ui/player-editor.css">
+<link rel="stylesheet" href="./ui/game-settings.css">
+<link rel="stylesheet" href="./ui/party-controls.css">
+<link rel="stylesheet" href="./ui/desk-motion.css">
+<link rel="stylesheet" href="./ui/play-design.css">
+<link rel="stylesheet" href="./ui/game-controls.css">
+<link rel="stylesheet" href="./ui/select-field.css">
+<link rel="stylesheet" href="./ui/tactical-dossier.css">
+<script type="module" src="./ui/floating-scrollbars.js"></script>
+</head>
+<body>
+<div class="app tower-app kit-preview">
+  <a class="skip-link" href="#preview-main">본문으로</a>
+  <header class="topbar"><div class="topinner"><a class="mastmark" href="./" aria-label="NPSC 탑 등반 게임">
+    <span class="dossier-emblem" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"><path d="M4 19L10 5M10 19L16 5M16 19L20 10"/></svg></span>
+    <span class="dossier-brand-copy"><span class="dossier-brand-row"><span class="wordmark dossier-mono">NPSC</span><span class="brand-title">// 탑 등반</span></span><span class="dossier-brand-sub dossier-mono">FIELD PREVIEW · TACTICAL HUD</span></span>
+  </a><div class="top-actions"><a class="topbutton preview-play" href="./">본편 플레이</a><span id="theme-control"></span></div></div></header>
+  <main class="preview-main" id="preview-main" tabindex="-1">
+    <header class="preview-intro"><div><h1 id="example-title">본편 조작 예시</h1><p id="preview-description">예시는 새로고침하면 처음부터 다시 시작해.</p></div>
+      <details class="preview-starts scene-disclosure" data-disclosure-skin="inline"><summary>시작 장면 고르기</summary><nav aria-label="새로 시작할 예시"><a href="./design-system.html">게임 디자인 가이드</a><a href="./?preview=design">플레이 디자인 미리보기</a><a href="?view=character-guide#preview-scene">등반 준비 · 캐릭터 문답과 프롤로그</a><a href="?view=campaign-start#preview-scene">본편 · 첫 만남 고르기</a><a href="?view=opening#preview-scene">본편 · 종문성에서 시작</a><a href="?view=companion#preview-kit">본편 · 동행과 현장 협력</a><a href="?view=character#preview-kit">본편 · 등반자 정보</a><a href="?view=settings#preview-kit">게임 설정 · 프로필과 등반 기록</a><a href="?view=model-settings#preview-kit">모델 연결 · API 키와 모델</a><a href="?view=motion#preview-status">본편 · 바이탈 조작</a><a href="?view=status#preview-status">본편 · 상태 수첩</a><a href="?view=journal#preview-kit">연습층 · 지난 대화 검색</a><a href="?view=floor-market#preview-kit">본편 · 층별 의뢰와 상점</a><a href="?view=quests#preview-kit">연습층 · 중앙 홀 의뢰</a><a href="?view=shop#preview-kit">연습층 · 준비실 상점</a><a href="?view=bag#preview-kit">연습층 · 통로 입구 도구 사용</a></nav></details>
+    </header>
+    <div class="preview-layout">
+      <div class="preview-status" id="preview-status"></div>
+      <section class="preview-scene" id="preview-scene" aria-label="현장과 인접 장소"></section>
+      <section class="preview-kit" id="preview-kit" aria-label="현장 수첩" tabindex="-1"></section>
+    </div>
+    <p id="preview-alert" role="alert" hidden></p>
+  </main>
+  <div id="toast-container" class="dossier-toast-container" aria-live="polite"></div>
+  <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
+</div>
+<noscript>현장 수첩 시안을 사용하려면 브라우저에서 JavaScript를 켜 줘.</noscript>
+<script type="module" src="./ui/field-preview.js"></script>
+</body>
+</html>

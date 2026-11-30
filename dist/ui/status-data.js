@@ -1,0 +1,140 @@
+import { PLACES, PRACTICE, placeById } from '../game/data.js';
+import { floorSceneContext } from '../game/floor-world.js';
+import { cityObjective } from '../game/city-exploration.js';
+import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
+import { fieldView } from '../game/field-kit.js';
+import {sceneSpeaker} from '../game/scene-memory.js';
+import {partyPerson, partyRoster} from '../game/party.js';
+import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
+
+const questStatuses = {offered:'수락 가능', active:'진행 중', ready:'보상 대기', claimed:'완료'};
+
+function notebookLog(state) {
+  const pendingTurn = state.pendingReply && !state.pendingReply.scene ? state.pendingReply.turn : null;
+  const names = {gm:'진행자', roll:'주사위 판정', system:'등반 기록'};
+  const entries = [];
+  for (let i=state.log.length-1; i>=0; i--) {
+    const line = state.log[i];
+    if (line.turn === pendingTurn) continue;
+    // Fixed movement/inspection input is an internal model prompt. The game
+    // shows the resulting scene or event, and only displays actual free input.
+    if (line.role === 'player' && line.sceneAction && !['act','discover'].includes(line.sceneAction)) continue;
+    entries.push({
+      id:line.id, turn:line.turn, place:placeById[line.place].name,
+      role:line.role, label:line.rpChange || (line.partyAction && ['ai','local'].includes(line.source)) ? '역할극 기록' : names[line.role] || sceneSpeaker(line,state),
+      text:line.text, fieldAction:line.fieldAction ?? null,
+      ...(line.partyAction ? {partyAction:line.partyAction,person:line.person,partySource:line.source} : {}),
+      ...(line.cityEvent ? {cityPeople:line.people || []} : {}),
+      ...(line.rpChange ? {rpChange:line.rpChange} : {}),
+    });
+  }
+  return entries;
+}
+
+function peopleRecord(state,field,log) {
+  const roster = partyRoster(state);
+  const nearby = new Map(), seen = new Map(), relations = new Map(), speech = new Map();
+  const here = placeById[state.place].name;
+  const currentCityPeople = new Set(), departed = new Set();
+  const travelled = new Set(), helped = new Set(), introductions = new Map();
+  for (const entry of log) {
+    const {turn,place,label,text,person,rpChange,cityPeople=[]} = entry;
+    if (entry.partyAction==='meet') introductions.set(person,entry.partySource);
+    if (entry.partyAction==='join' || entry.partyAction==='leave') travelled.add(person);
+    if (entry.partyAction==='cooperate' || entry.partyAction==='end-cooperation') helped.add(person);
+    if (entry.role === 'companion' && !speech.has(label)) speech.set(label,text);
+    const meeting = person ? [person] : entry.role === 'companion' ? [label] : cityPeople;
+    for (const name of meeting) {
+      if (name !== state.player.name && !seen.has(name)) seen.set(name,{name,turn,place});
+    }
+    if (rpChange?.field === 'relationship' && !relations.has(rpChange.person)) {
+      relations.set(rpChange.person,{name:rpChange.person,value:rpChange.value,turn});
+    }
+    if (turn === state.turn && place === here) {
+      if (['leave','dismiss'].includes(entry.partyAction)) departed.add(person);
+      for (const name of cityPeople) if (!departed.has(name)) currentCityPeople.add(name);
+    }
+  }
+  function present(name,role) {
+    if (!name || name === state.player.name || nearby.has(name)) return;
+    nearby.set(name,{name,role,affection:null,thought:null,speech:speech.get(name) ?? null});
+  }
+  for (const name of new Set([state.encounter,...roster.present])) {
+    if (!name) continue;
+    const profile = partyPerson(name);
+    const role = ['ai','local'].includes(introductions.get(name)) ? '장면에서 만난 인물' :
+      !profile.canon && currentCityPeople.has(name) ? '이 장면에서 만남' : profile.role;
+    present(name,role);
+  }
+  if (field.atShop && state.place === 'prep') present(field.merchant,'보급 상인');
+  for (const name of currentCityPeople) present(name,'이 장면에서 만남');
+  return {
+    nearby:[...nearby.values()], party:roster.travellers, helpers:roster.helpers,
+    pastPeople:[...seen.values()].filter(({name}) => !nearby.has(name)).map(record=>({
+      ...record, travelled:travelled.has(record.name), helped:helped.has(record.name),
+    })), reportedRelationships:[...relations.values()],
+  };
+}
+
+/** Read the current, decoded adventure only. UI can show null as an unrecorded field. */
+export function statusData(state) {
+  const field = fieldView(state);
+  const here = placeById[state.place];
+  const player = state.player;
+  const sheet = player.sheet ?? {};
+  const extraFields = keys => SHEET_FIELDS.filter(({key}) => keys.includes(key) && sheet[key])
+    .map(({key,label}) => [key,label,sheet[key]]);
+  const log = notebookLog(state);
+  const visits = PLACES.filter(place => state.discovered.includes(place.id)).map(place => ({
+    id:place.id, name:place.name, visited:state.visited.includes(place.id), here:place.id===here.id,
+  }));
+  const floor = floorSceneContext(state);
+  const mission = isCampaignOpening(state)
+    ? {name:campaignOpeningTitle(state), text:'탑문을 건너면 첫 하층 도시 노을쇠야. 연습을 하고 싶다면 중앙 홀로 가면 돼.', reward:null, status:'opening', statusLabel:'프롤로그'}
+    : here.region
+      ? {name:cityObjective(state), text:floor.beat, reward:'발견과 만남을 일지에 기록', status:'explore', statusLabel:'자유 탐방'}
+      : {name:PRACTICE.title, text:PRACTICE.objective, reward:'첫 성공 시 '+PRACTICE.rewardName+' ×1',
+        status:state.completed ? 'completed' : 'active', statusLabel:state.completed ? '완료' : '진행 중'};
+
+  return {
+    turn:state.turn,
+    identity:{
+      name:player.name, world:'NPSC', description:player.description || null,
+      fields:[
+        ['bio','생체 형질',player.bio || null], ['ability','이능 판정',player.ability || null],
+        ['job','직업',sheet.job || null], ['level','레벨',sheet.level || null], ['rank','등급',sheet.rank || null], ['title','칭호',sheet.title || null],
+        ...(player.origin ? [['origin','등반 동기',player.origin]] : []),
+        ...extraFields(['appearance','personality','speech','background','notes']),
+      ],
+    },
+    place:{
+      floor:here.region || '연습층', location:here.name, time:null, environment:floor.situation, description:here.description,
+      visits, visitedCount:visits.filter(place => place.visited).length, total:visits.length,
+    },
+    vitals:[
+      {key:'hp',label:'체력',current:sheet.resources?.hp ?? null,max:sheet.resources?.maxHp ?? null},
+      {key:'mp',label:'마나',current:sheet.resources?.mp ?? null,max:sheet.resources?.maxMp ?? null},
+    ],
+    progress:{key:'exp',label:'EXP',current:null,max:null},
+    attributes:STAT_FIELDS.map(({key,label}) => [key,label,sheet.stats?.[key] ?? null]),
+    mission:{...mission, boss:floor.boss,
+      quests:field.quests.map(quest => ({
+        id:quest.id, name:quest.name, description:quest.description, objective:quest.objective,
+        status:quest.status, statusLabel:questStatuses[quest.status],
+        progress:quest.progress, location:quest.location, rewardLabel:quest.rewardLabel,
+      })),
+    },
+    ...peopleRecord(state,field,log), relationships:sheet.relationships || null, equipment:null, skills:sheet.skills || null,
+    abilityDetails:extraFields(['abilityDetail','limits']),
+    inventory:field.bag.map(item => ({
+      id:item.id, name:item.name, category:item.category, description:item.description,
+      quantity:item.quantity, icon:item.icon, blocked:item.blocked,
+    })),
+    currency:{
+      label:field.currency, amount:field.coins,
+      transactions:log.filter(entry => entry.fieldAction==='buy' || entry.fieldAction==='claim'),
+    },
+    effects:field.effects,
+    log,
+  };
+}

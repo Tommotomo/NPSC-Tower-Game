@@ -1,0 +1,60 @@
+/* Scene's SelectField parts, using the game's light and dark theme tokens. */
+.app .scene-wa-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--ui-type-body);
+  color: var(--field-ink);
+  --ui-control-height: var(--game-tab-height);
+  --ui-radius-control: 0px;
+  --wa-form-control-value-color: var(--field-ink);
+  --wa-form-control-placeholder-color: var(--field-muted);
+  --wa-form-control-padding-inline: 10px;
+  --wa-form-control-value-line-height: 1.35;
+  --wa-color-focus: var(--console-accent-text);
+  --wa-color-surface-raised: var(--field-panel);
+  --wa-transition-fast: 120ms;
+  --wa-focus-ring-style: solid;
+  --wa-focus-ring-width: 2px;
+  --wa-focus-ring-offset: 1px;
+  --wa-form-control-activated-color: var(--console-accent-text);
+}
+.app .scene-wa-select::part(label) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.app .scene-wa-select::part(combobox) {
+  box-sizing: border-box; min-height: 36px; padding-inline: 10px;
+  border: 1px solid var(--console-border); border-radius: 0;
+  background: var(--field-panel); color: var(--field-ink); box-shadow: none;
+}
+.app .scene-wa-select:focus-within::part(combobox) { border-color: var(--console-accent-text); }
+.app .scene-wa-select::part(display-input) { font: inherit; color: var(--field-ink); text-overflow: ellipsis; }
+.app .scene-wa-select::part(listbox) {
+  box-sizing: border-box; max-height: min(18rem, 42dvh, var(--auto-size-available-height, 100vh));
+  overflow-y: auto; overscroll-behavior: contain; padding: 4px;
+  border: 1px solid var(--console-border); border-radius: 0;
+  background: var(--field-panel); color: var(--field-ink); box-shadow: 0 8px 24px #0003;
+  scrollbar-width: thin; scrollbar-color: var(--console-border) var(--field-panel);
+}
+.app .scene-wa-select wa-option {
+  display: flex; align-items: center; min-height: 34px; padding: 7px 9px;
+  border-radius: 0; font: inherit; line-height: 1.4; overflow-wrap: anywhere;
+  color: var(--field-ink);
+}
+.app .scene-wa-select wa-option:is(:hover,:focus,:state(current)) { background: var(--field-faint); }
+.app .scene-wa-select wa-option[aria-selected="true"] {
+  color: var(--console-accent-text); background: color-mix(in srgb,var(--field-accent) 14%,var(--field-panel));
+}
+.app .scene-wa-select wa-option::part(label) { flex: 1; order: 1; white-space: normal; }
+.app .scene-wa-select wa-option::part(checked-icon) { order: 2; width: 15px; color: var(--console-accent-text); }
+.scene-wa-expand, .scene-wa-expand .icon { display: inline-flex; width: 15px; height: 15px; }
+.tower-app .composer-model .model-quick-select { --ui-control-height: var(--game-compact-height); font-size: .86rem; }
+.tower-app .composer-model .model-quick-select::part(combobox) { min-height: 32px; padding-inline: 7px; border-color: transparent; background: transparent; }
+.tower-app .composer-model .model-quick-select:is(:hover,:focus-within,[open])::part(combobox) { border-color: var(--console-border); background: var(--field-faint); }
+.app .reply-controls .reply-actions { margin-inline-start: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .app .scene-wa-select { --wa-transition-fast: 0ms; }
+}
+.select-group-label { display: block; padding: 7px 10px 3px; font-size: .78rem; color: var(--field-muted); }

@@ -1,0 +1,78 @@
+/* The desk and its playable example use the same artwork, reading head and controls. */
+html[data-skin="field"] {
+  --desk-hairline: color-mix(in srgb,var(--field-muted) 38%,transparent);
+}
+
+html[data-skin="field"] .preview-layout > :is(.preview-scene,.preview-kit,.preview-status) {
+  scroll-margin-block-start: calc(var(--game-header-height,54px) + 8px);
+}
+
+html[data-skin="field"] :is(.stage-reading-head,.play-tool .drawer-top) > h2 {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+html[data-skin="field"] :is(.stage-reading-head,.play-tool .drawer-top) > h2::after {
+  content: "";
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1px;
+  margin-inline: 4px;
+  background-image: linear-gradient(to right,var(--desk-hairline),transparent);
+  pointer-events: none;
+}
+
+html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"],summary,a[href]):focus-visible {
+  outline: 2px solid var(--console-accent-text);
+  outline-offset: -2px;
+}
+
+html[data-skin="field"] [data-scene-art] :is(button[data-act],button[type="submit"]):focus-visible {
+  outline-color: #fff3e9;
+}
+
+html[data-skin="field"] .tower-app [data-game-number] {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-skin="field"] .tower-app [data-number-changing] > [data-number-visual] {
+  color: var(--console-accent-text);
+  text-decoration: underline;
+  text-decoration-color: var(--field-accent);
+  text-underline-offset: .22em;
+}
+
+/* Touch, mouse and keyboard share the same pressed surface. Map pins keep their positioning. */
+html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"]):enabled:active:not(.floor-map__pin) {
+  box-shadow: inset 0 1px 0 var(--console-border),inset 0 0 0 1px var(--field-accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-skin="field"] .tower-app :is(.scene-choice,.sb-shortcut,.field-bag-summary,.kit-launch):enabled:hover {
+    border-color: var(--console-accent-text);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"]):enabled:not(.floor-map__pin) {
+    transition: background-color 110ms ease-out,border-color 110ms ease-out,color 110ms ease-out,
+      box-shadow 100ms ease-out,translate 90ms ease-out;
+  }
+  html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"]):enabled:active:not(.floor-map__pin) {
+    translate: 0 1px;
+    transition-duration: 35ms;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"],summary,a[href]):focus-visible {
+    outline-color: Highlight;
+  }
+  html[data-skin="field"] .tower-app [role="tab"][aria-selected="true"] {
+    border-block-end: 2px solid Highlight;
+  }
+}
+
+@media (max-width: 800px) {
+  html[data-skin="field"] .preview-scene > [data-scene-art] { height: clamp(158px,32vw,220px); }
+}

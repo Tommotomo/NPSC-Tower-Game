@@ -1,0 +1,17 @@
+/* Typography now uses Montserrat + Paperlogy from tactical-dossier.css. */
+html[data-skin="field"] {
+  --field-pixel: var(--dossier-font, "Montserrat", "Paperlogy", Pretendard, "Malgun Gothic", sans-serif);
+}
+
+html[data-skin="field"] :is(
+  [data-pixel-type], .vx-inventory strong, .vx-inventory small, .vx-inventory > b,
+  .vx-item-description, [data-item-id] > p,
+  .floor-map__caption, .floor-map__row-body strong, .floor-map__status,
+  .floor-map__zoom > span, .floor-map__key > span, .field-locname, .vx-turn-count,
+  .field-survey-label, .field-survey-count, .field-survey-max,
+  .vx-scene-caption > span, .vx-scene-caption > h1,
+  .vx-entry-caption > span, .vx-entry-caption > h1,
+  .drawer-detail h2
+) {
+  font-family: var(--field-pixel);
+}

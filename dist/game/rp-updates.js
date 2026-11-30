@@ -1,0 +1,272 @@
+import {editedPlayerProfile, PROFILE_FIELDS, RESOURCE_FIELDS, restorePlayerProfile, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
+
+const numericFields = new Map([...STAT_FIELDS, ...RESOURCE_FIELDS,
+  {key:'level',label:'레벨',min:0,max:9999}].map(field => [field.key,field]));
+const textFields = new Map([...PROFILE_FIELDS, ...SHEET_FIELDS].filter(field =>
+  !['name','relationships','notes','level'].includes(field.key)).map(field => [field.key,field]));
+const topFields = new Set(PROFILE_FIELDS.map(field => field.key));
+const appendFields = new Set(['description','appearance','personality','speech','background','skills','abilityDetail','limits']);
+const aliases = new Map();
+for (const field of [...numericFields.values(), ...textFields.values()]) {
+  aliases.set(field.key.toLowerCase(),field.key);
+  aliases.set(field.label.toLowerCase(),field.key);
+}
+for (const [label,field] of Object.entries({
+  '현재 체력':'hp','최대 체력':'maxHp','현재 마나':'mp','최대 마나':'maxMp','마나':'mp',
+  '최대HP':'maxHp','최대MP':'maxMp','현재HP':'hp','현재MP':'mp','hp 최대치':'maxHp','mp 최대치':'maxMp',
+  '기술':'skills','숙련':'skills','형질':'bio','이능 판정':'ability','클래스':'job','랭크':'rank','칭호':'title',
+})) aliases.set(label.toLowerCase(),field);
+
+const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const fieldPattern = [...aliases.keys()].sort((a,b)=>b.length-a.length).map(escapePattern).join('|');
+const fieldAtStart = new RegExp('^('+fieldPattern+')(?:은|는|이|가|을|를)?\\s*(?:[:：=]\\s*)?(.*)$','iu');
+const uncertain = /[?？]|(?:다면|라면|이면|으면|일까|될까|올랐을까|듯(?:하|했)|것\s*같|수도\s*있|아마|만약|상상|바라|바랐|희망|예정|계획|가정|시도|가능성|예측|모르겠|확실하지|아니|않았|못했|였다고|됐다고|되었다고|라고\s*(?:들|말)|이었다면|예전|과거|어릴\s*때|한때|지난(?:번|날|주)|기억(?:이|하|에)|꿈속|꿈에서|고\s*싶|였으면|길\s*원하|해\s*보|였던|였었|이었다고|우기|주장|아닐|만\s*같|상태를\s*점검|해석)/u;
+const quote = /“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』|"[^"]*"/gu;
+const proseEnd = /[.!。！]+$/u;
+const personName = '[\\p{L}\\p{N}·ㆍ -]{1,48}?';
+const relationStatus = /^(?:절친(?:한 친구)?|가까운 친구|친구|동료|연인|파트너|약혼자|부부|가족|스승|제자|라이벌|경쟁자|적대 관계|협력 관계|동맹|원수|친밀한 사이|서로 신뢰하는 사이)$/u;
+const factEnd = '(?:됐(?:다|어(?:요)?)|되었(?:다|어(?:요)?)|되었다|된다|되었다고 확정했다|바뀌었(?:다|어(?:요)?)|변했(?:다|어(?:요)?)|확정(?:됐다|되었다))';
+const labelEnd = new RegExp('(?:\\s*(?:으?로|이|가)\\s*'+factEnd+'|(?:이다|입니다|이야|예요|이에요))$','u');
+
+function sentenceFacts(input) {
+  if (typeof input !== 'string') return [];
+  // Questions and quoted speech remain excluded even when a proposal quotes just one of their words.
+  return (input.replace(quote,' ').match(/[^.!?。！？\n]+[.!?。！？]*/gu) || [])
+    .map(line=>line.trim()).filter(line=>line && !/[?？"“”‘’「」『』]/u.test(line));
+}
+
+function subjectBody(line,name,gm) {
+  const subject = new RegExp('^(?:'+escapePattern(name)+'(?:의|은|는|이|가)|등반자(?:의|는|가)|플레이어(?:의|는|가)'+
+    (gm ? '' : '|나의|내가|나는|저의|저는|제가|제|내')+')\\s*','u');
+  line = line.replace(/^(?:이제|이번에|방금|마침내|결국)\s+/u,'');
+  const match = subject.exec(line);
+  if (match) return line.slice(match[0].length).trim();
+  // Unqualified statements such as "근력이 12가 됐다" are first-person in player input.
+  return gm ? null : line;
+}
+
+function numberChange(text,field,current) {
+  const transition=/^(\d{1,4})(?:에서|였는데)\s*(\d{1,4})(?:으?로|이|가)\s*(?:변했다|바뀌었다|됐다|되었다|올랐다|오른다|내렸다|떨어졌다|늘었다|줄었다|줄어들었다|증가했다|감소했다|상승했다|하락했다|회복됐다)$/u.exec(text);
+  if (transition) {
+    if (current!=null && current!=='' && Number(transition[1])!==Number(current)) return null;
+    text=transition[2];
+  }
+  const explicitTarget=/^(\d{1,4})(?:점)?(?:으?로|까지)\s*(?:상승했다|하락했다|회복됐다|증가했다|감소했다|줄었다|늘었다|줄어들었다|떨어졌다)$/u.exec(text);
+  if (explicitTarget) text=explicitTarget[1];
+  const absolute = /^(\d{1,4})(?:\s*(?:점|단계|레벨))?(?:\s*(?:이|가|으?로)?\s*(?:됐(?:다|어(?:요)?)|되었(?:다|어(?:요)?)|되었다|올랐(?:다|어(?:요)?)|내렸(?:다|어(?:요)?)|바뀌었(?:다|어(?:요)?)|변했(?:다|어(?:요)?)|확정(?:됐다|되었다))|(?:이?다|입니다|이야|야|예요|이에요))?$/u;
+  const delta = /^(?:(?<sign>[+-])\s*)?(?<amount>\d{1,4})(?:\s*(?:점|만큼|포인트|단계))?\s*(?<verb>올랐|늘었|증가했|상승했|회복했|얻었|줄었|떨어졌|감소했|하락했|소모됐|소모했|잃었)(?:다|어(?:요)?)$/u;
+  const d = delta.exec(text);
+  const explicit = /^([+-])\s*(\d{1,4})$/u.exec(text);
+  let result, difference;
+  if (d || explicit) {
+    const sign = explicit?.[1] || (/^(?:줄|떨어|감소|하락|소모|잃)/u.test(d.groups.verb) ? '-' : '+');
+    if (d?.groups.sign && d.groups.sign !== sign) return null;
+    if (current == null || current === '') return null;
+    difference=(sign === '-' ? -1 : 1) * Number(explicit?.[2] ?? d.groups.amount);
+    result=Number(current)+difference;
+  } else {
+    const match = absolute.exec(text);
+    if (!match) return null;
+    result = Number(match[1]);
+  }
+  const {min,max} = numericFields.get(field);
+  if (!Number.isInteger(result) || result<min || result>max) return null;
+  return {field,value:field==='level' ? String(result) : result,delta:difference};
+}
+
+function currentValue(state,field,person) {
+  if (field === 'relationship') return state.log.findLast(entry=>
+    entry.rpChange?.field===field && entry.rpChange.person===person)?.rpChange.value ?? '';
+  if (field==='level' || textFields.has(field)) return (topFields.has(field) ? state.player[field] : state.player.sheet?.[field]) ?? '';
+  return (STAT_FIELDS.some(entry=>entry.key===field) ? state.player.sheet?.stats : state.player.sheet?.resources)?.[field] ?? null;
+}
+
+function textValue(value) {
+  return typeof value==='string' && !/[\u0000-\u001f<>]/u.test(value) ? value.trim() : '';
+}
+
+function relationFact(body,pc,gm) {
+  const name = escapePattern(pc);
+  const self = gm ? name : '(?:나|저|'+name+')';
+  const reverse = new RegExp('^('+personName+')(?:와|과|랑|하고)\\s*'+self+'(?:은|는|이|가)\\s+(.+)$','u').exec(body);
+  const direct = new RegExp('^('+personName+')(?:와|과|랑|하고)(?:의)?\\s*(?:관계(?:는|가)?\\s*[:：=]?\\s*)?(.+)$','u').exec(body);
+  const match = reverse || direct;
+  if (!match) return null;
+  const person = match[1].trim();
+  if (/(?:은|는|의|을|를|이|가|도|와|과|에서|에게|하고)\s/u.test(person) ||
+      /^(?:그|그녀|그들|누군가|나|너|저|우리|친구|사람)$/u.test(person)) return null;
+  const value = match[2].replace(/^(?:이제|서로|정식으로)\s+/u,'').replace(labelEnd,'').trim();
+  if (person===pc || !relationStatus.test(value)) return null;
+  return {field:'relationship',person,value};
+}
+
+function statement(state,sentence,gm,proposals) {
+  const line = sentence.replace(proseEnd,'').replace(/^\*+|\*+$/gu,'').trim();
+  const actor = state.player.name;
+  let body = subjectBody(line,actor,gm);
+  // Handle "백영원과 원새벽은 친구가 됐다" independently of a possessive field.
+  const pair = new RegExp('^(?:'+escapePattern(actor)+(gm?'':'|나|저')+')(?:와|과|랑|하고)\\s*('+personName+')(?:은|는|이|가)\\s+(.+)$','u').exec(line);
+  if (pair) return relationFact(pair[1]+'과 '+pair[2],actor,gm);
+  const reverse = new RegExp('^('+personName+')(?:와|과|랑|하고)\\s*(?:'+escapePattern(actor)+(gm?'':'|나|저')+')(?:은|는|이|가)\\s+','u');
+  if (reverse.test(line)) return relationFact(line,actor,gm);
+  if (body==null) return null;
+  const fieldMatch = fieldAtStart.exec(body);
+  if (!fieldMatch) return relationFact(body,actor,gm);
+  const field = aliases.get(fieldMatch[1].toLowerCase());
+  const text = fieldMatch[2].trim();
+  if (numericFields.has(field)) {
+    const latest=proposals.get(field+'\n')?.value ?? currentValue(state,field);
+    return numberChange(text,field,latest);
+  }
+  if (!textFields.has(field)) return null;
+  // Free prose must actually assert a new value. Field notation is also accepted for the player's own declaration.
+  if (!labelEnd.test(text) && (gm || !/[:：=]/u.test(body))) return null;
+  const value = textValue(text.replace(labelEnd,''));
+  return value && value.length<=textFields.get(field).maxLength ? {field,value} : null;
+}
+
+function modelFact(state,update,line,gm) {
+  if (!update || typeof update!=='object' || typeof update.evidence!=='string') return null;
+  const evidence = update.evidence.trim().replace(proseEnd,'');
+  if (evidence.length<3 || evidence.length>700 || uncertain.test(evidence)) return null;
+  const {field,person} = update;
+  if (!(textFields.has(field) || numericFields.has(field) || field==='relationship')) return null;
+  // Check the full sentence containing the evidence so a substring of a condition can never certify it.
+  if (line.includes(evidence)) {
+    // Narration sometimes describes an appointment or a relationship without using the field label.
+    // Require the named player as subject, the named outcome in that same sentence and a completed action.
+    const body=subjectBody(line.replace(proseEnd,''),state.player.name,gm);
+    if (body===null || body===line.replace(proseEnd,'') || /[,，;:]/u.test(body) || !textValue(update.value)) return null;
+    const value=textValue(update.value);
+    const q=escapePattern(value);
+    if (field==='relationship') {
+      const whom=textValue(person);
+      if (!whom || whom.length>48 || whom===state.player.name || !body.includes(whom) || !relationStatus.test(value)) return null;
+      const related=new RegExp('^'+escapePattern(whom)+'(?:와|과|랑|하고)\\s+(?:이제 |서로 |정식으로 )?'+q+'(?:이|가|로|으로)?\\s*(?:되었다|됐다|맺었다|지내게 됐다)$','u');
+      if (related.test(body)) return {field,person:whom,value};
+      return null;
+    }
+    if (!textFields.has(field) || value.length>textFields.get(field).maxLength) return null;
+    const verb={job:'임명됐다|임명되었다|취임했다|전직했다',rank:'승급했다|승격됐다|승격되었다',title:'칭호를 받았다|칭호를 얻었다',skills:'배웠다|습득했다|익혔다',ability:'각성했다|발현했다'}[field];
+    if (verb && new RegExp('^(?:새로운? |정식으로 )?'+q+'(?:으?로|을|를|의)?\\s*(?:'+verb+')$','u').test(body)) return {field,value};
+  }
+  return null;
+}
+
+// The GM can rule out a proposed outcome for a named player and field.
+function cancelledChange(state,line,proposals) {
+  const text=line.replace(proseEnd,'');
+  if (/(?:되지|되지는)\s*않았다$/u.test(text)) {
+    const positive=text.replace(/(?:되지|되지는)\s*않았다$/u,'됐다');
+    if (!uncertain.test(positive)) return statement(state,positive,true,proposals);
+  }
+  const body=subjectBody(text,state.player.name,true);
+  const match=body && fieldAtStart.exec(body);
+  if (match && /^(?:(?:변하|바뀌|달라지)지\s*않았다|그대로(?:다|였다)|변화가\s*없었다)$/u.test(match[2].trim())) {
+    return {field:aliases.get(match[1].toLowerCase())};
+  }
+  return null;
+}
+
+function restatedDelta(remaining,delta) {
+  if (!remaining?.length) return false;
+  const index=remaining.indexOf(delta);
+  if (index>=0) {
+    remaining.splice(index,1);
+    return true;
+  }
+  if (remaining.length>1 && remaining.reduce((sum,n)=>sum+n,0)===delta) {
+    remaining.length=0;
+    return true;
+  }
+  return false;
+}
+
+function collectChanges(state,declarations,narration,updates) {
+  const proposals = new Map();
+  const remember = (change,evidence) => {
+    if (!change) return;
+    const key=change.field+'\n'+(appendFields.has(change.field) ? change.value : change.person || '');
+    proposals.set(key,{...change,evidence});
+  };
+  const declarationDeltas=new Map();
+  const candidates=Array.isArray(updates) ? updates.slice(0,24) : [];
+  for (const [lines,gm] of [[declarations,false],[narration,true]]) {
+    for (const line of lines) {
+      const cancelled=gm && cancelledChange(state,line,proposals);
+      if (cancelled) {
+        for (const [key,change] of proposals) {
+          if (change.field===cancelled.field && change.person===cancelled.person &&
+              (cancelled.value===undefined || change.value===cancelled.value)) {
+            proposals.delete(key);
+            declarationDeltas.delete(change.field);
+          }
+        }
+        continue;
+      }
+      if (uncertain.test(line)) continue;
+      const parsed=statement(state,line,gm,proposals);
+      if (!parsed) {
+        for (const update of candidates) remember(modelFact(state,update,line,gm),line);
+        continue;
+      }
+      if (parsed.delta!==undefined) {
+        const deltas=declarationDeltas.get(parsed.field) || [];
+        if (gm && restatedDelta(deltas,parsed.delta)) continue;
+        if (!gm) {
+          deltas.push(parsed.delta);
+          declarationDeltas.set(parsed.field,deltas);
+        }
+      }
+      remember(parsed,line);
+    }
+  }
+  for (const [current,max] of [['hp','maxHp'],['mp','maxMp']]) {
+    const key=current+'\n', cap=max+'\n';
+    const value=proposals.get(key)?.value ?? currentValue(state,current);
+    const limit=proposals.get(cap)?.value ?? currentValue(state,max);
+    if (value!==null && limit!==null && value>limit) {
+      proposals.delete(key);
+      proposals.delete(cap);
+    }
+  }
+  return proposals.values();
+}
+
+export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],turn=state.turn,id,source='local'}={}) {
+  if (!id || turn!==state.turn || state.log.some(entry=>entry.rpUpdateOf===id)) return [];
+  const changes=[];
+  const patch={sheet:{stats:{},resources:{}}};
+  for (const proposal of collectChanges(state,sentenceFacts(declaration),sentenceFacts(gm),updates)) {
+    const {field,person}=proposal;
+    const profilePatch=topFields.has(field) ? patch : patch.sheet;
+    const previous=appendFields.has(field) && Object.hasOwn(profilePatch,field) ? profilePatch[field] : currentValue(state,field,person);
+    let value=proposal.value;
+    if (previous===value) continue;
+    if (appendFields.has(field) && previous) {
+      if (previous.split('\n').includes(value)) continue;
+      value=previous+'\n'+value;
+      if (value.length>textFields.get(field).maxLength) continue;
+    }
+    if (numericFields.has(field) && field!=='level') {
+      const target=STAT_FIELDS.some(entry=>entry.key===field) ? patch.sheet.stats : patch.sheet.resources;
+      target[field]=value;
+    } else if (field!=='relationship') {
+      profilePatch[field]=value;
+    }
+    changes.push({field,value,previous,...(person ? {person} : {})});
+  }
+  if (!changes.length) return changes;
+  if (changes.some(change=>change.field!=='relationship')) {
+    const player=structuredClone(state.player);
+    restorePlayerProfile(player);
+    state.player=editedPlayerProfile(player,patch,turn);
+  }
+  for (const change of changes) {
+    const label=change.field==='relationship' ? change.person+' 관계' :
+      (numericFields.get(change.field) || textFields.get(change.field)).label;
+    state.log.push({id:crypto.randomUUID(),role:'system',place:state.place,turn,
+      text:label+' · '+change.value,rpUpdateOf:id,rpChange:change,source});
+  }
+  return changes;
+}

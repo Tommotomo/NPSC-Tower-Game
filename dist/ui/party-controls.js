@@ -1,0 +1,147 @@
+import {selectField, selectValue, setSelectOptions} from './select-field.js';
+import {listPartyNames, partyRoster} from '../game/party.js';
+import {actionButton, renderButton, renderDisclosure, escapeHTML as h} from './shared.js';
+
+const custom = '@custom';
+const labels = {meet:'만나기',join:'동행 시작',leave:'동행 끝내기',dismiss:'헤어지기',cooperate:'현장에서 협력', 'end-cooperation':'협력 마치기'};
+
+const previousMeeting = '@met:';
+
+function personOptions(playerName, start, known=[]) {
+  return [
+    {value:'', label:start ? '혼자 시작' : '인물 선택'},
+    {value:custom, label:'이름 직접 입력'},
+    ...(known.length ? [{label:'만난 인물',options:known.map(name=>({value:previousMeeting+name,label:name}))}] : []),
+    {label:'도시록 인물',options:listPartyNames(playerName?.trim()).filter(name=>!known.includes(name)).map(name=>({value:name,label:name}))},
+  ];
+}
+
+function picker({playerName,choice='',customName='',start=false,disabled=false,known=[]}) {
+  const manual = choice===custom;
+  const label = start ? '종문성에서 처음 만날 인물' : '만날 인물';
+  return `<div class="vx-entry-field player-question"><span>${label}</span>
+    ${selectField({name:'partyChoice',label,options:personOptions(playerName,start,known),value:choice,disabled})}</div>
+    <label class="vx-entry-field player-question" data-custom-person${manual ? '' : ' hidden'}><span>인물 이름</span>
+    <input type="text" name="partyCustom" maxlength="40" value="${h(customName)}" placeholder="만날 인물의 이름" autocomplete="off"${!manual || disabled ? ' disabled' : ''}${manual ? ' required' : ''}></label>`;
+}
+
+export function startPartyControls(player) {
+  const names=listPartyNames(player.name?.trim());
+  const choice=player.partyChoice ?? (player.firstMeeting ? names.includes(player.firstMeeting) ? player.firstMeeting : custom : '');
+  return `<fieldset class="party-picker" data-party-picker data-player-name="${h(player.name)}"><legend>첫 만남</legend>
+    ${picker({playerName:player.name, choice, customName:player.partyCustom || (choice===custom ? player.firstMeeting || '' : ''),start:true})}
+    <label class="party-follow"><input type="checkbox" name="travelTogether"${choice ? '' : ' disabled'}${choice && player.travelTogether ? ' checked' : ''}>처음부터 함께 이동</label>
+    </fieldset>`;
+}
+
+export function campaignStartView(state, {canCancel=true,legacy=false}={}) {
+  const title = legacy ? '종문성의 첫 만남 다시 고르기' : '종문성의 첫 만남';
+  const introduction = legacy
+    ? '기존 등반 기록을 보관하고, 지금의 프로필과 소지품으로 종문성의 첫 장면부터 다시 이어가.'
+    : '혼자 밀 다리를 건너거나 이곳에서 만날 인물을 골라 줘. 처음부터 동행할지도 정할 수 있어.';
+  const cancel = canCancel ? actionButton(legacy ? '기존 기록 이어하기' : '이전 화면으로',
+    'cancel-campaign-start','','tower-btn secondary') : '';
+  return `<section class="campaign-start vx-entry-form" aria-labelledby="campaign-start-title">
+    <header class="vx-form-heading"><h2 id="campaign-start-title">${title}</h2><p id="campaign-start-description">${introduction}</p></header>
+    <form id="campaign-start-form" class="player-editor" aria-labelledby="campaign-start-title" aria-describedby="campaign-start-description">
+      ${startPartyControls({name:state.player.name})}
+      <div class="player-editor-actions">${cancel}${renderButton({type:'submit',className:'tower-btn',attrs:'aria-describedby="campaign-start-description"',label:'종문성에서 시작하기'})}</div>
+    </form>
+  </section>`;
+}
+
+function partyButton(action,name,disabled=false,label=labels[action]) {
+  const secondary=['leave','dismiss','end-cooperation'].includes(action);
+  const who = name ? ' data-name="'+h(name)+'" aria-label="'+h(name+' · '+label)+'"' : '';
+  return actionButton(label,'party-change','','tower-btn'+(secondary ? ' secondary' : ''),`data-command="${action}"${who}${disabled ? ' disabled' : ''}`);
+}
+
+function memberRow(name,roster,focus,locked) {
+  const travelling = roster.travellers.includes(name), helping = roster.helpers.includes(name);
+  const roles = [travelling && '동행 중', helping && '현장 협력 중', name===focus && '대화 상대'].filter(Boolean);
+  const actions = [];
+  if (name !== focus) actions.push(partyButton('meet',name,locked,'말 걸기'));
+  actions.push(partyButton(travelling ? 'leave' : 'join',name,locked));
+  actions.push(partyButton(helping ? 'end-cooperation' : 'cooperate',name,locked));
+  if (!travelling) actions.push(partyButton('dismiss',name,locked));
+  return renderDisclosure({
+    className:'party-member',attrs:'data-party-member="'+h(name)+'"',open:name===focus,
+    summaryHTML:'<strong>'+h(name)+'</strong><small>'+h(roles.join(' · ') || '현장에서 만남')+'</small>',
+    bodyHTML:'<div class="party-actions">'+actions.join('')+'</div>',
+  });
+}
+
+export function partyControls(state) {
+  const roster = partyRoster(state);
+  const locked = Boolean(state.pendingReply);
+  const focus = state.encounter || state.companion;
+  const here = roster.present.map(name=>memberRow(name,roster,focus,locked)).join('');
+  return `<section class="party-arrangement" aria-label="만남과 동행"><h3>만남과 동행</h3>
+    <dl class="vx-facts"><div><dt>대화 상대</dt><dd>${h(focus || '없음')}</dd></div></dl>
+    ${here ? '<div class="party-roster">'+here+'</div>' : '<p class="vx-empty">지금은 혼자야. 장면 속에서 만난 인물이 여기에 기록돼.</p>'}
+    <div class="party-picker" data-party-picker${locked ? ' data-locked' : ''}>
+      ${picker({playerName:state.player.name,disabled:locked,known:roster.known})}
+      ${partyButton('meet',null,true)}
+    </div>${locked ? '<p class="vx-empty">진행 중인 장면이 끝나면 만남과 동행을 바꿀 수 있어.</p>' : ''}
+  </section>`;
+}
+
+export function focusPartyMember(root,name) {
+  if (!root) return;
+  const row = [...root.querySelectorAll('[data-party-member]')].find(node=>node.dataset.partyMember===name);
+  if (row) row.open = true;
+  (row?.querySelector('summary') || root.querySelector('[name="partyChoice"]'))?.focus({preventScroll:true});
+}
+
+function chosenName(container) {
+  const choice=selectValue(container.querySelector('[name="partyChoice"]'));
+  if (choice.startsWith(previousMeeting)) return choice.slice(previousMeeting.length);
+  return (choice===custom ? container.querySelector('[name="partyCustom"]').value : choice).trim() || null;
+}
+
+export function readPartyStart(form) {
+  const box=form.querySelector('[data-party-picker]');
+  if (!box) return {firstMeeting:null,travelTogether:false};
+  const firstMeeting=chosenName(box);
+  return {firstMeeting,travelTogether:Boolean(firstMeeting && box.querySelector('[name="travelTogether"]').checked)};
+}
+
+export function readPartyAction(button) {
+  const action=button.dataset.command;
+  const name=button.dataset.name || (action==='meet' ? chosenName(button.closest('[data-party-picker]')) : null);
+  if (!name) throw Error('만날 인물을 선택하거나 이름을 적어 줘.');
+  return {action,name};
+}
+
+export function syncPartyPicker(event) {
+  const target=event.target;
+  const nameChange=target.name==='name' && target.form?.id==='create-form';
+  const box=nameChange ? target.form.querySelector('[data-party-picker]') : target.closest?.('[data-party-picker]');
+  if (!box || box.hasAttribute('data-locked')) return;
+  const select=box.querySelector('[name="partyChoice"]');
+  if (nameChange) {
+    const options=personOptions(target.value,true);
+    const choice=selectValue(select);
+    setSelectOptions(select,options,choice===target.value.trim() ? '' : choice);
+  }
+  const choice=selectValue(select);
+  const manual=choice===custom;
+  const nameField=box.querySelector('[name="partyCustom"]');
+  box.querySelector('[data-custom-person]').hidden=!manual;
+  nameField.disabled=!manual;
+  nameField.required=manual;
+  if (target.form && box.hasAttribute('data-player-name')) {
+    const ownName=(target.form.elements.namedItem('name')?.value ?? box.dataset.playerName).trim();
+    const name=nameField.value.trim();
+    const invalid=manual && nameField.value && !name ? '인물 이름을 적어 줘.' :
+      manual && name && name===ownName ? '등반자와 다른 이름을 적어 줘.' : '';
+    nameField.setCustomValidity(invalid);
+  }
+  const follow=box.querySelector('[name="travelTogether"]');
+  if (follow) {
+    follow.disabled=!choice;
+    if (follow.disabled) follow.checked=false;
+  }
+  const meet=box.querySelector('[data-command="meet"]');
+  if (meet) meet.disabled=!chosenName(box);
+}

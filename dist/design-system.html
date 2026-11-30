@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko" data-skin="field" data-design-guide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#19191b">
+<meta name="description" content="NPSC 탑 등반의 버튼 크기와 탭, 입력창, 능력치 표시를 실제 게임 컴포넌트로 확인하는 디자인 가이드.">
+<script src="./ui/theme-init.js"></script>
+<title>게임 디자인 가이드 · NPSC 탑 등반</title>
+<link rel="icon" href="./assets/emblem.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./ui/shared.css">
+<link rel="stylesheet" href="./ui/app.css">
+<link rel="stylesheet" href="./ui/map.css">
+<link rel="stylesheet" href="./ui/views.css">
+<link rel="stylesheet" href="./ui/tower.css">
+<link rel="stylesheet" href="./ui/play.css">
+<link rel="stylesheet" href="./ui/pixel-type.css">
+<link rel="stylesheet" href="./ui/observation.css">
+<link rel="stylesheet" href="./ui/field-kit.css">
+<link rel="stylesheet" href="./ui/status-notebook.css">
+<link rel="stylesheet" href="./ui/player-editor.css">
+<link rel="stylesheet" href="./ui/game-settings.css">
+<link rel="stylesheet" href="./ui/party-controls.css">
+<link rel="stylesheet" href="./ui/sidebar-type.css">
+<link rel="stylesheet" href="./ui/desk-motion.css">
+<link rel="stylesheet" href="./ui/play-design.css">
+<link rel="stylesheet" href="./ui/game-controls.css">
+<link rel="stylesheet" href="./ui/select-field.css">
+<link rel="stylesheet" href="./ui/design-guide.css">
+</head>
+<body>
+<div class="app tower-app guide-page">
+  <a class="skip-link" href="#guide-content">본문으로</a>
+  <header class="guide-mast">
+    <div class="guide-mast-inner">
+      <a href="./" class="guide-brand"><img src="./assets/emblem.svg" alt=""><strong>NPSC</strong><span>탑 등반</span></a>
+      <div class="guide-mast-actions"><a href="./field-preview.html">플레이 조작 예시</a><span id="guide-theme"></span></div>
+    </div>
+  </header>
+  <div class="guide-layout">
+    <aside class="guide-rail">
+      <nav aria-label="가이드 목차">
+        <a href="#geometry">크기 기준</a><a href="#tabs">탭</a><a href="#buttons">버튼</a><a href="#input">장면 입력</a><a href="#tokens">색과 글자</a><a href="#examples">화면별 조작 예시</a>
+      </nav>
+      <a class="guide-original" href="https://npsc-tower-design-review.amusedsky67.chatgpt.site/#a">초기 디자인 시안</a>
+    </aside>
+    <main id="guide-content" class="guide-main" tabindex="-1">
+      <header class="guide-intro">
+        <div><h1>게임 디자인 가이드</h1><p>탭을 전환하고 버튼을 눌러 실제 크기와 선택 상태를 비교해 봐. 여기서 시도한 조작은 이 페이지에서만 유지돼.</p></div>
+        <img src="./assets/bellgate.webp" alt="" aria-hidden="true">
+      </header>
+      <section class="guide-section" id="geometry" aria-labelledby="geometry-title">
+        <header class="guide-heading"><h2 id="geometry-title">크기 기준</h2><p>화면에서 맡는 역할에 따라 조작부의 높이를 맞춰.</p></header>
+        <div class="guide-dimensions" id="guide-dimensions"></div>
+      </section>
+      <section class="guide-section" id="tabs" aria-labelledby="tabs-title">
+        <header class="guide-heading"><h2 id="tabs-title">탭</h2><p>의뢰·상점·가방은 같은 폭을 써. 선택한 칸의 밑줄과 배경, 아래 내용이 함께 바뀌어.</p></header>
+        <div class="guide-split">
+          <div class="guide-demo" id="guide-kit"></div>
+          <aside class="guide-notes"><h3>현장 수첩</h3><p>준비실에서 물건을 사면 보유금 아이콘 옆의 수량이 바뀌어. 가방 탭에서 구입한 물건을 확인할 수 있어.</p><p><kbd>←</kbd> <kbd>→</kbd> 옆 탭으로 이동<br><kbd>Home</kbd> <kbd>End</kbd> 처음·마지막 탭</p><a href="./field-preview.html?view=shop#preview-kit">준비실 상점 조작 예시</a></aside>
+        </div>
+      </section>
+      <section class="guide-section" id="buttons" aria-labelledby="buttons-title">
+        <header class="guide-heading"><h2 id="buttons-title">버튼</h2><p>주요 행동에는 포인트 색을 쓰고, 보조 행동은 표면과 테두리로 구분해.</p></header>
+        <div class="guide-split">
+          <div class="guide-demo guide-demo-pad">
+            <div class="guide-ordinary" id="guide-actions"></div>
+            <div class="guide-toggle-demo"><span>상태를 유지하는 버튼</span><div class="stage-reading-head" id="guide-stay"></div></div>
+            <p class="guide-status" id="guide-action-result" role="status"></p>
+          </div>
+          <aside class="guide-notes"><h3>누른 뒤의 상태</h3><p>‘가방 열기’는 현장 수첩을 열어. ‘머무르기’는 같은 버튼으로 켜고 끌 수 있어.</p><p>‘예시 초기화’는 조작 후 활성화돼. 누르면 이 페이지의 예시만 처음 상태로 돌아가.</p></aside>
+        </div>
+      </section>
+      <section class="guide-section" id="input" aria-labelledby="input-title">
+        <header class="guide-heading"><h2 id="input-title">장면 입력</h2><p>A.와 B. 중 하나를 고르거나 직접 행동을 적어 봐. 전송 버튼 왼쪽에서 모델이나 기본 서술을 선택할 수 있어.</p></header>
+        <div class="guide-split">
+          <div class="guide-demo"><div id="guide-writer"></div><p class="guide-status guide-response" id="guide-input-result" role="status">아직 보낸 행동이 없어.</p></div>
+          <aside class="guide-notes"><h3>입력과 초점</h3><p>입력 중에는 커서 색으로 위치를 알려 줘. 키보드로 버튼에 이동하면 해당 조작부에 초점 표시가 나타나.</p><a href="./field-preview.html?view=opening#preview-scene">종문성 장면 조작 예시</a><a href="./field-preview.html?view=model-settings#preview-kit">키 저장과 플레이 모델 등록</a></aside>
+        </div>
+      </section>
+      <section class="guide-section" id="tokens" aria-labelledby="tokens-title">
+        <header class="guide-heading"><h2 id="tokens-title">색과 글자</h2><p>능력치 이름은 보조색으로, 실제 수치는 더 강한 대비로 표시해. 상단의 해·달 버튼으로 두 테마를 비교할 수 있어.</p></header>
+        <div class="guide-split">
+          <div class="guide-demo guide-demo-pad"><h3 class="guide-quiet-title">등반자 능력치</h3><div class="status-notebook" id="guide-stats"></div></div>
+          <aside class="guide-notes"><h3>역할별 색상</h3><div class="guide-swatches" id="guide-swatches"></div><a href="./field-preview.html?view=motion#preview-status">바이탈 조작 예시</a><a href="./?preview=fonts">플레이 화면에서 한글 글꼴 비교</a></aside>
+        </div>
+        <div id="guide-spec"></div>
+      </section>
+      <section class="guide-section" id="examples" aria-labelledby="examples-title">
+        <header class="guide-heading"><h2 id="examples-title">화면별 조작 예시</h2></header>
+        <div class="guide-index">
+          <section><h3>등반 준비</h3>
+            <a href="./field-preview.html?view=character-guide#preview-scene">캐릭터 빌딩 문답<span>답에 맞춘 초안 · 마지막 수치 선택 · 프로필별 프롤로그</span></a>
+            <a href="./field-preview.html?view=campaign-start#preview-scene">첫 만남 선택<span>인물 드롭다운 · 이름 직접 입력 · 동행 체크</span></a>
+            <a href="./field-preview.html?view=settings#preview-kit">게임 설정<span>프로필 편집 · 신규 등록 · 저장 기록</span></a>
+            <a href="./field-preview.html?view=model-settings#preview-kit">모델 연결<span>제공사별 키 · 모델 등록과 전환 · 롤플레이 지침</span></a>
+            <a href="./?preview=design">플레이 화면<span>설정 창 열기 · 닫기와 초점 복귀</span></a>
+          </section>
+          <section><h3>플레이 도구</h3>
+            <a href="./field-preview.html?view=floor-market#preview-kit">층별 의뢰와 상점<span>현지 의뢰 수락 · 상품 구매 · 다음 층의 목록 확인</span></a>
+            <a href="./field-preview.html?view=status#preview-status">상태 수첩과 탐색 지도<span>현재 위치에서 지점 선택 · 지도/목록 · 확대와 축소</span></a>
+            <a href="./field-preview.html?view=journal#preview-kit">등반 일지<span>지난 대화 검색 · 기록 펼치기</span></a>
+            <a href="./field-preview.html?view=companion#preview-kit">동행과 현장 협력<span>여러 인물과 동행 · 역할극 협력 · 개별 종료</span></a>
+          </section>
+        </div>
+        <div id="guide-sources"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<noscript>조작 예시를 사용하려면 브라우저에서 자바스크립트를 켜 줘.</noscript>
+<script type="module" src="./ui/design-guide.js"></script>
+</body></html>

@@ -1,0 +1,86 @@
+import {settingRecords} from './city-lore-data.js';
+
+const records = new Map(settingRecords.map(record => [record.id,record]));
+const cities = settingRecords.filter(record => record.group === 'cities');
+
+export function cityName(cityId) {
+  const record = records.get(cityId);
+  return record?.group === 'cities' ? record.name : '';
+}
+
+// Exact public source for authored local encounters. The conditional events in the
+// Atlas are kept separate from these settings and never enter a player's memories.
+export function citySection(cityId, sectionId) {
+  return records.get(cityId)?.sections.find(section => section.id === sectionId) ?? null;
+}
+
+export const towerSetting = ['tower-frontier','fiftieth-floor-wish'].map(id => citySection('inhabited-tower',id).text).join('\n');
+
+// Match the player's subject, including everyday objects named without a city.
+const subjects = {
+  'tower-frontier':['몇 층','몇층','층수','200층','공략 기록','어디까지 공략','100층','탑의 높이'],
+  'fiftieth-floor-wish':['소원','50층','쉰 층','등반하는 이유','탑을 오르는 이유','탑에 오르는 이유'],
+  'market-denominations':['화폐','재화','환전','동화','은화','금화','보석의 가치','거스름돈'],
+  'shared-oven':['맷돌골','공동 화덕','화덕','빵 표','반죽','빵'],
+  'late-shift-bread':['돌턱','교대','야간','저녁 빵'],
+  'bridge-and-oven':['밀 다리','밀다리','젖은 밀','화덕 자리'],
+  'alley-bells':['철종','골목 종','광차','도시락'],
+  'repair-shelf':['수리 선반','수리','경첩','문짝','손잡이'],
+  'soup-bottle-shelf':['국병','국물','병 목','빈 병','끈 색'],
+  'shadow-puppets':['손그림자','그림자놀이','손 그림자','우편 계단'],
+  'bottle-delay':['지연','들것','배가 늦','뚜껑'],
+  'two-water-routes':['물높이','물때','말뚝','정박지','물길'],
+  'supper-bowl':['빈 사발','밥사발','저녁 초대','사발'],
+  'dry-courtyard':['마른 뜰','돌금','놀이판','돌바닥'],
+  'submerged-mosaic':['모자이크','옛 정원','옛 층문'],
+  'inn-beds':['여관','침상','창가','숙소','환기'],
+  'deck-shifts':['항차','바깥 짐칸','배의 교대','향에 민감','향에 예민'],
+  'four-city-lifeways':['네 도시','네도시','해빙수','도시 사이','탑의 생활권'],
+};
+
+// Two setting paragraphs also describe how a newcomer might later solve a
+// puzzle or be recognized. Only send their directly observable public opening.
+const publicOpening = {'submerged-mosaic':1,'shadow-puppets':3};
+function excerpt(section) {
+  const sentences = publicOpening[section.id];
+  if (!sentences) return section.text;
+  return section.text.split(/(?<=[.!?])\s+/u).slice(0,sentences).join(' ');
+}
+
+// In a training room, common objects (a hinge, a bed, a broken handle)
+// stay in that room. A distinctive regional custom can identify its source.
+const regionalTerms = new Set([
+  '맷돌골','공동 화덕','빵 표','밀 다리','밀다리','철종','골목 종','광차','수리 선반',
+  '국병','우편 계단','손그림자','빈 사발','밥사발','마른 뜰','모자이크',
+]);
+const lookingAround = /여기|이곳|이 동네|이 거리|주변|주위|일상|둘러|풍경|풍습|살펴|구경/u;
+const continues = /그곳|거기|그 도시|그 동네|그 (?:빵|병|이야기|얘기)|더 (?:말해|알려|들려)|그다음|그건|그거|그리고[?？]?$/u;
+
+export function cityLoreForScene(words, {cityId, previousWords = ''} = {}) {
+  const text = String(words || '');
+  const subject = continues.test(text) ? text+' '+previousWords : text;
+  const named = cities.filter(city => subject.includes(city.name)).map(city=>city.id);
+  const nearby = cityName(cityId) ? cityId : null;
+  const selected = [];
+  for (const record of settingRecords) {
+    const local = record.id === nearby;
+    const explicit = named.includes(record.id);
+    if (record.group === 'cities' && named.length && !explicit) continue;
+    for (const [index, section] of record.sections.entries()) {
+      const matches = (subjects[section.id] || []).filter(word=>subject.includes(word));
+      const locallyRelevant = local && (matches.length || lookingAround.test(subject));
+      // A broad term such as a bread or shift on the training floor doesn't
+      // move the conversation to a city unless the topic is otherwise clear.
+      const sharedTopic = record.group === 'cities'
+        ? !nearby && !named.length && matches.some(word=>regionalTerms.has(word))
+        : matches.length > 0;
+      if (!(explicit || locallyRelevant || sharedTopic)) continue;
+      if (!matches.length && (!(explicit || local) || index !== 0)) continue;
+      const score = (explicit ? 4 : local ? 2 : 0) + matches.reduce((sum,word)=>sum+word.length*2,0);
+      selected.push({score,record,section});
+    }
+  }
+  return selected.sort((a,b)=>b.score-a.score).slice(0,3).map(({record,section})=>({
+    cityId:record.id, name:record.name, id:section.id,title:section.title,text:excerpt(section),
+  }));
+}

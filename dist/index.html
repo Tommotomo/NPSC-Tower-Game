@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko" data-skin="field">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0f1114">
+<script src="./ui/theme-init.js"></script>
+<title>NPSC · 탑 등반</title>
+<meta name="description" content="탑 바깥 도시 종문성에서 시작하는 NPSC 1인 RPG. 첫 만남과 동행자를 고르고, 탑문을 건너 노을쇠로 향한다.">
+<link rel="icon" href="./assets/emblem.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./ui/shared.css">
+<link rel="stylesheet" href="./ui/app.css">
+<link rel="stylesheet" href="./ui/map.css">
+<link rel="stylesheet" href="./ui/views.css">
+<link rel="stylesheet" href="./ui/tower.css">
+<link rel="stylesheet" href="./ui/play.css">
+<link rel="stylesheet" href="./ui/pixel-type.css">
+<link rel="stylesheet" href="./ui/observation.css">
+<link rel="stylesheet" href="./ui/field-kit.css">
+<link rel="stylesheet" href="./ui/status-notebook.css">
+<link rel="stylesheet" href="./ui/player-editor.css">
+<link rel="stylesheet" href="./ui/game-settings.css">
+<link rel="stylesheet" href="./ui/party-controls.css">
+<link rel="stylesheet" href="./ui/sidebar-type.css">
+<link rel="stylesheet" href="./ui/floating-scrollbars.css">
+<link rel="stylesheet" href="./ui/desk-motion.css">
+<link rel="stylesheet" href="./ui/play-design.css">
+<link rel="stylesheet" href="./ui/game-controls.css">
+<link rel="stylesheet" href="./ui/select-field.css">
+<link rel="stylesheet" href="./ui/tactical-dossier.css">
+<script type="module" src="./ui/floating-scrollbars.js"></script>
+</head>
+<body>
+<div id="game" class="app tower-app">
+<a class="skip-link" href="#content">본문으로</a>
+<header class="topbar" id="topbar"></header>
+<div id="error" role="alert" hidden></div>
+<main id="content" tabindex="-1"></main>
+<dialog id="map-dialog" class="atlas-drawer" aria-labelledby="panel-title">
+  <div id="modal-error" class="modal-note" role="alert" hidden></div>
+  <div id="peek"></div>
+</dialog>
+<div id="toast-container" class="dossier-toast-container" aria-live="polite"></div>
+<div id="announcement" role="status" aria-live="polite" class="sr-only"></div>
+</div>
+<noscript>종문성에서 시작하려면 브라우저의 JavaScript를 켜 줘.</noscript>
+<script type="module" src="./game-app.js"></script>
+</body></html>

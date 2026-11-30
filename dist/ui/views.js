@@ -1,0 +1,372 @@
+import { icon, escapeHTML, actionButton, actionLink, renderButton, renderDisclosure } from './shared.js';
+import { placeById } from '../game/data.js';
+import { sceneAction } from '../game/reply-turn.js';
+import { getSceneChoices } from '../game/choices.js';
+import { formatMoney } from '../game/currency.js';
+import { renderMoney } from './money.js';
+import { fieldView } from '../game/field-kit.js';
+import { renderStatusNotebook } from './status-notebook.js';
+import { cityActions, cityObjective } from '../game/city-exploration.js';
+import { floorSceneContext } from '../game/floor-world.js';
+import { journalArchive } from './scene-archive.js';
+import { playerEditor, playerAnswers } from './player-editor.js';
+import { GAME_SETTINGS_ICON } from './game-settings.js';
+import { partyControls } from './party-controls.js';
+import { partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
+import { sceneSpeaker } from '../game/scene-memory.js';
+import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
+import { gameNumber } from './play-motion.js';
+import { objectiveTargetRoom } from './tactical-intel.js';
+
+const h = value => escapeHTML(String(value ?? ''));
+export { actionButton };
+
+export const objective = state => isCampaignOpening(state) ? campaignOpeningTitle(state) : cityObjective(state) || (state.completed ? '문지방 조사 완료' : '통로 입구의 문지방 조사');
+
+export function createView({presets,form,guide,preview=false}) {
+  const start = placeById.bellgate;
+  return `<div class="vx-create dossier-panel">
+    <section class="vx-entry-art campaign-entry-art" aria-label="프롤로그 배경">
+      <img src="${h(start.art)}" alt="붉은 지붕과 밀밭 너머, 탑문 아치에 커다란 종이 걸려 있다." fetchpriority="high">
+      <div class="scene-reticle-frame" aria-hidden="true"></div>
+      <div class="vx-entry-caption">
+        <span class="dossier-mono entry-sector-stamp">[ ↘ SECTOR 00 // 탑 바깥 · ${h(start.name)} ]</span>
+        <h1>종문성에서의 첫 장면</h1>
+        <p>200층 높이의 탑 아래, 종문성의 밀 다리에서 여정을 시작한다.<br>탑문 너머 첫 목적지는 하층 도시 노을쇠다.</p>
+      </div>
+    </section>
+    <section class="vx-entry-form">
+      <div class="vx-form-heading">
+        <div class="dossier-stamp is-point">[ ↘ OPERATOR REGISTRATION // 00 ]</div>
+        <h2>등반자 등록</h2>
+        <p>답변을 들려주면 AI가 설정 초안을 써 줘. 확정한 설정으로 종문성의 첫 장면이 시작돼.</p>
+      </div>
+      ${playerEditor({player:form,presets,guide,preview})}
+    </section>
+  </div>`;
+}
+
+function bagSummary(state) {
+  const {coins, bag} = fieldView(state);
+  const quantity = bag.reduce((sum,item) => sum + item.quantity,0);
+  return renderButton({action:'open-panel',className:'field-bag-summary',
+    attrs:`data-id="field" data-field-tab="bag" aria-label="가방 열기, 소지품 ${h(quantity)}개, 보유금 ${h(formatMoney(coins))}"`,
+    contentHTML:`${renderMoney(coins,{balance:true})}<span>소지품 <b>${gameNumber('bag-count',quantity)}</b>개</span>`});
+}
+
+const CLUE_HIGHLIGHTS = [
+  ['문지방의 표식', 'CL-03', '통로 입구 문지방의 표식. 연습층 진입 인증 각인이다.'],
+  ['바닥의 가느다란 선', 'CL-02', '중앙 홀 아치 아래에서 통로 입구 문지방까지 이어지는 미세 각인이다.'],
+  ['접힌 도면', 'CL-01', '준비실 작업대에 놓인 도면. 반달 홈 위치가 기록되어 있다.'],
+  ['반달 모양의 흠집', 'CL-03', '통로 입구 문지방에 새겨진 반달 홈. 준비실 도면과 맞물린다.'],
+  ['푸른 끈 국병', 'CL-03', '맷돌골 제분공이 맡긴 국병. 중층 돛나루 식당의 딸에게 전해 달라고 했다.'],
+  ['청동 자동인형', 'CL-02', '노을쇠 옛 계단참을 지키는 청동 자동인형. 작은 종 두 번의 신호에 반응한다.'],
+  ['흰돛가오리', 'CL-02', '돛나루 바깥 잔교에 돌풍을 일으키는 거대 가오리. 감기 신호로 대처할 수 있다.'],
+  ['수문등거북', 'CL-02', '물버들뜰 바깥 수문에 버들가지를 걸친 등거북. 둑 위 줄을 당겨 흘려보낼 수 있다.'],
+];
+
+function highlightClues(escapedText) {
+  let out = escapedText;
+  for (const [phrase, code, desc] of CLUE_HIGHLIGHTS) {
+    if (!out.includes(phrase)) continue;
+    const token = `<button type="button" class="clue-token" data-act="inspect-clue" data-clue-code="${code}" data-clue-title="${h(phrase)}" data-clue-desc="${h(desc)}">${phrase}</button>`;
+    out = out.replace(phrase, token);
+  }
+  return out;
+}
+
+function paragraphs(text, {decorateClues = false} = {}) {
+  return String(text).trim().split(/\n\s*\n/).map(body => {
+    const escaped = h(body);
+    return `<p>${decorateClues ? highlightClues(escaped) : escaped}</p>`;
+  }).join('');
+}
+
+function displayLine(entry, state) {
+  if (entry.role === 'player') {
+    if (entry.sceneAction === 'move' || entry.sceneAction === 'inspect') return '';
+    const turnTag = entry.turn ? 'T-' + String(entry.turn).padStart(2, '0') : 'PRL';
+    return `<div class="stage-player-line"><div class="stage-player-head dossier-mono"><strong>[ ${h(sceneSpeaker(entry,state))} // ACTION ]</strong><span>${turnTag}</span></div>${paragraphs(entry.text)}</div>`;
+  }
+  if (entry.role === 'gm') return `<div class="stage-gm-block">${paragraphs(entry.text, {decorateClues:true})}</div>`;
+  if (entry.role === 'companion') {
+    return `<blockquote><span>${h(sceneSpeaker(entry,state))}</span>${paragraphs(entry.text)}</blockquote>`;
+  }
+  const badge = entry.role === 'roll' ? 'CHECK' : 'SYSTEM';
+  return `<p class="scene-result"${entry.itemId ? ` data-item-id="${h(entry.itemId)}"` : ''}><span class="scene-result-badge dossier-mono">${badge}</span><span>${h(entry.text)}</span></p>`;
+}
+
+function sceneGroups(state) {
+  const groups = [];
+  const legacyPending = state.pendingReply && !state.pendingReply.scene ? state.pendingReply.turn : null;
+  for (const entry of state.log) {
+    if (entry.turn === legacyPending) continue;
+    // Shop receipts and quest bookkeeping are already visible in the journal.
+    if (entry.fieldAction && entry.fieldAction !== 'use') continue;
+    let group = groups.at(-1);
+    if (!group || group.turn !== entry.turn || group.place !== entry.place) {
+      group = {turn:entry.turn, place:entry.place, entries:[]};
+      groups.push(group);
+    }
+    group.entries.push(entry);
+  }
+  return groups;
+}
+
+export function sceneReading(state) {
+  const groups = sceneGroups(state);
+  const current = groups.pop();
+  const recent = groups.slice(-3);
+  const rangeLabel = recent.length
+    ? `앞선 대화 (${recent[0].turn ? 'T-' + String(recent[0].turn).padStart(2, '0') : 'PRL'}~${recent.at(-1).turn ? 'T-' + String(recent.at(-1).turn).padStart(2, '0') : 'PRL'})`
+    : '앞선 대화';
+  const history = recent.length ? renderDisclosure({className:'stage-history',summary:rangeLabel,
+    bodyHTML:'<div class="stage-history-body">'+recent.map(group =>
+      `<section><h3 class="dossier-mono">[ ${h(group.turn ? 'T-' + String(group.turn).padStart(2, '0') : 'PRL')} // ${h(placeById[group.place].name)} ]</h3>${group.entries.map(entry => displayLine(entry,state)).join('')}</section>`
+    ).join('')+'</div>'}) : '';
+  const pending = state.pendingReply;
+  const waiting = pending && (pending.scene?.log || state.log).find(entry => entry.id === pending.id && entry.role === 'player');
+  const latest = current ? current.entries.map(entry => displayLine(entry,state)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
+  return history + latest + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
+}
+
+export function sceneWriterPlaceholder(state) {
+  const speaker = state.encounter || state.companion;
+  return speaker ? speaker+'에게 할 말이나 시도할 행동을 적어 줘.' : '지금 할 말이나 시도할 행동을 적어 줘.';
+}
+
+function choiceCategory(text) {
+  const s = String(text || '');
+  if (/이동|향해|건너|들어간|돌아간|나간다|올라간|내려간|방면|발걸음/.test(s)) return '이동 · ROUTE';
+  if (/살핀|조사|도면|문지방|표식|흔적|확인|들여다|읽는다/.test(s)) return '조사 · INTEL';
+  if (/묻는다|말을|이야기|대화|대답|인사|건넨|부른다/.test(s)) return '대화 · TALK';
+  if (/상점|매대|물품|장비|보급/.test(s)) return '보급 · SUP';
+  return '행동 · ACT';
+}
+
+export function sceneWriter(state, pickerHTML='') {
+  const pending = state.pendingReply ? ' disabled' : '';
+  const options = getSceneChoices(state).map((text,index) => renderButton({
+    action:'choose', className:'tower-btn secondary scene-choice choice-plate',
+    attrs:`data-id="${index}" data-turn="${state.turn}"${pending}`,
+    contentHTML:`<span class="choice-marker">${index === 0 ? 'A.' : 'B.'}</span><span class="choice-body"><span class="choice-meta dossier-mono"><span class="choice-cat">${choiceCategory(text)}</span><span class="choice-key">KEY [${index + 1}]</span></span><span class="choice-text">${h(text)}</span></span>`,
+  })).join('');
+  return `<form id="action-form" class="scene-writer" data-turn="${state.turn}" aria-label="장면 이어 쓰기">
+    <div class="scene-choices" role="group" aria-label="다음 행동 선택지">${options}</div>
+    <div class="vx-compose-box">
+      <button type="button" id="stance-btn" class="stance-btn dossier-mono" data-act="cycle-stance" title="행동 태그 전환">대화</button>
+      <label class="sr-only" for="draft">말이나 행동 직접 입력</label>
+      <textarea class="composer-input" id="draft" name="draft" rows="1" maxlength="2000" placeholder="${h(sceneWriterPlaceholder(state))}">${h(state.ui.draft)}</textarea>
+      <div class="composer-actions"><div class="composer-model" data-composer-model>${pickerHTML}</div>
+        ${renderButton({type:'submit',className:'vx-send dossier-mono',
+          contentHTML:'<span>SEND</span><span aria-hidden="true">↗</span>',
+          attrs:'id="scene-send" aria-label="장면에 보내기"'+(pending || (!state.ui.draft.trim() ? ' disabled' : ''))})}
+      </div>
+    </div>
+  </form>`;
+}
+
+export function stayButton(state) {
+  const active = state.ui.stay === true;
+  return renderButton({
+    action:'toggle-stay',
+    className:'tower-btn stage-inspect stay-toggle scene-quick-btn',
+    attrs:`aria-pressed="${active}" title="이곳에 머물며 대화와 일상을 이어가기"`,
+    contentHTML:`<span class="diamond quick-diamond is-sub" aria-hidden="true"></span><span>${active ? '머무는 중' : '머무르기'}</span>`,
+  });
+}
+
+export function cityDiscoveryControls(state, action = 'discover-city') {
+  const discoveries = cityActions(state);
+  if (!discoveries.length) return '';
+  const options = discoveries.map(({id,label}) => actionButton(label,action,'','tower-btn secondary',
+    `data-id="${h(id)}" data-turn="${state.turn}"${state.pendingReply ? ' disabled' : ''}`)).join('');
+  return renderDisclosure({className:'city-discoveries',summary:'동네 둘러보기',bodyHTML:'<div>'+options+'</div>'});
+}
+
+export function sceneStoryBody(state,companion,discoveryAction='discover-city') {
+  const story = sceneReading(state);
+  const localActions = cityDiscoveryControls(state,discoveryAction);
+  return isCampaignOpening(state) ? story+localActions : localActions+story;
+}
+
+export function sceneReadingTitle(state) {
+  return isCampaignOpening(state) ? '프롤로그 · '+campaignOpeningTitle(state) : '현재 장면';
+}
+
+export function exitLabel(from,to) {
+  const name = placeById[to].name;
+  if (from === 'bellgate' && to === 'redforge') return '탑 진입 · '+name;
+  if (from === 'bellgate' && to === 'hall') return '연습층 · '+name;
+  if (from === 'redforge' && to === 'bellgate') return '탑 밖 · '+name;
+  return name;
+}
+
+export function sceneExitButtons(state,action='move') {
+  const here = placeById[state.place];
+  const target = objectiveTargetRoom(state);
+  return here.exits.map(to => {
+    const label = exitLabel(here.id,to);
+    const entry = here.id === 'bellgate' && to === 'redforge';
+    const isTarget = to === target && target !== here.id;
+    const accessible = label === placeById[to].name ? label+' 이동' : label;
+    return renderButton({
+      action,
+      className:'tower-btn secondary linked-chip'+(entry ? ' tower-entry' : '')+(isTarget ? ' is-target' : ''),
+      attrs:`data-id="${h(to)}" data-turn="${state.turn}" aria-label="${h(accessible)}"${state.pendingReply ? ' disabled' : ''}`,
+      contentHTML:`<span class="dossier-mono linked-arrow" aria-hidden="true">↗</span><span>${h(label)}</span>${isTarget ? '<span class="dossier-mono linked-target-tag">[TARGET]</span>' : ''}`,
+    });
+  }).join('');
+}
+
+function turnCaption(state) {
+  return state.turn === 0 && !isCampaignOpening(state) ? '프롤로그' : gameNumber('turn',state.turn)+'턴';
+}
+
+function sceneRouteNav(state) {
+  return `<nav class="vx-scene-exits" aria-label="인접 장소로 이동"><span class="dossier-mono linked-k">LINKED //</span><div class="linked-list">${sceneExitButtons(state)}</div></nav>`;
+}
+
+export function sceneArtwork(state,{expanded=false,controls=true}={}) {
+  const here = placeById[state.place];
+  const heading = controls ? 'h1' : 'h2';
+  const floorCtx = floorSceneContext(state);
+  const floorBadge = here.region || '연습층';
+  const disabled = state.pendingReply ? ' disabled' : '';
+  const inspect = controls ? sceneAction(state) : null;
+  const inspectBtn = inspect
+    ? renderButton({
+      action:'inspect',
+      className:'tower-btn stage-inspect scene-quick-btn is-primary',
+      attrs:`data-turn="${state.turn}"${disabled}`,
+      contentHTML:`<span class="diamond quick-diamond is-point" aria-hidden="true"></span><span>${h(inspect.label)}</span>`,
+    })
+    : '';
+  const focusBtn = controls
+    ? renderButton({
+      action:'focus-scene',
+      className:'topbutton stage-expand dossier-mono',
+      attrs:`aria-pressed="${expanded}"`,
+      contentHTML:`<span class="diamond focus-diamond" aria-hidden="true"></span><span>${expanded ? '기본 화면' : '장면 확대'}</span>`,
+    })
+    : '';
+
+  return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner" data-scene-art="${h(here.id)}">
+    <img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">
+    <div class="scene-banner-scrim" aria-hidden="true"></div>
+    <div class="scene-reticle-frame" aria-hidden="true"></div>
+    <div class="scene-banner-inner">
+      <div class="scene-banner-top">
+        <div class="scene-banner-pills">
+          <span class="scene-floor-pill dossier-mono">${h(floorBadge)}</span>
+          <span class="scene-mood-pill dossier-mono">${h(floorCtx.situation)}</span>
+          <span class="vx-turn-count dossier-mono">${turnCaption(state)}</span>
+        </div>
+        ${focusBtn}
+      </div>
+      <div class="scene-banner-bottom">
+        <div class="vx-scene-caption">
+          <span class="dossier-mono sector-kicker">[ ↘ CURRENT SECTOR ]</span>
+          <${heading}>${h(here.name)}</${heading}>
+          <p class="scene-banner-desc">${h(here.description)}</p>
+        </div>
+        ${controls ? `<div class="scene-quick-actions">${inspectBtn}${stayButton(state)}</div>` : ''}
+      </div>
+    </div>
+  </header>`;
+}
+
+export function sceneView({state, companion, expanded = false, statusTab = 'status', notebookOpen = false}) {
+  const here = placeById[state.place];
+  const objText = state.ui.stay === true ? here.name + '에 머무는 중' : objective(state);
+  return `<div class="play-desk is-reading-layout${expanded ? ' is-expanded' : ''}${notebookOpen ? ' notebook-open' : ''}">
+    ${renderStatusNotebook(state,statusTab)}
+    <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
+      ${sceneArtwork(state,{expanded})}
+      <div class="vx-scene-meta">
+        ${sceneRouteNav(state)}
+        <div class="vx-objective${state.ui.stay === true ? ' is-stay' : ''}">${icon('bookmark')}<span>${h(objText)}</span></div>
+      </div>
+      <article class="stage-reading" aria-labelledby="stage-reading-title">
+        <header class="stage-reading-head hatch-strip">
+          <h2 id="stage-reading-title" class="dossier-mono">[ ↘ NARRATIVE // ${h(sceneReadingTitle(state))} ]</h2>
+          <span class="dossier-mono stage-turn-pill">${state.turn ? 'T-' + String(state.turn).padStart(2, '0') : 'PRL'}</span>
+        </header>
+        <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion)}</div>
+      </article>
+      ${sceneWriter(state)}
+      <div id="reply-controls" class="reply-controls" aria-label="장면 응답 상태"></div>
+    </section>
+    <aside id="play-tool" class="play-tool" aria-label="경로도 및 현장 대면"></aside>
+  </div>`;
+}
+
+function statRow(label, value) {
+  return `<div><dt>${h(label)}</dt><dd>${h(value)}</dd></div>`;
+}
+
+function archiveDisclosure(label, body) {
+  return renderDisclosure({summary:label,bodyHTML:'<div class="archive-prose">'+body+'</div>'});
+}
+
+export function companionView({state, places}) {
+  const person = scenePerson(state);
+  const controls = partyControls(state);
+  if (!person) return '<section class="vx-sheet vx-partner">'+controls+'</section>';
+  const here = places.find(place => place.id === state.place);
+  const latest = state.log.findLast(entry => entry.role === 'companion' && sceneSpeaker(entry,state) === person.name &&
+    (!state.pendingReply || entry.turn !== state.pendingReply.turn));
+  const roster=partyRoster(state);
+  const introduced=storyIntroduction(state,person.name);
+  const status=[roster.travellers.includes(person.name) ? '동행 중' : '대화 중', roster.helpers.includes(person.name) && '현장 협력 중'].filter(Boolean).join(' · ');
+  const details = introduced ? [] : [
+    ['인물 배경', person.craft], ['외견', person.appearance], ['행동 양식', person.manner],
+  ].filter(([,text]) => text).map(([label,text]) => archiveDisclosure(label, paragraphs(text)));
+  if (!introduced && person.speech.length) details.push(archiveDisclosure('말투 샘플', person.speech.map(line => `<blockquote>${h(line)}</blockquote>`).join('')));
+  for (const relation of introduced ? [] : person.relationships) {
+    details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
+  }
+  return `<section class="vx-sheet vx-partner">${controls}
+    <h3 class="vx-person-name">${h(person.name)}</h3>
+    <p class="vx-person-role">${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
+    ${introduced?.evidence ? '<section><h4>첫 만남</h4>'+paragraphs(introduced.evidence)+'</section>' : ''}
+    ${details.length ? '<section class="companion-record">'+details.join('')+'</section>' : ''}
+    ${latest ? `<section class="vx-last-words"><h4>최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
+    ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://npsc-tower-atlas.amusedsky67.chatgpt.site/#people/'+encodeURIComponent(person.name),{newTab:true}) : ''}
+  </section>`;
+}
+
+export function characterView({state}) {
+  const player = state.player;
+  const {travellers,helpers} = partyRoster(state);
+  return `<section class="vx-sheet vx-character">
+    <header class="player-profile-head"><h3 class="vx-person-name">${h(player.name)}</h3>
+      ${actionButton('등반 기록 설정','open-panel',GAME_SETTINGS_ICON,'tower-btn secondary','data-id="settings"')}</header>
+    <div class="vx-sheet-columns"><section aria-label="등반자 프로필">${playerAnswers(player)}
+      <dl class="vx-facts player-answers">${statRow('동행 중인 인물',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl></section>
+      <section><h4>가방</h4>${bagSummary(state)}</section></div>
+  </section>`;
+}
+
+export function journalView({ state, places, search }) {
+  const {travellers,helpers}=partyRoster(state);
+  const visited = new Set(state.visited);
+  const milestones = state.log.filter(entry => entry.role === 'roll' || entry.role === 'system').slice().reverse();
+  const records = milestones.map(entry => {
+    const at = places.find(place => place.id === entry.place);
+    return `<li${entry.itemId ? ` data-item-id="${h(entry.itemId)}"` : ''}><div><small>${h(at?.name || '연습층')} · ${h(entry.turn ?? 0)}턴</small><b>${entry.role === 'roll' ? '주사위 판정' : '등반 기록'}</b></div><p>${h(entry.text)}</p></li>`;
+  }).join('');
+  const route = places.filter(p => visited.has(p.id)).map(p => `<li>${h(p.name)}${p.id === state.place ? '<small>현재 위치</small>' : ''}</li>`).join('');
+  return `<section class="vx-sheet vx-journal">
+    ${journalArchive(state,search)}
+    <div data-journal-facts><div class="vx-sheet-columns"><section><h3>조사 기록</h3><dl class="vx-facts">${statRow('목표', objective(state))}${statRow('동행',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력',helpers.join(', ')) : ''}${statRow('준비실 도면', state.practice?.prepared ? '확인함' : '미확인')}</dl><h3 class="vx-sub-heading">방문한 지점</h3><ul class="vx-visited">${route}</ul></section>
+    <section><h3>판정과 사건</h3>${records ? `<ol class="vx-records">${records}</ol>` : '<p class="vx-empty">조사 결과와 획득한 보상이 여기에 기록돼.</p>'}</section></div>
+    <nav class="field-journal-links" aria-label="일지 바로가기">
+      ${actionButton('현재 의뢰','open-panel','book','link-btn','data-id="field" data-field-tab="quests"')}
+      ${actionLink('탑의 도시록 열기','https://npsc-tower-atlas.amusedsky67.chatgpt.site',{newTab:true})}
+      ${actionLink('수첩 조작 예시','./field-preview.html')}
+      ${actionLink('플레이 디자인 미리보기','./?preview=design',{newTab:true})}
+    </nav>
+    </div>
+  </section>`;
+}

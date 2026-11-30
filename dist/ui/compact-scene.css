@@ -1,0 +1,141 @@
+html[data-skin="field"] {
+  --play-shell-max: 1600px;
+  --play-shell-gutter: clamp(6px, 1vw, 12px);
+  --scene-prose-gutter: clamp(8px, 1.4vw, 12px);
+}
+
+/* The shared inner gutter owns the inset, including on narrow screens. */
+html[data-skin="field"] .tower-app > .topbar {
+  padding-inline: 0;
+}
+
+/* Keep the content edges aligned while the header background spans the viewport. */
+html[data-skin="field"] :is(.topbar > .topinner, .play-desk.is-reading-layout,
+    .play-design-options > .design-disclosure, .kit-preview > .preview-main) {
+  width: calc(100% - 2 * var(--play-shell-gutter));
+  max-width: var(--play-shell-max);
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+@media (min-width: 761px) {
+  html[data-skin="field"] .topbar .topinner:has(.globalnav) {
+    min-height: 46px;
+    padding-block: 2px;
+  }
+}
+
+/* The banner height is the only fixed vertical allocation. The reader takes the remainder. */
+html[data-skin="field"] .play-desk.is-reading-layout .play-stage {
+  container: scene-stage / inline-size;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+}
+
+html[data-skin="field"] :is(.play-stage, .preview-scene) .vx-scene-art.is-compact-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: var(--scene-banner-height, 60px);
+  padding: 4px 12px;
+  background: #211f22;
+  border: 1px solid var(--field-line);
+  border-inline-start: 3px solid var(--field-accent);
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner > img {
+  inset: 0 0 0 auto;
+  width: 78%;
+  height: 100%;
+  object-position: 68% 52%;
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner::after {
+  inset: 0;
+  background: linear-gradient(90deg, #211f22 14%, #211f22f0 26%, #211f2255 60%, #211f22ab 100%);
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner::before {
+  content: none;
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-scene-caption {
+  position: static;
+  width: auto;
+  min-width: 0;
+  text-shadow: 0 1px 2px #211f22;
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-scene-caption > span {
+  display: block;
+  color: #e7c7b8;
+  font: 550 .75rem/1.2 var(--field-type);
+  letter-spacing: .01em;
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-scene-caption > span::before {
+  content: none;
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-scene-caption :is(h1,h2) {
+  margin: 1px 0 0;
+  font: 700 1.125rem/1.2 var(--field-pixel);
+}
+html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-turn-count {
+  margin-inline-start: auto;
+  padding: 3px 7px;
+  border: 0;
+  color: #fff4eb;
+  background: #1a1719db;
+  font: 700 .8125rem/1.4 var(--field-pixel);
+  white-space: nowrap;
+}
+html[data-skin="field"] .is-compact-banner .stage-expand {
+  position: static;
+  background: #1a1719db;
+}
+html[data-skin="field"] .is-reading-layout .vx-scene-meta {
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  min-height: 32px;
+  padding: 3px 8px;
+  margin-bottom: 6px;
+  background: var(--field-panel);
+  box-shadow: none;
+}
+html[data-skin="field"] .is-reading-layout .vx-scene-meta .kit-launch-art {
+  width: 22px;
+  height: 14px;
+}
+html[data-skin="field"] .is-reading-layout .vx-scene-meta .vx-scene-exits {
+  position: static;
+  max-width: 100%;
+  margin-inline-start: auto;
+  gap: 4px;
+}
+html[data-skin="field"] .is-reading-layout .vx-scene-meta .vx-scene-exits .tower-btn {
+  color: var(--field-ink);
+  background: var(--field-faint);
+  border-color: var(--field-line);
+  box-shadow: none;
+}
+html[data-skin="field"] .is-reading-layout .vx-scene-meta .vx-scene-exits .tower-entry {
+  color: var(--console-accent-text);
+  background: var(--console-selected);
+}
+html[data-skin="field"] .is-reading-layout .vx-scene-meta .vx-scene-exits button:enabled:hover {
+  border-color: var(--field-accent);
+}
+html[data-skin="field"] .is-reading-layout .vx-scene-meta .vx-scene-exits button:disabled {
+  opacity: .55;
+}
+html[data-skin="field"] :is(.is-reading-layout, .kit-preview) .stage-prose {
+  padding: clamp(12px, 1.6vw, 24px) var(--scene-prose-gutter);
+  line-height: 1.84;
+}
+html[data-skin="field"] .stage-prose .city-discoveries {
+  padding-inline: 0;
+}
+
+@container scene-stage (max-width: 630px) {
+  .is-reading-layout .kit-launch[data-has-news="false"] small,
+  .is-reading-layout .kit-launch[data-has-news="true"] strong { display: none; }
+}
+@media (max-width: 840px) and (max-height: 620px) {
+  html[data-skin="field"] .play-desk.is-reading-layout:has(#draft:focus) .play-stage {
+    grid-template-rows: auto minmax(55px, 1fr) auto auto;
+  }
+}

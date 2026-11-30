@@ -1,0 +1,114 @@
+/* SCENE control geometry shared by the live game, examples, and design guide. */
+:root {
+  --game-action-height: var(--ui-control-height);
+  --game-compact-height: var(--ui-control-compact);
+  --game-tab-height: 36px;
+  --game-icon-size: var(--game-tab-height);
+}
+
+html[data-skin="field"] .tower-app {
+  & :is(.tower-btn, .vx-primary, .vx-send, .topbutton, .kit-launch,
+        .sb-place, .sb-shortcut, .origin-choice, [role="tab"], .theme-toggle,
+        .player-step-nav .link-btn, .reply-actions button, .dismiss, .field-bag-summary) {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  /* Call-to-action buttons may grow vertically for longer player-authored text. */
+  & :is(.tower-btn, .vx-primary, .kit-action, .close-map, .dest-actions button) {
+    min-width: 0;
+    --game-control-font: var(--ui-type-body);
+    min-height: var(--game-action-height);
+    padding: 5px 10px;
+    font-size: var(--game-control-font);
+    line-height: var(--ui-leading-control);
+    overflow-wrap: anywhere;
+  }
+
+  & :is(.stage-inspect, .stage-expand, .kit-launch, .vx-scene-exits .tower-btn,
+        .sb-place, .sb-shortcut, .player-step-nav .link-btn, .reply-actions button,
+        .preview-field-controls nav .tower-btn, .play-design-options .tower-btn,
+        .dismiss, .field-bag-summary) {
+    --game-control-font: var(--ui-type-label);
+    min-height: var(--game-compact-height);
+    padding: 3px 7px;
+    font-size: var(--game-control-font);
+    line-height: var(--ui-leading-control);
+  }
+
+  /* Panels keep their own column counts. Navigation uses equal tracks on both
+     desktop (a tablist) and mobile (dialog launchers). */
+  & .topinner .globalnav,
+  & :is(.floor-map__tabs[role="tablist"], .design-option-choices) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  & .origin-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
+    grid-auto-rows: 1fr;
+  }
+  & :is(.globalnav .topbutton, [role="tablist"] > button[role="tab"], .origin-choice) {
+    box-sizing: border-box;
+    min-height: var(--game-tab-height);
+    min-width: 0;
+    margin-block: 0;
+    padding-block: 3px;
+    font-size: var(--ui-type-label);
+    line-height: var(--ui-leading-control);
+    text-align: center;
+  }
+  & .floor-map__tabs > [role="tab"] { padding-inline: 8px; }
+  & .scene-choices { grid-auto-rows: 1fr; }
+  & .scene-choices .scene-choice {
+    min-width: 0;
+    min-height: var(--game-action-height);
+    padding: 5px 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  & :is(.party-actions, .settings-actions, .player-editor-actions, .settings-records)
+    :is(.tower-btn, .vx-primary) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & :is(.party-actions, .settings-actions, .player-editor-actions):has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    grid-auto-rows: 1fr;
+    align-items: stretch;
+  }
+  & .game-guide-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+
+  & .top-actions .notebook-toggle,
+  & .top-actions .preview-play { min-height: var(--game-icon-size); }
+  & :is(.theme-toggle, .top-actions .settings-toggle, .sb-profile-link,
+        .floor-map__zoom button, .scene-writer .vx-send) {
+    box-sizing: border-box;
+    width: var(--square-size, var(--game-icon-size));
+    min-width: var(--square-size, var(--game-icon-size));
+    height: var(--square-size, var(--game-icon-size));
+    min-height: var(--square-size, var(--game-icon-size));
+    padding: 0;
+    flex: none;
+    align-self: center;
+  }
+  & :is(.sb-profile-link, .floor-map__zoom button) { --square-size: var(--game-compact-height); }
+  & .scene-writer .vx-send { --square-size: var(--game-action-height); }
+  & .floor-map__bottom { flex-wrap: wrap; }
+  & .floor-map__key .scene-icon { width: .85em; height: .85em; }
+  & .floor-map__key > span:first-child .scene-icon { color: var(--field-accent); }
+  & .floor-map :is(.floor-map__pin-face, .floor-map__list-pin) .scene-icon {
+    width: 17px;
+    height: 17px;
+  }
+}

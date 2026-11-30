@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {castCanon,castContext} from '../dist/game/cast-canon-data.js';
+import {castPerson,mentionedPeople,offstageReferences} from '../dist/game/cast-library.js';
+import {createGame,PRESETS,PLACES,COMPANION} from '../dist/game/engine.js';
+import {advanceScene,buildSceneRequest} from '../dist/game/reply-turn.js';
+import {companionView,createView} from '../dist/ui/views.js';
+import {escapeHTML} from '../dist/ui/shared.js';
+
+const withRaon = {firstMeeting:'남라온',travelTogether:true};
+
+function request(words,state = createGame({name:'초행자'},withRaon)) {
+  advanceScene(state,{kind:'act',text:words,expectedTurn:state.turn},true);
+  const {system,prompt} = buildSceneRequest(state,state.pendingReply.id);
+  assert.ok(system.length <= 12_000 && system.length + prompt.length <= 32_000);
+  return JSON.parse(prompt);
+}
+
+function assertComplete(ref,source) {
+  const {title,background,appearance,behavior,speech,brief} = source.profile;
+  assert.equal(ref.name,source.name);
+  assert.equal(ref.title,title);
+  assert.deepEqual(ref.background,background);
+  assert.deepEqual(ref.appearance,appearance);
+  assert.deepEqual(ref.behavior,behavior);
+  assert.deepEqual(ref.speech,speech);
+  assert.equal(ref.brief,brief);
+  assert.deepEqual(ref.relationships,(source.relationships || []).map(r=>({name:r.name,paragraphs:r.paragraphs})));
+  if (brief && source.details.length) assert.deepEqual(ref.records,source.details);
+}
+
+const raon = castPerson('남라온');
+test('all 27 individually named NPCs reach the selected-model request with their full attributed text', () => {
+  assert.equal(castCanon.length,27);
+  assert.equal(castCanon.filter(p=>p.profile.brief).length,4);
+  assert.equal(castCanon.flatMap(p=>p.profile.speech).length,62);
+  const ordinary = request('조용히 주변에 귀를 기울인다.');
+  assert.deepEqual(ordinary.offstageReferences,{people:[]});
+  for (const person of castCanon) {
+    const scene = request('인물 ' + person.name + '에 대해 알려 줘.');
+    assert.equal(scene.companion.name,raon.name);
+    assert.equal(scene.companion.role,raon.profile.title);
+    assert.equal(scene.companion.craft,raon.profile.background.join('\n\n'));
+    assert.equal(scene.companion.appearance,raon.profile.appearance.join('\n\n'));
+    assert.equal(scene.companion.manner,raon.profile.behavior.join('\n\n'));
+    assert.deepEqual(scene.companion.speech,raon.profile.speech);
+    assert.deepEqual(scene.companion.relationships,raon.relationships.map(r=>({name:r.name,paragraphs:r.paragraphs})));
+    if (person === raon) {
+      assert.deepEqual(scene.offstageReferences.people,[]);
+    } else {
+      assert.deepEqual(scene.offstageReferences.people.map(p=>p.name),[person.name]);
+      assertComplete(scene.offstageReferences.people[0],person);
+    }
+    const isCanaan = ['모세','미리암','카인'].includes(person.name);
+    assert.deepEqual(scene.offstageReferences.groups,isCanaan ? castContext.groups : undefined);
+  }
+  assert.deepEqual(Object.keys(castContext).sort(),['groups','relationshipIntro']);
+  assert.deepEqual(request('가나안에 대해 알려 줘.').offstageReferences,{people:[],groups:castContext.groups});
+});
+
+test('Korean names, titles and recent pronouns identify offstage references without turning scenery into NPCs', () => {
+  for (const words of ['하늘이라는 인물','하늘에 대해','순례자 하늘','하늘의 외모','하늘은 누구야?','하늘의 과거를 알려 줘']) {
+    assert.deepEqual(mentionedPeople(words,'초행자').map(p=>p.name),['하늘'],words);
+  }
+  for (const words of ['하늘을 올려다본다.','하늘의 빛을 본다.','새벽 바람을 따라간다.']) {
+    assert.deepEqual(mentionedPeople(words,'초행자'),[],words);
+  }
+  assert.deepEqual(mentionedPeople('라온에게 해든에 관해 묻는다.','초행자').map(p=>p.name),['백해든']);
+  assert.deepEqual(mentionedPeople('해든은 어떤 사람?','백해든'),[]);
+  assert.deepEqual(mentionedPeople('라온의 정찰 습관','초행자',{includeCompanion:true}).map(p=>p.name),['남라온']);
+  const turns = [{entries:[{role:'player',text:'미리암은 어떤 사람이야?'}]}];
+  assert.deepEqual(offstageReferences('그 사람은 어떤 말투를 써?',turns,'초행자').people.map(p=>p.name),['미리암']);
+  assert.deepEqual(offstageReferences('문지방을 살핀다.',turns,'초행자'),{people:[]});
+});
+
+test('large requests keep whole dossiers, whole prior exchanges as space permits, and the active turn intact', () => {
+  const names = castCanon.map(p=>'인물 '+p.name).join(', ');
+  const state = createGame({name:'초행자',origin:'등'.repeat(500)},withRaon);
+  for (let i=0; i<8; i++) {
+    advanceScene(state,{kind:'act',text:'새가 무얼 보았을까?',expectedTurn:state.turn},false);
+    state.log.at(-1).text='긴 문장. '.repeat(580);
+  }
+  const history = structuredClone(state.log);
+  const words = names + '에 대해 알려 줘. ' + '쇠 소리. '.repeat(100).trimEnd();
+  const scene = request(words,state);
+  assert.deepEqual(state.log,history);
+  assert.equal(scene.thisTurn.declaration,words);
+  assert.deepEqual(scene.companion.speech,raon.profile.speech);
+  const {people,withoutDossier=[]} = scene.offstageReferences;
+  assert.ok(people.length>1);
+  assert.equal(people.length + withoutDossier.length,26);
+  for (const ref of people) assertComplete(ref,castPerson(ref.name));
+  assert.ok(scene.previousTurns.length>=1);
+});
+
+test('the companion panel reads the same original text and distinguishes sample speech from the actual current scene', () => {
+  const state = createGame({name:'초행자'},withRaon);
+  const html = companionView({state,places:PLACES,companion:COMPANION});
+  const profile = raon.profile;
+  for (const line of [...profile.background,...profile.appearance,...profile.behavior,...profile.speech,...raon.relationships.flatMap(r=>r.paragraphs)]) {
+    assert.ok(html.includes(escapeHTML(line)),line);
+  }
+  assert.ok(html.includes('말투 샘플') && html.includes('최근 장면 속 대사'));
+  assert.ok(html.includes(escapeHTML(state.log.findLast(e=>e.role==='companion').text)));
+  assert.ok(html.includes('#people/'+encodeURIComponent(raon.name)));
+});
+
+test('three protagonist presets and free creation stay selectable and out of the NPC roster', () => {
+  assert.deepEqual(PRESETS.map(p=>p.name),['백영원','연우진','백은재']);
+  const form = createView({presets:PRESETS,form:{origin:'custom'}});
+  assert.ok(form.includes('직접 만들기'));
+  for (const person of PRESETS) {
+    const state = createGame({presetId:person.id});
+    assert.ok(form.includes(person.name));
+    assert.equal(castPerson(person.name),undefined);
+    assert.equal(state.player.name,person.name);
+    const packet = request(person.name+'은 어떤 사람일까?',state);
+    assert.equal(packet.player.name,person.name);
+    assert.equal(packet.player.profile,person.description);
+    assert.deepEqual(packet.offstageReferences.people,[]);
+  }
+});

@@ -1,0 +1,26 @@
+/* Sidebar typography follows the unified Montserrat + Paperlogy Tactical Dossier stack. */
+html[data-skin="field"] :is(#game, #preview-main) :is(
+  #play-status-rail, .status-notebook, #play-tool, #map-dialog, #preview-kit
+) {
+  --sidebar-face: var(--dossier-font, var(--field-type));
+  --sidebar-weight: 400;
+  --sidebar-width: normal;
+
+  &, & :where(:not(svg, svg *)), & :where(svg text, svg tspan) {
+    font-family: var(--sidebar-face);
+    font-stretch: normal;
+  }
+
+  & :where(
+    h1, h2, h3, h4, h5, h6, strong, b, summary, [aria-selected="true"],
+    [aria-current="location"], .floor-map__pin[aria-pressed="true"] .floor-map__caption,
+    .kit-action, .kit-feedback, [data-side-type="emphasis"]
+  ) {
+    font-weight: 700;
+  }
+
+  & [data-side-type="helper"] {
+    font-weight: 500;
+    color: var(--ink-muted, var(--field-muted));
+  }
+}

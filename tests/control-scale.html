@@ -1,0 +1,168 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>조작 크기와 키보드 회귀 검사</title>
+<style>
+  body { font: 16px/1.5 system-ui,sans-serif; }
+  iframe { display:block; border:0; }
+  #metrics { white-space:pre-wrap; overflow-wrap:anywhere; }
+</style>
+<h1>조작 크기와 키보드 회귀 검사</h1><output id="result">검사 중…</output>
+<details><summary>높이·너비·글꼴 실측값</summary><pre id="metrics"></pre></details>
+<iframe id="screen" title="격리된 플레이 화면" style="border:0"></iframe>
+<script type="module">
+const app = new URL('../dist/',location.href);
+const frame=document.querySelector('#screen'), rows=[];
+const expectedHeights = {
+  sceneExit:32, dismiss:32, bagSummary:32, nav:36, settingsIcon:36, themeIcon:36, choice:40, send:40, stay:32, expand:32,
+  notebookTab:36, mapTab:36, zoom:32, supplyTab:36, shopAction:40, close:40,
+  newGame:40, editProfile:40, switchSave:40, preset:36, guideSkip:40, start:40, partySelect:36,
+};
+const longName='별빛으로기억을되찾아가는모험가'.repeat(4).slice(0,48);
+const square = new Set(['settingsIcon','themeIcon','send','zoom']);
+const {createTrainingGame,createGame,moveTo}=await import(new URL('game/engine.js',app));
+const check=(condition,message)=>{if (!condition) throw Error(message);};
+const wait=async (condition,message)=>{
+  for (let i=0;i<400;i++) {if (condition()) return;await new Promise(resolve=>setTimeout(resolve,15));}
+  throw Error(message);
+};
+function storage(entries=[]) {
+  const values=new Map(entries);
+  return {get length(){return values.size;},key:i=>[...values.keys()][i]??null,
+    getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
+}
+function setup(w) {
+  const state=createTrainingGame({name:'수첩 검사'}),other=createGame({name:'이전 등반자'});
+  moveTo(state,'prep');
+  Object.defineProperty(w,'localStorage',{value:storage([state,other,createGame({name:longName})].map(s=>['npsc:tower:training:save:'+s.id,JSON.stringify(s)])
+    .concat([['npsc:tower:training:active',state.id]]))});
+  Object.defineProperty(w,'sessionStorage',{value:storage()});
+  Object.defineProperty(w,'indexedDB',{value:undefined});
+}
+window.setupScaleTest=setup;
+async function measure(width,page) {
+  frame.style.width=width+'px';frame.style.height=(width===390 ? 844 : 900)+'px';
+  const previous=frame.contentDocument;
+  frame.srcdoc=page;
+  const doc=()=>frame.contentDocument, find=selector=>doc().querySelector(selector);
+  const visible=selector=>[...doc().querySelectorAll(selector)].find(el=>el.getClientRects().length);
+  await wait(()=>doc()!==previous && visible('#draft'),'장면 로딩 '+width);
+  await doc().fonts.ready;
+  const w=frame.contentWindow;
+  check(w.innerWidth===width,'뷰포트 '+width);
+  const act=(action,id)=>'[data-act="'+action+'"]'+(id?'[data-id="'+id+'"]':'');
+  const click=async(selector)=>{await wait(()=>visible(selector) && !visible(selector).disabled,'버튼 '+selector);visible(selector).click();};
+  const panel=id=>click('#topbar '+act('open-panel',id));
+  const close=async()=>{if(find('#map-dialog').open){await click('#map-dialog '+act('close-panel'));await wait(()=>!find('#map-dialog').open,'창 닫힘');}};
+  function sample(name,selector) {
+    const el=visible(selector);check(el,name+' 표시 '+width);
+    const box=el.getBoundingClientRect(),css=w.getComputedStyle(el),icon=[...el.querySelectorAll('.icon,.scene-icon')].find(e=>e.getClientRects().length);
+    rows.push({width,name,h:Math.round(box.height*10)/10,w:Math.round(box.width),font:css.fontSize,pad:css.padding,
+      min:css.minHeight,icon:icon?Math.round(icon.getBoundingClientRect().height):null});
+    document.getElementById('metrics').textContent=JSON.stringify(rows,null,2);
+    const target=expectedHeights[name];
+    const settingsPair=name==='newGame' ? [...el.parentElement.querySelectorAll('button')] : [];
+    const wrappedGroup=settingsPair.length===2 && box.height>target && css.minHeight===target+'px' &&
+      settingsPair.every(button=>Math.abs(button.getBoundingClientRect().height-box.height)<1);
+    check(Math.abs(box.height-target)<1 || wrappedGroup,name+' '+width+'px 높이 '+box.height);
+    if (square.has(name)) check(Math.abs(box.height-box.width)<1,name+' 정사각형');
+    else {
+      const expectedFont=(expectedHeights[name]===40 || name==='partySelect') ? '13px' : '12px';
+      check(css.fontSize===expectedFont,name+' 글자 크기 '+css.fontSize);
+    }
+    check(doc().documentElement.scrollWidth<=width+1,name+' 페이지 가로 넘침 '+width);
+  }
+  async function squareSelect(field) {
+    await w.customElements.whenDefined('wa-select');
+    await field.updateComplete;
+    const part = name=>field.shadowRoot.querySelector('[part~="'+name+'"]');
+    const radius = node=>w.getComputedStyle(node).borderRadius;
+    check(radius(part('combobox'))==='0px' && radius(part('listbox'))==='0px' &&
+      radius(field.querySelector('wa-option'))==='0px',field.name+' 모서리 '+width);
+  }
+  async function tabs(selector) {
+    const choices=()=>[...doc().querySelectorAll(selector)].filter(el=>el.getClientRects().length);
+    const current=choices().find(tab=>tab.getAttribute('aria-selected')==='true');
+    check(current && choices().every(tab=>tab.tabIndex===(tab===current?0:-1)),selector+' 탭 이동 순서');
+    const widths=choices().map(tab=>tab.getBoundingClientRect().width);
+    check(Math.max(...widths)-Math.min(...widths)<1,selector+' 탭 너비 균일');
+    current.focus();
+    for (const [key,position] of [['End',-1],['ArrowRight',0],['ArrowLeft',-1],['Home',0]]) {
+      doc().activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      await wait(()=>{
+        const selected=choices().at(position);
+        const panel=doc().getElementById(selected?.getAttribute('aria-controls'));
+        return selected===doc().activeElement && selected?.getAttribute('aria-selected')==='true' &&
+          selected.tabIndex===0 && panel?.getAttribute('role')==='tabpanel' && !panel.hidden;
+      },selector+' '+key);
+    }
+  }
+  sample('nav','#topbar '+act('open-panel','map'));sample('settingsIcon','#game-settings-button');sample('themeIcon','#theme-toggle');
+  sample('choice',act('choose'));sample('send','#scene-send');sample('stay',act('toggle-stay'));sample('expand',act('focus-scene'));
+  const model = visible('#action-form [name="playModel"]');
+  await squareSelect(model);
+  const send = visible('#scene-send').getBoundingClientRect();
+  const picker = model.getBoundingClientRect();
+  check(model.closest('.vx-compose-box')===find('#scene-send').closest('.vx-compose-box') &&
+    Math.abs((send.top+send.bottom-picker.top-picker.bottom)/2)<2 &&
+    send.left-picker.right>=0 && send.left-picker.right<=10,'전송 버튼 왼쪽의 모델 선택 '+width);
+  check(!visible('#reply-controls') && !find('.play-stage '+act('model-settings')),'빈 하단 모델 줄 제거 '+width);
+  check([...doc().querySelectorAll('.choice-marker')].map(el=>el.textContent).join(' ')==='A. B.','선택지 표기 '+width);
+  const exitSelector='.vx-scene-exits '+act('move');
+  if (width===1440 || visible(exitSelector)) sample('sceneExit',exitSelector);
+  if (width===1440) await tabs('#topbar [role="tab"]');
+  else await click(act('toggle-notebook'));
+  sample('notebookTab',act('status-tab'));await tabs('#play-status-rail [role="tab"]');
+  if (width===390) await click(act('toggle-notebook'));
+  await panel('map');await wait(()=>visible(act('map-view')),'지도 열기');
+  sample('mapTab',act('map-view'));sample('zoom',act('zoom'));await tabs('[role="tab"][data-act="map-view"]');
+  await close();await panel('field');await wait(()=>visible(act('field-tab')),'보급 열기');
+  sample('supplyTab',act('field-tab'));await tabs('[role="tab"][data-act="field-tab"]');
+  await click(act('field-tab','shop'));await wait(()=>visible(act('field-action')),'상점 열기');sample('shopAction',act('field-action'));
+  await close();await panel('character');
+  await wait(()=>visible('.field-bag-summary'),'가방 요약 표시');sample('bagSummary','.field-bag-summary');
+  await click('.field-bag-summary');
+  await wait(()=>visible('[role="tab"][data-id="bag"][aria-selected="true"]'),'요약 클릭으로 가방 열기');
+  await close();await panel('companion');
+  await wait(()=>visible('[name="partyChoice"]'),'동반자 선택');
+  await squareSelect(visible('[name="partyChoice"]'));
+  for (const [name,value] of [['partyChoice','@custom'],['partyCustom','수첩 검사']]) {
+    const input=visible('[name="'+name+'"]');input.value=value;
+    input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  }
+  await click('[data-command="meet"]');
+  const dismiss='[role="alert"] '+act('dismiss');
+  await wait(()=>visible(dismiss),'자기 자신과 만나기 오류 알림');sample('dismiss',dismiss);
+  await click(dismiss);check(!visible(dismiss),'알림 닫기');
+  await close();await click('#game-settings-button');await wait(()=>visible(act('edit-player')),'설정 열기');
+  await click('#map-dialog '+act('model-settings'));
+  await wait(()=>visible('wa-select[name="provider"]'),'모델 설정 열기');
+  await squareSelect(visible('wa-select[name="provider"]'));
+  await click('#map-dialog '+act('close-model-settings'));
+  await wait(()=>visible(act('edit-player')),'게임 설정 복귀');
+  sample('close',act('close-panel'));sample('newGame',act('new'));sample('editProfile',act('edit-player'));sample('switchSave',act('slot')+'[aria-label^="이전 등반자"]');
+  const longButton=visible(act('slot')+'[aria-label^="'+longName+'"]');
+  const label=[...longButton.childNodes].find(node=>node.textContent===longName);
+  check(label,'긴 등반자 이름 표시');
+  const range=doc().createRange();range.selectNodeContents(label);
+  const lines=[...range.getClientRects()], bounds=longButton.getBoundingClientRect();
+  check(lines.length>0 && lines.every(line=>line.left>=bounds.left-1 && line.right<=bounds.right+1 &&
+    line.top>=bounds.top-1 && line.bottom<=bounds.bottom+1),'긴 등반자 이름 잘림 '+width);
+  if (width===390) check(lines.length>1,'긴 등반자 이름 자동 줄바꿈');
+  await click(act('new'));await wait(()=>visible('#create-form'),'등반자 등록');
+  sample('preset',act('origin'));sample('guideSkip',act('guide-skip'));
+  await click(act('origin','baek-eunjae'));
+  for (const step of ['identity','motive','approach']) {
+    await click('#create-form[data-guide-step="'+step+'"] '+act('guide-skip'));
+  }
+  check(!visible('#create-form input[type="number"]'),'수치 조정 선택 전 입력창 숨김');
+  await click(act('guide-keep-numbers'));
+  await wait(()=>visible('#create-form button[type="submit"]'),'수치를 유지한 뒤 출발 버튼');
+  sample('start','#create-form button[type="submit"]');sample('partySelect','#create-form [name="partyChoice"]');
+}
+try {
+  const html=new DOMParser().parseFromString(await (await fetch(new URL('index.html',app))).text(),'text/html');
+  const base=html.createElement('base');base.href=app.href;
+  const init=html.createElement('script');init.textContent='parent.setupScaleTest(window)';html.head.prepend(base,init);
+  const page='<!doctype html>'+html.documentElement.outerHTML;
+  for(const width of [1440,390]) await measure(width,page);
+  document.getElementById('result').textContent='PASS · 데스크톱·모바일 버튼과 탭, 키보드 이동';
+} catch(error) {document.getElementById('result').textContent='FAIL · '+error.message;throw error;}
+</script></html>

@@ -1,0 +1,448 @@
+import {actionButton, escapeHTML as h, renderDisclosure, renderTabs, setActiveTab} from './shared.js';
+import {statusData} from './status-data.js';
+import {moneyParts} from '../game/currency.js';
+import {fieldView} from '../game/field-kit.js';
+import {gameNumber} from './play-motion.js';
+import {operatorPortraitSVG} from './tactical-intel.js';
+
+const tabs = [
+  ['status', '01 능력'],
+  ['quest', '02 임무'],
+  ['bag', '03 가방'],
+  ['gear', '04 장비'],
+];
+
+const tabAliases = {
+  relations: 'status',
+  inventory: 'bag',
+  currency: 'bag',
+  log: 'quest',
+};
+
+const normalizeTab = key => {
+  const mapped = tabAliases[key] || key;
+  return tabs.some(([id]) => id === mapped) ? mapped : 'status';
+};
+
+const helper = 'data-side-type="helper"';
+const emphasis = 'data-side-type="emphasis"';
+const formatNumber = new Intl.NumberFormat('ko-KR');
+
+function value(text) {
+  return text == null ? `<span class="sb-missing" ${helper}>미기록</span>` : h(text);
+}
+
+function facts(rows) {
+  return `<dl class="sb-facts">${rows.map(([label, text]) =>
+    `<div><dt ${helper}>${h(label)}</dt><dd>${value(text)}</dd></div>`
+  ).join('')}</dl>`;
+}
+
+function vital({key, label, current, max}) {
+  const isHp = key === 'hp';
+  const hasCurrent = Number.isFinite(current), hasMax = Number.isFinite(max);
+  const currentText = hasCurrent ? gameNumber(key, current) : value(null);
+  const maxText = hasMax ? formatNumber.format(max) : value(null);
+  const amount = hasCurrent || hasMax
+    ? `<span class="sr-only">현재/최대 </span>${currentText}/${maxText}`
+    : value(null);
+  const measurable = hasCurrent && hasMax && max > 0;
+  const range = measurable ? ` data-number-range-for="${h(key)}" data-number-range-max="${h(max)}"` : '';
+  const level = measurable ? Number(Math.max(0, Math.min(100, (100 * current) / max)).toFixed(2)) : 0;
+
+  const ecgTrace = isHp
+    ? 'M0 6H6L9 1.5L12 9L15 4L18 6H28'
+    : 'M0 6H5Q8 2 11 6T17 6Q20 2 23 6H28';
+  const miniWave = measurable
+    ? `<svg class="sb-mini-ecg" width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" focusable="false">
+        <path class="sb-ecg-base" d="${ecgTrace}"/>
+        ${current > 0 ? `<path class="sb-vital-tip" d="${ecgTrace}" pathLength="100"/>` : ''}
+      </svg>`
+    : '';
+
+  const gauge = measurable
+    ? `<div class="seg-bar sb-vital-channel" aria-hidden="true" style="--sb-level:${level}%"${current > 0 ? ' data-scan' : ''}>
+        <div class="seg-fill sb-seg-fill"></div>
+        <div class="seg-grid"></div>
+      </div>
+      <meter class="sr-only" min="0" max="${h(max)}" value="${h(current)}" aria-label="${h(label)}"></meter>`
+    : `<div class="seg-bar sb-vital-channel is-unrecorded" aria-hidden="true">
+        <span class="sb-unrecorded-line"></span>
+        <div class="seg-grid"></div>
+      </div>`;
+
+  return `<div class="sb-meter sb-vital" data-resource="${h(key)}"${range}>
+    <div class="sb-vital-reading">
+      <span class="sb-vital-label dossier-mono" ${helper}><i class="sb-vital-dot" aria-hidden="true"></i>${h(key.toUpperCase())} · ${h(label)}</span>
+      <span class="sb-vital-right">${miniWave}<b class="dossier-mono" ${emphasis}>${amount}</b></span>
+    </div>
+    ${gauge}
+  </div>`;
+}
+
+function renderStatRadar(attributes) {
+  const cx = 110, cy = 78, maxR = 52;
+  const numericVals = attributes.map(([, , val]) => val).filter(Number.isFinite);
+  const hasAny = numericVals.length > 0;
+  const scaleMax = Math.max(20, ...numericVals, 1);
+
+  const pts = attributes.map(([code, label, val], i) => {
+    const a = (-Math.PI / 2) + (i * Math.PI * 2 / 6);
+    const ratio = Number.isFinite(val) ? Math.max(0.08, Math.min(1, val / scaleMax)) : 0.14;
+    const r = ratio * maxR;
+    return {
+      x: cx + Math.cos(a) * r,
+      y: cy + Math.sin(a) * r,
+      lx: cx + Math.cos(a) * (maxR + 18),
+      ly: cy + Math.sin(a) * (maxR + 14),
+      ox: cx + Math.cos(a) * maxR,
+      oy: cy + Math.sin(a) * maxR,
+      code, label, val,
+    };
+  });
+
+  const outer = pts.map(p => `${p.ox.toFixed(1)},${p.oy.toFixed(1)}`).join(' ');
+  const mid = attributes.map((_, i) => {
+    const a = (-Math.PI / 2) + (i * Math.PI * 2 / 6);
+    return `${(cx + Math.cos(a) * maxR * 0.5).toFixed(1)},${(cy + Math.sin(a) * maxR * 0.5).toFixed(1)}`;
+  }).join(' ');
+  const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+  return `<svg viewBox="0 0 220 156" class="sb-radar-svg" role="img" aria-label="6능력치 레이더 차트">
+    <line x1="10" y1="${cy}" x2="210" y2="${cy}" stroke="var(--border-hair)" stroke-dasharray="2 3"/>
+    <line x1="${cx}" y1="8" x2="${cx}" y2="148" stroke="var(--border-hair)" stroke-dasharray="2 3"/>
+    <polygon points="${outer}" fill="rgba(126,168,190,0.04)" stroke="var(--border-strong)" stroke-width="1"/>
+    <polygon points="${mid}" fill="none" stroke="var(--border-hair)" stroke-dasharray="3 2"/>
+    ${pts.map(p => `<line x1="${cx}" y1="${cy}" x2="${p.ox.toFixed(1)}" y2="${p.oy.toFixed(1)}" stroke="var(--border-hair)"/>`).join('')}
+    ${hasAny
+      ? `<polygon points="${poly}" fill="rgba(237,81,53,0.18)" stroke="var(--point)" stroke-width="1.8"/>
+         ${pts.map(p => `<rect x="${(p.x - 2.5).toFixed(1)}" y="${(p.y - 2.5).toFixed(1)}" width="5" height="5" fill="var(--bg-panel)" stroke="${Number.isFinite(p.val) ? 'var(--point)' : 'var(--border-strong)'}" stroke-width="1.4"/>`).join('')}`
+      : `<text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink-muted)" letter-spacing="0.08em">UNRECORDED</text>`
+    }
+    ${pts.map(p => `<text x="${p.lx.toFixed(1)}" y="${(p.ly + 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink-secondary)">${h(p.code)}</text>`).join('')}
+  </svg>`;
+}
+
+function cover(state, model) {
+  const {identity, place} = model;
+  const fieldMap = new Map(identity.fields.map(([id, , val]) => [id, val]));
+  const bio = fieldMap.get('bio');
+  const ability = fieldMap.get('ability');
+  const level = fieldMap.get('level');
+  const rank = fieldMap.get('rank') || 'NPSC';
+  const lvLabel = level != null ? 'LV.' + String(level).padStart(2, '0') : 'LV.--';
+
+  return `
+    <div class="dossier-panel-head hatch-strip">
+      <span class="dossier-stamp">[ ↘ OPERATOR // 01 ]</span>
+      <span class="dossier-stamp is-point">${h(rank)}</span>
+    </div>
+    <header class="sb-cover">
+      <div class="sb-unit-row">
+        <div class="sb-portrait-box">
+          ${operatorPortraitSVG(state?.player?.presetId)}
+          <span class="sb-lv-badge dossier-mono">${h(lvLabel)}</span>
+        </div>
+        <div class="sb-unit-info">
+          <div class="sb-id-head">
+            <h2 ${emphasis}>[ ${h(identity.name)} ]</h2>
+            ${actionButton('INFO ›', 'open-panel', '', 'sb-profile-link dossier-mono', 'data-id="character" aria-label="등반자 상세 보기"')}
+          </div>
+          <div class="sb-trait-tags">
+            <span class="split-tag${bio ? ' point' : ''}"><span class="split-tag-k">형질</span><span class="split-tag-v">${bio ? h(bio) : '미기록'}</span></span>
+            <span class="split-tag"><span class="split-tag-k">이능</span><span class="split-tag-v">${ability ? h(ability) : '미기록'}</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-location">
+        <div class="sb-where"><span class="dossier-mono" ${helper}>${h(place.floor)}</span><strong ${emphasis}>${h(place.location)}</strong></div>
+        <span class="dossier-mono" ${helper}>${model.turn ? gameNumber('turn', model.turn) + '턴' : '프롤로그'}</span>
+      </div>
+
+      <div class="sb-meters">
+        ${model.vitals.map(vital).join('')}
+        <div class="sb-meter sb-progress">
+          <span class="dossier-mono sb-exp-k" ${helper}>${h(model.progress.label)}</span>
+          <span class="sb-exp-bracket dossier-mono">[</span>
+          <div class="sb-exp-track"><div class="sb-exp-fill" style="width:${Number.isFinite(model.progress.current) && Number.isFinite(model.progress.max) && model.progress.max > 0 ? Math.min(100, (100 * model.progress.current) / model.progress.max) : 0}%"></div></div>
+          <span class="sb-exp-bracket dossier-mono">]</span>
+          <b class="dossier-mono sb-exp-v" ${emphasis}>${value(model.progress.current)}</b>
+        </div>
+      </div>
+    </header>`;
+}
+
+function statusSheet(model) {
+  const numericVals = model.attributes.map(([, , v]) => v).filter(Number.isFinite);
+  const statSum = numericVals.length ? 'SUM // ' + numericVals.reduce((a, b) => a + b, 0) : 'UNRECORDED';
+
+  const statGrid = model.attributes.map(([code, label, val]) => {
+    const isHigh = Number.isFinite(val) && val >= 15;
+    return `<div class="sb-stat-cell">
+      <span class="sb-stat-k" ${helper}><b class="dossier-mono">${h(code)}</b> ${h(label)}</span>
+      <span class="dossier-mono sb-stat-v${isHigh ? ' is-high' : ''}" ${emphasis}>${value(val)}</span>
+    </div>`;
+  }).join('');
+
+  const conditions = [
+    ...model.effects.map(eff => `<span class="split-tag sub"><span class="split-tag-k">BUFF</span><span class="split-tag-v">${h(eff)}</span></span>`),
+    `<span class="split-tag"><span class="split-tag-k">ENV</span><span class="split-tag-v">${h(model.place.environment)}</span></span>`,
+  ].join('');
+
+  const secondary = model.identity.fields.filter(([id]) => id !== 'bio' && id !== 'ability' && id !== 'level' && id !== 'rank').map(([, label, text]) => [label, text]);
+  const identityDetail = renderDisclosure({
+    className: 'sb-detail',
+    attrs: 'data-notebook-detail="dossier-identity"',
+    summaryHTML: `<strong ${emphasis}>등반자 기록</strong><span class="dossier-mono" ${helper}>PROFILE</span>`,
+    bodyHTML: facts(secondary) + (model.identity.description ? `<p class="sb-profile-text">${h(model.identity.description)}</p>` : ''),
+  });
+
+  // Preserve full relationship data cleanly inside a collapsible dossier section
+  const partyText = model.party.length ? model.party.join(', ') : '혼자 이동 중';
+  const relRows = [['동행 중', partyText]];
+  if (model.helpers.length) relRows.push(['현장 협력 중', model.helpers.join(', ')]);
+  for (const r of model.reportedRelationships) relRows.push([r.name + ' (역할극 기록)', r.value]);
+  const pastRows = model.pastPeople.map(({name, place, turn, travelled, helped}) => [
+    name,
+    [travelled && '이전 동행', helped && '이전 협력', place, turn ? turn + '턴' : '프롤로그'].filter(Boolean).join(' · '),
+  ]);
+  const relSummaryParts = [
+    facts(relRows),
+    pastRows.length ? `<div class="sb-sub-block"><span class="sb-sub-k dossier-mono" ${helper}>이전에 만난 인물</span>${facts(pastRows)}</div>` : '',
+    model.relationships ? `<div class="sb-sub-block"><span class="sb-sub-k dossier-mono" ${helper}>등반자가 기록한 관계</span><p class="sb-profile-text">${h(model.relationships)}</p></div>` : '',
+    actionButton('만남·동행 관리 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="companion"'),
+  ].join('');
+
+  const relationsDetail = renderDisclosure({
+    className: 'sb-detail',
+    attrs: 'data-notebook-detail="dossier-relations"',
+    summaryHTML: `<strong ${emphasis}>인연 · 관계</strong><span class="dossier-mono" ${helper}>${model.party.length + model.helpers.length + model.reportedRelationships.length}</span>`,
+    bodyHTML: relSummaryParts,
+  });
+
+  return `
+    <div class="sb-radar-card">
+      <div class="sb-radar-head dossier-mono">
+        <span>STAT MATRIX</span>
+        <span class="sb-radar-sum">${h(statSum)}</span>
+      </div>
+      ${renderStatRadar(model.attributes)}
+      <div class="sb-stat-grid sb-attributes">${statGrid}</div>
+    </div>
+    <div class="sb-cond-block">
+      <div class="sb-block-label dossier-mono">ACTIVE CONDITIONS</div>
+      <div class="sb-cond-tags">${conditions}</div>
+    </div>
+    <div class="sb-collapsible-stack">
+      ${relationsDetail}
+      ${identityDetail}
+    </div>`;
+}
+
+function questSheet(model) {
+  const {mission} = model;
+  const done = mission.status === 'completed';
+  const kindLabel = mission.status === 'opening' ? '등반 경로' : '조사 목표';
+  const statusTag = done ? 'CLEAR ✓' : 'ACTIVE';
+
+  const primaryCard = `
+    <article class="sb-quest-card${done ? ' is-done' : ''}">
+      <div class="sb-quest-top">
+        <span class="sb-quest-kind dossier-mono">${h(kindLabel)}</span>
+        <span class="sb-quest-state dossier-mono">${h(statusTag)}</span>
+      </div>
+      <h4 class="sb-quest-title" ${emphasis}>${h(mission.name)}</h4>
+      <p class="sb-quest-desc">${h(mission.text)}</p>
+      <div class="sb-quest-foot">
+        <span class="sb-quest-reward" ${helper}>${mission.reward ? '보상: <b>' + h(mission.reward) + '</b>' : h(mission.statusLabel)}</span>
+        ${!done ? actionButton('MAP ↗', 'focus-objective', '', 'sb-map-link dossier-mono') : ''}
+      </div>
+    </article>`;
+
+  const boss = mission.boss;
+  const bossStage = {signs: '징후', sighted: '목격', responded: '대응 기록'};
+  const threatCard = boss
+    ? renderDisclosure({
+      className: 'sb-detail sb-threat-detail',
+      attrs: 'data-notebook-detail="floor-threat"',
+      summaryHTML: `<strong ${emphasis}>${h(boss.name || '외곽 소식')}</strong><span class="dossier-mono" ${helper}>${h(bossStage[boss.stage])}</span>`,
+      bodyHTML: `<p ${helper}>${h(boss.evidence)}</p>`,
+    })
+    : '';
+
+  const questCards = mission.quests.length
+    ? mission.quests.map(quest => {
+      const qDone = quest.status === 'claimed' || quest.status === 'ready';
+      return `<article class="sb-quest-card is-field${qDone ? ' is-done' : ''}">
+        <div class="sb-quest-top">
+          <span class="sb-quest-kind dossier-mono">현장 의뢰</span>
+          <span class="sb-quest-state dossier-mono">${h(quest.statusLabel)}</span>
+        </div>
+        ${renderDisclosure({
+          className: 'sb-detail sb-quest-disclosure',
+          attrs: `data-notebook-detail="quest-${h(quest.id)}"`,
+          summaryHTML: `<strong ${emphasis}>${h(quest.name)}</strong><span class="dossier-mono" ${helper}>${h(quest.location)}</span>`,
+          bodyHTML: `<p ${helper}>${h(quest.description)}</p><p class="sb-quest-obj">${h(quest.objective)}</p>${facts([['진행 상황', quest.progress], ['보상', quest.rewardLabel]])}`,
+        })}
+        <div class="sb-quest-foot">
+          <span class="sb-quest-reward" ${helper}>보상: <b>${h(quest.rewardLabel)}</b></span>
+          ${actionButton('의뢰함 ↗', 'open-panel', '', 'sb-map-link dossier-mono', 'data-id="field" data-field-tab="quests"')}
+        </div>
+      </article>`;
+    }).join('')
+    : `<div class="sb-empty-box">현재 구역에 수락할 현장 의뢰가 없습니다.</div>`;
+
+  const recentLogs = model.log.slice(0, 5);
+  const logBlock = renderDisclosure({
+    className: 'sb-detail',
+    attrs: 'data-notebook-detail="dossier-recent-log"',
+    summaryHTML: `<strong ${emphasis}>최근 기록</strong><span class="dossier-mono" ${helper}>${model.log.length}</span>`,
+    bodyHTML: (recentLogs.length
+      ? `<ol class="sb-entries">${recentLogs.map(entry => `<li><span class="dossier-mono" ${helper}>${entry.turn ? 'T-' + String(entry.turn).padStart(2, '0') : 'PRL'} · ${h(entry.place)} · ${h(entry.label)}</span><p>${h(entry.text)}</p></li>`).join('')}</ol>`
+      : `<p ${helper}>아직 기록된 장면이 없어.</p>`)
+      + actionButton('등반 일지 열기 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="journal"'),
+  });
+
+  return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">FIELD COMMISSIONS</div>${questCards}${logBlock}`;
+}
+
+function bagSheet(state, model) {
+  const kit = fieldView(state);
+  const bagById = new Map(kit.bag.map(item => [item.id, item]));
+  const totalQty = model.inventory.reduce((sum, item) => sum + item.quantity, 0);
+
+  const itemsHTML = model.inventory.length
+    ? `<div class="sb-bag-list">${model.inventory.map(item => {
+      const live = bagById.get(item.id);
+      const canUse = Boolean(live?.action === 'use');
+      const disabledAttr = !canUse || live?.blocked ? ` disabled title="${h(live?.blocked || '현재 사용할 수 없음')}"` : '';
+      const useBtn = canUse
+        ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${disabledAttr}>USE</button>`
+        : '';
+      return `<article class="sb-bag-card">
+        <div class="sb-bag-icon"><img src="${h(item.icon)}" width="24" height="24" alt="" draggable="false"></div>
+        <div class="sb-bag-info">
+          <div class="sb-bag-head">
+            <strong class="sb-bag-name" ${emphasis}>${h(item.name)}</strong>
+            <span class="sb-bag-qty dossier-mono">×${gameNumber('item:' + item.id, item.quantity)}</span>
+          </div>
+          <p class="sb-bag-desc" ${helper}>${h(item.description)}</p>
+        </div>
+        ${useBtn}
+      </article>`;
+    }).join('')}</div>`
+    : `<div class="sb-empty-box">가방이 비어 있습니다. 보급 상점에서 현장 도구를 구매할 수 있습니다.</div>`;
+
+  const effectsHTML = model.effects.length
+    ? `<div class="sb-cond-block"><div class="sb-block-label dossier-mono">ACTIVE EFFECTS</div><div class="sb-cond-tags">${model.effects.map(eff => `<span class="split-tag sub"><span class="split-tag-k">FX</span><span class="split-tag-v">${h(eff)}</span></span>`).join('')}</div></div>`
+    : '';
+
+  return `
+    <div class="sb-bag-topbar dossier-mono">
+      <span>INVENTORY [ ${model.inventory.length}종 · ${totalQty}개 ]</span>
+      <span>SELECT TO USE</span>
+    </div>
+    ${itemsHTML}
+    ${effectsHTML}
+    <div class="sb-bag-foot">
+      ${actionButton('보급 가방 전체 열기 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="field" data-field-tab="bag"')}
+    </div>`;
+}
+
+function gearSheet(model) {
+  const tools = model.inventory.filter(item => item.category === '도구' || item.category === '핵심 도구');
+  const utilityName = tools[0]?.name || '현장 기록 수첩';
+  const handsName = tools[1]?.name || null;
+  const equipLines = model.equipment ? String(model.equipment).split(/\n+/).map(s => s.trim()).filter(Boolean) : [];
+  const weaponName = equipLines[0] || null;
+  const artifactName = equipLines[1] || null;
+
+  const skillLines = model.skills
+    ? String(model.skills).split(/\n+/).map(s => s.trim()).filter(Boolean)
+    : [];
+
+  const skillsHTML = skillLines.length
+    ? `<div class="sb-skill-list">${skillLines.map((line, i) => `
+      <div class="sb-skill-card${i === 0 ? ' is-primary' : ''}">
+        <div class="sb-skill-name" ${emphasis}>${h(line)}</div>
+        <span class="sb-skill-tag dossier-mono">${i === 0 ? 'ACTIVE' : 'SKILL'}</span>
+      </div>`).join('')}</div>`
+    : `<div class="sb-skill-card"><div class="sb-skill-name">${value(null)}</div><span class="sb-skill-tag dossier-mono">UNRECORDED</span></div>`;
+
+  const abilityHTML = model.abilityDetails.length
+    ? `<div class="sb-block-label dossier-mono">ABILITY // 이능 상세</div><div class="sb-ability-box">${facts(model.abilityDetails.map(([, label, text]) => [label, text]))}</div>`
+    : '';
+
+  return `
+    <div class="sb-block-label dossier-mono">EQUIPMENT SLOTS</div>
+    <div class="sb-gear-grid">
+      <div class="sb-gear-slot">
+        <span class="sb-gear-k dossier-mono">WEAPON</span>
+        <strong class="sb-gear-v${weaponName ? ' is-equipped' : ''}">${weaponName ? h(weaponName) : '— EMPTY'}</strong>
+      </div>
+      <div class="sb-gear-slot">
+        <span class="sb-gear-k dossier-mono">HANDS</span>
+        <strong class="sb-gear-v${handsName ? ' is-equipped' : ''}">${handsName ? h(handsName) : '— EMPTY'}</strong>
+      </div>
+      <div class="sb-gear-slot">
+        <span class="sb-gear-k dossier-mono">UTILITY</span>
+        <strong class="sb-gear-v is-equipped">${h(utilityName)}</strong>
+      </div>
+      <div class="sb-gear-slot">
+        <span class="sb-gear-k dossier-mono">ARTIFACT</span>
+        <strong class="sb-gear-v${artifactName ? ' is-equipped' : ''}">${artifactName ? h(artifactName) : 'LOCKED'}</strong>
+      </div>
+    </div>
+    <div class="sb-block-label dossier-mono">SKILLS // PROFICIENCY</div>
+    ${skillsHTML}
+    ${abilityHTML}`;
+}
+
+function currencyBar(model) {
+  const parts = moneyParts(model.currency.amount, true);
+  const codes = {gem: 'J', gold: 'G', silver: 'S', copper: 'C'};
+  const visible = parts.filter(u => u.id !== 'gem' || u.amount > 0);
+  const coinsHTML = visible.map(unit => {
+    const key = unit.id === 'copper' ? 'coin' : 'wallet:' + unit.id;
+    return `<span class="sb-coin-item" title="${h(unit.label)}"><span class="sb-coin-k">${codes[unit.id]}</span> <strong class="sb-coin-v">${gameNumber(key, unit.amount)}</strong></span>`;
+  }).join('');
+
+  return `<footer class="sb-currency-bar">
+    <div class="sb-coins dossier-mono">${coinsHTML}</div>
+    ${actionButton('SHOP ↗', 'open-panel', '', 'sb-shop-btn dossier-mono', 'data-id="field" data-field-tab="shop"')}
+  </footer>`;
+}
+
+/** The notebook is a projection of the current slot. Switching a sheet never mutates a save. */
+export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-status-rail'} = {}) {
+  const selected = normalizeTab(activeTab);
+  const model = statusData(state);
+  const prefix = id + '-notebook';
+  const index = renderTabs({id: prefix, label: '오퍼레이터 도시에 탭', items: tabs, value: selected, action: 'status-tab', className: 'sb-tabs'});
+
+  const renderByKey = {
+    status: () => statusSheet(model),
+    quest: () => questSheet(model),
+    bag: () => bagSheet(state, model),
+    gear: () => gearSheet(model),
+  };
+
+  const sheets = tabs.map(([key]) =>
+    `<div role="tabpanel" tabindex="0" class="sb-page" id="${h(prefix)}-panel-${key}" aria-labelledby="${h(prefix)}-tab-${key}" data-sb-page="${key}"${key === selected ? '' : ' hidden'}>${renderByKey[key]()}</div>`
+  ).join('');
+
+  return `<aside id="${h(id)}" class="play-rail status-notebook dossier-panel" aria-label="오퍼레이터 도시에 HUD"><div class="sb-book">
+    ${cover(state, model)}<div class="sb-index">${index}</div><div class="sb-sheets">${sheets}</div>${currencyBar(model)}
+  </div></aside>`;
+}
+
+export function selectStatusTab(rail, id) {
+  const normalized = normalizeTab(id);
+  if (!rail) return false;
+  setActiveTab(rail.querySelector('.sb-tabs'), normalized);
+  for (const page of rail.querySelectorAll('[data-sb-page]')) page.hidden = page.dataset.sbPage !== normalized;
+  const sheets = rail.querySelector('.sb-sheets');
+  if (sheets) sheets.scrollTop = 0;
+  return true;
+}

@@ -1,0 +1,163 @@
+import { actionButton, escapeHTML as escape, renderButton, renderTabs } from './shared.js';
+
+// Coordinate systems for architectural blueprint rendering (770x440 virtual grid).
+const artSize = { width: 770, height: 440 };
+const trainingPoints = {
+  prep: [148, 252],
+  hall: [385, 252],
+  gate: [622, 252],
+};
+const towerPoints = {
+  prep: [148, 344],
+  hall: [385, 344],
+  gate: [622, 344],
+  bellgate: [385, 198],
+  redforge: [622, 198],
+  sailport: [622, 76],
+  floodgarden: [196, 76],
+};
+const lens = [1, 1.5, 2];
+
+export function knownRoute(places, from, to) {
+  const byId = new Map(places.map(place => [place.id,place]));
+  if (!byId.has(from) || !byId.has(to)) return [];
+  const paths = [[from]];
+  const seen = new Set([from]);
+  for (const path of paths) {
+    const here = path.at(-1);
+    if (here === to) return path;
+    for (const next of byId.get(here).exits) {
+      if (seen.has(next) || !byId.has(next)) continue;
+      seen.add(next);
+      paths.push(path.concat(next));
+    }
+  }
+  return [];
+}
+
+function pinState(id, current, visited, regional) {
+  if (id === current) return { key: 'here', label: '현재 위치' };
+  if (visited.includes(id)) return { key: 'visited', label: '방문함' };
+  return { key: 'visible', label: regional ? '발견한 곳' : '시야 안' };
+}
+
+function mapPins(places, current, visited, selected, target, readonly, points) {
+  return places.filter(place => points[place.id]).map(place => {
+    const [x, y] = points[place.id];
+    const { key, label } = pinState(place.id, current, visited, points === towerPoints);
+    const chosen = place.id === selected;
+    const isTarget = Boolean(target && place.id === target && place.id !== current);
+    const region = place.region?.split(' · ')[0] || '연습층';
+    const title = [place.name, points === towerPoints ? region : '', label, isTarget ? '목표 지점' : '', chosen ? (readonly ? '열람 중' : '선택됨') : ''].filter(Boolean).join(' · ');
+    const position = `left:${(x / artSize.width * 100).toFixed(3)}%;top:${(y / artSize.height * 100).toFixed(3)}%`;
+    return renderButton({
+      action: 'pick',
+      className: 'floor-map__pin' + (isTarget ? ' is-target' : ''),
+      attrs: `data-id="${escape(place.id)}" aria-pressed="${chosen}" aria-label="${escape(title)}" title="${escape(title)}" data-state="${key}" style="${position}"`,
+      contentHTML: `${key === 'here' ? '<span class="beacon-diamond" aria-hidden="true"></span>' : ''}` +
+        `${isTarget ? '<span class="floor-map__target-bang dossier-mono" aria-hidden="true">!</span>' : ''}` +
+        `<span class="floor-map__node-plate"><i class="floor-map__node-notch" aria-hidden="true"></i><span class="floor-map__caption">${escape(place.name)}</span></span>`,
+    });
+  }).join('');
+}
+
+function floorGuides(places, regional) {
+  const hasUpper = places.some(p => p.id === 'sailport' || p.id === 'floodgarden');
+  const hasOuter = places.some(p => p.id === 'bellgate' || p.id === 'redforge');
+  const hasPractice = places.some(p => p.id === 'prep' || p.id === 'hall' || p.id === 'gate');
+  if (!regional) {
+    return `
+      <line x1="24" y1="148" x2="746" y2="148" stroke="rgba(126,168,190,0.28)" stroke-width="2" stroke-dasharray="10 10"/>
+      <text x="26" y="130" fill="rgba(237,81,53,0.92)" font-size="24" font-weight="800" letter-spacing="1.6">FLOOR 00 // 연습층</text>`;
+  }
+  let svg = '';
+  if (hasUpper) {
+    svg += `<text x="26" y="34" fill="rgba(180,196,208,0.72)" font-size="22" font-weight="800" letter-spacing="1.4">TOWER // 중·상층</text>`;
+    svg += `<line x1="24" y1="138" x2="746" y2="138" stroke="rgba(126,168,190,0.28)" stroke-width="2" stroke-dasharray="10 10"/>`;
+  }
+  if (hasOuter) {
+    svg += `<text x="26" y="${hasUpper ? 168 : 44}" fill="rgba(180,196,208,0.78)" font-size="22" font-weight="800" letter-spacing="1.4">OUTER · LOWER // 탑 바깥 · 하층</text>`;
+  }
+  if (hasPractice) {
+    svg += `<line x1="24" y1="276" x2="746" y2="276" stroke="rgba(126,168,190,0.32)" stroke-width="2" stroke-dasharray="10 10"/>`;
+    svg += `<text x="26" y="308" fill="rgba(237,81,53,0.92)" font-size="22" font-weight="800" letter-spacing="1.4">FLOOR 00 // 연습층</text>`;
+  }
+  return svg;
+}
+
+function routes(places, current, visited, selected, points) {
+  const route = knownRoute(places, current, selected);
+  const visible = new Set(places.map(place => place.id));
+  const paths = [];
+  for (const {id, exits} of places) {
+    for (const next of exits) {
+      if (id >= next || !visible.has(next) || !points[id] || !points[next]) continue;
+      const key = id + ':' + next;
+      const d = 'M' + points[id].join(' ') + 'L' + points[next].join(' ');
+      const a = route.indexOf(id), b = route.indexOf(next);
+      const picked = a >= 0 && b >= 0 && Math.abs(a - b) === 1;
+      const touchesCurrent = id === current || next === current;
+      const walked = visited.includes(id) && visited.includes(next);
+      paths.push('<path class="floor-map__route' + (walked ? ' is-walked' : '') + (touchesCurrent ? ' is-active-edge' : '') + (picked ? ' is-picked' : '') + '" data-passage="' + escape(key) + '" d="' + d + '"/>');
+    }
+  }
+  return paths.join('');
+}
+
+function mapList(places, current, visited, selected, target, readonly, regional) {
+  return '<div class="floor-map__list">' + places.map(place => {
+    const { key } = pinState(place.id, current, visited, regional);
+    const chosen = place.id === selected;
+    const isCur = place.id === current;
+    const isTarget = Boolean(target && place.id === target && !isCur);
+    const floorTag = place.region || '연습층';
+    const stateCode = isCur ? 'HERE' : visited.includes(place.id) ? 'VISITED' : 'NEW';
+    return renderButton({
+      action: 'pick',
+      className: 'floor-map__row' + (isCur ? ' is-current' : ''),
+      attrs: `data-id="${escape(place.id)}" aria-pressed="${chosen}" data-state="${key}"`,
+      contentHTML: `<span class="floor-map__row-body"><strong>${escape(place.name)}${isCur ? ' <span class="dossier-mono floor-map__here-tag">[HERE]</span>' : ''}${isTarget ? ' <span class="dossier-mono floor-map__target-tag">[TARGET]</span>' : ''}</strong><small>${escape(floorTag)}</small></span><span class="floor-map__status dossier-mono">${stateCode}</span>`,
+    });
+  }).join('') + '</div>';
+}
+
+function mapControls(zoom) {
+  const at = lens.indexOf(zoom);
+  const change = (delta, label, glyph) => {
+    const next = lens[at + delta];
+    return actionButton(glyph, 'zoom', '', 'dossier-mono',
+      `aria-label="${escape(label)}" title="${escape(label)}" data-id="${next ?? zoom}"${next === undefined ? ' disabled' : ''}`);
+  };
+  return '<div class="floor-map__zoom dossier-mono" role="group" aria-label="지도 배율">' + change(-1, '지도 축소', '−') +
+    '<span>' + Math.round(zoom * 100) + '%</span>' + change(1, '지도 확대', '+') + '</div>';
+}
+
+export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1 }) {
+  const base = readonly ? 'floor-peek' : 'floor-explore';
+  const inList = view === 'list';
+  const scale = lens.includes(Number(zoom)) ? Number(zoom) : 1;
+  const regional = places.some(place => place.region);
+  const points = regional ? towerPoints : trainingPoints;
+  const mapName = regional ? '탑 안팎 경로도' : '연습층 경로도';
+  const tabs = renderTabs({
+    id: base, label: mapName + ' 표시 방식', items: [['map', '지도'], ['list', '목록']],
+    value: inList ? 'list' : 'map', action: 'map-view', className: 'floor-map__tabs'
+  });
+  const section = (key, content, active) => '<div class="floor-map__panel" id="' + base + '-panel-' + key +
+    '" role="tabpanel" aria-labelledby="' + base + '-tab-' + key + '"' +
+    (active ? '' : ' hidden') + '>' + content + '</div>';
+  const graphic = '<div class="floor-map__viewport" tabindex="0" aria-label="' + mapName + '. 노드를 클릭해 선택할 수 있어.">' +
+    '<div class="floor-map__world" style="--map-zoom:' + scale + '"><div class="floor-map__art">' +
+    '<svg class="floor-map__routes" viewBox="0 0 770 440" preserveAspectRatio="none" aria-hidden="true">' +
+    floorGuides(places, regional) + routes(places, current, visited, selected, points) + '</svg>' +
+    mapPins(places, current, visited, selected, target, readonly, points) +
+    '</div></div></div><div class="floor-map__bottom"><div class="floor-map__key dossier-mono" aria-label="지도 기호">' +
+    '<span><i class="diamond key-dot is-here"></i>현재</span><span><i class="diamond key-dot is-target"></i>목표</span>' +
+    '<span><i class="diamond key-dot is-visited"></i>방문</span></div>' + mapControls(scale) + '</div>';
+
+  return '<section class="floor-map' + (regional ? ' floor-map--tower' : '') + '" aria-label="' + mapName + '">' +
+    '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub">[ ↘ PATHWAY // MAP ]</strong>' + tabs + '</header>' +
+    section('map', inList ? '' : graphic, !inList) +
+    section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional) : '', inList) +
+    '</section>';
+}

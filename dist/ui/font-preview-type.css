@@ -1,0 +1,32 @@
+/* The Latin face supplies its supported glyphs first; Hangul comes from the
+   selected Korean face. The same stack drives mixed-script text in one node. */
+html[data-preview="fonts"] {
+  --preview-korean-family: "Tower Paperlogy";
+  --preview-font-stack: "Tower Montserrat", var(--preview-korean-family), sans-serif;
+  --field-type: var(--preview-font-stack);
+  --field-mono: var(--preview-font-stack);
+  --field-pixel: var(--preview-font-stack);
+  --scene-font: var(--preview-font-stack);
+}
+
+html[data-preview="fonts"][data-korean-font="pyeojin"] {
+  --preview-korean-family: "Tower Pyeojin";
+}
+
+html[data-preview="fonts"][data-korean-font="nexon"] {
+  --preview-korean-family: "Tower Nexon";
+}
+
+/* The masthead and map zoom have their own font shorthands. */
+html[data-preview="fonts"] :is(.wordmark, .floor-map__zoom button) {
+  font-family: var(--preview-font-stack);
+}
+
+/* The field notebook assigns Galmuri Condensed directly to supporting text,
+   even on nested elements. Keep its original role weights, sizes and spacing. */
+html[data-preview="fonts"] #game :is(#play-status-rail, .status-notebook, #play-tool, #map-dialog) {
+  &, & :where(:not(svg, svg *)), & :where(svg text, svg tspan) {
+    font-family: var(--preview-font-stack);
+    font-stretch: normal;
+  }
+}

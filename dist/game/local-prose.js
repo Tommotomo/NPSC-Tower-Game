@@ -1,0 +1,133 @@
+import {sceneInvitation} from './scene-initiative.js';
+
+// Offline turns keep the authored answer, then develop a detail specific to this scene.
+// Narrator beats stay out of quoted speech and the rules engine's evidence.
+const surroundings = {
+  hall: [
+    '아치 한가운데에서는 작은 소리도 또렷한데, 기둥 가까이에서는 끝이 잘린다. 기둥 뒤에 드리운 깃발 한 자락이 바람을 받아 돌벽에서 떨어졌다가 도로 붙는다.',
+    '두 기둥 사이의 밝은 자리가 청동 꽃잎 끝에 걸린다. 사람 발에 닳은 곳에서는 불빛이 길게 누웠다가 돌과 쇠의 이음새에서 뚝 끊긴다.',
+    '기둥 위 깃발의 그림자가 바닥을 한 뼘쯤 건너간다. 그늘이 지나도 꽃잎 가장자리에 남는 검은 선은 돌에 파인 홈이다.',
+  ],
+  prep: [
+    '작업대 다리에는 오래전에 틀어 박은 나무쐐기가 비스듬히 나와 있다. 나무판이 조금 울릴 때마다 청동 추 아래의 고운 가루만 바깥으로 흩어진다.',
+    '문 아래로 들어오는 바람은 바닥 가까이에서 잦아든다. 작업대 발치의 굵은 쇳밥은 그대로이고, 돌 틈에 걸친 흰 종잇조각만 귀를 세운다.',
+    '등잔 옆에 가만히 놓인 줄칼은 손잡이 가운데만 유난히 밝다. 날에서 떨어진 가루가 톱니 사이에 남아, 뒤편 벽에 길고 잔 톱니 그림자를 만든다.',
+  ],
+  gate: [
+    '한쪽 화로에서 불티가 튄다. 붉은 점이 돌 위에서 까맣게 식어 가는 동안에도 철살 아래로 비치는 엷은 빛은 밝기가 변하지 않는다.',
+    '문짝을 받친 쇠테 가까이 바람이 얇게 돈다. 바닥을 구르던 재 한 점이 홈 가장자리에 걸리더니, 숨 한 번 쉴 만큼 지난 뒤에야 건너편으로 넘어간다.',
+    '화로에 걸린 고리가 불기운에 팽창해 낮게 운다. 그 울림은 철살로 곧장 전해지고, 건너편 돌벽에서 돌아오는 소리는 조금 늦다.',
+  ],
+  bellgate: [
+    '뜨거운 돌턱에서는 밀 냄새가 진하게 피어오른다. 화덕 앞의 여자가 천을 한 귀만 들춰 빵의 밑빛을 살펴보고는 익은 쪽부터 바깥으로 밀어 둔다.',
+    '맷돌 돌아가는 소리가 성문 밑에 낮게 깔린다. 자루 하나가 비는 동안만 소리가 가늘어졌다가 새 밀이 쏟아지자 곧 묵직해진다.',
+    '짐꾼 하나가 어깨에 접어 댄 천을 뒤집는다. 등에 밴 물기 때문에 천에 찍혀 있던 밀알 한 톨이 떨어지고, 돌 사이에 낀 그 낟알로 참새가 두어 걸음 다가선다.',
+  ],
+  redforge: [
+    '공방 문짝에는 기름 묻은 손바닥 자국이 높낮이를 달리해 겹쳐 있다. 문이 열리자 안쪽에서 가죽 풀무 우는 소리가 망치질 사이로 깊게 한 번 번진다.',
+    '골목을 건너려던 앞치마 차림 장인이 한 발 비켜선다. 쇠바퀴가 마룻돌을 울리고 멀어지자, 방금 묻다 만 말을 맞은편 가게까지 마저 건넨다.',
+    '대장간 안쪽의 붉은빛이 잠시 어두워진다. 뜨거운 쇠를 물에 담그는 소리가 나고, 문간에 걸린 낡은 앞치마 끝이 새어 나온 김에 젖는다.',
+  ],
+  sailport: [
+    '파도가 잔교 밑을 두드리자 선반 위 국병의 끈들이 서로 닿는다. 병목이 부딪치기 전에 식당 사람이 끈 사이에 접은 천을 밀어 넣는다.',
+    '푸른 돛의 아랫단이 팽팽해지자 널빤지 두 장 사이로 들던 빛이 반 토막 난다. 바로 아래의 물빛만 한 박자 늦게 파랗게 돌아온다.',
+    '매어 둔 배 한 척이 잔교에서 조금 멀어진다. 당겨진 줄에 맺혔던 물방울들이 한쪽으로 구르다가 매듭 바로 아래서 차례로 떨어진다.',
+  ],
+  floodgarden: [
+    '물살이 담장 돌에 찰 때와 버드나무에 닿을 때 소리가 다르다. 돌 가까이 모였던 잎사귀들이 미세한 물결에 하나씩 돌아서서 나무 쪽으로 흘러간다.',
+    '수면에 비친 처마가 한 번 길어졌다가 짧아진다. 집을 매 둔 줄에 느슨했던 고리 하나가 팽팽해지면서 말뚝에 젖은 자국을 남긴다.',
+    '잠긴 뜰과 마른 뜰이 만나는 돌 위에서 얇은 물막이 걷힌다. 조금 전까지 번들거리던 면에 마른 모래알 몇 개가 작은 점으로 남는다.',
+  ],
+};
+
+const closeDetails = {
+  hall: {
+    sound:'기둥 뒤의 깃발 자락이 돌을 스친다. 돌에 부딪친 메아리보다 헝겊의 마른 소리가 먼저 잦아든다.',
+    observe:'아치를 지나는 그늘이 청동 꽃을 절반쯤 덮는다. 밟혀 닳은 꽃잎 가장자리만 그늘 속에서도 희다.',
+  },
+  prep: {
+    sound:'낮은 소리가 멎자 작업대에 늘어진 줄칼의 손잡이가 뒤늦게 한 번 더 나무를 두드린다.',
+    observe:'등잔불에 드러난 나뭇결은 작업대 귀퉁이에서만 둥글게 팬다. 오래 같은 자리를 붙든 손의 폭이다.',
+  },
+  gate: {
+    sound:'화로의 쇠고리가 낮게 운다. 그 소리는 철살을 타고 오고, 문틈의 바람 소리는 발밑에서 난다.',
+    observe:'화로가 일렁일 때마다 철살 그림자가 흔들린다. 바닥에 파인 선에는 줄곧 같은 폭의 그늘이 남는다.',
+  },
+  bellgate: {
+    sound:'칼이 멎은 뒤엔 맷돌 쪽의 드르륵거리는 소리가 더 잘 들린다. 새 밀이 쏟아지자 소리가 묵직해진다.',
+    observe:'제분공은 빵 표가 천에 가릴 때마다 천 끝을 안으로 접는다. 늦게 오는 이도 자기 몫을 알아볼 수 있다.',
+  },
+  redforge: {
+    sound:'쇠망치가 멎고 나서야 가죽 풀무 우는 소리가 난다. 맞은편 집에서도 그 틈에 맞춰 문을 연다.',
+    observe:'선반의 경첩 하나에는 종잇조각이 매였다. 겉면의 글씨는 닳았어도 접힌 쪽은 아직 먹빛이 짙다.',
+  },
+  sailport: {
+    sound:'잔교가 흔들릴 때마다 끈 묶인 병목 둘이 부딪친다. 식당 사람이 접은 천을 끼우자 그 소리만 빠진다.',
+    observe:'병목의 끈 밑으로 마른 국물 자국이 비친다. 끈은 옮겨 묶어도 제 주인의 손이 닿던 자리는 그대로다.',
+  },
+  floodgarden: {
+    sound:'물살이 돌담과 배 밑을 차례로 친다. 물결은 한 줄인데 돌에 닿을 때와 나무에 닿을 때 소리가 다르다.',
+    observe:'물막이 걷힌 돌 한 귀에 마른 모래알 두엇이 남는다. 그 옆의 돌은 해가 닿아도 여전히 짙은 빛이다.',
+  },
+};
+
+const steps = {
+  plan: '먹이 마르기 전에 종이를 접었던 모양이다. 본래의 검은 획 곁에는 접힌 면에서 옮겨 붙은 엷은 획이 하나 더 있다. 등잔 쪽에서 보면 둘이 겹치지만 비스듬히 보면 한쪽 끝이 끊긴다.',
+  success: '함을 받치고 있던 걸쇠가 열린 채 천천히 흔들린다. 조금 전에는 화로 소리에 묻혔던 쇳소리가 이제는 걸쇠가 멎는 순간까지 들린다. 바닥에는 뚜껑이 젖혀지면서 밀어 낸 먼지의 테두리가 남았다.',
+  retry: '먼지가 걷힌 자리는 손톱 끝만 하다. 화롯불이 그 가장자리를 훑을 때마다 어느 쪽이 움푹 파였고 어느 쪽이 솟았는지가 잠깐씩 드러난다. 좁은 틈 너머에선 아직 걸쇠가 물린 소리가 난다.',
+  'campaign.sacks': '수레 위에서 자루를 받던 짐꾼도 실 매듭에 손이 닿자 곧장 내려놓을 자리를 바꾼다. 젖어 흐물해진 포대에 글씨를 썼더라면 벌써 번졌을 것이다. 파란 가닥은 기름 묻은 장갑 밑에서도 금세 잡힌다.',
+  'campaign.knot': '제분공은 실 끝을 다시 솔기 밑에 넣는다. 눈에 잘 띄게 길게 남기면 편할 법도 한데, 옆 자루에 걸려 풀리는 것이 더 곤란하단다.',
+  'campaign.dry': '널빤지가 기운 쪽으로 마른 낟알 몇 개가 또르르 내려간다. 붙은 덩이는 제자리다. 짐꾼은 널빤지를 기울인 채 남은 쪽부터 수건으로 짚어 물기를 뺀다.',
+  'campaign.perch': '라온은 가방끈을 한 손으로만 움켜쥔 채 기다린다. 쇠새가 다른 발을 들었다 내려놓자 손등의 하얀 자국이 살짝 뭉개진다. 그제야 라온의 어깨에서 힘이 빠진다.',
+  'campaign.balance': '라온이 눈을 감고 자기 가방 가장자리를 가리킨다. 철 발톱이 거기서 한 번, 바로 옆에서 다시 한 번 자리를 고쳐 딛는다. 소리가 둘 다 난 뒤에야 눈을 뜬다.',
+  'campaign.room': '장인은 가방끈을 짧게 접어 작은 받침을 만든다. 올라선 새가 왼발부터 두 번 밟아 보자 가죽에 찍혀 있던 오래된 발톱 자국과 꼭 겹친다.',
+  'hall.prep': '작업대에서 풍기던 기름 냄새가 옅어진다. 문턱에서 굴러온 쇳가루 한 점이 청동 꽃잎에 걸려 반짝인다.',
+  'prep.hall': '홀에서 길게 울리던 발소리가 낮은 천장 아래선 짧게 멎는다. 작업대의 등잔 심지가 작게 튄다.',
+};
+
+const raonConversation = {
+  craft: '라온은 공구를 쥔 손을 조금 돌린다. 손가락 뒤에 가려졌던 부분까지 보이도록 검지 하나만 옆으로 비키는데도, 나머지 손가락이 받쳐 든 쇳조각은 흔들리지 않는다.',
+  music: '라온이 가방의 금속 고리를 손바닥으로 가린다. 아까는 두 소리가 겹쳐서 흐리던 박자가 한결 또렷해진다. 다음 박자만큼은 손을 들고 조용히 기다린다.',
+  draw: '라온은 그림 위로 제 그림자가 드리워진 걸 보고 몸을 옆으로 기울인다. 종이를 누르려던 손가락도 거두어 기름이 묻은 끝을 제 옷에 문지른다.',
+  greeting: '라온의 시선이 제 손과 맞은편을 한 번씩 오간다. 빈말로 내민 손은 아니었는지, 접은 천을 뒤집어 기름이 덜 밴 면을 골라 손가락 마디 사이까지 훑는다.',
+  bird: '작은 날개깃 하나가 옆 깃과 엇물려 짧게 운다. 라온은 금세 고칠 수 있을 텐데도 손을 멈춘다. 그 소리가 어디에서 났는지 옆에서도 알아들을 만큼 기다려 준다.',
+  rest: '라온은 가방을 기대 세운 뒤 두 손을 무릎에 내려놓는다. 기름이 밴 손끝의 모양이 옷감 위에 어렴풋이 찍힌다. 한동안은 그 자국이 더 늘어나지 않는다.',
+};
+
+function extraParagraph(state, player, aftermath, topic) {
+  const roll = aftermath.find(line => line.role === 'roll');
+  if (roll) return steps[roll.success ? 'success' : 'retry'];
+  if (steps[topic]) return steps[topic];
+  const movement = aftermath.find(line => line.role === 'system' && line.text.includes(' → '));
+  if (movement) {
+    const previous = state.log.findLast(line => line.turn < player.turn);
+    const transition = steps[state.place+'.'+previous?.place];
+    if (transition && !state.log.some(line => line.text.includes(transition))) return transition;
+  }
+  const gesture = (state.encounter || state.companion) === '남라온' && raonConversation[topic];
+  if (gesture && !state.log.some(line => line.text.includes(gesture))) return gesture;
+  const recent = state.log.filter(line => line.place === state.place && line.role === 'gm');
+  const close = closeDetails[state.place][topic.split('.').at(-1) === 'sound' ? 'sound' : 'observe'];
+  if (!recent.some(line => line.text.includes(close))) return close;
+  // Rotate the setting details by their last appearance, including after a reload.
+  const lastUse = text => recent.findLastIndex(line => line.text.includes(text));
+  return [close, ...surroundings[state.place]].sort((a,b) => lastUse(a)-lastUse(b))[0];
+}
+
+export function extendLocalScene(state, {player, aftermath}) {
+  const gm = aftermath.find(line => line.role === 'gm');
+  const spoken = aftermath.find(line => line.role === 'companion');
+  const topic = spoken?.topic || gm?.topic || '';
+  if (gm?.localDetail || (!gm && !spoken)) return;
+  const offer=sceneInvitation(state,{player,aftermath});
+  // Keep record lookups literal and let long authored scenes end on their own when no related response is open.
+  if (!offer && (topic === 'floor.report' || topic === 'player.sheet' || topic === 'cast.record' || topic.startsWith('recall') ||
+      (gm?.topic?.startsWith('city.') && !spoken) || aftermath.some(line => line.campaignStart || line.firstAscent || line.cityEvent))) return;
+  const detail=offer?.invitation || extraParagraph(state,player,aftermath,topic);
+  const meta={localDetail:true,...(offer ? {localOffer:offer.id,localOfferLabel:offer.label} : {})};
+  if (gm) {
+    state.log[state.log.indexOf(gm)] = {...gm,text:gm.text+'\n\n'+detail,...meta};
+  } else {
+    state.log.splice(state.log.indexOf(spoken),0,{id:crypto.randomUUID(),role:'gm',text:detail,place:player.place,turn:player.turn,...meta});
+  }
+}

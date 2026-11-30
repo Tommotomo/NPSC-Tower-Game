@@ -1,0 +1,83 @@
+import { castPerson, mentionedPeople } from './cast-library.js';
+import { castContext } from './cast-canon-data.js';
+
+// A named subject and an explicit request are both needed. Merely mentioning
+// someone's face, voice or past as part of an action keeps the normal scene.
+const sections = [
+  {key:'relationships', label:'사전 관계', terms:/사전\s*관계|관계|인연|친분|첫\s*만남|어떤\s*사이|무슨\s*사이|(?:어떻게|어디서|언제)\s*(?:처음\s*)?(?:알게|만났|만나|친해)|(?:알게|친해)\s*된\s*(?:계기|사연)/u},
+  {key:'appearance', label:'외형', terms:/외형|외모|외견|생김새|인상착의|어떻게\s*생겼/u},
+  {key:'behavior', label:'행동 양식', terms:/행동(?:\s*(?:양식|방식|패턴))?|(?<!말)버릇|습관|성격|평소.{0,6}(?:어떻|어때)/u},
+  {key:'speech', label:'말투', terms:/말투|어투|말버릇|대사(?:\s*(?:샘플|예시))?(?=\s|$|[.?!？은는이가을를도와랑])|어떻게\s*말(?:해|하)/u},
+  {key:'background', label:'내력', terms:/배경|내력|과거|사연|출신/u},
+  {key:'identity', label:'소개', terms:/프로필|직업|역할|인물\s*소개|어떤\s*(?:사람|인물|분)|누구(?:야|지|예요|인가|세요|인지|였)/u},
+];
+
+const asksForDetails = /[?？]|궁금|알려|들려|설명|소개해|보여\s*줘|기록을?\s*(?:보|읽|찾|열|펼)|물어|물었|묻(?:는다|고|자)|(?:말해|얘기해)\s*(?:줘|줄)|어땠|어때|어떻|어떤|무슨|누구/u;
+const topicEnding = /^\s*(?:은|는|이|가|도)?\s*[.?!？]*$/u;
+const mimic = /(?:말투|어투|목소리)(?:를\s*(?:흉내|따라)|로\s*(?:대신|안녕|인사|대답해|말해\s*줘|말한다|속삭|외친))/u;
+const firstPersonSubject = /(?:^|\s)(?:내|제|나의|저의)\s*$/u;
+
+function record(person, section) {
+  const profile = person.profile;
+  if (section.key === 'identity') return profile.brief || profile.background.join('\n\n') || profile.title;
+  const lines = profile[section.key];
+  if (section.key === 'speech') return lines.map(line => '“' + line + '”').join('\n');
+  return lines.join('\n\n');
+}
+
+function relationships(people) {
+  const names = people.map(person => person.name);
+  const entries = [];
+  for (const [index, person] of people.entries()) {
+    for (const relation of person.relationships || []) {
+      if (names.length > 1 && !names.slice(index + 1).includes(relation.name)) continue;
+      const paragraphs = relation.paragraphs?.length ? relation.paragraphs : [relation.note];
+      entries.push('도시록에서 ' + person.name + ' · ' + relation.name + '의 인연을 읽는다.\n\n' + paragraphs.join('\n\n'));
+    }
+  }
+  return entries.join('\n\n') || names.join(' · ') + ' — 사전 관계 기록 없음.';
+}
+
+export function castInquiry(words, actorName, interlocutor) {
+  if (mimic.test(words)) return null;
+  const options = {includeCompanion:true};
+  const subjectWords = words.replace(/[가-힣]+(?:에게|한테)\s*|[가-힣]+(?:아|야)[,，]\s*/gu, ' ');
+  const groupQuestion = /가나안(?:은|이|이란|이라는\s*곳은)?\s*(?:뭐|무슨|어떤\s*(?:곳|공동체|조직|단체))|가나안에\s*(?:대해|관해)|가나안(?:의)?\s*(?:공동체|배경|내력|기록|설정)/u;
+  if (groupQuestion.test(subjectWords) && asksForDetails.test(words) && !mentionedPeople(subjectWords, actorName, options).length) {
+    return {role:'gm', topic:'cast.record', text:['도시록에서 가나안 공동체의 기록을 펼친다.', ...castContext.groups.가나안.paragraphs].join('\n\n')};
+  }
+  const selected = sections.filter(({terms}) => {
+    const match = terms.exec(words);
+    if (!match || firstPersonSubject.test(words.slice(0,match.index))) return false;
+    return asksForDetails.test(words) || topicEnding.test(words.slice(match.index + match[0].length));
+  });
+  if (!selected.length) return null;
+
+  const named = mentionedPeople(words, actorName, options);
+  // A second-person request for a written detail refers to the person in this scene.
+  if (!named.length && interlocutor && selected.some(section=>section.key!=='identity') &&
+      /(?:^|[\s,])(?:너의|네|당신의|그쪽의|그대의)\s*(?:말투|외모|외형|직업|내력|과거|성격|습관|사연|관계)/u.test(subjectWords)) {
+    const person = castPerson(interlocutor);
+    if (person) named.push(person);
+  }
+  if (!named.length) return null;
+  // “라온에게 백해든의 말투를 물어본다” is a request about 해든.
+  const pair = selected.some(section => section.key === 'relationships') && named.length === 2;
+  const subjects = named.length > 1 && !pair ? mentionedPeople(subjectWords, actorName, options) : named;
+  if (!subjects.length) return null;
+
+  const passages = [];
+  for (const section of selected) {
+    if (section.key === 'relationships') {
+      passages.push(relationships(subjects));
+      continue;
+    }
+    for (const person of subjects) {
+      const excerpt = record(person, section);
+      passages.push(excerpt
+        ? '도시록에서 ' + person.name + '의 ' + section.label + ' 항목을 펼친다.\n\n' + excerpt
+        : person.name + ' — ' + section.label + ' 기록 없음.');
+    }
+  }
+  return {role:'gm', topic:'cast.record', text:passages.join('\n\n')};
+}

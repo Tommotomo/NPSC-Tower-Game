@@ -1,0 +1,266 @@
+import {CAMPAIGN_OPENING, returningOpening, needsOpeningChoice, FIRST_ASCENT_TEXT} from './campaign-opening.js';
+import { partyRoster, readPartyName } from './party.js';
+import {recoverSavedTravel} from './recover-travel.js';
+import { act, createGame, moveTo, setLocation } from './engine.js';
+import { matchCityAction, stageCityEncounter } from './city-exploration.js';
+import {declaredDestination, possibleArrival} from './scene-travel.js';
+import { placeById } from './data.js';
+import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates } from './narration.js';
+
+export { needsOpeningChoice };
+
+// Version 1 records from the original free-action game may already have a
+// resolved roll or reward. Their pending model reply only replaces the prose.
+export function beginReplyTurn(state, words, useAI) {
+  if (state.pendingReply) throw new Error('이전 행동의 답변을 먼저 마쳐 줘.');
+  act(state, words, state.ui.target);
+  state.ui.cursorStart = 0;
+  state.ui.cursorEnd = 0;
+  state.ui.scrollTop = 0;
+  const entry = state.log.findLast(line => line.role === 'player');
+  if (useAI) state.pendingReply = {id:entry.id, turn:state.turn};
+  else commitLocalTurnUpdates(state,entry.id);
+}
+
+export function finishAIReply(state, id, result) {
+  if (state.pendingReply?.id !== id || !applyTurnReply(state,id,result.text)) {
+    throw new Error('등반 기록이 바뀌었어. 최신 기록을 다시 열어 줘.');
+  }
+  for (const line of state.log.filter(line => line.replyTo === id && line.source === 'ai')) {
+    line.provider = result.provider;
+    line.model = result.model;
+  }
+  delete state.pendingReply;
+}
+
+function campaignStarted(state) {
+  return state.log.some(line => line.topic === CAMPAIGN_OPENING.topic || line.campaignStart === true);
+}
+
+// A returning training slot follows its existing exits. At the city the player
+// can also start in place, without resetting the character or repeating a meeting.
+export function campaignEntry(state) {
+  if (campaignStarted(state)) return null;
+  if (state.place === 'prep' || state.place === 'gate') return 'hall';
+  if (state.place === 'hall' || state.place === 'bellgate') return 'bellgate';
+  return null;
+}
+
+function readOpeningChoice(choice,playerName) {
+  if (!choice || !Object.hasOwn(choice,'firstMeeting') || typeof choice.travelTogether !== 'boolean') {
+    throw Error('본편의 첫 만남과 동행 여부를 선택해 줘. 혼자 시작할 수도 있어.');
+  }
+  const name = choice.firstMeeting === null ? null : readPartyName(choice.firstMeeting,playerName);
+  if (!name && choice.travelTogether) throw Error('동행을 시작할 인물을 선택해 줘.');
+  return {firstMeeting:name,travelTogether:choice.travelTogether};
+}
+
+function alreadyMet(state,name) {
+  return !!name && partyRoster(state).known.includes(name);
+}
+
+function writeCampaignEntry(next,choice,{seenCity,known,movement,declaration,actionId=crypto.randomUUID()}) {
+  const {firstMeeting:name,travelTogether} = choice;
+  const previous = next.partyMembers;
+  next.encounter = name;
+  next.companion = travelTogether ? name : null;
+  next.partyMembers = travelTogether ? [name] : [];
+  next.scenePeople = name && !travelTogether ? [name] : [];
+  next.collaborators = [];
+  const opening = returningOpening(seenCity,name,known,next.player);
+  const line = (role,text,extra={}) => ({id:crypto.randomUUID(),place:'bellgate',turn:next.turn,role,text,...extra});
+  next.log.push(line('player',declaration || '종문성에서 본편을 시작한다.',{id:actionId,sceneAction:'start-campaign',target:'bellgate',partyStart:choice}));
+  if (movement) next.log.push(movement);
+  next.log.push(line('gm',opening.gm,opening.openingTitle ? {openingTitle:opening.openingTitle,choices:opening.choices} : {}));
+  if (opening.companion) next.log.push(line('companion',opening.companion,{speaker:name,campaignOpeningDialogue:true}));
+  for (const person of previous) {
+    if (person !== next.companion) next.log.push(line('system','동행 종료 · '+person,{partyAction:'leave',person}));
+  }
+  if (name) next.log.push(line('system',(known ? '다시 만남 · ' : '첫 만남 · ')+name,{partyAction:'meet',person:name}));
+  if (next.companion && !previous.includes(next.companion)) next.log.push(line('system','동행 시작 · '+name,{partyAction:'join',person:name}));
+  next.log.push(line('system',(opening.openingTitle || CAMPAIGN_OPENING.title)+' · 종문성에서 본편을 시작했다.',{campaignStart:true,openingChoice:true}));
+}
+
+function stageReturningOpening(next,choice,declaration) {
+  if (campaignEntry(next) !== 'bellgate') throw Error('종문성에서 본편을 시작할 수 있어.');
+  const seenCity = next.visited.includes('bellgate');
+  const known = alreadyMet(next,choice.firstMeeting);
+  let movement;
+  if (next.place === 'hall') {
+    const start = next.log.length;
+    moveTo(next,'bellgate');
+    [movement] = next.log.splice(start);
+  } else {
+    next.turn++;
+    next.field.revision++;
+  }
+  writeCampaignEntry(next,choice,{seenCity,known,movement,declaration});
+}
+
+// Keep the original slot untouched. Only its last, automatic opening is replaced in the fork.
+export function forkOpeningChoice(state,partyStart) {
+  if (!needsOpeningChoice(state)) throw Error('고정된 첫 만남이 남아 있는 본편 시작 장면에서 선택할 수 있어.');
+  const choice = readOpeningChoice(partyStart,state.player.name);
+  const next = structuredClone(state);
+  next.id = crypto.randomUUID();
+  next.player.id = crypto.randomUUID();
+  next.createdAt = next.updatedAt = new Date().toISOString();
+  next.revision = 0;
+  if (next.turn === 0) {
+    const opening = createGame(next.player,choice);
+    const retained = next.log.filter(line => !(line.turn === 0 && line.place === 'bellgate' &&
+      line.topic === CAMPAIGN_OPENING.topic && ['gm','companion'].includes(line.role)));
+    next.log = opening.log.concat(retained);
+    next.encounter = opening.encounter;
+    next.companion = opening.companion;
+    next.partyMembers = opening.partyMembers;
+    next.scenePeople = opening.scenePeople;
+    next.collaborators = opening.collaborators;
+  } else {
+    const start = next.log.findIndex(line => line.turn === next.turn && line.sceneAction === 'start-campaign');
+    const end = next.log.findIndex((line,i) => i > start && line.turn === next.turn && line.campaignStart);
+    const actionId = next.log[start].id;
+    const block = next.log.slice(start+1,end);
+    const after = next.log.slice(end+1);
+    next.log = next.log.slice(0,start);
+    const seenCity = next.log.some(line => line.place === 'bellgate');
+    const known = alreadyMet(next,choice.firstMeeting);
+    const movement = block.find(line => line.role === 'system' && line.text.endsWith(' → 종문성'));
+    writeCampaignEntry(next,choice,{seenCity,known,movement,actionId});
+    next.log.push(...block.filter(line => line !== movement && line.role !== 'gm' && line.role !== 'companion'),...after);
+  }
+  return next;
+}
+
+export function sceneAction(state) {
+  if (state.pendingReply || placeById[state.place]?.region) return null;
+  if (state.place === 'gate') {
+    if (state.completed) return null;
+    return {id:'inspect', label:state.practice.attempts ? '문지방 다시 조사' : '문지방 조사'};
+  }
+  if (state.place === 'prep') return state.practice.prepared ? null : {id:'inspect', label:'작업대 도면 확인'};
+  const inspected = state.log.some(entry => entry.place === 'hall' && entry.sceneAction === 'inspect');
+  return inspected ? null : {id:'inspect', label:'바닥의 선 조사'};
+}
+
+export function sceneOutcome(state) {
+  const pending = state.pendingReply;
+  const turn = pending && !pending.scene ? pending.turn - 1 : state.turn;
+  return state.log.filter(entry => entry.turn === turn && entry.role !== 'player');
+}
+
+export function travelFromDeclaration(state, words) {
+  if (typeof words !== 'string' || !words.trim() || words.trim().length > 2000) return null;
+  return declaredDestination(state,words) || possibleArrival(state,words);
+}
+
+// Stage the destination, authored text and roll once. A waiting scene carries
+// only its new log entries, so a long save is never duplicated in storage.
+export function advanceScene(state, command, useAI) {
+  if (state.pendingReply) throw new Error('진행 중인 장면을 먼저 마쳐 줘.');
+  if (command?.expectedTurn !== state.turn) throw new Error('장면이 바뀌었어. 현재 장면에서 다시 선택해 줘.');
+
+  const next = {
+    ...state, log:state.log.slice(), ui:{...state.ui}, visited:[...state.visited], discovered:[...state.discovered],
+    items:{...state.items}, practice:{...state.practice}, field:structuredClone(state.field),
+  };
+  const start = next.log.length;
+  const declaration = command.kind === 'act' && typeof command.text === 'string' ? command.text.trim() : undefined;
+  const requested = command.kind === 'act' ? travelFromDeclaration(state,declaration) : null;
+  if (requested && requested !== state.place && state.ui.stay) {
+    throw Error('머무르기를 해제한 뒤 이동해 줘. 지도에서 이동할 수도 있어.');
+  }
+  const destination = command.kind === 'move' ? command.place : requested;
+  const typedMove = Boolean(requested && requested !== state.place);
+  const offered = declaration && !state.ui.stay && !typedMove ? matchCityAction(state,declaration) : null;
+  const entersFromHall = destination === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate';
+  if (command.kind === 'start-campaign' || entersFromHall) {
+    stageReturningOpening(next,readOpeningChoice(command.partyStart,state.player.name),declaration);
+  } else if (command.kind === 'move' || typedMove) {
+    const firstAscent = state.place === 'bellgate' && destination === 'redforge'
+      && !state.visited.includes('redforge') && campaignStarted(state);
+    moveTo(next,destination);
+    if (firstAscent) {
+      next.log.findLast(line => line.role === 'gm').text = FIRST_ASCENT_TEXT;
+      next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,
+        text:'첫 입탑 · 종문성의 탑문을 지나 하층 도시 노을쇠에 도착했다.',firstAscent:true});
+    }
+    const place = placeById[next.place];
+    next.log.splice(start,0,{
+      id:crypto.randomUUID(), role:'player', sceneAction:'move', travelChecked:true, text:declaration || place.name+' 이동',
+      turn:next.turn, place:place.id, target:place.id,
+    });
+  } else if (command.kind === 'discover' || offered) {
+    stageCityEncounter(next,offered?.id ?? command.discovery);
+    if (offered) next.log[start].text = declaration;
+  } else if (command.kind === 'act' || (command.kind === 'inspect' && sceneAction(state))) {
+    const place = placeById[state.place];
+    act(next,command.kind === 'act' ? command.text : place.suggestion,place.id,{inspect:command.kind === 'inspect'});
+    next.log[start].sceneAction = command.kind;
+    if (command.kind === 'act') next.log[start].travelChecked = true;
+  } else {
+    throw new Error('이곳에서 진행할 수 있는 장면을 선택해 줘.');
+  }
+  const entry = next.log[start];
+  state.pendingReply = {
+    id:entry.id, turn:next.turn,
+    scene:{
+      place:next.place, encounter:next.encounter, companion:next.companion, visited:next.visited, discovered:next.discovered, completed:next.completed,
+      partyMembers:next.partyMembers, scenePeople:next.scenePeople, collaborators:next.collaborators,
+      practice:next.practice, items:next.items, field:next.field, log:next.log.slice(start),
+    },
+  };
+  if (command.kind === 'act' && state.ui.draft.trim() === entry.text) {
+    state.ui.draft = '';
+    state.ui.cursorStart = state.ui.cursorEnd = 0;
+  }
+  if (!useAI) finishScene(state,entry.id);
+}
+
+function pendingState(state, id) {
+  const pending = state.pendingReply;
+  if (!pending || pending.id !== id) throw new Error('장면이 이미 끝났거나 다른 장면으로 넘어갔어.');
+  if (!pending.scene) {
+    const action = state.log.findLast(entry => entry.role === 'player');
+    if (pending.turn !== state.turn || action?.id !== id || action.turn !== state.turn) {
+      throw new Error('이전 장면 기록을 확인해 줘.');
+    }
+    return state;
+  }
+  if (pending.turn !== state.turn + 1) throw new Error('저장된 장면 순서를 확인해 줘.');
+  return {...state, ...pending.scene, turn:pending.turn, log:state.log.concat(pending.scene.log)};
+}
+
+export function buildSceneRequest(state, id) {
+  return buildTurnRequest(pendingState(state,id),id);
+}
+
+export function finishScene(state, id, result) {
+  const next = pendingState(state,id);
+  if (result !== undefined) finishAIReply(next,id,result);
+  else commitLocalTurnUpdates(next,id);
+  if (next !== state) {
+    state.turn = next.turn;
+    state.player = next.player;
+    state.place = next.place;
+    state.encounter = next.encounter;
+    state.companion = next.companion;
+    state.partyMembers = next.partyMembers;
+    state.scenePeople = next.scenePeople;
+    state.collaborators = next.collaborators;
+    state.visited = next.visited;
+    state.discovered = next.discovered;
+    state.items = next.items;
+    state.completed = next.completed;
+    state.practice = next.practice;
+    state.field = next.field;
+    state.log = next.log;
+    state.ui.target = state.ui.explorePick = state.ui.mapPick = next.place;
+    state.ui.scrollTop = 0;
+  }
+  delete state.pendingReply;
+  // A v21 reply might have been waiting on the network when the game updated.
+  if (result && !next.log.findLast(line=>line.role==='player')?.travelChecked) {
+    recoverSavedTravel(state,setLocation);
+  }
+}

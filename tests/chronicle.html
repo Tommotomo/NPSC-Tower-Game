@@ -1,0 +1,119 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>장면 기록 보관소 회귀 검사</title>
+<h1>장면 기록 보관소 회귀 검사</h1><output>검사 중…</output>
+<script type="module">
+import {createAnswerCache} from '../dist/game/answer-cache.js';
+import {createGame,createTrainingGame,saveGame} from '../dist/game/engine.js';
+import {openGameStore} from '../dist/game/game-store.js';
+import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
+import {changeParty} from '../dist/game/party.js';
+import {recallScenes} from '../dist/game/scene-memory.js';
+
+const output=document.querySelector('output');
+const dbName='npsc-test-'+crypto.randomUUID();
+const nativeOpen=indexedDB.open.bind(indexedDB);
+Object.defineProperty(indexedDB,'open',{value:(_name,version)=>nativeOpen(dbName,version)});
+const records=new Map();
+Object.defineProperty(window,'localStorage',{value:{
+  get length(){return records.size;},key:i=>[...records.keys()][i] ?? null,getItem:k=>records.get(k) ?? null,
+  setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k),
+}});
+const check=(condition,detail)=>{if (!condition) throw Error(detail);};
+let first,second;
+try {
+  // A legacy slot is deliberately awaiting an AI response.
+  const s=createTrainingGame({name:'보관소 시험'});
+  advanceScene(s,{kind:'act',text:'라온, 지난 일을 기억해?',expectedTurn:0},true);
+  saveGame(s);
+  const key='npsc:tower:training:save:'+s.id;
+  const legacy=JSON.parse(records.get(key));
+  delete legacy.encounter; delete legacy.pendingReply.scene.encounter;
+  for (const line of [...legacy.log,...legacy.pendingReply.scene.log]) delete line.speaker;
+  const original=JSON.stringify(legacy); records.set(key,original);
+  first=await openGameStore();second=await openGameStore();
+  const restored=await first.load();
+  check(restored.pendingReply.id===s.pendingReply.id && restored.turn===0,'이전 세이브 예약 복원');
+  check(restored.companion==='남라온' && restored.encounter===null && restored.log.find(line=>line.role==='companion').speaker==='남라온','이전 동행인과 과거 화자 복원');
+  let started,release,modelCalls=0;
+  const firstStarted=new Promise(resolve=>{started=resolve;});
+  const pendingRequest=new Promise(resolve=>{release=resolve;});
+  const inFlight=first.reply(s.id,s.pendingReply.id,async()=>{
+    modelCalls++;started();await pendingRequest;
+    finishScene(restored,s.pendingReply.id);await first.save(restored);
+  });
+  await firstStarted;
+  let blocked=false;
+  try {await second.reply(s.id,s.pendingReply.id,()=>{modelCalls++;});} catch {blocked=true;}
+  check(blocked && modelCalls===1,'동시 모델 요청 한 번만 발송');
+  release();await inFlight;
+  blocked=false;
+  try {await second.reply(s.id,s.pendingReply.id,()=>{modelCalls++;});} catch {blocked=true;}
+  check(blocked && modelCalls===1,'완료한 예약 다시 모델 호출 금지');
+  check(records.get(key)===original,'기존 슬롯 원문 보존');
+  check((await second.load()).log.filter(e=>e.role==='player').length===1,'재시도와 전체 장면 단일 커밋');
+  const fromA=await first.load(),fromB=await second.load();
+  fromA.ui.draft='첫 번째 쓰기';fromB.ui.draft='두 번째 쓰기';
+  const concurrent=await Promise.allSettled([first.save(fromA),second.save(fromB)]);
+  check(concurrent.filter(e=>e.status==='fulfilled').length===1,'동시 세이브 충돌 직렬화');
+  const long=await first.load();
+  for (let turn=2;turn<=1001;turn++) {
+    const text='등반자는 귀퉁이의 그림담요를 정리하며 길게 적었다. '.repeat(185)+turn+'번째 원문 끝.';
+    long.log.push({id:crypto.randomUUID(),turn,place:'hall',role:'companion',text});
+  }
+  long.turn=1001;
+  check(new Blob([JSON.stringify(long)]).size>8*1024*1024,'일반 로컬 저장 한도보다 큰 시험 데이터');
+  await first.save(long);
+  const roundTrip=await second.load();
+  check(roundTrip.log.length===long.log.length && roundTrip.log.at(-1).text===long.log.at(-1).text,'긴 원문 전부 보존');
+  check(recallScenes(roundTrip,'17번째 원문 끝.',{match:'literal',includeRecent:false,limit:Infinity}).some(e=>e.turn===17),'12턴 이전 기억 검색');
+  const put=IDBObjectStore.prototype.put,rev=roundTrip.revision;
+  IDBObjectStore.prototype.put=function(...args){
+    if (this.name==='pages') throw new DOMException('quota test','QuotaExceededError');
+    return put.apply(this,args);
+  };
+  let denied='';
+  try {await second.save(roundTrip);} catch (e) {denied=e.message;}
+  finally {IDBObjectStore.prototype.put=put;}
+  check(denied.includes('공간') && roundTrip.revision===rev && (await first.load()).revision===rev,'공간 부족 시 전체 거래 복구');
+  // Keep a received, parsed answer when committing it hits quota. Simulate a
+  // reload and a disconnected viewer: retry must commit the same response.
+  advanceScene(roundTrip,{kind:'act',text:'다시 만난 다람쥐에게 인사한다.',expectedTurn:roundTrip.turn},true);
+  await second.save(roundTrip);
+  const pendingId=roundTrip.pendingReply.id, pendingSnapshot=JSON.stringify(roundTrip.pendingReply);
+  let generations=0;
+  const session=new Map();
+  const sessionStore=()=>({getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)});
+  async function deliver(store,current,cache) {
+    const id=current.pendingReply.id;
+    await store.reply(current.id,id,async()=>{
+      const result=cache.read(current.id,id) || (generations++,{provider:'test',model:'local mock',
+        text:JSON.stringify({gm:'다람쥐가 반듯한 도토리 한 알을 들고 고개를 갸웃한다.',companion:'아까 그 녀석이네.'})});
+      const next=structuredClone(current);
+      cache.apply(next,id,result);
+      await store.save(next);
+      cache.clear(current.id);
+    });
+  }
+  IDBObjectStore.prototype.put=function(...args){
+    if (this.name==='pages') throw new DOMException('quota test','QuotaExceededError');
+    return put.apply(this,args);
+  };
+  try {await deliver(second,roundTrip,createAnswerCache(sessionStore));} catch (error) {check(error.message.includes('공간'),'모델 답변 저장 오류');}
+  finally {IDBObjectStore.prototype.put=put;}
+  const waiting=await first.load();
+  check(waiting.turn===1001 && JSON.stringify(waiting.pendingReply)===pendingSnapshot,'공간 부족 후 원래 대기 스냅샷 유지');
+  await deliver(first,waiting,createAnswerCache(sessionStore));
+  const finished=await second.load();
+  check(finished.turn===1002 && !finished.pendingReply && finished.log.filter(l=>l.replyTo===pendingId).length===2 && generations===1,'기존 모델 응답으로 1회 복구');
+  changeParty(finished,'join','여울');
+  const beforeSwitch=finished.log.at(-1).text;
+  const other=createGame({name:'다른 등반자'});await second.save(other);
+  check((await first.load()).id===other.id,'새 슬롯 선택');
+  await first.save(finished);
+  check((await second.load()).id===other.id,'다른 탭 저장이 활성 슬롯을 바꾸지 않음');
+  const reopened=await second.select(long.id);
+  check(reopened.log.at(-1).text===beforeSwitch,'슬롯 전환 및 전체 원문 복원');
+  check(reopened.partyMembers.includes('여울') && reopened.partyMembers.includes('남라온') && reopened.log.find(line=>line.turn===17).speaker==='남라온','동행 합류 후에도 이전 보관 페이지의 실제 화자 유지');
+  output.textContent='PASS · 구형 대기 기록, 동시 세이브, 1,001턴 원문, 8 MB 초과 저장, 공간 부족, 독립 슬롯';
+} catch (error) {output.textContent='FAIL · '+error.message;throw error;}
+finally {first?.close();second?.close();indexedDB.deleteDatabase(dbName);}
+</script></html>

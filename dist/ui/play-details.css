@@ -1,0 +1,91 @@
+/* Design options shared by the playable scene, its notebook and its inputs. */
+html[data-skin="field"] {
+  --play-dot-opacity: .04;
+  --play-grid-rgb: 255 249 253;
+  --play-dots: radial-gradient(circle at 1px 1px, rgb(var(--play-grid-rgb) / var(--play-dot-opacity)) .85px, transparent 1.1px);
+  --stat-ink-limit: #fff;
+  --stat-label-base: var(--field-ink);
+  --stat-ink-mix: 96%;
+  --stat-label-mix: 65%;
+  --stat-value: color-mix(in srgb, var(--stat-ink-limit) var(--stat-ink-mix), var(--field-panel));
+  --stat-label: color-mix(in srgb, var(--stat-label-base) var(--stat-label-mix), var(--field-panel));
+  --stat-missing: #969096;
+}
+
+html[data-skin="field"][data-theme="day"] {
+  --play-grid-rgb: 33 24 33;
+  --stat-ink-limit: #151215;
+  --stat-label-base: #080709;
+  --stat-missing: #706a6e;
+}
+
+html[data-skin="field"][data-stat-contrast="soft"] {
+  --stat-ink-mix: 87%;
+  --stat-label-mix: 74%;
+}
+
+html[data-skin="field"][data-stat-contrast="strong"] {
+  --stat-ink-mix: 100%;
+  --stat-label-mix: 59%;
+}
+
+/* One full-page repeat, including the margins outside the desk's max-width.
+   The sticky header repeats from the same horizontal origin. */
+html[data-skin="field"] :is(.app.tower-app, .tower-app > .topbar) {
+  background-image: var(--play-dots);
+  background-position: left top;
+  background-size: 12px 12px;
+  background-repeat: repeat;
+}
+
+html[data-skin="field"] .tower-app .play-desk {
+  background: transparent;
+}
+
+/* The composer already has its resting frame. The active editing cues live
+   on the caret and labels, independent of the keyboard focus on buttons. */
+html[data-skin="field"] .tower-app .scene-writer .vx-compose-box:focus-within {
+  border-color: var(--console-border);
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-skin="field"] .tower-app :is(textarea, input[type="text"], input[type="number"], input[type="search"], .party-picker select):focus {
+  outline: none;
+  box-shadow: none;
+  caret-color: var(--console-accent-text);
+}
+
+html[data-skin="field"] .tower-app :is(.player-question, .journal-search):focus-within > :is(span, strong),
+html[data-skin="field"] .tower-app .composer-input:focus::placeholder {
+  color: var(--console-accent-text);
+}
+
+html[data-skin="field"][data-input-focus="tint"] .tower-app :is(.scene-writer .vx-compose-box:focus-within, .player-question :focus, .journal-search input:focus) {
+  background-color: color-mix(in srgb, var(--console-accent-text) 12%, var(--console-well));
+}
+
+html[data-skin="field"] .tower-app :is(.sb-attributes dt, .sb-meter [data-side-type="helper"], .player-number-set .player-question > span),
+html[data-skin="field"] :is(#peek, #play-tool, #preview-kit) .player-answers [data-numeric-answer] > dt {
+  color: var(--stat-label);
+}
+
+html[data-skin="field"] .tower-app :is(.sb-attributes dd, .sb-meter b, .player-number-set .player-question input),
+html[data-skin="field"] .tower-app .player-answers [data-numeric-answer] > dd {
+  --sidebar-weight: 700;
+  color: var(--stat-value);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+html[data-skin="field"] .tower-app :is(.sb-attributes, .sb-meter) .sb-missing,
+html[data-skin="field"] .tower-app .player-number-set input::placeholder {
+  color: var(--stat-missing);
+  font-weight: 400;
+}
+
+@media (forced-colors: active) {
+  html[data-skin="field"] .tower-app :is(.player-question, .journal-search):focus-within > :is(span, strong) {
+    text-decoration: underline;
+  }
+}
