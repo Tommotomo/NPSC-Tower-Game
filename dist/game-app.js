@@ -91,14 +91,10 @@ const canAct = () => playing() && canEditPlayer();
 const journalSearch = bindJournalSearch(document,() => playing() ? state : null);
 const canMove = id => canAct() && places[state.place].exits.includes(id);
 const panelHost = () => dialog.open ? peek : $('play-tool');
-const modelClient = designPreview ? createDemoModelClient() : createModelClient({onChange:paintReplyControls});
+const modelClient = designPreview ? createDemoModelClient() : createModelClient({onChange:paintReplyControls, localFallback:true});
 
-let staticHost = false;
 function refreshModelSettings() {
-  if (!designPreview) return modelClient.getSettings().then(
-    res => { staticHost = false; return res; },
-    err => { if (err?.status === 404) staticHost = true; return null; }
-  );
+  if (!designPreview) return modelClient.getSettings().catch(() => null);
 }
 
 function notice(message) {
@@ -902,10 +898,14 @@ const builder = bindPlayerBuilder(document,{
     }
   },
   request:async (input,options)=>{
-    if (designPreview || staticHost) return requestDemoCharacterGuide(input,options);
+    if (designPreview) return requestDemoCharacterGuide(input,options);
+    if (modelClient.status.phase !== 'ready') await modelClient.getSettings().catch(() => null);
+    if (modelClient.status.localMode && modelClient.status.phase !== 'ready') {
+      return requestDemoCharacterGuide(input,options);
+    }
     try { return await requestCharacterGuide(modelClient,input,options); }
     catch (error) {
-      if (error?.status === 404) { staticHost = true; return requestDemoCharacterGuide(input,options); }
+      if (error?.status === 404) return requestDemoCharacterGuide(input,options);
       throw error;
     }
   },
@@ -1188,11 +1188,11 @@ document.addEventListener('submit',async event => {
     if (draftDirty && !await saveDraft()) return;
     await saving;
     let next;
+    const useModel = !designPreview && (!modelClient.status.localMode || modelClient.status.phase === 'ready');
     try {
-      next = await characterStart.save({profile,from:state?.id || null,model:(designPreview || staticHost) ? null : modelClient,store});
+      next = await characterStart.save({profile,from:state?.id || null,model:useModel ? modelClient : null,store});
     } catch (error) {
       if (!designPreview && error?.status === 404) {
-        staticHost = true;
         next = await characterStart.save({profile,from:state?.id || null,model:null,store});
       } else throw error;
     }

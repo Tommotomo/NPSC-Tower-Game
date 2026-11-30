@@ -71,7 +71,9 @@ export function mountModelSettings(container,client,{preview=false,onSaved}={}) 
   if (mounts.has(container)) return mounts.get(container);
   if (!container.querySelector('form')) container.innerHTML=modelSettingsForm(preview);
   const form=container.querySelector('form');
-  const {provider,modelChoice,modelId}=form.elements;
+  const provider=form.elements.provider || form.querySelector('[name="provider"]');
+  const modelChoice=form.elements.modelChoice || form.querySelector('[name="modelChoice"]');
+  const modelId=form.elements.modelId || form.querySelector('[name="modelId"]');
   const fields=form.querySelector('fieldset');
   const guideForm=container.querySelector('.model-instructions');
   const guideFields=guideForm.querySelector('fieldset');
@@ -191,7 +193,7 @@ export function mountModelSettings(container,client,{preview=false,onSaved}={}) 
       guide.value=savedGuide;
       guideFields.disabled=false;
       updateGuide();
-      message();
+      message(value.localMode ? '브라우저 로컬 모드: API 키와 모델 설정은 현재 브라우저에만 저장돼.' : '');
     },{loading:true});
   }
 

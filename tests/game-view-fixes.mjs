@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createGame, createTrainingGame, loadGame, saveGame, updatePlayerProfile, PLACES} from '../dist/game/engine.js';
 import {advanceScene, buildSceneRequest, finishScene} from '../dist/game/reply-turn.js';
+import {createModelClient} from '../dist/game/model-client.js';
 import {castCanon} from '../dist/game/cast-canon-data.js';
 import {npcPortraitUrl} from '../dist/game/portraits.js';
 import {addressedPartyName} from '../dist/game/party-story.js';
@@ -226,4 +227,69 @@ test('roleplaying quest completion marks active quests ready and exposes complet
     }),
   });
   assert.equal(fieldView(dialogueConfirm).quests.find(q => q.id === 'oven-shift').status, 'ready');
+});
+
+test('static hosting 404 falls back to browser-local model settings, unlocks inputs, and calls provider directly', async () => {
+  const storage = installStorage();
+  const upstreamCalls = [];
+  const client = createModelClient({
+    localFallback: true,
+    storage: globalThis.localStorage,
+    fetch: async (url, options = {}) => {
+      const target = String(url);
+      if (target.startsWith('/api/game-model/')) {
+        return new Response('Not Found', {status: 404, headers: {'Content-Type': 'text/html'}});
+      }
+      upstreamCalls.push({url: target, method: options.method, headers: options.headers, body: options.body && JSON.parse(options.body)});
+      if (target.includes('/v1/models')) {
+        return Response.json({data: [{id: 'gpt-4o-mini', name: 'GPT-4o mini'}]});
+      }
+      if (target.includes('/v1/chat/completions')) {
+        return Response.json({
+          choices: [{message: {content: '{"gm":"문 너머로 종소리가 울린다.","dialogue":[]}'}, finish_reason: 'stop'}],
+        });
+      }
+      throw new Error('Unexpected fetch: ' + target);
+    },
+  });
+
+  const initial = await client.getSettings();
+  assert.equal(initial.localMode, true);
+  assert.equal(client.status.phase, 'needs-settings');
+  assert.deepEqual(initial.configuredProviders, []);
+
+  const afterKey = await client.saveKey('openai', 'sk-test-local-key');
+  assert.deepEqual(afterKey.configuredProviders, ['openai']);
+  assert.ok(!JSON.stringify(afterKey).includes('sk-test-local-key'));
+
+  const catalog = await client.listModels({provider: 'openai'});
+  assert.deepEqual(catalog, [{id: 'gpt-4o-mini', label: 'GPT-4o mini'}]);
+
+  const afterModel = await client.registerModel('openai', 'gpt-4o-mini');
+  assert.equal(afterModel.provider, 'openai');
+  assert.equal(afterModel.model, 'gpt-4o-mini');
+  assert.equal(client.status.phase, 'ready');
+
+  const afterGuide = await client.saveInstructions('간결한 문체로 서술해 줘.');
+  assert.equal(afterGuide.roleplayInstructions, '간결한 문체로 서술해 줘.');
+
+  const result = await client.generate({system: '게임 규칙', prompt: '주변을 살핀다.'});
+  assert.equal(result.provider, 'openai');
+  assert.equal(result.model, 'gpt-4o-mini');
+  assert.match(result.text, /종소리가 울린다/);
+  const genCall = upstreamCalls.find(c => c.url.includes('/v1/chat/completions'));
+  assert.equal(genCall.headers.Authorization, 'Bearer sk-test-local-key');
+  assert.ok(genCall.body.messages[0].content.includes('간결한 문체로 서술해 줘.'));
+
+  // Persists across a fresh client instance using the same browser storage.
+  assert.ok(storage.size > 0);
+  const reloaded = createModelClient({
+    localFallback: true,
+    storage: globalThis.localStorage,
+    fetch: async () => new Response('Not Found', {status: 404}),
+  });
+  const saved = await reloaded.getSettings();
+  assert.equal(saved.model, 'gpt-4o-mini');
+  assert.equal(saved.roleplayInstructions, '간결한 문체로 서술해 줘.');
+  assert.equal(reloaded.status.phase, 'ready');
 });

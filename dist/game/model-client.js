@@ -1,15 +1,23 @@
 import {SCENE_LIMIT, SYSTEM_LIMIT} from './model-limits.js';
+import {createLocalModelClient} from './local-model-store.js';
 
-// Public preferences only. Stored credentials are resolved by the game's server.
-export function createModelClient({fetch: send = globalThis.fetch.bind(globalThis), onChange = () => {}} = {}) {
+// Public preferences only. Stored credentials are resolved by the game's server,
+// or fall back to browser-local storage when deployed on a static host (404).
+export function createModelClient({fetch: send = globalThis.fetch.bind(globalThis), onChange = () => {}, localFallback = false, storage} = {}) {
   let status = {phase:'connecting', provider:'', model:'', message:'게임 모델 설정을 확인하고 있어.'};
   let reading, revision = 0;
+  let local = null;
   const generations = new Map();
   let edits = Promise.resolve();
 
   function announce(next) {
     status = Object.freeze(next);
     onChange(status);
+  }
+
+  function enableLocal() {
+    local ??= createLocalModelClient({fetch:send, storage:storage ?? globalThis.localStorage, onChange:announce});
+    return local;
   }
 
   function applySettings(value) {
@@ -54,6 +62,7 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
   }
 
   function getSettings() {
+    if (local) return local.getSettings();
     if (reading) return reading;
     const started = revision;
     // A read started before a successful local settings change cannot overwrite it.
@@ -61,6 +70,9 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
       if (started !== revision) return getSettings();
       return applySettings(data);
     }, error => {
+      if (localFallback && (error?.status === 404 || error?.status === 405)) {
+        return enableLocal().getSettings();
+      }
       if (started !== revision) return getSettings();
       announce({phase:'error',provider:'',model:'',message:error.message});
       throw error;
@@ -115,22 +127,24 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
   return {
     get status() { return status; },
     getSettings,
-    saveSettings:({provider,model,key}) => edit('settings','PUT',{provider,model,...(key ? {key} : {})}),
-    saveKey:(provider,key) => edit('keys','PUT',{provider,key}),
-    deleteKey:provider => edit('keys','DELETE',{provider}),
-    registerModel:(provider,model) => edit('registered','PUT',{provider,model}),
-    removeModel:(provider,model) => edit('registered','DELETE',{provider,model}),
-    selectModel:(provider,model) => edit('selection','PUT',{provider,model}),
-    saveInstructions:text => edit('instructions','PUT',{text}),
+    saveSettings:({provider,model,key}) => local ? local.saveSettings({provider,model,key}) : edit('settings','PUT',{provider,model,...(key ? {key} : {})}),
+    saveKey:(provider,key) => local ? local.saveKey(provider,key) : edit('keys','PUT',{provider,key}),
+    deleteKey:provider => local ? local.deleteKey(provider) : edit('keys','DELETE',{provider}),
+    registerModel:(provider,model) => local ? local.registerModel(provider,model) : edit('registered','PUT',{provider,model}),
+    removeModel:(provider,model) => local ? local.removeModel(provider,model) : edit('registered','DELETE',{provider,model}),
+    selectModel:(provider,model) => local ? local.selectModel(provider,model) : edit('selection','PUT',{provider,model}),
+    saveInstructions:text => local ? local.saveInstructions(text) : edit('instructions','PUT',{text}),
     async listModels({provider,key}) {
+      if (local) return local.listModels({provider,key});
       const data = await request('models','POST',{provider,...(key ? {key} : {})},30000);
       if (!Array.isArray(data.models)) throw new Error('모델 목록을 읽을 수 없어.');
       return data.models;
     },
     cancelGeneration() {
+      if (local) { local.cancelGeneration(); return; }
       for (const controller of generations.values()) controller.abort('pagehide');
     },
-    generate:input => generate('scene',input),
-    guide:(input,options) => generate('guide',input,options),
+    generate:(input,options) => local ? local.generate(input,options) : generate('scene',input,options),
+    guide:(input,options) => local ? local.guide(input,options) : generate('guide',input,options),
   };
 }
