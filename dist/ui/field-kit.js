@@ -80,16 +80,20 @@ function questCard(quest, revision) {
       '<li class="' + (step.done ? 'is-done' : '') + '"><span>' + (step.done ? '✓' : '·') + '</span>' + h(step.label) + '</li>'
     ).join('') + '</ul>'
     : '';
+  const rewardHTML = quest.rewardAmount > 0
+    ? renderMoney(quest.rewardAmount) + (quest.rewardItem ? '<strong>· ' + h(quest.rewardItem) + ' ×1</strong>' : '')
+    : quest.rewardItem
+      ? '<strong>' + h(quest.rewardItem) + ' ×1</strong>'
+      : '<strong>' + h(quest.rewardLabel) + '</strong>';
   return '<article class="kit-quest" data-status="' + h(status) + '"><header class="kit-card-head">' +
     pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check')) +
-    '<div><span class="kit-card-meta">' + h(quest.location) + '</span><h4>' + h(quest.name) + '</h4></div>' +
+    '<div><span class="kit-card-meta">' + (quest.dynamic ? 'RP 의뢰 · ' : '') + h(quest.location) + '</span><h4>' + h(quest.name) + '</h4></div>' +
     '<span class="kit-status">' + h(statusNames[status]) + '</span></header>' +
     '<p class="kit-story">' + h(quest.description) + '</p>' +
     '<div class="kit-steps"><b>목표</b><span>' + h(quest.objective) + '</span></div>' +
     checklist +
     '<p class="kit-progress">' + progress + '</p>' +
-    '<div class="kit-settle"><span><small>보상</small>' + renderMoney(quest.rewardAmount) +
-      (quest.rewardItem ? '<strong>· '+h(quest.rewardItem)+' ×1</strong>' : '') + '</span>' + actions + '</div>' +
+    '<div class="kit-settle"><span><small>보상</small>' + rewardHTML + '</span>' + actions + '</div>' +
     (hint ? '<p class="kit-hint">' + h(hint) + '</p>' : '') + '</article>';
 }
 

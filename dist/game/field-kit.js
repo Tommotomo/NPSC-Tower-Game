@@ -87,6 +87,216 @@ for (const [place,{visit,supply,items:stock}] of Object.entries(cityMarkets)) {
 
 const questById = new Map(quests.map(q=>[q.id,q]));
 const whole = n => Number.isSafeInteger(n) && n>=0;
+const DYNAMIC_QUEST_PREFIX = 'rpq.';
+const DYNAMIC_ITEM_PREFIX = 'item.rp.';
+const MAX_DYNAMIC_QUESTS = 40;
+const MAX_DYNAMIC_ITEMS = 60;
+const DYNAMIC_ITEM_CATEGORIES = new Set(['장면 소지품','소모품','도구','재료','맡은 물건','기념품']);
+const CATEGORY_ICONS = {
+  '소모품':'./assets/potion.png',
+  '도구':'./assets/field-kit/hammer.png',
+  '재료':'./assets/field-kit/herb.png',
+  '맡은 물건':'./assets/field-kit/bell.png',
+  '기념품':'./assets/field-kit/egg.png',
+  '장면 소지품':'./assets/field-kit/scroll.png',
+};
+const cleanText = (value, max) => typeof value === 'string'
+  ? value.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max)
+  : '';
+const normKey = value => cleanText(value, 80).replace(/\s+/gu, '').toLowerCase();
+
+export function dynamicItemIcon(category) {
+  return CATEGORY_ICONS[category] || CATEGORY_ICONS['장면 소지품'];
+}
+
+export function resolvePlaceId(input, fallback = 'bellgate') {
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (Object.hasOwn(placeById, trimmed)) return trimmed;
+    const match = Object.values(placeById).find(place => place.name === trimmed || trimmed.includes(place.name));
+    if (match) return match.id;
+  }
+  return Object.hasOwn(placeById, fallback) ? fallback : 'bellgate';
+}
+
+export function findFixedItem(nameOrId) {
+  if (typeof nameOrId !== 'string') return null;
+  const trimmed = nameOrId.trim();
+  if (!trimmed) return null;
+  if (byId.has(trimmed)) return byId.get(trimmed);
+  const needle = normKey(trimmed);
+  return items.find(item => normKey(item.name) === needle || item.key === trimmed) || null;
+}
+
+function normalizeDynamicRewardItem(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const name = cleanText(raw, 40);
+    if (!name) return null;
+    return {name, category:'기념품', description:name+' (의뢰 보상)'};
+  }
+  if (typeof raw !== 'object') return null;
+  const name = cleanText(raw.name, 40);
+  if (!name) return null;
+  const category = DYNAMIC_ITEM_CATEGORIES.has(raw.category) ? raw.category : '기념품';
+  const description = cleanText(raw.description, 240) || name+' (의뢰 보상)';
+  return {name, category, description};
+}
+
+function validDynamicQuest(q) {
+  if (!q || typeof q !== 'object' || Array.isArray(q)) return false;
+  if (typeof q.id !== 'string' || !q.id.startsWith(DYNAMIC_QUEST_PREFIX) || q.id.length > 64) return false;
+  if (!cleanText(q.name, 60) || !cleanText(q.objective, 220)) return false;
+  if (!Object.hasOwn(placeById, q.place) || !Object.hasOwn(placeById, q.returnTo)) return false;
+  if (!whole(q.coins) || q.coins > 1000) return false;
+  if (!Array.isArray(q.steps) || q.steps.length < 1 || q.steps.length > 6) return false;
+  if (!q.steps.every(step => typeof step === 'string' && cleanText(step, 120).length > 0)) return false;
+  if (q.rewardItem != null && !normalizeDynamicRewardItem(q.rewardItem)) return false;
+  return true;
+}
+
+function validDynamicItem(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  if (typeof item.id !== 'string' || !item.id.startsWith(DYNAMIC_ITEM_PREFIX) || item.id.length > 64) return false;
+  if (!cleanText(item.name, 40)) return false;
+  if (!DYNAMIC_ITEM_CATEGORIES.has(item.category)) return false;
+  if (!whole(item.quantity) || item.quantity < 1 || item.quantity > 999) return false;
+  return true;
+}
+
+function dynamicQuestList(s) {
+  return Array.isArray(s.field?.dynamicQuests) ? s.field.dynamicQuests : [];
+}
+
+function dynamicItemList(s) {
+  return Array.isArray(s.field?.dynamicItems) ? s.field.dynamicItems : [];
+}
+
+function dynamicQuestAsDefinition(dq) {
+  return {
+    id: dq.id,
+    name: dq.name,
+    description: dq.description || dq.objective,
+    objective: dq.objective,
+    place: dq.place,
+    returnTo: dq.returnTo,
+    coins: dq.coins,
+    rewardItemSpec: dq.rewardItem || null,
+    issuer: dq.issuer || '',
+    dynamic: true,
+    steps: dq.steps.map(label => [label, () => false]),
+  };
+}
+
+function findQuestDefinition(s, id) {
+  if (questById.has(id)) return questById.get(id);
+  const dq = dynamicQuestList(s).find(entry => entry.id === id);
+  return dq ? dynamicQuestAsDefinition(dq) : null;
+}
+
+export function addDynamicQuest(s, spec = {}, {accept = false} = {}) {
+  const name = cleanText(spec.name, 60);
+  const objective = cleanText(spec.objective || spec.description, 220);
+  if (!name || !objective) return null;
+  const description = cleanText(spec.description, 280) || objective;
+  const place = resolvePlaceId(spec.place, s.place);
+  const returnTo = resolvePlaceId(spec.returnTo, place);
+  const coins = Number.isInteger(spec.coins) ? Math.max(0, Math.min(500, spec.coins)) : 0;
+  const rawSteps = Array.isArray(spec.steps)
+    ? spec.steps.map(step => cleanText(typeof step === 'string' ? step : step?.label, 120)).filter(Boolean).slice(0, 5)
+    : [];
+  const steps = rawSteps.length ? rawSteps : [cleanText(objective, 80)];
+  const issuer = cleanText(spec.issuer, 40);
+  const rewardItem = normalizeDynamicRewardItem(spec.rewardItem);
+
+  const list = dynamicQuestList(s);
+  const key = normKey(name);
+  const existing = list.find(entry => normKey(entry.name) === key) || quests.find(entry => normKey(entry.name) === key);
+  if (existing) {
+    if (accept && !s.field.quests[existing.id]) {
+      s.field.quests[existing.id] = 'active';
+      return {quest: existing, created: false, accepted: true};
+    }
+    return {quest: existing, created: false, accepted: false};
+  }
+  if (list.length >= MAX_DYNAMIC_QUESTS) return null;
+  const id = DYNAMIC_QUEST_PREFIX + crypto.randomUUID().slice(0, 8);
+  const entry = {
+    id, name, description, objective, place, returnTo, coins, steps,
+    ...(issuer ? {issuer} : {}),
+    ...(rewardItem ? {rewardItem} : {}),
+    createdTurn: s.turn,
+  };
+  s.field.dynamicQuests = [...list, entry];
+  if (accept) s.field.quests[id] = 'active';
+  return {quest: entry, created: true, accepted: Boolean(accept)};
+}
+
+export function removeDynamicQuest(s, id) {
+  const list = dynamicQuestList(s);
+  const target = list.find(entry => entry.id === id);
+  if (!target) return null;
+  delete s.field.quests[id];
+  s.field.dynamicQuests = list.filter(entry => entry.id !== id);
+  return target;
+}
+
+export function grantDynamicItem(s, spec = {}) {
+  const rawName = cleanText(typeof spec === 'string' ? spec : spec.name, 40);
+  const qty = Number.isInteger(spec?.quantity) ? Math.max(1, Math.min(99, spec.quantity)) : 1;
+  const fixed = findFixedItem(spec?.id || rawName);
+  if (fixed) {
+    const nextQty = (s.items[fixed.id] || 0) + qty;
+    if (!whole(nextQty)) return null;
+    s.items[fixed.id] = nextQty;
+    return {id: fixed.id, name: fixed.name, quantity: qty, total: nextQty, dynamic: false};
+  }
+  if (!rawName) return null;
+  const category = DYNAMIC_ITEM_CATEGORIES.has(spec.category) ? spec.category : '장면 소지품';
+  const description = cleanText(spec.description, 240) || rawName + ' · 장면에서 얻은 소지품이다.';
+  const list = dynamicItemList(s);
+  const key = normKey(rawName);
+  const existing = list.find(item => normKey(item.name) === key || (spec.id && item.id === spec.id));
+  if (existing) {
+    const nextQty = Math.min(999, existing.quantity + qty);
+    existing.quantity = nextQty;
+    if (spec.description && cleanText(spec.description, 240)) existing.description = cleanText(spec.description, 240);
+    return {id: existing.id, name: existing.name, quantity: qty, total: nextQty, dynamic: true};
+  }
+  if (list.length >= MAX_DYNAMIC_ITEMS) return null;
+  const id = DYNAMIC_ITEM_PREFIX + crypto.randomUUID().slice(0, 8);
+  const entry = {
+    id, name: rawName, category, description, quantity: qty,
+    usable: category !== '맡은 물건',
+    sourcePlace: s.place,
+  };
+  s.field.dynamicItems = [...list, entry];
+  return {id, name: rawName, quantity: qty, total: qty, dynamic: true};
+}
+
+export function takeDynamicItem(s, nameOrId, qty = 1) {
+  const amount = Number.isInteger(qty) ? Math.max(1, Math.min(99, qty)) : 1;
+  const fixed = findFixedItem(nameOrId);
+  if (fixed && (s.items[fixed.id] || 0) > 0) {
+    const removed = Math.min(amount, s.items[fixed.id]);
+    s.items[fixed.id] -= removed;
+    return {id: fixed.id, name: fixed.name, removed, remaining: s.items[fixed.id], dynamic: false};
+  }
+  const key = normKey(nameOrId);
+  if (!key) return null;
+  const list = dynamicItemList(s);
+  const index = list.findIndex(item => item.id === nameOrId || normKey(item.name) === key);
+  if (index < 0) return null;
+  const target = list[index];
+  const removed = Math.min(amount, target.quantity);
+  const remaining = target.quantity - removed;
+  if (remaining > 0) {
+    target.quantity = remaining;
+  } else {
+    s.field.dynamicItems = list.filter((_, i) => i !== index);
+  }
+  return {id: target.id, name: target.name, removed, remaining, dynamic: true};
+}
 
 export function initialField() {
   return {revision:0,coins:8,quests:{},discoveries:[],focused:false,trips:0};
@@ -95,8 +305,25 @@ export function initialField() {
 export function validField(state) {
   const f=state.field;
   const record = x => !!x && typeof x==='object' && !Array.isArray(x);
-  return record(f) && whole(f.coins) && whole(f.revision) && whole(f.trips) && typeof f.focused==='boolean'
-    && record(f.quests) && Object.entries(f.quests).every(([id,status])=>questById.has(id)
+  if (!record(f) || !whole(f.coins) || !whole(f.revision) || !whole(f.trips) || typeof f.focused!=='boolean') return false;
+  if (f.dynamicQuests !== undefined) {
+    if (!Array.isArray(f.dynamicQuests) || f.dynamicQuests.length > MAX_DYNAMIC_QUESTS) return false;
+    const seenQ = new Set();
+    for (const dq of f.dynamicQuests) {
+      if (!validDynamicQuest(dq) || questById.has(dq.id) || seenQ.has(dq.id)) return false;
+      seenQ.add(dq.id);
+    }
+  }
+  if (f.dynamicItems !== undefined) {
+    if (!Array.isArray(f.dynamicItems) || f.dynamicItems.length > MAX_DYNAMIC_ITEMS) return false;
+    const seenI = new Set();
+    for (const di of f.dynamicItems) {
+      if (!validDynamicItem(di) || byId.has(di.id) || seenI.has(di.id)) return false;
+      seenI.add(di.id);
+    }
+  }
+  const dynamicQuestIds = new Set(dynamicQuestList(state).map(dq => dq.id));
+  return record(f.quests) && Object.entries(f.quests).every(([id,status])=>(questById.has(id) || dynamicQuestIds.has(id))
       && (status==='active' || (status==='claimed' && id!=='courier')))
     && Array.isArray(f.discoveries) && new Set(f.discoveries).size===f.discoveries.length
     && f.discoveries.every(id=>discoveryKeys.has(id)) && record(state.items)
@@ -151,16 +378,23 @@ function questView(s,q,records) {
   const done=steps.filter(step=>step.done).length;
   const status=current==='claimed' ? 'claimed' : !current ? 'offered' : done===q.steps.length ? 'ready' : 'active';
   const action=status==='offered' ? 'accept' : status==='ready' ? 'claim' : null;
-  const item=q.item && byId.get(prefix+q.item);
+  const item=q.item ? byId.get(prefix+q.item) : q.rewardItemSpec || null;
   const totalSteps=q.steps.length;
   const nextStep=steps.find(step=>!step.done)?.label || '목표 달성';
   const canCancel=current==='active';
+  const placeName = placeById[action==='accept'?q.place:q.returnTo].name;
+  const location = q.issuer ? q.issuer + ' · ' + placeName : placeName;
+  const rewardParts = [];
+  if (q.coins > 0 || !item) rewardParts.push(formatMoney(q.coins));
+  if (item?.name) rewardParts.push(item.name + ' ×1');
+  const rewardLabel = q.coins === 0 && !item ? '현장 의뢰 완수' : rewardParts.join(' · ');
   return {
     id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,canCancel,
+    dynamic:Boolean(q.dynamic), issuer:q.issuer || '',
     cancelBlocked:canCancel && s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '',
     rewardAmount:q.coins, rewardItem:item?.name,
-    rewardLabel:formatMoney(q.coins)+(item?' · '+item.name+' ×1':''),
-    origin:q.place,returnTo:q.returnTo,location:placeById[action==='accept'?q.place:q.returnTo].name,
+    rewardLabel,
+    origin:q.place,returnTo:q.returnTo,location,
     completedSteps:done, totalSteps, nextStep,
     progress:status==='claimed' ? '보상 수령 완료' : done+' / '+totalSteps+' · '+nextStep,
     blocked:s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : action==='claim' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 보상을 받아 줘.'
@@ -181,9 +415,17 @@ export function fieldView(s) {
       description:'맷돌골 제분공이 맡긴 병. 돛나루 푸른 돛 아래 식당에서 딸에게 돌려줄 수 있다.',
       icon:'./assets/potion.png', action:null, blocked:''});
   }
+  for (const item of dynamicItemList(s)) {
+    bag.push({
+      id: item.id, name: item.name, category: item.category, quantity: item.quantity,
+      description: item.description, icon: dynamicItemIcon(item.category),
+      action: item.usable === false ? null : 'use', blocked: pending, dynamic: true,
+    });
+  }
+  const allQuests = [...quests, ...dynamicQuestList(s).map(dynamicQuestAsDefinition)];
   return {
     revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:market?.merchant || '준비실 보급 상인',
-    quests:quests.map(q=>questView(s,q,records)).filter(Boolean),
+    quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
     shop:items.filter(item=>item.place===shopPlace).map(item=>({...item,owned:quantity(s,item.key),action:'buy',blocked:pending || buyBlock(s,item,records)})),
     bag,
     effects:[...(found(s,'wick') ? ['통풍구 위치 기록'+(s.completed ? '' : ' · 문지방 판정 +1')] : []),
@@ -220,7 +462,7 @@ export function performFieldAction(s,{type,id,expectedRevision}={}) {
   if (expectedRevision!==s.field.revision) throw Error('현장 상황이 바뀌었어. 다시 확인해 줘.');
   let message;
   if (type==='accept' || type==='claim' || type==='cancel') {
-    const quest=questById.get(id);
+    const quest=findQuestDefinition(s,id);
     if (type==='cancel') {
       if (!quest || s.field.quests[id]!=='active') throw Error('진행 중인 의뢰만 취소할 수 있어.');
       delete s.field.quests[id];
@@ -233,19 +475,32 @@ export function performFieldAction(s,{type,id,expectedRevision}={}) {
       } else {
         s.field.coins+=quest.coins;
         if (quest.item) {const key=prefix+quest.item;s.items[key]=(s.items[key]||0)+1;}
+        else if (quest.rewardItemSpec) grantDynamicItem(s,quest.rewardItemSpec);
         if (id==='courier') {s.field.trips++;delete s.field.quests.courier;}
         else s.field.quests[id]='claimed';
-        message=quest.name+' 완료 · '+view.rewardLabel+' 획득.';
+        message=quest.name+' 완료 · '+view.rewardLabel+(quest.coins>0 || quest.item || quest.rewardItemSpec ? ' 획득.' : '.');
       }
     }
   } else if (type==='buy' || type==='use') {
-    const item=byId.get(id);
-    if (!item) throw Error('알 수 없는 물품이야.');
-    const records=cityRecords(s);
-    const reason=type==='buy' ? buyBlock(s,item,records) : !quantity(s,item.key) ? '가방에 없는 물품이야.' : useBlock(s,item,records);
-    if (reason) throw Error(reason);
-    if (type==='buy') {s.field.coins-=item.price;s.items[id]=quantity(s,item.key)+1;message=item.name+' ×1 구매 · '+formatMoney(item.price)+' 사용.';}
-    else message=useItem(s,item);
+    if (type==='use' && typeof id==='string' && id.startsWith(DYNAMIC_ITEM_PREFIX)) {
+      const dyn = dynamicItemList(s).find(entry => entry.id === id);
+      if (!dyn) throw Error('가방에 없는 물품이야.');
+      if (dyn.usable === false) throw Error('지금 사용할 수 없는 물품이야.');
+      if (dyn.category === '소모품') {
+        takeDynamicItem(s, dyn.id, 1);
+        message = dyn.name + '을(를) 사용했다.';
+      } else {
+        message = dyn.name + '을(를) 현장에서 꺼내 확인했다.';
+      }
+    } else {
+      const item=byId.get(id);
+      if (!item) throw Error('알 수 없는 물품이야.');
+      const records=cityRecords(s);
+      const reason=type==='buy' ? buyBlock(s,item,records) : !quantity(s,item.key) ? '가방에 없는 물품이야.' : useBlock(s,item,records);
+      if (reason) throw Error(reason);
+      if (type==='buy') {s.field.coins-=item.price;s.items[id]=quantity(s,item.key)+1;message=item.name+' ×1 구매 · '+formatMoney(item.price)+' 사용.';}
+      else message=useItem(s,item);
+    }
   } else throw Error('알 수 없는 현장 행동이야.');
   s.field.revision++;
   s.log.push({id:crypto.randomUUID(),role:'system',text:message,place:s.place,turn:s.turn,fieldAction:type,fieldId:id});

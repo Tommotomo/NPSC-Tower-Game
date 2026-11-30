@@ -1,7 +1,11 @@
-import {fieldView} from './field-kit.js';
+import {addDynamicQuest, fieldView, removeDynamicQuest} from './field-kit.js';
 
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
 const uncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|상상|꿈속|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:하|오|가|주|보|되|찾으|끝나)면|(?:겠|지도\s*모르|듯\s*싶|예정|계획|시도만)|(?:하지|가지|오지|주지|나지|되지|못|안)\s*(?:않|못|했|했다|한다|해)|않았|못했|거절|무산|취소|실패|아직\s*(?:안|못|남아|끝나지|완료되지|찾지|만나지|하지)|나중에|다음에\s*(?:하|가|보|찾|만나|끝내)|(?:인가|일까|할까|될까|있을까|어떨까)/u;
+const offerUncertain = /만약|어쩌면|언젠가|예전에|지난번|소문|상상|꿈속|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:지도\s*모르|듯\s*싶)|거절|무산|취소|철회|하지\s*않았|부탁하지\s*않/u;
+const cancelUncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|상상|꿈속|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:지도\s*모르|듯\s*싶)|(?:취소|중단|포기|철회)하지\s*않/u;
+const playerDeclined = /(?:거절|사양|안\s*할|하지\s*않|못\s*하|다음에|나중에|생각해\s*볼)/u;
+const playerAgreed = /(?:수락|받아들|맡겠|맡을|해\s*보겠|해\s*볼|도와줄|도와드릴|알겠|그러겠|좋아|할게|하겠다|해보자|가져다\s*줄|구해\s*올|찾아\s*보겠)/u;
 const completionVerb = /(?:완료|완수|마쳤|마침|마무리|끝냈|끝마쳤|끝났|달성|해결|수행했|보고했|보고를\s*마쳤|전해\s*주었|전했다|전달했|성공했|확인했|마쳤다|잘\s*받았|장부에\s*(?:적|기록|표시|옮겨))/u;
 
 const STEP_RULES = {
@@ -113,19 +117,51 @@ function matchStepIndices(quest, stepSpec) {
   return [];
 }
 
+function offerSentences(text) {
+  if (typeof text !== 'string' || !text.trim()) return [];
+  const raw = text.match(/[^.!?…。！？\n]+[.!?…。！？]*/gu) || [];
+  return raw.map(s => s.trim()).filter(sentence => {
+    if (!sentence) return false;
+    const narrative = sentence.replace(quoted, ' ').trim();
+    if (!narrative) return false;
+    return !offerUncertain.test(narrative) && !/[?？]/u.test(narrative);
+  });
+}
+
+function cancelSentences(text) {
+  if (typeof text !== 'string' || !text.trim()) return [];
+  const raw = text.match(/[^.!?…。！？\n]+[.!?…。！？]*/gu) || [];
+  return raw.map(s => s.trim()).filter(sentence => {
+    if (!sentence) return false;
+    const narrative = sentence.replace(quoted, ' ').trim() || sentence;
+    return !cancelUncertain.test(narrative) && !/[?？]/u.test(narrative);
+  });
+}
+
+function dynamicKeywords(quest) {
+  const words = [quest.name, ...(quest.steps || []).map(s => s.label)]
+    .join(' ')
+    .match(/[가-힣A-Za-z0-9]{2,}/gu) || [];
+  const stop = new Set(['의뢰','목표','완료','진행','사용','확인','보고','달성','단계','현장','장소']);
+  return [...new Set(words.filter(w => !stop.has(w)))];
+}
+
 export function applyQuestProgress(state, {declaration = '', gm = '', dialogue = '', questUpdates = [], turn = state.turn, id, source = 'local'} = {}) {
   if (!id || turn !== state.turn || state.log.some(entry => entry.rpQuestOf === id)) return [];
-  const view = fieldView({...state, pendingReply: null});
-  const activeQuests = view.quests.filter(q => q.status === 'active');
-  if (!activeQuests.length) return [];
 
   const gmLines = positiveSentences(gm);
+  const gmOfferLines = offerSentences(gm);
+  const gmCancelLines = cancelSentences(gm);
   const dialogueLines = positiveSentences(dialogue);
   const replyLines = [...gmLines, ...dialogueLines];
   const declLines = positiveSentences(declaration);
   const rejected = source === 'ai' && gmRejectsCompletion(gm);
   const recorded = [];
   const markedSteps = new Set();
+
+  function currentView() {
+    return fieldView({...state, pendingReply: null});
+  }
 
   function recordStep(quest, stepIndex, label) {
     const key = quest.id + ':' + stepIndex;
@@ -151,14 +187,85 @@ export function applyQuestProgress(state, {declaration = '', gm = '', dialogue =
     }
   }
 
-  // 1. Model-reported structured quest updates verified against positive GM evidence.
-  if (source === 'ai' && !rejected && Array.isArray(questUpdates)) {
+  // 1. Model-reported structured quest updates: offer/accept new dynamic quests,
+  // cancel/remove obsolete quests, and progress/complete active quests.
+  if (source === 'ai' && Array.isArray(questUpdates)) {
     for (const update of questUpdates.slice(0, 16)) {
       if (!update || typeof update !== 'object') continue;
+      const action = typeof update.action === 'string' ? update.action.trim().toLowerCase() : '';
+
+      if (action === 'offer' || action === 'add' || action === 'accept') {
+        if (!hasValidEvidence(gm, gmOfferLines, update.evidence)) continue;
+        const playerText = String(declaration || '').trim();
+        const consented = action === 'accept' && !playerDeclined.test(playerText) &&
+          (playerAgreed.test(playerText) || !/[?？]/u.test(playerText));
+        const result = addDynamicQuest(state, update, {accept: consented});
+        if (!result || (!result.created && !result.accepted)) continue;
+        state.field.revision++;
+        const mode = result.accepted ? 'accept' : 'offer';
+        const text = result.accepted
+          ? '새 의뢰 수락 · ' + result.quest.name
+          : '새 의뢰 등록 · ' + result.quest.name;
+        state.log.push({
+          id: crypto.randomUUID(),
+          role: 'system',
+          place: state.place,
+          turn,
+          text,
+          rpQuestOf: id,
+          questEvent: {action: mode, questId: result.quest.id, name: result.quest.name},
+          source,
+        });
+        recorded.push({questId: result.quest.id, action: mode, name: result.quest.name});
+        continue;
+      }
+
+      if (action === 'cancel' || action === 'remove' || action === 'expire' || action === 'fail') {
+        if (!hasValidEvidence(gm, gmCancelLines, update.evidence)) continue;
+        const allVisible = currentView().quests.filter(q => q.status !== 'claimed');
+        const target = resolveQuest(allVisible, update.questId || update.quest || update.name);
+        if (!target) continue;
+        if (target.dynamic && (action === 'remove' || action === 'expire' || target.status === 'offered')) {
+          const removed = removeDynamicQuest(state, target.id);
+          if (!removed) continue;
+          state.field.revision++;
+          state.log.push({
+            id: crypto.randomUUID(),
+            role: 'system',
+            place: state.place,
+            turn,
+            text: '의뢰 철회 · ' + removed.name,
+            rpQuestOf: id,
+            questEvent: {action: 'remove', questId: removed.id, name: removed.name},
+            source,
+          });
+          recorded.push({questId: removed.id, action: 'remove', name: removed.name});
+        } else if (state.field.quests[target.id] === 'active') {
+          delete state.field.quests[target.id];
+          state.field.revision++;
+          state.log.push({
+            id: crypto.randomUUID(),
+            role: 'system',
+            place: state.place,
+            turn,
+            text: target.name + ' 의뢰를 중단했다.',
+            fieldAction: 'cancel',
+            fieldId: target.id,
+            rpQuestOf: id,
+            questEvent: {action: 'cancel', questId: target.id, name: target.name},
+            source,
+          });
+          recorded.push({questId: target.id, action: 'cancel', name: target.name});
+        }
+        continue;
+      }
+
+      if (rejected) continue;
+      const activeQuests = currentView().quests.filter(q => q.status === 'active');
       const quest = resolveQuest(activeQuests, update.questId || update.quest || update.name);
       if (!quest) continue;
       if (!hasValidEvidence(gm, gmLines, update.evidence)) continue;
-      if (update.completed === true) {
+      if (update.completed === true || action === 'complete') {
         recordAllRemaining(quest);
         continue;
       }
@@ -173,7 +280,8 @@ export function applyQuestProgress(state, {declaration = '', gm = '', dialogue =
   }
 
   // 2. Deterministic RP step & completion matching from confirmed positive prose.
-  if (!rejected) {
+  const activeQuests = currentView().quests.filter(q => q.status === 'active');
+  if (!rejected && activeQuests.length) {
     const replyBody = replyLines.join('\n');
     const combined = source === 'ai'
       ? (replyLines.length ? [replyBody, ...declLines].join('\n') : '')
@@ -194,10 +302,14 @@ export function applyQuestProgress(state, {declaration = '', gm = '', dialogue =
 
         // General explicit RP quest completion at the quest's district/return point.
         if (quest.origin === state.place || quest.returnTo === state.place) {
-          const checkText = source === 'ai' ? combined : combined;
+          const checkText = combined;
           const named = checkText.includes(quest.name);
-          const keyword = QUEST_KEYWORDS[quest.id]?.test(checkText);
-          const replyConfirms = source !== 'ai' || completionVerb.test(replyBody) || Boolean(QUEST_KEYWORDS[quest.id]?.test(replyBody) && replyLines.length);
+          const dynWords = quest.dynamic ? dynamicKeywords(quest) : [];
+          const keyword = QUEST_KEYWORDS[quest.id]?.test(checkText) ||
+            (dynWords.length > 0 && dynWords.some(w => checkText.includes(w)));
+          const replyHasKeyword = Boolean(QUEST_KEYWORDS[quest.id]?.test(replyBody)) ||
+            (dynWords.length > 0 && dynWords.some(w => replyBody.includes(w)));
+          const replyConfirms = source !== 'ai' || completionVerb.test(replyBody) || (replyHasKeyword && replyLines.length > 0);
           const explicitReport = replyConfirms && completionVerb.test(checkText) &&
             (named || (/의뢰/u.test(checkText) && (keyword || localActive.length === 1)));
           if (explicitReport) recordAllRemaining(quest);

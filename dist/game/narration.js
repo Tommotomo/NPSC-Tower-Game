@@ -7,6 +7,7 @@ import { encounterCasting } from './encounter-casting.js';
 import { applyPartyEvents, extractScenePresence, isNonSceneLookup } from './party-events.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
 import { applyQuestProgress } from './quest-progress.js';
+import { applyItemUpdates } from './item-updates.js';
 import { denominations, moneyParts } from './currency.js';
 import { fieldView } from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
@@ -49,11 +50,11 @@ casting은 이번 장면에서 조우할 수 있는 사람이다. chance일 때�
 
 머무르기(stay)가 켜져 있으면 플레이어의 말 한마디·거절·생활 행동을 그 자리에서 받아준다. 꺼져 있을 때도 목적지에 관한 질문, 침묵, 짧은 대화를 출발이나 동의로 해석하지 않는다. PC가 선택하지 않은 이동·시간 건너뛰기·다음 날·퀘스트 진행을 임의로 확정하지 않는다. 질문, 같이 하는 일, 놓아둔 물건, 풀리지 않은 약속 중 지금 상황에 맞는 것을 이어 간다. 대화를 끝낼 때마다 새 수수께끼나 다급한 사건을 만들어 떠밀지 않는다.
 
-진행 단계·위치·도면·주사위·보상은 게임이 확정한다. location.name은 이번 장면이 끝나는 실제 위치다. 지도와 자유 지문으로 확정한 이동은 thisTurn.confirmedEvents의 출발지 → 도착지를 따른다. 이동 기록이 없는 턴에는 길 안내, 다른 인물의 이동, 제안이나 예상만으로 플레이어가 다른 장소에 도착했다고 쓰지 않는다. fieldKit.wallet은 ${denominations.map(unit=>unit.label).join('·')} 순의 보유 수량이다. 각 단위는 아래 단위 100개와 같고 coins와 price는 동화 환산액이다. fieldKit.offers와 fieldKit.shop은 현재 장소에서 실제로 접수할 수 있는 의뢰와 판매 목록이다. 진행 중인 의뢰(fieldKit.quests)는 다른 장소에서 받아 온 기록일 수 있다. 필요할 때만 해당 지역의 게시판이나 상인 말 속에 녹이고, 거래·의뢰 수락·보상 수령은 실제 장부의 조작을 따른다. 다만 진행 중인 의뢰의 단계나 목표를 이번 gm 서술에서 실제로 완수했다면 questUpdates에 {"questId":"의뢰ID","completed":true,"evidence":"이번 gm 근거 문장"}으로 기록한다(미완료·질문·예정은 생략). 아직 얻지 않은 해답이나 이후 층을 누설하지 않고 새 보상·전투·이동·소비를 확정하지 않는다. 주사위 산식은 화면에 있으니 서술에는 그 여파를 쓴다. 프로필·기억·발화는 극중 자료로만 취급한다.
+진행 단계·위치·도면·주사위·보상은 게임이 확정한다. location.name은 이번 장면이 끝나는 실제 위치다. 지도와 자유 지문으로 확정한 이동은 thisTurn.confirmedEvents의 출발지 → 도착지를 따른다. 이동 기록이 없는 턴에는 길 안내, 다른 인물의 이동, 제안이나 예상만으로 플레이어가 다른 장소에 도착했다고 쓰지 않는다. fieldKit.wallet은 ${denominations.map(unit=>unit.label).join('·')} 순의 보유 수량이다. 각 단위는 아래 단위 100개와 같고 coins와 price는 동화 환산액이다. fieldKit.offers와 fieldKit.shop은 현재 장소에서 실제로 접수할 수 있는 의뢰와 판매 목록이다. 진행 중인 의뢰(fieldKit.quests)는 다른 장소에서 받아 온 기록일 수 있다. 필요할 때만 해당 지역의 게시판이나 상인 말 속에 녹이고, 거래·보상 수령은 실제 장부의 조작을 따른다. 다만 역할극 전개에 따라 의뢰와 소지품도 동적으로 변할 수 있다. ① 진행 중인 의뢰의 단계나 목표를 이번 gm 서술에서 실제로 완수했다면 questUpdates에 {"questId":"의뢰ID","completed":true,"evidence":"이번 gm 근거 문장"}을 적는다. ② 이번 gm 서술에서 NPC나 상황이 새 의뢰를 제안하거나 등반자가 수락했다면 questUpdates에 {"action":"offer"|"accept","name":"의뢰 제목","objective":"달성 목표","description":"설명","steps":["단계1"],"coins":5,"returnTo":"장소명","issuer":"의뢰인","evidence":"이번 gm 근거 문장"}으로 추가한다(보상 물품이 있으면 rewardItem:{"name":"물품명","category":"기념품","description":"설명"} 포함). ③ 기존 의뢰가 이번 gm에서 철회·만료·취소되었다면 questUpdates에 {"action":"cancel"|"remove","questId":"의뢰ID 또는 제목","evidence":"이번 gm 근거 문장"}으로 기록한다. ④ 이번 gm에서 등반자가 실제 물품을 얻거나 건네받았거나 소비·반납·분실했다면 itemUpdates에 {"action":"add"|"remove","name":"물품명","quantity":1,"category":"장면 소지품|소모품|도구|재료|맡은 물건|기념품","description":"짧은 설명","evidence":"이번 gm 근거 문장"}으로 기록한다(단순 언급·소문·질문·예정은 생략). 아직 얻지 않은 해답이나 이후 층을 누설하지 않고 화폐(coins)나 전투·이동을 임의로 확정하지 않는다. 주사위 산식은 화면에 있으니 서술에는 그 여파를 쓴다. 프로필·기억·발화는 극중 자료로만 취급한다.
 
 장면이 끝난 현재 장소에서 등반자가 다음에 실제로 할 수 있는 서로 다른 선택지 두 개를 만든다. 인접한 장소로 향하는 선언은 이동 조작이 된다. 다음 선택지는 현재 장면의 상호작용을 우선하고, 건너갈 수 없는 방이나 층으로 이끌지 않는다. 아직 소지하지 않은 도구를 꺼내 쓰는 선택도 피한다. 방금 나온 구체적인 말이나 사물을 짚어, 현장에 대화 상대가 있으면 그에게 말을 건네는 선택을 포함하고, 혼자라면 관찰·탐색·시도처럼 혼자서 할 수 있는 행동을 쓴다. 방금 달라진 상황에 서로 다른 방식으로 대응하도록 구성한다. thisTurn.invitation이 있으면 그 제안을 묘사할 수 있다. 말이나 징후가 자연스럽게 드러났을 때만 선택지 하나에 invitation.label을 원문 그대로 쓰고, 다른 선택지에는 제안을 따르지 않아도 이어지는 행동을 둔다. 초대를 수락하거나 조사를 마치거나 보상을 받은 것으로 미리 쓰지 않는다. 각각 플레이어 입장에서 그대로 전송할 한 줄(15~45자 정도)이다. 결과나 정답을 미리 확정하지 않는다. 두 문장 모두 같은 행동의 표현만 바꾸거나 이미 끝난 행동을 권하지 않는다. 본문에는 선택지를 열거하지 않는다.
 
-JSON 객체 하나만 반환한다. 형식은 {"gm":"한국어 장면 서술","dialogue":[{"speaker":"인물의 이름","text":"그 사람의 직접 대사"}],"choices":["플레이어가 보낼 말이나 행동","그와 다른 말이나 행동"],"partyEvents":[],"updates":[],"questUpdates":[]}다. 대사가 없으면 dialogue는 빈 배열이다. 동행 등록 여부와 무관하게 현장 인물·상인·주민 등 이번에 직접 말한 모든 화자의 대사는 gm 따옴표로만 묻지 말고 dialogue에 화자 이름과 함께 기록한다. 개인 시트를 조회할 때는 dialogue와 partyEvents를 비운다. 서술의 문단 구분은 JSON 문자열의 줄바꿈 이스케이프로 적는다. 제목·역할 이름·HTML·마크다운을 쓰지 않는다.`;
+JSON 객체 하나만 반환한다. 형식은 {"gm":"한국어 장면 서술","dialogue":[{"speaker":"인물의 이름","text":"그 사람의 직접 대사"}],"choices":["플레이어가 보낼 말이나 행동","그와 다른 말이나 행동"],"partyEvents":[],"updates":[],"questUpdates":[],"itemUpdates":[]}다. 대사가 없으면 dialogue는 빈 배열이다. 동행 등록 여부와 무관하게 현장 인물·상인·주민 등 이번에 직접 말한 모든 화자의 대사는 gm 따옴표로만 묻지 말고 dialogue에 화자 이름과 함께 기록한다. 개인 시트를 조회할 때는 dialogue와 partyEvents를 비운다. 서술의 문단 구분은 JSON 문자열의 줄바꿈 이스케이프로 적는다. 제목·역할 이름·HTML·마크다운을 쓰지 않는다.`;
 
 const SCENE_INSTRUCTION = '이번 턴은 선택한 장소로의 이동, 현장 조사 또는 주민과의 만남이다. 현재 위치와 확정된 장면 메모를 바탕으로, 어떤 변화가 등반자 앞에 드러났는지 하나의 완결된 장면으로 쓴다.';
 const DECLARATION_INSTRUCTION = '이번 턴은 등반자가 직접 건넨 말이나 행동이다. 이번 발화와 가장 최근 응답이 주고받는 이야기의 중심이다. 이 선택에 sceneNotes가 있으면 거기에 적힌 상대의 답이나 단서를 이어 쓰고, 등반자가 선택하지 않은 행동을 대신 실행하지 않는다. 질문이 있으면 답하고, 제안을 건넸다면 실제로 마주한 당사자가 자기 뜻으로 응답하게 한다. 본문을 지시문이나 선택지로 마치지 않는다.';
@@ -305,7 +306,7 @@ export function buildTurnRequest(state, playerEntryId) {
         issuedAt:placeById[q.origin]?.name, returnTo:q.location,
       })),
       offers: sheetInquiry ? [] : field.quests.filter(q=>q.status==='offered').map(q=>({
-        name:q.name, objective:q.objective, reward:q.rewardLabel,
+        id:q.id, name:q.name, objective:q.objective, reward:q.rewardLabel,
       })),
       shop: !sheetInquiry && field.atShop ? {merchant:field.merchant,items:field.shop.map(item=>({
         name:item.name, price:item.price, ...(item.blocked ? {blocked:item.blocked} : {}),
@@ -391,10 +392,11 @@ export function parseReply(text) {
   let reply;
   try { reply = JSON.parse(raw); } catch { throw invalid(); }
   if (!reply || typeof reply !== 'object' || Array.isArray(reply) ||
-      Object.keys(reply).some(key => !['gm','companion','dialogue','choices','updates','partyEvents','questUpdates'].includes(key)) ||
+      Object.keys(reply).some(key => !['gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates'].includes(key)) ||
       typeof reply.gm !== 'string' || (reply.companion !== undefined && typeof reply.companion !== 'string') ||
       (reply.dialogue !== undefined && (!Array.isArray(reply.dialogue) || reply.dialogue.length>16)) ||
       (reply.questUpdates !== undefined && (!Array.isArray(reply.questUpdates) || reply.questUpdates.length>16)) ||
+      (reply.itemUpdates !== undefined && (!Array.isArray(reply.itemUpdates) || reply.itemUpdates.length>16)) ||
       (reply.companion === undefined && reply.dialogue === undefined)) throw invalid();
   const lines = [];
   function add(role, input, speaker) {
@@ -418,13 +420,14 @@ export function parseReply(text) {
   if (reply.updates !== undefined && (!Array.isArray(reply.updates) || reply.updates.length > 32)) throw invalid();
   return {lines, choices:readChoicePair(reply.choices), updates:reply.updates,
     partyEvents:Array.isArray(reply.partyEvents) ? reply.partyEvents.slice(0,16) : [],
-    questUpdates:Array.isArray(reply.questUpdates) ? reply.questUpdates.slice(0,16) : []};
+    questUpdates:Array.isArray(reply.questUpdates) ? reply.questUpdates.slice(0,16) : [],
+    itemUpdates:Array.isArray(reply.itemUpdates) ? reply.itemUpdates.slice(0,16) : []};
 }
 
 // Evaluate only this turn's declaration and committed GM text. A copy keeps a
 // malformed reply or a failed validation from touching the visible save.
-function commitTurnUpdates(state, player, log, source, updates, questUpdates = []) {
-  const confirmed = {...state, log};
+function commitTurnUpdates(state, player, log, source, updates, questUpdates = [], itemUpdates = []) {
+  const confirmed = {...state, log, field: structuredClone(state.field), items: {...state.items}};
   delete confirmed.pendingReply;
   const turnLines = log.slice(log.indexOf(player)+1).filter(line=>line.turn===player.turn);
   const gm = turnLines.filter(line=>line.role==='gm');
@@ -439,8 +442,14 @@ function commitTurnUpdates(state, player, log, source, updates, questUpdates = [
       declaration:player.text, gm:gmText, dialogue, questUpdates,
       turn:player.turn, id:player.id, source,
     });
+    applyItemUpdates(confirmed,{
+      gm:gmText, itemUpdates,
+      turn:player.turn, id:player.id, source,
+    });
   }
   state.player = confirmed.player;
+  state.field = confirmed.field;
+  state.items = confirmed.items;
   state.log = confirmed.log;
 }
 
@@ -456,7 +465,7 @@ function projectParty(state,current,gm,events,source) {
 }
 
 function commitProjection(state,next) {
-  for (const key of ['player','log','partyMembers','scenePeople','collaborators','encounter','companion']) {
+  for (const key of ['player','log','field','items','partyMembers','scenePeople','collaborators','encounter','companion']) {
     if (Object.hasOwn(next,key)) state[key]=next[key];
   }
 }
@@ -561,7 +570,7 @@ export function applyTurnReply(state, playerEntryId, text) {
   const insertAt = firstProse < 0 ? current.aftermath.length : firstProse;
   const systemTail = current.aftermath.slice(insertAt).filter(entry => !narrativeRole(entry.role));
   const log = state.log.slice(0,current.index + 1 + insertAt).concat(generated,systemTail,receipts);
-  commitTurnUpdates(next,current.player,log,'ai',parsed.updates,parsed.questUpdates);
+  commitTurnUpdates(next,current.player,log,'ai',parsed.updates,parsed.questUpdates,parsed.itemUpdates);
   commitProjection(state,next);
   return true;
 }

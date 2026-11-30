@@ -254,17 +254,36 @@ async function modelSaved(settings,{activate=false} = {}) {
   return true;
 }
 
-function notifyNewlyReadyQuests(beforeIds) {
+function notifyTurnFieldChanges(beforeIds, turnId) {
   if (!state) return false;
+  let sounded = false;
   const ready = fieldView(state).quests.filter(q => q.status === 'ready' && !beforeIds.has(q.id));
   for (const quest of ready) {
     showToast('QUEST READY', `「${quest.name}」 의뢰를 완료 처리할 수 있습니다.`);
   }
   if (ready.length) {
     sfx.play('questReady');
-    return true;
+    sounded = true;
   }
-  return false;
+  const turnEntries = turnId ? state.log.filter(entry => entry.rpQuestOf === turnId || entry.rpItemOf === turnId) : [];
+  for (const entry of turnEntries) {
+    if (entry.questEvent) {
+      const {action, name} = entry.questEvent;
+      if (action === 'offer' || action === 'accept') {
+        showToast(action === 'accept' ? 'QUEST ACCEPTED' : 'NEW QUEST', `「${name}」 의뢰가 ${action === 'accept' ? '수락' : '등록'}되었습니다.`);
+        if (!sounded) { sfx.play('questAccept'); sounded = true; }
+      } else if (action === 'cancel' || action === 'remove') {
+        showToast('QUEST REMOVED', `「${name}」 의뢰가 ${action === 'remove' ? '철회' : '중단'}되었습니다.`);
+        if (!sounded) { sfx.play('questCancel'); sounded = true; }
+      }
+    }
+    if (entry.itemChange) {
+      const {action, name, quantity} = entry.itemChange;
+      showToast(action === 'add' ? 'ITEM GET' : 'ITEM USED', `${name} ×${quantity} ${action === 'add' ? '획득' : '소비/반납'}`);
+      if (!sounded) { sfx.play(action === 'add' ? 'buy' : 'use'); sounded = true; }
+    }
+  }
+  return sounded;
 }
 
 async function fetchPendingScene() {
@@ -299,8 +318,8 @@ async function fetchPendingScene() {
         answerCache.clear(slot);
         announce(state.turn + '턴 장면이 도착했어.');
         show();
-        const questPinged = notifyNewlyReadyQuests(readyBefore);
-        if (!questPinged) {
+        const changePinged = notifyTurnFieldChanges(readyBefore, pending.id);
+        if (!changePinged) {
           const turnRoll = state.log.findLast(entry => entry.turn === state.turn && entry.role === 'roll');
           if (turnRoll) sfx.play(turnRoll.success ? 'success' : 'fail');
           else if (state.place !== beforePlace && pending.scene?.place === beforePlace) sfx.play('footstep');
@@ -809,7 +828,8 @@ async function chooseScene(kind, destination, renderedTurn) {
       announce(state.turn + '턴 · ' + places[state.place].name);
       if (kind === 'move') showToast(`MOVE // T-${String(state.turn).padStart(2, '0')}`, `${places[state.place].name} 구역으로 이동했습니다.`);
       else if (kind === 'inspect') showToast(`INSPECT // T-${String(state.turn).padStart(2, '0')}`, `${places[state.place].name} 현장 조사를 진행했습니다.`);
-      notifyNewlyReadyQuests(readyBefore);
+      const latestPlayer = state.log.findLast(entry => entry.role === 'player' && entry.turn === state.turn);
+      notifyTurnFieldChanges(readyBefore, latestPlayer?.id);
     }
   };
   if (useAI && state.pendingReply) void fetchPendingScene();

@@ -607,3 +607,130 @@ test('in-scene NPCs described in the same space always appear in the right prese
   assert.ok(legacyNearby.includes('편도아'));
   assert.ok(!legacyNearby.includes('채이레'), 'quoted offstage rumor must NOT enter nearby list');
 });
+
+test('roleplay dynamically creates, progresses, claims, and removes quests and items with persistence', () => {
+  installStorage();
+  const state = createGame({name: '단비'});
+  advanceScene(state, {kind: 'move', place: 'redforge', expectedTurn: state.turn}, false);
+  advanceScene(state, {kind: 'move', place: 'sailport', expectedTurn: state.turn}, false);
+  advanceScene(state, {kind: 'move', place: 'floodgarden', expectedTurn: state.turn}, false);
+
+  // 1) AI offers a new dynamic RP quest + grants dynamic items; rumors/refusals are rejected.
+  advanceScene(state, {kind: 'act', text: '편도아에게 도울 일이 있는지 묻는다.', expectedTurn: state.turn}, true);
+  const offerEvidence = '편도아가 버드나무 아래 천막의 낡은 줄을 가리키며 새 삼줄을 구해 달라고 의뢰했다.';
+  const itemEvidence = '편도아가 고마움의 표시로 연꽃 차 두 봉지와 낡은 수문 열쇠를 단비의 손에 건네주었다.';
+  finishScene(state, state.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: offerEvidence + ' ' + itemEvidence + ' 하지만 황금 왕관은 받지 못했다.',
+      dialogue: [{speaker: '편도아', text: '뱃전 장터에서 삼줄 한 타래만 구해 주시겠습니까?'}],
+      questUpdates: [
+        {
+          action: 'offer',
+          name: '천막 삼줄 보수',
+          description: '편도아가 버드나무 아래 천막의 낡은 줄을 교체할 삼줄을 구해 달라고 부탁했다.',
+          objective: '물버들뜰에서 삼줄을 구해 편도아에게 전한다.',
+          steps: ['삼줄 구하기', '편도아에게 전달'],
+          coins: 5,
+          returnTo: '물버들뜰',
+          issuer: '편도아',
+          rewardItem: {name: '매듭 부적', category: '기념품', description: '편도아가 엮어 준 작은 결계 매듭.'},
+          evidence: offerEvidence,
+        },
+        {
+          action: 'offer',
+          name: '거짓 의뢰',
+          objective: '없는 의뢰',
+          evidence: '존재하지 않는 문장이다.',
+        },
+      ],
+      itemUpdates: [
+        {action: 'add', name: '연꽃 차', quantity: 2, category: '소모품', description: '향긋한 물버들뜰 찻잎.', evidence: itemEvidence},
+        {action: 'add', name: '낡은 수문 열쇠', quantity: 1, category: '도구', description: '녹슨 황동 열쇠.', evidence: itemEvidence},
+        {action: 'add', name: '황금 왕관', quantity: 1, category: '기념품', evidence: '하지만 황금 왕관은 받지 못했다.'},
+      ],
+    }),
+  });
+
+  const view1 = fieldView(state);
+  const dynQuest = view1.quests.find(q => q.name === '천막 삼줄 보수');
+  assert.ok(dynQuest, 'dynamic quest should be registered');
+  assert.equal(dynQuest.status, 'offered');
+  assert.equal(dynQuest.dynamic, true);
+  assert.equal(dynQuest.issuer, '편도아');
+  assert.ok(!view1.quests.some(q => q.name === '거짓 의뢰'), 'unverified quest must be rejected');
+
+  const tea = view1.bag.find(i => i.name === '연꽃 차');
+  const key = view1.bag.find(i => i.name === '낡은 수문 열쇠');
+  assert.equal(tea?.quantity, 2);
+  assert.equal(key?.quantity, 1);
+  assert.ok(!view1.bag.some(i => i.name === '황금 왕관'), 'refused item must not be granted');
+
+  // Dynamic quest & items appear in UI panels and AI prompt context.
+  assert.match(fieldKitPanel(state, 'quests'), /RP 의뢰/);
+  assert.match(fieldKitPanel(state, 'quests'), /천막 삼줄 보수/);
+  assert.match(fieldKitPanel(state, 'bag'), /연꽃 차/);
+  assert.match(renderStatusNotebook(state, 'quest'), /RP 의뢰/);
+  assert.match(renderStatusNotebook(state, 'bag'), /낡은 수문 열쇠/);
+
+  // Accept dynamic quest, use 1 consumable tea, and verify save/load round-trip.
+  performFieldAction(state, {type: 'accept', id: dynQuest.id, expectedRevision: state.field.revision});
+  performFieldAction(state, {type: 'use', id: tea.id, expectedRevision: state.field.revision});
+  assert.equal(fieldView(state).bag.find(i => i.id === tea.id)?.quantity, 1);
+
+  saveGame(state);
+  const restored = loadGame();
+  assert.equal(fieldView(restored).quests.find(q => q.id === dynQuest.id)?.status, 'active');
+  assert.equal(fieldView(restored).bag.find(i => i.id === tea.id)?.quantity, 1);
+
+  // 2) Complete dynamic quest in RP + hand over dynamic key in prose (auto-removed!) + claim reward item.
+  advanceScene(restored, {kind: 'act', text: '삼줄을 구해 편도아에게 건네고 낡은 수문 열쇠도 사공에게 돌려준다.', expectedTurn: restored.turn}, true);
+  const reqPacket = JSON.parse(buildSceneRequest(restored, restored.pendingReply.id).prompt);
+  assert.ok(reqPacket.fieldKit.quests.some(q => q.id === dynQuest.id));
+  assert.ok(reqPacket.fieldKit.items.some(i => i.name === '연꽃 차'));
+  const doneEvidence = '편도아가 삼줄을 받아 천막을 단단히 묶고 의뢰를 완수했다고 고마워했다.';
+  finishScene(restored, restored.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: doneEvidence + ' 단비는 낡은 수문 열쇠를 정원 사공에게 돌려주었다.',
+      dialogue: [{speaker: '편도아', text: '덕분에 천막이 든든해졌습니다.'}],
+      questUpdates: [{questId: dynQuest.id, completed: true, evidence: doneEvidence}],
+      itemUpdates: [],
+    }),
+  });
+
+  assert.equal(fieldView(restored).quests.find(q => q.id === dynQuest.id)?.status, 'ready');
+  assert.ok(!fieldView(restored).bag.some(i => i.name === '낡은 수문 열쇠'), 'handed-over dynamic item should be removed');
+
+  const coinsBefore = restored.field.coins;
+  performFieldAction(restored, {type: 'claim', id: dynQuest.id, expectedRevision: restored.field.revision});
+  assert.equal(restored.field.coins, coinsBefore + 5);
+  assert.equal(fieldView(restored).quests.find(q => q.id === dynQuest.id)?.status, 'claimed');
+  assert.ok(fieldView(restored).bag.some(i => i.name === '매듭 부적'), 'dynamic reward item should enter bag on claim');
+
+  // 3) Dynamic quest directly accepted in RP and later withdrawn/removed by RP.
+  advanceScene(restored, {kind: 'act', text: '좋아, 수문 점검을 맡을게.', expectedTurn: restored.turn}, true);
+  const acceptEv = '사공이 수문 틈새 점검을 단비에게 맡기기로 했다.';
+  finishScene(restored, restored.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: acceptEv,
+      dialogue: [],
+      questUpdates: [{action: 'accept', name: '수문 틈새 점검', objective: '수문 틈새를 확인한다.', evidence: acceptEv}],
+    }),
+  });
+  const gateQuest = fieldView(restored).quests.find(q => q.name === '수문 틈새 점검');
+  assert.equal(gateQuest?.status, 'active');
+
+  advanceScene(restored, {kind: 'act', text: '수문 쪽 상황을 살핀다.', expectedTurn: restored.turn}, true);
+  const removeEv = '관리인이 이미 수문을 고쳐 수문 틈새 점검 의뢰는 철회되었다.';
+  finishScene(restored, restored.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: removeEv,
+      dialogue: [],
+      questUpdates: [{action: 'remove', questId: gateQuest.id, evidence: removeEv}],
+    }),
+  });
+  assert.ok(!fieldView(restored).quests.some(q => q.id === gateQuest.id), 'withdrawn dynamic quest should be removed');
+});

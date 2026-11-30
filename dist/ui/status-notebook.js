@@ -288,7 +288,7 @@ function questSheet(state, model) {
       const hint = (live?.action === 'claim' && live.blocked) || (!live?.action && live?.canCancel && live.cancelBlocked) || '';
       return `<article class="sb-quest-card is-field${qDone ? ' is-done' : ''}">
         <div class="sb-quest-top">
-          <span class="sb-quest-kind dossier-mono">현장 의뢰</span>
+          <span class="sb-quest-kind dossier-mono">${live?.dynamic ? 'RP 의뢰' : '현장 의뢰'}</span>
           <span class="sb-quest-state dossier-mono">${h(quest.statusLabel)}</span>
         </div>
         ${renderDisclosure({
