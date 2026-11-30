@@ -5,6 +5,7 @@ import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-openin
 import { fieldView } from '../game/field-kit.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
 import {partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
+import {extractScenePresence, isNonSceneLookup} from '../game/party-events.js';
 import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
 
 const questStatuses = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
@@ -31,13 +32,52 @@ function notebookLog(state) {
   return entries;
 }
 
+function currentStayNarratedPeople(state) {
+  if (!Array.isArray(state?.log) || !state.log.length) return [];
+  const pendingTurn = state.pendingReply && !state.pendingReply.scene ? state.pendingReply.turn : null;
+  let stayStart = state.log.length;
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const entry = state.log[i];
+    if (!entry || entry.turn === pendingTurn) continue;
+    if (entry.place !== state.place) break;
+    stayStart = i;
+    if (entry.role === 'player' && ['move', 'start-campaign'].includes(entry.sceneAction)) break;
+  }
+  if (stayStart >= state.log.length) return [];
+  const skippedTurns = new Set();
+  for (let i = stayStart; i < state.log.length; i++) {
+    const entry = state.log[i];
+    if (!entry || entry.turn === pendingTurn) continue;
+    if (entry.topic === 'player.sheet' || entry.topic === 'cast.record' ||
+        (entry.role === 'player' && isNonSceneLookup(entry))) {
+      skippedTurns.add(entry.turn);
+    }
+  }
+  const presentInStay = new Set();
+  for (let i = stayStart; i < state.log.length; i++) {
+    const entry = state.log[i];
+    if (!entry || entry.turn === pendingTurn) continue;
+    if (entry.role === 'system' && (entry.partyAction === 'dismiss' || entry.partyAction === 'leave') && entry.person) {
+      presentInStay.delete(entry.person);
+      continue;
+    }
+    if (entry.role === 'gm' && entry.text && !skippedTurns.has(entry.turn)) {
+      for (const name of extractScenePresence(state, entry.text)) {
+        presentInStay.add(name);
+      }
+    }
+  }
+  return [...presentInStay];
+}
+
 function peopleRecord(state,field,log) {
   const roster = partyRoster(state);
   const nearby = new Map(), seen = new Map(), relations = new Map(), speech = new Map();
   const here = placeById[state.place].name;
   const currentCityPeople = new Set(), currentSpeakers = new Set(), departed = new Set();
   const travelled = new Set(), helped = new Set(), introductions = new Map();
-  const presentNames = [...new Set([state.encounter, ...roster.present, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
+  const narratedHere = currentStayNarratedPeople(state);
+  const presentNames = [...new Set([state.encounter, ...roster.present, ...narratedHere, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
   for (const entry of log) {
     const {turn,place,label,text,person,rpChange,cityPeople=[]} = entry;
     if (entry.partyAction==='meet') introductions.set(person,entry.partySource);
@@ -77,7 +117,15 @@ function peopleRecord(state,field,log) {
   }
   if (field.atShop && state.place === 'prep') present(field.merchant,'보급 상인');
   for (const name of currentCityPeople) present(name,'이 장면에서 만남');
-  for (const name of currentSpeakers) present(name,'이 장면에서 만남');
+  for (const name of currentSpeakers) {
+    const profile = partyPerson(name);
+    present(name, profile.canon ? profile.role : '이 장면에서 만남');
+  }
+  for (const name of narratedHere) {
+    if (departed.has(name)) continue;
+    const profile = partyPerson(name);
+    present(name, profile.canon ? profile.role : '이 장면에서 만남');
+  }
   return {
     nearby:[...nearby.values()], party:roster.travellers, helpers:roster.helpers,
     pastPeople:[...seen.values()].filter(({name}) => !nearby.has(name)).map(record=>({

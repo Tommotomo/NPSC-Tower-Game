@@ -211,7 +211,7 @@ export function renderPresenceIntelPanel(state) {
       </div>
     `;
   } else {
-    peopleHTML = nearby.slice(0, 3).map((person, index) => {
+    peopleHTML = nearby.map((person, index) => {
       const isTraveller = roster.travellers.includes(person.name);
       const isHelper = roster.helpers.includes(person.name);
       const isFocus = focus?.name === person.name;

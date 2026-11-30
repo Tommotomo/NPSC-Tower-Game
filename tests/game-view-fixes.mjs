@@ -534,3 +534,76 @@ test('layout width presets (full/1600/1400/1200) and scene font size dropdown pe
   assert.match(viewHtml, /data-scene-font-size/);
   assert.match(viewHtml, /id="draft"[^>]*rows="2"/);
 });
+
+test('in-scene NPCs described in the same space always appear in the right presence list alongside residents', () => {
+  // Reproduces the Floodgarden scenario: 정원 사공 is present from city encounter and 편도아 appears in RP prose
+  // without explicit partyEvents and without dramatic "bump into" verbs.
+  const state = createGame({name: '단비'});
+  advanceScene(state, {kind: 'move', place: 'redforge', expectedTurn: state.turn}, false);
+  advanceScene(state, {kind: 'move', place: 'sailport', expectedTurn: state.turn}, false);
+  advanceScene(state, {kind: 'move', place: 'floodgarden', expectedTurn: state.turn}, false);
+  advanceScene(state, {kind: 'discover', discovery: 'water-view', expectedTurn: state.turn}, false);
+  assert.ok(statusData(state).nearby.some(p => p.name === '정원 사공'));
+
+  // Next AI turn: player talks to 사공, and GM prose passively describes 편도아 working nearby in the same space,
+  // even when AI omits partyEvents and includes 편도아's dialogue.
+  advanceScene(state, {kind: 'act', text: '사공에게 뜰 건너편 천막이 무엇인지 묻는다.', expectedTurn: state.turn}, true);
+  finishScene(state, state.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '정원 사공이 노를 들어 마른 뜰 쪽을 가리킨다. 버드나무 아래에서 편도아가 실패와 북을 놓고 천막 너비를 재고 있다. 그 곁에 서 있던 것은 단우주였다.',
+      dialogue: [
+        {speaker: '사공', text: '저쪽은 비가 오기 전에 미리 덮개를 손보는 자리야.'},
+        {speaker: '편도아', text: '바람이 불기 전에 줄을 먼저 매 두어야 합니다.'},
+      ],
+      partyEvents: [],
+    }),
+  });
+
+  const nearbyNames = statusData(state).nearby.map(p => p.name);
+  assert.ok(nearbyNames.includes('정원 사공'), '정원 사공 should remain in nearby list');
+  assert.ok(nearbyNames.includes('편도아'), '편도아 narrated in the same space must appear in nearby list');
+  assert.ok(nearbyNames.includes('단우주'), '단우주 identified in the same space must appear in nearby list');
+  assert.equal(statusData(state).nearby.find(p => p.name === '편도아')?.speech, '바람이 불기 전에 줄을 먼저 매 두어야 합니다.');
+
+  const panel = renderPresenceIntelPanel(state);
+  assert.ok(panel.includes('[ 정원 사공 ]'));
+  assert.ok(panel.includes('[ 편도아 ]'));
+  assert.ok(panel.includes('[ 단우주 ]'));
+  assert.ok(panel.includes(npcPortraitUrl('편도아')));
+
+  // Adding a 4th person in the same space is NOT truncated by slice(0, 3).
+  advanceScene(state, {kind: 'act', text: '주변에 모인 사람들을 둘러본다.', expectedTurn: state.turn}, true);
+  finishScene(state, state.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '물가 돌담 쪽에서 모세도 조용히 고개를 끄덕이며 발걸음을 멈췄다. 하늘이 맑게 개어 물빛이 환하다.',
+      dialogue: [],
+      partyEvents: [],
+    }),
+  });
+  const panel4 = renderPresenceIntelPanel(state);
+  assert.ok(panel4.includes('[ 정원 사공 ]'));
+  assert.ok(panel4.includes('[ 편도아 ]'));
+  assert.ok(panel4.includes('[ 단우주 ]'));
+  assert.ok(panel4.includes('[ 모세 ]'));
+  // Scenery word "하늘이 맑게 개어" must NOT falsely pull the canon NPC "하늘" into the list.
+  assert.ok(!panel4.includes('[ 하늘 ]'));
+
+  // Legacy/already-saved log where 편도아 was in GM prose before this fix (missing from scenePeople)
+  // still shows 편도아 immediately in statusData().nearby.
+  const legacySave = createGame({name: '단비'});
+  advanceScene(legacySave, {kind: 'move', place: 'redforge', expectedTurn: legacySave.turn}, false);
+  advanceScene(legacySave, {kind: 'move', place: 'sailport', expectedTurn: legacySave.turn}, false);
+  advanceScene(legacySave, {kind: 'move', place: 'floodgarden', expectedTurn: legacySave.turn}, false);
+  advanceScene(legacySave, {kind: 'discover', discovery: 'water-view', expectedTurn: legacySave.turn}, false);
+  legacySave.turn += 1;
+  legacySave.log.push(
+    {id: crypto.randomUUID(), role: 'player', turn: legacySave.turn, place: 'floodgarden', sceneAction: 'act', text: '주변을 살핀다.'},
+    {id: crypto.randomUUID(), role: 'gm', turn: legacySave.turn, place: 'floodgarden', text: '정원 사공 곁에서 편도아가 조용히 매듭을 묶고 있었다. “채이레가 다른 층에 있대.” 누군가 속삭였다.'},
+  );
+  const legacyNearby = statusData(legacySave).nearby.map(p => p.name);
+  assert.ok(legacyNearby.includes('정원 사공'));
+  assert.ok(legacyNearby.includes('편도아'));
+  assert.ok(!legacyNearby.includes('채이레'), 'quoted offstage rumor must NOT enter nearby list');
+});

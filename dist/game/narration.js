@@ -1,10 +1,10 @@
 import {narratedArrival} from './scene-travel.js';
 import { extendLocalScene } from './local-prose.js';
 import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
-import { localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
+import { includeScenePeople, localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
 import { addressedPartyName } from './party-story.js';
 import { encounterCasting } from './encounter-casting.js';
-import { applyPartyEvents } from './party-events.js';
+import { applyPartyEvents, extractScenePresence, isNonSceneLookup } from './party-events.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
 import { applyQuestProgress } from './quest-progress.js';
 import { denominations, moneyParts } from './currency.js';
@@ -500,6 +500,14 @@ export function applyTurnReply(state, playerEntryId, text) {
   }
   const next = projectParty(state,current,gm?.text,parsed.partyEvents,'ai');
   const receipts = next.log.slice(state.log.length);
+  const castRecord = current.aftermath.some(line => line.topic === 'cast.record');
+  if (gm?.text && !sheetInquiry && !castRecord && current.player.sceneAction !== 'start-campaign' && !isNonSceneLookup(current.player)) {
+    const departedThisTurn = new Set(
+      receipts.filter(line => line.partyAction === 'dismiss' || line.partyAction === 'leave').map(line => line.person),
+    );
+    const narratedPresent = extractScenePresence(next, gm.text).filter(name => !departedThisTurn.has(name));
+    if (narratedPresent.length) includeScenePeople(next, narratedPresent);
+  }
   const cityPeople = current.aftermath
     .filter(line => line.role === 'system' && line.cityEvent && Array.isArray(line.people))
     .flatMap(line => line.people);
