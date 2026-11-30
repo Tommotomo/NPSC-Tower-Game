@@ -16,7 +16,7 @@ import { partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { gameNumber } from './play-motion.js';
-import { objectiveTargetRoom } from './tactical-intel.js';
+import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-intel.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -327,8 +327,10 @@ export function companionView({state, places}) {
     details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
   }
   return `<section class="vx-sheet vx-partner">${controls}
-    <h3 class="vx-person-name">${h(person.name)}</h3>
-    <p class="vx-person-role">${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
+    <div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name)}</div><div class="vx-person-title">
+      <h3 class="vx-person-name">${h(person.name)}</h3>
+      <p class="vx-person-role">${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
+    </div></div>
     ${introduced?.evidence ? '<section><h4>첫 만남</h4>'+paragraphs(introduced.evidence)+'</section>' : ''}
     ${details.length ? '<section class="companion-record">'+details.join('')+'</section>' : ''}
     ${latest ? `<section class="vx-last-words"><h4>최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
@@ -340,7 +342,7 @@ export function characterView({state}) {
   const player = state.player;
   const {travellers,helpers} = partyRoster(state);
   return `<section class="vx-sheet vx-character">
-    <header class="player-profile-head"><h3 class="vx-person-name">${h(player.name)}</h3>
+    <header class="player-profile-head"><div class="vx-person-head"><div class="vx-person-avatar">${operatorPortrait(player)}</div><h3 class="vx-person-name">${h(player.name)}</h3></div>
       ${actionButton('등반 기록 설정','open-panel',GAME_SETTINGS_ICON,'tower-btn secondary','data-id="settings"')}</header>
     <div class="vx-sheet-columns"><section aria-label="등반자 프로필">${playerAnswers(player)}
       <dl class="vx-facts player-answers">${statRow('동행 중인 인물',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl></section>

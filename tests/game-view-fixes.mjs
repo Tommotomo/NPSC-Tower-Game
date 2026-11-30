@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createGame, createTrainingGame, loadGame, saveGame, updatePlayerProfile, PLACES} from '../dist/game/engine.js';
+import {advanceScene, buildSceneRequest, finishScene} from '../dist/game/reply-turn.js';
+import {castCanon} from '../dist/game/cast-canon-data.js';
+import {npcPortraitUrl} from '../dist/game/portraits.js';
+import {addressedPartyName} from '../dist/game/party-story.js';
+import {playerEdits} from '../dist/game/player-profile.js';
+import {fieldView, performFieldAction} from '../dist/game/field-kit.js';
+import {readPlayerForm} from '../dist/ui/player-editor.js';
+import {statusData} from '../dist/ui/status-data.js';
+import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
+import {renderPresenceIntelPanel} from '../dist/ui/tactical-intel.js';
+import {characterView, companionView, journalView, sceneReading} from '../dist/ui/views.js';
+import {fieldKitPanel} from '../dist/ui/field-kit.js';
+
+function installStorage() {
+  const records = new Map();
+  globalThis.localStorage = {
+    get length() { return records.size; },
+    key: i => [...records.keys()][i] ?? null,
+    getItem: k => records.get(k) ?? null,
+    setItem: (k, v) => records.set(k, v),
+    removeItem: k => records.delete(k),
+  };
+  return records;
+}
+
+function fakeDirectForm(values) {
+  const entries = new Map(Object.entries(values).map(([k, v]) => [k, {value: String(v ?? '')}]));
+  return {
+    dataset: {editMode: 'direct'},
+    elements: {namedItem: key => entries.get(key) || null},
+  };
+}
+
+test('in-game direct editor saves every field and user profile image without bloating AI requests', () => {
+  installStorage();
+  const state = createGame({name: '서윤', sheet: {job: '기록원', stats: {WIS: 10}, resources: {hp: 20, maxHp: 30}}});
+  const avatarUrl = 'https://i.ibb.co/93rmW7St/9.png';
+  const form = fakeDirectForm({
+    name: '이서윤', ability: '시간 감각', bio: '베타', description: '차분한 등반자', origin: '잃어버린 지도 찾기',
+    appearance: '짧은 흑발', personality: '신중함', speech: '정중한 존댓말', background: '종문성 출신',
+    relationships: '남라온과 동료', notes: '밤에 기록을 정리한다.', job: '수석 기록원', level: '4',
+    rank: 'A급', title: '길의 서기', abilityDetail: '짧은 잔상 읽기', limits: '두통', skills: '속기\n지도 제작',
+    STR: '9', DEX: '12', INT: '16', VIT: '11', WIS: '15', LUK: '8',
+    hp: '25', maxHp: '30', mp: '14', maxMp: '20',
+    avatar: '', avatarUrl,
+  });
+  const edited = readPlayerForm(form, {draft: state.player});
+  const patch = playerEdits(state.player, edited);
+  updatePlayerProfile(state, patch);
+  saveGame(state);
+  const restored = loadGame();
+
+  assert.equal(restored.player.name, '이서윤');
+  assert.equal(restored.player.avatar, avatarUrl);
+  assert.equal(restored.player.sheet.job, '수석 기록원');
+  assert.equal(restored.player.sheet.stats.WIS, 15);
+  assert.equal(restored.player.sheet.resources.hp, 25);
+
+  // Uploaded data URL images are also accepted, while unsafe schemes are rejected.
+  const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  updatePlayerProfile(restored, {avatar: tinyPng});
+  assert.equal(restored.player.avatar, tinyPng);
+  assert.throws(() => updatePlayerProfile(restored, {avatar: 'javascript:alert(1)'}), /프로필 이미지/);
+  assert.throws(() => updatePlayerProfile(restored, {avatar: 'data:image/svg+xml;base64,PHN2Zz4='}), /프로필 이미지/);
+
+  // User avatar renders in left HUD and character sheet, and never leaks into AI prompt.
+  assert.ok(renderStatusNotebook(restored).includes(tinyPng));
+  assert.ok(characterView({state: restored}).includes(tinyPng));
+  advanceScene(restored, {kind: 'act', text: '주변을 둘러본다.', expectedTurn: restored.turn}, true);
+  const req = buildSceneRequest(restored, restored.pendingReply.id);
+  assert.ok(!req.prompt.includes('data:image/png'));
+});
+
+test('extra and resident dialogue is preserved with alias linking while offstage canon NPCs remain filtered', () => {
+  // Case 1: Prep room supply merchant (exact name & short alias "상인")
+  const training = createTrainingGame({name: '단비'});
+  advanceScene(training, {kind: 'move', place: 'prep', expectedTurn: training.turn}, false);
+  assert.equal(addressedPartyName(training, '상인에게 물약 값을 묻는다.'), '준비실 보급 상인');
+  advanceScene(training, {kind: 'act', text: '보급 상인에게 물약 값을 묻는다.', expectedTurn: training.turn}, true);
+  const turnId = training.pendingReply.id;
+  finishScene(training, turnId, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '준비실 보급 상인이 진열대의 유리병을 짚으며 답한다. 남라온도 고개를 끄덕인다.',
+      dialogue: [
+        {speaker: '상인', text: '세 닢입니다.'},
+        {speaker: '남라온', text: '여기서는 값이 정해져 있어.'},
+        {speaker: '카인', text: '다른 층에서 하는 말은 들어가면 안 돼.'},
+      ],
+    }),
+  });
+  const spoken = training.log.filter(line => line.replyTo === turnId && line.role === 'companion');
+  assert.deepEqual(spoken.map(({speaker, text}) => ({speaker, text})), [
+    {speaker: '준비실 보급 상인', text: '세 닢입니다.'},
+    {speaker: '남라온', text: '여기서는 값이 정해져 있어.'},
+  ]);
+  assert.match(sceneReading(training), /<blockquote><span>준비실 보급 상인<\/span><p>세 닢입니다\.<\/p><\/blockquote>/);
+  assert.match(journalView({state: training, places: PLACES, search: {}}), /<strong>준비실 보급 상인<\/strong><p>세 닢입니다\.<\/p>/);
+  assert.equal(statusData(training).nearby.find(p => p.name === '준비실 보급 상인')?.speech, '세 닢입니다.');
+
+  // Case 2: Night porter short alias ("짐꾼" -> "야간 짐꾼")
+  const city = createGame({name: '단비'});
+  advanceScene(city, {kind: 'discover', discovery: 'share-bread', expectedTurn: city.turn}, false);
+  assert.equal(addressedPartyName(city, '짐꾼에게 돛나루 소식을 묻는다.'), '야간 짐꾼');
+  advanceScene(city, {kind: 'act', text: '짐꾼에게 돛나루 잔교 자리를 다시 묻는다.', expectedTurn: city.turn}, true);
+  const porterTurn = city.pendingReply.id;
+  finishScene(city, porterTurn, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '야간 짐꾼이 밀가루 묻은 장갑을 털며 대답한다. 옆의 화덕 당번도 한마디 거든다.',
+      dialogue: [
+        {speaker: '짐꾼', text: '푸른 돛 둘째 잔교야. 잊지 마.'},
+        {speaker: '화덕 당번', text: '거긴 저녁배가 제일 먼저 닿는 자리예요.'},
+      ],
+    }),
+  });
+  const porterSpoken = city.log.filter(line => line.replyTo === porterTurn && line.role === 'companion');
+  assert.deepEqual(porterSpoken.map(({speaker, text}) => ({speaker, text})), [
+    {speaker: '야간 짐꾼', text: '푸른 돛 둘째 잔교야. 잊지 마.'},
+    {speaker: '화덕 당번', text: '거긴 저녁배가 제일 먼저 닿는 자리예요.'},
+  ]);
+  assert.equal(statusData(city).nearby.find(p => p.name === '야간 짐꾼')?.speech, '푸른 돛 둘째 잔교야. 잊지 마.');
+  assert.equal(statusData(city).nearby.find(p => p.name === '화덕 당번')?.speech, '거긴 저녁배가 제일 먼저 닿는 자리예요.');
+
+  // Case 3: Bellgate miller's soup bottle encounter stores attributed dialogue for 제분공
+  const bottleRun = createGame({name: '단비'});
+  advanceScene(bottleRun, {kind: 'discover', discovery: 'carry-bottle', expectedTurn: bottleRun.turn}, false);
+  const millerSpeech = bottleRun.log.find(line => line.role === 'companion' && line.speaker === '제분공');
+  assert.ok(millerSpeech, '제분공 대사가 화자 지정 발화로 저장되어야 함');
+  assert.match(millerSpeech.text, /내 딸 식당은 푸른 돛 아래야/);
+  assert.match(sceneReading(bottleRun), /<blockquote><span>제분공<\/span>/);
+  assert.equal(statusData(bottleRun).nearby.find(p => p.name === '제분공')?.speech, millerSpeech.text);
+});
+
+test('all 27 canon NPCs map to worldbuilding portraits and render in the left slot of presence cards', () => {
+  assert.equal(castCanon.length, 27);
+  for (const person of castCanon) {
+    const url = npcPortraitUrl(person.name);
+    assert.match(url, /^https:\/\/i\.ibb\.co\//, `missing portrait for ${person.name}`);
+  }
+  const state = createGame({name: '단비'}, {firstMeeting: '남라온', travelTogether: true});
+  const panel = renderPresenceIntelPanel(state);
+  assert.ok(panel.includes(npcPortraitUrl('남라온')));
+  const detail = companionView({state, places: PLACES});
+  assert.ok(detail.includes(npcPortraitUrl('남라온')));
+});
+
+test('roleplaying quest completion marks active quests ready and exposes completion buttons in field kit and HUD', () => {
+  // 1) AI RP completing an active city quest via narrative prose (even without explicit questUpdates)
+  const state = createGame({name: '단비'});
+  performFieldAction(state, {type: 'accept', id: 'oven-shift', expectedRevision: state.field.revision});
+  assert.equal(fieldView(state).quests.find(q => q.id === 'oven-shift').status, 'active');
+
+  // Asking a question must NOT complete the quest.
+  advanceScene(state, {kind: 'act', text: '화덕에서 짐꾼을 만나면 빵을 나눌까?', expectedTurn: state.turn}, true);
+  finishScene(state, state.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '화덕 앞에는 아직 짐꾼이 오지 않았다. 조금 더 기다려야 할 것 같다.',
+      dialogue: [],
+    }),
+  });
+  assert.equal(fieldView(state).quests.find(q => q.id === 'oven-shift').status, 'active');
+
+  // Actually meeting the night porter and sharing bread in RP completes the quest!
+  advanceScene(state, {kind: 'act', text: '화덕에서 야간 짐꾼을 만나 빵을 나누고 교대 몫을 전해 들었다.', expectedTurn: state.turn}, true);
+  finishScene(state, state.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '야간 짐꾼이 돌턱에 앉아 반달 빵을 나눠 먹으며 교대 뒤 남겨 둘 몫을 알려 주었다.',
+      dialogue: [{speaker: '야간 짐꾼', text: '늦은 교대 몫으로 두 덩이만 남겨 달라고 전해 줘.'}],
+    }),
+  });
+  const readyQuest = fieldView(state).quests.find(q => q.id === 'oven-shift');
+  assert.equal(readyQuest.status, 'ready');
+  assert.equal(readyQuest.action, 'claim');
+  assert.equal(readyQuest.blocked, '');
+
+  // Completion button appears in BOTH field kit panel and left HUD 02 임무 tab!
+  const kitHtml = fieldKitPanel(state, 'quests');
+  assert.match(kitHtml, /data-command="claim" data-id="oven-shift"/);
+  assert.match(kitHtml, /완료 처리 · 보상 받기/);
+  const hudHtml = renderStatusNotebook(state, 'quest');
+  assert.match(hudHtml, /data-command="claim" data-id="oven-shift"/);
+  assert.match(hudHtml, /완료 처리/);
+
+  // Clicking completion button awards coins and claims the quest.
+  performFieldAction(state, {type: 'claim', id: 'oven-shift', expectedRevision: state.field.revision});
+  assert.equal(fieldView(state).quests.find(q => q.id === 'oven-shift').status, 'claimed');
+  assert.equal(state.field.coins, 13);
+
+  // 2) Structured AI questUpdates with verified GM evidence completes multi-step supply quest
+  performFieldAction(state, {type: 'accept', id: 'oven-mark', expectedRevision: state.field.revision});
+  advanceScene(state, {kind: 'act', text: '겨울밀가루와 반달표 빵으로 시험을 마치고 화덕 당번에게 보고한다.', expectedTurn: state.turn}, true);
+  const evidence = '화덕 당번이 겨울밀가루 시험 결과와 반달표 빵의 껍질 비교를 장부에 옮겨 적고 의뢰 완수를 확인했다.';
+  finishScene(state, state.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: evidence,
+      dialogue: [{speaker: '화덕 당번', text: '딱 맞게 확인해 주셨네요. 고맙습니다.'}],
+      questUpdates: [{questId: 'oven-mark', completed: true, evidence}],
+    }),
+  });
+  assert.equal(fieldView(state).quests.find(q => q.id === 'oven-mark').status, 'ready');
+  performFieldAction(state, {type: 'claim', id: 'oven-mark', expectedRevision: state.field.revision});
+  assert.equal(fieldView(state).quests.find(q => q.id === 'oven-mark').status, 'claimed');
+  assert.equal(state.field.coins, 20);
+
+  // 3) Local offline RP completion & NPC dialogue ledger confirmation both unlock completion button
+  const offline = createGame({name: '단비'});
+  performFieldAction(offline, {type: 'accept', id: 'oven-shift', expectedRevision: offline.field.revision});
+  advanceScene(offline, {kind: 'act', text: '화덕에서 제분공의 국병을 맡고 교대 몫을 전해 들었다.', expectedTurn: offline.turn}, false);
+  assert.equal(fieldView(offline).quests.find(q => q.id === 'oven-shift').status, 'ready');
+
+  const dialogueConfirm = createGame({name: '단비'});
+  performFieldAction(dialogueConfirm, {type: 'accept', id: 'oven-shift', expectedRevision: dialogueConfirm.field.revision});
+  advanceScene(dialogueConfirm, {kind: 'act', text: '화덕 당번에게 의뢰를 마쳤다고 보고한다.', expectedTurn: dialogueConfirm.turn}, true);
+  finishScene(dialogueConfirm, dialogueConfirm.pendingReply.id, {
+    provider: 'test', model: 'test',
+    text: JSON.stringify({
+      gm: '화덕 당번이 고개를 끄덕이며 빈 장부에 표시를 남긴다.',
+      dialogue: [{speaker: '화덕 당번', text: '고맙습니다. 교대 몫을 잘 적어 두겠습니다.'}],
+    }),
+  });
+  assert.equal(fieldView(dialogueConfirm).quests.find(q => q.id === 'oven-shift').status, 'ready');
+});

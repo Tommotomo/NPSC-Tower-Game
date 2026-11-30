@@ -1,8 +1,9 @@
 import {selectValue} from './select-field.js';
-import {PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS} from '../game/player-profile.js';
+import {PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS, readAvatar} from '../game/player-profile.js';
 import {GUIDE_STEPS, createCharacterGuide, guideQuestion, guideChanges, guideModelInput, setGuideAnswer, proposeGuideReply, acceptGuideReply, declineGuideReply, skipGuideStep, backGuideStep, reviseGuide, chooseGuideNumbers, setGuideNumbers, finishCharacterGuide} from '../game/character-guide.js';
 import {startPartyControls, readPartyStart} from './party-controls.js';
 import {THRESHOLD_WISDOM_HELP} from '../game/threshold.js';
+import {operatorPortrait} from './tactical-intel.js';
 import {actionButton, actionLink, escapeHTML as h, renderButton, renderDisclosure} from './shared.js';
 
 const groups = [
@@ -124,20 +125,88 @@ function guideStage(guide,create) {
   return interview(guide,create ? 'create-form' : 'edit-player-form');
 }
 
+const multilineFields = new Set([
+  'description','origin','appearance','personality','speech',
+  'background','relationships','notes','abilityDetail','limits','skills',
+]);
+
+function directField(player, key) {
+  const field = basicFields.get(key) || sheetFields.get(key);
+  if (!field) return '';
+  const value = fieldValue(player, key) ?? '';
+  const required = key === 'name' ? ' required' : '';
+  const badge = key === 'name' ? '<small>필수</small>' : '';
+  const placeholder = key === 'bio' || key === 'ability' ? '미정' : '';
+  const control = multilineFields.has(key)
+    ? '<textarea name="'+h(key)+'" rows="2" maxlength="'+field.maxLength+'" placeholder="'+h(placeholder)+'">'+h(value)+'</textarea>'
+    : '<input type="text" name="'+h(key)+'" maxlength="'+field.maxLength+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'"'+required+'>';
+  return '<label class="vx-entry-field player-question"><span data-side-type="emphasis">'+h(labelFor(field))+badge+'</span>'+control+'</label>';
+}
+
+function avatarField(player) {
+  const current = typeof player.avatar === 'string' ? player.avatar.trim() : '';
+  const isData = current.startsWith('data:');
+  const urlValue = isData ? '' : current;
+  const note = isData ? '업로드한 프로필 이미지가 설정되어 있어. 새 파일을 올리거나 주소(URL)를 입력해 바꿀 수 있어.'
+    : current ? '이미지 주소(URL)가 연결되어 있어.'
+    : '이미지 파일을 올리거나 이미지 주소(URL)를 입력해 프로필 이미지를 설정할 수 있어.';
+  return '<section class="player-avatar-editor" aria-label="프로필 이미지">'+
+    '<div class="player-avatar-row">'+
+      '<div class="player-avatar-preview" data-avatar-preview data-preset-id="'+h(player.presetId || '')+'">'+operatorPortrait(player)+'</div>'+
+      '<div class="player-avatar-controls">'+
+        '<div class="player-avatar-buttons">'+
+          '<label class="tower-btn secondary player-avatar-upload"><span>이미지 파일 선택</span>'+
+            '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-avatar-file hidden></label>'+
+          actionButton('이미지 제거','clear-avatar','','tower-btn secondary',current ? '' : 'hidden')+
+        '</div>'+
+        '<label class="vx-entry-field player-question"><span data-side-type="emphasis">이미지 주소 (URL)</span>'+
+          '<input type="url" name="avatarUrl" maxlength="2048" value="'+h(urlValue)+'" placeholder="https://... 이미지 주소 입력"></label>'+
+        '<input type="hidden" name="avatar" value="'+h(current)+'">'+
+        '<p class="player-avatar-note" data-avatar-note data-side-type="helper">'+h(note)+'</p>'+
+      '</div>'+
+    '</div>'+
+  '</section>';
+}
+
+function directEditForm(player) {
+  const sections = groups.map(group => {
+    const body = group.key === 'stats'
+      ? numbers(player.sheet)
+      : '<div class="player-direct-fields">'+(group.key === 'basic' ? avatarField(player) : '')+
+        group.fields.map(key => directField(player, key)).join('')+'</div>';
+    return renderDisclosure({
+      className:'player-answer-group player-direct-group',
+      summary:group.label,
+      open:true,
+      bodyHTML:body,
+    });
+  }).join('');
+  return '<form id="edit-player-form" class="player-editor player-direct-editor" data-player-editor data-edit-mode="direct"'+
+    ' data-preset-id="'+h(player.presetId || '')+'" autocomplete="off">'+
+    '<p class="player-direct-intro" data-side-type="helper">각 항목을 직접 수정한 뒤 저장할 수 있어. 편집은 턴을 쓰지 않아.</p>'+
+    sections+
+    '<p class="builder-feedback" role="status" aria-live="polite" hidden></p>'+
+    '<div class="player-editor-actions">'+
+      actionButton('편집 취소','cancel-player-edit','','tower-btn secondary')+
+      renderButton({type:'submit',className:'tower-btn',label:'변경 사항 저장'})+
+    '</div></form>';
+}
+
 export function playerEditor({player={},guide=createCharacterGuide(player),mode='create',presets=[],preview=false}={}) {
   const create = mode==='create';
+  if (!create) return directEditForm(guide?.draft || player);
   const intro = guide.step===GUIDE_STEPS[0].id;
   const interviewing = [...GUIDE_STEPS.map(step=>step.id),'revision'].includes(guide.step);
-  return '<form id="'+(create ? 'create-form' : 'edit-player-form')+'" class="player-editor" data-player-editor data-guide-step="'+h(guide.step)+
+  return '<form id="create-form" class="player-editor" data-player-editor data-guide-step="'+h(guide.step)+
     '" data-preset-id="'+h(guide.draft.presetId || '')+'" autocomplete="off">'+
-    (intro && create && !guide.proposal ? presetsPicker(presets,guide.draft.presetId) : '')+
+    (intro && !guide.proposal ? presetsPicker(presets,guide.draft.presetId) : '')+
     guideProgress(guide)+guideStage(guide,create)+
     (interviewing && !guide.proposal && (guide.draft.name || guide.draft.description) ? renderDisclosure({
       className:'player-answer-group',summary:'현재 설정 보기',bodyHTML:summaryContent(guide.draft)}) : '')+
     '<p class="builder-feedback" role="status" aria-live="polite" hidden></p>'+
-    '<div class="builder-footer">'+(!create ? actionButton('편집 취소','cancel-player-edit','','link-btn') : '')+
+    '<div class="builder-footer">'+
     (interviewing ? actionButton('모델 설정','guide-model','adjustments','link-btn') : '')+
-    (create && !preview ? actionLink('문답 조작 예시','./field-preview.html?view=character-guide#preview-scene',{className:'link-btn'}) : '')+'</div></form>';
+    (!preview ? actionLink('문답 조작 예시','./field-preview.html?view=character-guide#preview-scene',{className:'link-btn'}) : '')+'</div></form>';
 }
 
 function numericEntries(form) {
@@ -151,8 +220,99 @@ function pickerDraft(form,guide) {
     partyCustom:form.elements.namedItem('partyCustom').value};
 }
 
+function parseDirectNumber(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value) return null;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
+}
+
+export function readDirectPlayerForm(form, base = {}) {
+  const next = structuredClone(base);
+  next.sheet = next.sheet ? {...next.sheet, stats:{...next.sheet.stats}, resources:{...next.sheet.resources}} : {stats:{}, resources:{}};
+  for (const field of PROFILE_FIELDS) {
+    const control = form.elements.namedItem(field.key);
+    if (control) next[field.key] = control.value.trim();
+  }
+  const avatarInput = form.elements.namedItem('avatar');
+  const avatarUrlInput = form.elements.namedItem('avatarUrl');
+  const rawAvatar = avatarUrlInput && avatarUrlInput.value.trim() ? avatarUrlInput.value.trim() : (avatarInput?.value ?? next.avatar ?? '');
+  next.avatar = readAvatar(rawAvatar);
+  for (const field of SHEET_FIELDS) {
+    const control = form.elements.namedItem(field.key);
+    if (control) next.sheet[field.key] = control.value.trim();
+  }
+  for (const field of STAT_FIELDS) {
+    const control = form.elements.namedItem(field.key);
+    if (control) next.sheet.stats[field.key] = parseDirectNumber(control.value);
+  }
+  for (const field of RESOURCE_FIELDS) {
+    const control = form.elements.namedItem(field.key);
+    if (control) next.sheet.resources[field.key] = parseDirectNumber(control.value);
+  }
+  return next;
+}
+
 export function readPlayerForm(form,guide) {
+  if (form?.dataset?.editMode === 'direct') return readDirectPlayerForm(form, guide?.draft || guide || {});
   return finishCharacterGuide({...guide,draft:pickerDraft(form,guide)});
+}
+
+function encodeAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(?:png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
+      reject(new Error('PNG·JPG·WebP·GIF 이미지 파일만 선택할 수 있어.'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했어.'));
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      if (typeof Image === 'undefined' || typeof document === 'undefined') {
+        try { resolve(readAvatar(raw)); } catch (err) { reject(err); }
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error('이미지 형식을 불러올 수 없어.'));
+      img.onload = () => {
+        try {
+          const maxSide = 256;
+          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const w = Math.max(1, Math.round((img.naturalWidth || maxSide) * scale));
+          const hPx = Math.max(1, Math.round((img.naturalHeight || maxSide) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = hPx;
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, w, hPx);
+          let encoded = canvas.toDataURL('image/webp', 0.86);
+          if (!encoded.startsWith('data:image/webp')) encoded = canvas.toDataURL('image/jpeg', 0.86);
+          resolve(readAvatar(encoded));
+        } catch (err) {
+          try { resolve(readAvatar(raw)); } catch { reject(err); }
+        }
+      };
+      img.src = raw;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function syncAvatarPreview(form, value, noteText) {
+  const hidden = form.elements.namedItem('avatar');
+  if (hidden) hidden.value = value;
+  const preview = form.querySelector('[data-avatar-preview]');
+  if (preview) {
+    preview.innerHTML = operatorPortrait({
+      presetId: preview.dataset.presetId || form.dataset.presetId || '',
+      name: form.elements.namedItem('name')?.value || '등반자',
+      avatar: value,
+    });
+  }
+  const clearBtn = form.querySelector('[data-act="clear-avatar"]');
+  if (clearBtn) clearBtn.hidden = !value;
+  const note = form.querySelector('[data-avatar-note]');
+  if (note && noteText !== undefined) note.textContent = noteText;
 }
 
 // Both the game and its isolated example use these exact controls and transitions.
@@ -187,9 +347,43 @@ export function bindPlayerBuilder(root,{getGuide,changed,request,openSettings}) 
       next?.querySelector(focus || '[data-guide-focus], [name="guideAnswer"]')?.focus({preventScroll:true});
     }
   }
-  function capture(event) {
+  async function capture(event) {
     const form=event.target.closest?.('form[data-player-editor]');
     if (!form) return;
+    if (event.target.matches?.('[data-avatar-file]') && event.type==='change') {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await encodeAvatarFile(file);
+        if (!form.isConnected) return;
+        const urlInput = form.elements.namedItem('avatarUrl');
+        if (urlInput) urlInput.value = '';
+        syncAvatarPreview(form, dataUrl, '이미지가 선택됐어. 변경 사항 저장을 눌러 반영해 줘.');
+        notify(form, '');
+      } catch (error) {
+        notify(form, error.message || '이미지를 불러오지 못했어.', true);
+      } finally {
+        event.target.value = '';
+      }
+      return;
+    }
+    if (event.target.name==='avatarUrl') {
+      const raw = event.target.value.trim();
+      if (!raw) {
+        syncAvatarPreview(form, '', '이미지 파일을 올리거나 이미지 주소(URL)를 입력해 프로필 이미지를 설정할 수 있어.');
+        notify(form, '');
+      } else {
+        try {
+          const valid = readAvatar(raw);
+          syncAvatarPreview(form, valid, '이미지 주소(URL)가 연결됐어. 변경 사항 저장을 눌러 반영해 줘.');
+          notify(form, '');
+        } catch {
+          const hidden = form.elements.namedItem('avatar');
+          if (hidden) hidden.value = raw;
+        }
+      }
+      return;
+    }
     const guide=getGuide(form);
     if (!guide || pending?.form===form) return;
     if (event.target.name==='guideAnswer') {
@@ -204,6 +398,16 @@ export function bindPlayerBuilder(root,{getGuide,changed,request,openSettings}) 
   root.addEventListener('input',capture);
   root.addEventListener('change',capture);
   root.addEventListener('click',async event=>{
+    const clearBtn=event.target.closest?.('button[data-act="clear-avatar"]');
+    if (clearBtn) {
+      const form=clearBtn.closest('form[data-player-editor]');
+      if (!form) return;
+      const urlInput=form.elements.namedItem('avatarUrl');
+      if (urlInput) urlInput.value='';
+      syncAvatarPreview(form, '', '프로필 이미지를 제거했어. 변경 사항 저장을 눌러 반영해 줘.');
+      notify(form, '');
+      return;
+    }
     const button=event.target.closest?.('button[data-act^="guide-"]');
     const form=button?.closest('form[data-player-editor]');
     if (!form || button.disabled) return;

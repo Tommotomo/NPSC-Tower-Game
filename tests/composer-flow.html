@@ -191,14 +191,16 @@ try {
   find('#game-settings-button').click();
   await until(()=>find('#map-dialog[open] [data-act="edit-player"]'),'게임 설정의 프로필 편집 진입점 없음');
   find('[data-act="edit-player"]').click();
-  await propose('edit-player-form','메모는 취소할 설정');
+  await until(()=>find('#edit-player-form[data-edit-mode="direct"]'),'직접 편집 폼 미표시');
+  fill(find('#edit-player-form').elements.notes,'메모는 취소할 설정');
   find('[data-act="cancel-player-edit"]').click();
   assert(!find('#edit-player-form') && state().player.sheet.notes.includes('자개단추'),'편집 취소가 원문을 바꿈');
   find('[data-act="edit-player"]').click();
-  await propose('edit-player-form','이름은 달빛, 메모는 조개 나침반은 아버지의 유품이다.');
-  action('edit-player-form','accept').click();
-  review('edit-player-form'); action('edit-player-form','keep-numbers').click();
-  find('#edit-player-form').requestSubmit();
+  await until(()=>find('#edit-player-form[data-edit-mode="direct"]'),'직접 편집 재진입 실패');
+  const editForm = find('#edit-player-form');
+  fill(editForm.elements.name,'달빛');
+  fill(editForm.elements.notes,'조개 나침반은 아버지의 유품이다.');
+  editForm.requestSubmit();
   await until(()=>!find('#edit-player-form') && state().player.name==='달빛','캐릭터 편집 저장');
   assert(state().turn===2 && requests.length===2 && state().player.sheet.notes.includes('조개 나침반'),'편집이 턴/모델 사용 또는 메모 누락');
   if (find('#map-dialog').open) {

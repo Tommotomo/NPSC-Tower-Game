@@ -1,5 +1,5 @@
 import {placeById} from './data.js';
-import {listPartyNames,partyRoster,scenePerson} from './party.js';
+import {listPartyNames,localShopkeepers,partyRoster,scenePerson,speakerAliases} from './party.js';
 
 // Details belong to the place and remain available when the player travels alone.
 const streets = {
@@ -101,12 +101,20 @@ const introductions = new Map(Object.entries({
 export function addressedPartyName(state,words) {
   if (!words || /(?:에게서|한테서)|(?:라고|다는)\s*(?:들었|전해|말했)/u.test(words)) return null;
   const roster=partyRoster(state);
-  const names=[...new Set([...roster.present,...roster.known,...listPartyNames(state.player.name)])];
+  const localPresent=[...new Set([...roster.present,...localShopkeepers(state.place)])];
+  const names=[...new Set([...localPresent,...roster.known,...listPartyNames(state.player.name)])];
   const aliases=new Map();
   for (const name of names) {
     if (name.length !== 3 || !/^[가-힣]+$/u.test(name) || /^(?:남궁|사공)/u.test(name)) continue;
     const short=name.slice(1);
     aliases.set(short,aliases.has(short) ? null : name);
+  }
+  for (const name of localPresent) {
+    for (const short of speakerAliases(name)) {
+      if (short.length < 2 || names.includes(short)) continue;
+      if (!aliases.has(short)) aliases.set(short, name);
+      else if (aliases.get(short) !== name) aliases.set(short, null);
+    }
   }
   const addressed=new Set();
   for (const [label,name] of [...names.map(name=>[name,name]),...aliases]) {

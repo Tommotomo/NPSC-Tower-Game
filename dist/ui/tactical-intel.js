@@ -3,6 +3,7 @@ import {fieldView} from '../game/field-kit.js';
 import {floorSceneContext} from '../game/floor-world.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
 import {partyRoster, scenePerson} from '../game/party.js';
+import {npcPortraitUrl} from '../game/portraits.js';
 import {statusData} from './status-data.js';
 import {actionButton, escapeHTML as h} from './shared.js';
 
@@ -47,6 +48,20 @@ export function npcPortraitSVG(name = '') {
     <path d="M12 64 C14 46, 22 40, 32 40 C42 40, 50 46, 52 64 Z" fill="#323740"/>
     <path d="M22 42 L32 54 L42 42" fill="none" stroke="var(--sub)" stroke-width="1.8"/>
   </svg>`;
+}
+
+export function operatorPortrait(player = {}) {
+  const fallback = operatorPortraitSVG(player?.presetId);
+  const src = typeof player?.avatar === 'string' ? player.avatar.trim() : '';
+  if (!src) return fallback;
+  return `${fallback}<img class="dossier-portrait-img" src="${h(src)}" alt="${h((player?.name || '등반자') + ' 프로필 이미지')}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-portrait-img>`;
+}
+
+export function npcPortrait(name = '') {
+  const fallback = npcPortraitSVG(name);
+  const src = npcPortraitUrl(name);
+  if (!src) return fallback;
+  return `${fallback}<img class="dossier-portrait-img" src="${h(src)}" alt="${h(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-portrait-img>`;
 }
 
 export function objectiveTargetRoom(state) {
@@ -208,7 +223,7 @@ export function renderPresenceIntelPanel(state) {
       return `
         <article class="presence-card">
           <div class="presence-card-top">
-            <div class="presence-avatar">${npcPortraitSVG(person.name)}</div>
+            <div class="presence-avatar">${npcPortrait(person.name)}</div>
             <div class="presence-meta">
               <div class="presence-name-row">
                 <strong class="presence-name">[ ${h(person.name)} ]</strong>

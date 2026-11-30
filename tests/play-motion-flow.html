@@ -78,13 +78,9 @@ async function run(page,engine,reduced) {
     find(selector).click();
   }
   async function adjustResources(values) {
-    for (const step of ['identity','motive','approach']) {
-      await click('#edit-player-form[data-guide-step="'+step+'"] '+act('guide-skip'));
-    }
-    await click('#edit-player-form '+act('guide-edit-numbers'));
+    await until(()=>find('#edit-player-form[data-edit-mode="direct"]'),mode+' 직접 편집 폼 없음');
     const editor=find('#edit-player-form');
     for (const [key,value] of Object.entries(values)) fill(editor.elements[key],value);
-    await click('#edit-player-form '+act('guide-save-numbers'));
     await click('#edit-player-form button[type="submit"]');
   }
   function fill(control,value) {

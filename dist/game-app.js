@@ -197,11 +197,20 @@ async function modelSaved(settings,{activate=false} = {}) {
   return true;
 }
 
+function notifyNewlyReadyQuests(beforeIds) {
+  if (!state) return;
+  const ready = fieldView(state).quests.filter(q => q.status === 'ready' && !beforeIds.has(q.id));
+  for (const quest of ready) {
+    showToast('QUEST READY', `「${quest.name}」 의뢰를 완료 처리할 수 있습니다.`);
+  }
+}
+
 async function fetchPendingScene() {
   const pending = state?.pendingReply;
   if (!pending || generating || changingModel || designPreview) return;
   const slot = state.id;
   const cached = answerCache.read(slot,pending.id);
+  const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   generating = true;
   replyError = '';
   paintReplyControls();
@@ -226,6 +235,7 @@ async function fetchPendingScene() {
         answerCache.clear(slot);
         announce(state.turn + '턴 장면이 도착했어.');
         show();
+        notifyNewlyReadyQuests(readyBefore);
       }
     });
   } catch (error) {
@@ -681,6 +691,7 @@ async function chooseScene(kind, destination, renderedTurn) {
     command.text = destination;
   }
   rememberDraft($('draft'));
+  const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   sending = true;
   let committed;
   try { committed = await update(next => advanceScene(next,command,useAI)); }
@@ -696,6 +707,7 @@ async function chooseScene(kind, destination, renderedTurn) {
       announce(state.turn + '턴 · ' + places[state.place].name);
       if (kind === 'move') showToast(`MOVE // T-${String(state.turn).padStart(2, '0')}`, `${places[state.place].name} 구역으로 이동했습니다.`);
       else if (kind === 'inspect') showToast(`INSPECT // T-${String(state.turn).padStart(2, '0')}`, `${places[state.place].name} 현장 조사를 진행했습니다.`);
+      notifyNewlyReadyQuests(readyBefore);
     }
   };
   if (useAI && state.pendingReply) void fetchPendingScene();
@@ -791,9 +803,13 @@ function focusProfileControl(selector) {
 }
 
 async function saveProfile(form) {
-  if (!editGuide || editGuide.step!=='ready' || !canEditPlayer()) return;
+  const direct = form.dataset.editMode === 'direct';
+  if (!editGuide || (!direct && editGuide.step!=='ready') || !canEditPlayer()) return;
+  if (direct && !form.reportValidity()) return;
   const slot = state.id;
-  const patch = playerEdits(editStart,readPlayerForm(form,editGuide));
+  let edited;
+  try { edited = readPlayerForm(form,editGuide); } catch (error) { notice(error.message); return; }
+  const patch = playerEdits(editStart,edited);
   savingProfile = true;
   const submit = form.querySelector('[type="submit"]');
   submit.disabled = true;
@@ -807,6 +823,7 @@ async function saveProfile(form) {
     if (playing()) show(); else renderPanel(peek);
     focusProfileControl('[data-act="edit-player"]');
     announce('캐릭터 설정을 저장했어.');
+    showToast('PROFILE', '등반자 정보를 저장했습니다.');
   } finally {
     savingProfile = false;
     if (form.isConnected) {form.inert = false; submit.disabled = !canEditPlayer();}
@@ -866,6 +883,9 @@ bindModelPicker(content,modelClient,async (pair,field)=>{
     if (focused && document.activeElement===document.body) content.querySelector('[name="playModel"]')?.focus({preventScroll:true});
   }
 });
+document.addEventListener('error',event => {
+  if (event.target?.matches?.('img[data-portrait-img]')) event.target.hidden = true;
+},true);
 document.addEventListener('keydown',tabsKeydown);
 document.addEventListener('input',syncPartyPicker);
 document.addEventListener('change',syncPartyPicker);
@@ -968,7 +988,7 @@ document.addEventListener('click',async event => {
     editStart = state.player;
     editGuide = createCharacterGuide(editStart);
     renderPanel();
-    focusProfileControl('#edit-player-form [name="guideAnswer"]');
+    focusProfileControl('#edit-player-form [name="name"], #edit-player-form [name="guideAnswer"]');
     return;
   }
   if (action === 'cancel-player-edit' && activePanel === 'settings') {

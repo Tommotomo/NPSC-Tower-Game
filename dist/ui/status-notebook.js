@@ -3,7 +3,7 @@ import {statusData} from './status-data.js';
 import {moneyParts} from '../game/currency.js';
 import {fieldView} from '../game/field-kit.js';
 import {gameNumber} from './play-motion.js';
-import {operatorPortraitSVG} from './tactical-intel.js';
+import {operatorPortrait} from './tactical-intel.js';
 
 const tabs = [
   ['status', '01 능력'],
@@ -140,7 +140,7 @@ function cover(state, model) {
     <header class="sb-cover">
       <div class="sb-unit-row">
         <div class="sb-portrait-box">
-          ${operatorPortraitSVG(state?.player?.presetId)}
+          ${operatorPortrait(state?.player)}
           <span class="sb-lv-badge dossier-mono">${h(lvLabel)}</span>
         </div>
         <div class="sb-unit-info">
@@ -240,8 +240,10 @@ function statusSheet(model) {
     </div>`;
 }
 
-function questSheet(model) {
+function questSheet(state, model) {
   const {mission} = model;
+  const kit = fieldView(state);
+  const liveById = new Map(kit.quests.map(q => [q.id, q]));
   const done = mission.status === 'completed';
   const kindLabel = mission.status === 'opening' ? '등반 경로' : '조사 목표';
   const statusTag = done ? 'CLEAR ✓' : 'ACTIVE';
@@ -273,7 +275,13 @@ function questSheet(model) {
 
   const questCards = mission.quests.length
     ? mission.quests.map(quest => {
+      const live = liveById.get(quest.id);
       const qDone = quest.status === 'claimed' || quest.status === 'ready';
+      const actionBtn = live?.action === 'claim'
+        ? `<button type="button" class="sb-quest-action-btn is-claim dossier-mono" data-act="field-action" data-command="claim" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}"${live.blocked ? ` disabled title="${h(live.blocked)}"` : ''}>완료 처리</button>`
+        : live?.action === 'accept'
+          ? `<button type="button" class="sb-quest-action-btn dossier-mono" data-act="field-action" data-command="accept" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}"${live.blocked ? ` disabled title="${h(live.blocked)}"` : ''}>수락</button>`
+          : '';
       return `<article class="sb-quest-card is-field${qDone ? ' is-done' : ''}">
         <div class="sb-quest-top">
           <span class="sb-quest-kind dossier-mono">현장 의뢰</span>
@@ -287,8 +295,9 @@ function questSheet(model) {
         })}
         <div class="sb-quest-foot">
           <span class="sb-quest-reward" ${helper}>보상: <b>${h(quest.rewardLabel)}</b></span>
-          ${actionButton('의뢰함 ↗', 'open-panel', '', 'sb-map-link dossier-mono', 'data-id="field" data-field-tab="quests"')}
+          <div class="sb-quest-actions">${actionBtn}${actionButton('의뢰함 ↗', 'open-panel', '', 'sb-map-link dossier-mono', 'data-id="field" data-field-tab="quests"')}</div>
         </div>
+        ${live?.action === 'claim' && live.blocked ? `<p class="sb-quest-hint" ${helper}>${h(live.blocked)}</p>` : ''}
       </article>`;
     }).join('')
     : `<div class="sb-empty-box">현재 구역에 수락할 현장 의뢰가 없습니다.</div>`;
@@ -423,7 +432,7 @@ export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-st
 
   const renderByKey = {
     status: () => statusSheet(model),
-    quest: () => questSheet(model),
+    quest: () => questSheet(state, model),
     bag: () => bagSheet(state, model),
     gear: () => gearSheet(model),
   };

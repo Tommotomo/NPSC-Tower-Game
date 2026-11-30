@@ -29,6 +29,34 @@ export const RESOURCE_FIELDS = [
   ['hp','현재 HP'],['maxHp','최대 HP'],['mp','현재 MP'],['maxMp','최대 MP'],
 ].map(([key,label])=>({key,label,min:0,max:9999}));
 
+const AVATAR_URL_MAX = 2048;
+const AVATAR_DATA_MAX = 350_000;
+const AVATAR_DATA_PATTERN = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
+export function validAvatar(value) {
+  if (value === '') return true;
+  if (typeof value !== 'string') return false;
+  if (AVATAR_DATA_PATTERN.test(value)) return value.length <= AVATAR_DATA_MAX;
+  if (value.length > AVATAR_URL_MAX || /[\s\u0000-\u001f\u007f]/u.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function readAvatar(value) {
+  if (value == null) return '';
+  if (typeof value !== 'string') throw Error('프로필 이미지 형식을 확인해 줘.');
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (!validAvatar(trimmed)) {
+    throw Error('프로필 이미지는 http(s) 주소 또는 지원되는 이미지 파일(PNG·JPG·WebP·GIF)만 사용할 수 있어.');
+  }
+  return trimmed;
+}
+
 const isRecord=value=>value !== null && typeof value==='object' && !Array.isArray(value);
 function blanks(fields,value) {
   return Object.fromEntries(fields.map(({key})=>[key,value]));
@@ -77,7 +105,7 @@ function updatedSheet(original,patch) {
 export function createPlayerProfile(input,id) {
   if (!isRecord(input)) throw Error('등반자의 설정을 확인해 줘.');
   const preset=PRESETS.find(item=>item.id===input.presetId);
-  const player={id,presetId:preset?.id ?? null,aliases:[]};
+  const player={id,presetId:preset?.id ?? null,aliases:[],avatar:readAvatar(input.avatar)};
   for (const field of PROFILE_FIELDS) {
     // Picking a template populates the form. Supplied blanks are deliberate
     // edits; only omitted fields inherit from that template.
@@ -99,6 +127,7 @@ export function restorePlayerProfile(player) {
   if (!Object.hasOwn(player,'description')) player.description='';
   if (!Object.hasOwn(player,'presetId')) player.presetId=null;
   if (!Object.hasOwn(player,'aliases')) player.aliases=[];
+  if (!Object.hasOwn(player,'avatar')) player.avatar='';
   const empty=emptyPlayerSheet();
   if (!Object.hasOwn(player,'sheet')) player.sheet=empty;
   if (!isRecord(player.sheet)) return;
@@ -120,6 +149,7 @@ export function validPlayerProfile(player,turn) {
   if (!isRecord(player) || typeof player.name!=='string' || !player.name.trim()) return false;
   if (!PROFILE_FIELDS.every(({key})=>typeof player[key]==='string')
       || !(player.presetId===null || typeof player.presetId==='string')) return false;
+  if (Object.hasOwn(player,'avatar') && !validAvatar(player.avatar)) return false;
   const {sheet,aliases}=player;
   return isRecord(sheet) && SHEET_FIELDS.every(({key,maxLength})=>typeof sheet[key]==='string' && sheet[key].length<=maxLength)
     && validNumbers(sheet.stats,STAT_FIELDS) && validNumbers(sheet.resources,RESOURCE_FIELDS) && boundedResources(sheet.resources)
@@ -139,6 +169,7 @@ export function playerEdits(before, form) {
     fields.filter(({key}) => oldValues[key] !== newValues[key]).map(({key}) => [key, newValues[key]])
   );
   const patch = changed(PROFILE_FIELDS, before, form);
+  if ((before.avatar || '') !== (form.avatar || '')) patch.avatar = form.avatar || '';
   const sheet = changed(SHEET_FIELDS, before.sheet, form.sheet);
   for (const [key,fields] of [['stats', STAT_FIELDS], ['resources', RESOURCE_FIELDS]]) {
     const values = changed(fields, before.sheet[key], form.sheet[key]);
@@ -152,6 +183,7 @@ export function editedPlayerProfile(player,patch,turn) {
   if (!isRecord(patch)) throw Error('등반자의 설정을 확인해 줘.');
   const next={...player};
   applyFields(next,patch,PROFILE_FIELDS,readText);
+  if (Object.hasOwn(patch,'avatar')) next.avatar=readAvatar(patch.avatar);
   for (const key of ['bio','ability']) if (Object.hasOwn(patch,key) && !next[key]) next[key]='미정';
   if (!next.name) throw Error('등반자의 이름을 적어 줘.');
   if (Object.hasOwn(patch,'sheet')) next.sheet=updatedSheet(player.sheet,patch.sheet);

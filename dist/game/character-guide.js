@@ -24,7 +24,7 @@ const revisionStep = step=>step==='revision' ? revision : GUIDE_STEPS.find(item=
 function clonePlayer(seed) {
   const source = structuredClone(seed);
   const preset = PRESETS.find(p=>p.id===(source.presetId ?? source.id));
-  const draft = {...source,presetId:source.presetId ?? preset?.id ?? null};
+  const draft = {...source,presetId:source.presetId ?? preset?.id ?? null,avatar:source.avatar ?? ''};
   for (const {key} of PROFILE_FIELDS) draft[key] ??= preset?.[key] ?? '';
   const empty = emptyPlayerSheet();
   draft.sheet = {...empty,...structuredClone(preset?.sheet || {}),...source.sheet};

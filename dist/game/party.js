@@ -2,6 +2,57 @@ import {castCanon} from './cast-canon-data.js';
 import {castPerson,characterReference} from './cast-library.js';
 
 const customRole = '직접 등록한 인물';
+const roleSuffixes = ['상인','사공','짐꾼','주인','장인','당번','주민','아이','종지기','돛지기','제분공','점원'];
+const compactText = value => String(value ?? '').replace(/\s+/gu,'');
+const stripHonorific = value => String(value ?? '').trim().replace(/\s*(?:씨|님)$/u,'').trim();
+
+export function localShopkeepers(placeId) {
+  return placeId === 'prep' ? ['준비실 보급 상인'] : [];
+}
+
+export function speakerAliases(name) {
+  if (typeof name !== 'string') return [];
+  const trimmed = name.trim();
+  if (!trimmed) return [];
+  const out = new Set();
+  const tokens = trimmed.split(/\s+/u).filter(Boolean);
+  if (tokens.length > 1) {
+    for (let i = 1; i < tokens.length; i++) {
+      const suffix = tokens.slice(i).join(' ');
+      if (suffix.length >= 2) out.add(suffix);
+    }
+  }
+  const last = tokens.at(-1) || '';
+  for (const role of roleSuffixes) {
+    if (last.length > role.length && last.endsWith(role)) out.add(role);
+  }
+  if (/^[가-힣]{3}$/u.test(trimmed) && !/^(?:남궁|사공)/u.test(trimmed)) {
+    out.add(trimmed.slice(1));
+  }
+  out.delete(trimmed);
+  return [...out];
+}
+
+export function resolveSpeakerAlias(rawName, candidates = []) {
+  if (typeof rawName !== 'string') return null;
+  const clean = rawName.trim();
+  const stripped = stripHonorific(clean);
+  if (!stripped) return null;
+  const unique = [...new Set([...candidates].filter(name => typeof name === 'string' && name.trim()))];
+  const exact = unique.find(name => name === clean || name === stripped);
+  if (exact) return exact;
+  const compactStripped = compactText(stripped);
+  const compactMatch = unique.find(name => compactText(name) === compactStripped);
+  if (compactMatch) return compactMatch;
+  const matches = unique.filter(candidate => {
+    const aliases = speakerAliases(candidate);
+    if (aliases.some(alias => alias === clean || alias === stripped || compactText(alias) === compactStripped)) return true;
+    // Handle prefixed role + name such as "짐꾼 수린" or "선장 차무연".
+    if (stripped.endsWith(' ' + candidate)) return true;
+    return false;
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
 
 export function partyPerson(name) {
   if (!name) return null;

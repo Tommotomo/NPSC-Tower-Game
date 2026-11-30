@@ -53,13 +53,22 @@ const quests = [
 // Story receipts and item use are already saved in the journal. The board credits
 // completed local work even when the player opens or accepts the contract later.
 function cityRecords(s) {
-  const events=new Set(), used=new Set();
+  const events=new Set(), used=new Set(), questSteps=new Set(), completedQuests=new Set();
   for (const entry of s.log) {
     if (entry.role!=='system') continue;
     if (entry.cityEvent) events.add(entry.cityEvent);
     if (entry.fieldAction==='use') used.add(entry.fieldId);
+    if ((entry.fieldAction==='accept' || entry.fieldAction==='claim') && entry.fieldId==='courier') {
+      completedQuests.delete('courier');
+      for (const key of [...questSteps]) if (key.startsWith('courier:')) questSteps.delete(key);
+    }
+    if (entry.questProgress?.questId) {
+      const {questId, stepIndex, completed} = entry.questProgress;
+      if (completed) completedQuests.add(questId);
+      else if (Number.isInteger(stepIndex)) questSteps.add(questId+':'+stepIndex);
+    }
   }
-  return {events,used};
+  return {events,used,questSteps,completedQuests};
 }
 
 for (const [place,{visit,supply,items:stock}] of Object.entries(cityMarkets)) {
@@ -131,7 +140,10 @@ function buyBlock(s,item,records) {
 function questView(s,q,records) {
   const current=s.field.quests[q.id];
   if (!current && (!at(s,q.place) || q.when && !q.when(s))) return null;
-  const steps=q.steps.map(([label,check])=>({label,done:check(s,records)}));
+  const steps=q.steps.map(([label,check],index)=>({
+    label,
+    done:Boolean(check(s,records) || records.completedQuests.has(q.id) || records.questSteps.has(q.id+':'+index)),
+  }));
   const done=steps.filter(step=>step.done).length;
   const status=current==='claimed' ? 'claimed' : !current ? 'offered' : done===q.steps.length ? 'ready' : 'active';
   const action=status==='offered' ? 'accept' : status==='ready' ? 'claim' : null;
@@ -139,7 +151,7 @@ function questView(s,q,records) {
   const totalSteps=q.steps.length;
   const nextStep=steps.find(step=>!step.done)?.label || '목표 달성';
   return {
-    id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,
+    id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,
     rewardAmount:q.coins, rewardItem:item?.name,
     rewardLabel:formatMoney(q.coins)+(item?' · '+item.name+' ×1':''),
     origin:q.place,returnTo:q.returnTo,location:placeById[action==='accept'?q.place:q.returnTo].name,

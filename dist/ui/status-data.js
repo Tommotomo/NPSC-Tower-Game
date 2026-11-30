@@ -4,10 +4,10 @@ import { cityObjective } from '../game/city-exploration.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { fieldView } from '../game/field-kit.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
-import {partyPerson, partyRoster} from '../game/party.js';
+import {partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
 import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
 
-const questStatuses = {offered:'수락 가능', active:'진행 중', ready:'보상 대기', claimed:'완료'};
+const questStatuses = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 
 function notebookLog(state) {
   const pendingTurn = state.pendingReply && !state.pendingReply.scene ? state.pendingReply.turn : null;
@@ -35,17 +35,22 @@ function peopleRecord(state,field,log) {
   const roster = partyRoster(state);
   const nearby = new Map(), seen = new Map(), relations = new Map(), speech = new Map();
   const here = placeById[state.place].name;
-  const currentCityPeople = new Set(), departed = new Set();
+  const currentCityPeople = new Set(), currentSpeakers = new Set(), departed = new Set();
   const travelled = new Set(), helped = new Set(), introductions = new Map();
+  const presentNames = [...new Set([state.encounter, ...roster.present, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
   for (const entry of log) {
     const {turn,place,label,text,person,rpChange,cityPeople=[]} = entry;
     if (entry.partyAction==='meet') introductions.set(person,entry.partySource);
     if (entry.partyAction==='join' || entry.partyAction==='leave') travelled.add(person);
     if (entry.partyAction==='cooperate' || entry.partyAction==='end-cooperation') helped.add(person);
-    if (entry.role === 'companion' && !speech.has(label)) speech.set(label,text);
-    const meeting = person ? [person] : entry.role === 'companion' ? [label] : cityPeople;
+    if (entry.role === 'companion' && label) {
+      const canonical = resolveSpeakerAlias(label, presentNames) || label;
+      if (!speech.has(canonical)) speech.set(canonical, text);
+      if (canonical !== label && !speech.has(label)) speech.set(label, text);
+    }
+    const meeting = person ? [person] : entry.role === 'companion' ? [resolveSpeakerAlias(label, presentNames) || label] : cityPeople;
     for (const name of meeting) {
-      if (name !== state.player.name && !seen.has(name)) seen.set(name,{name,turn,place});
+      if (name && name !== state.player.name && !seen.has(name)) seen.set(name,{name,turn,place});
     }
     if (rpChange?.field === 'relationship' && !relations.has(rpChange.person)) {
       relations.set(rpChange.person,{name:rpChange.person,value:rpChange.value,turn});
@@ -53,6 +58,10 @@ function peopleRecord(state,field,log) {
     if (turn === state.turn && place === here) {
       if (['leave','dismiss'].includes(entry.partyAction)) departed.add(person);
       for (const name of cityPeople) if (!departed.has(name)) currentCityPeople.add(name);
+      if (entry.role === 'companion' && label) {
+        const canonical = resolveSpeakerAlias(label, presentNames) || label;
+        if (!departed.has(canonical)) currentSpeakers.add(canonical);
+      }
     }
   }
   function present(name,role) {
@@ -68,6 +77,7 @@ function peopleRecord(state,field,log) {
   }
   if (field.atShop && state.place === 'prep') present(field.merchant,'보급 상인');
   for (const name of currentCityPeople) present(name,'이 장면에서 만남');
+  for (const name of currentSpeakers) present(name,'이 장면에서 만남');
   return {
     nearby:[...nearby.values()], party:roster.travellers, helpers:roster.helpers,
     pastPeople:[...seen.values()].filter(({name}) => !nearby.has(name)).map(record=>({

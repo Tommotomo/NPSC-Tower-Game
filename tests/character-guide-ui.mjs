@@ -8,16 +8,24 @@ import {createView} from '../dist/ui/views.js';
 const seed={name:'유담',sheet:{job:'지도 수선공',stats:{WIS:12},resources:{hp:0,maxHp:5}}};
 function stage(guide) {return playerEditor({guide});}
 
-test('registration and settings mount one question and no stat inputs or final submit until review',()=>{
+test('registration mounts interview guide while in-game editing exposes direct fields and avatar controls',()=>{
   let guide=createCharacterGuide(seed);
-  for (const page of [
-    createView({presets:[],form:seed,guide}),
-    gameSettingsView({state:{player:seed},editDraft:seed,guide}),
-  ]) {
-    assert.match(page,/name="guideAnswer"/);
-    assert.match(page,/data-act="guide-propose"/);
-    assert.doesNotMatch(page,/type="submit"|name="WIS"|name="name"|name="partyChoice"/);
-  }
+  const creation=createView({presets:[],form:seed,guide});
+  assert.match(creation,/name="guideAnswer"/);
+  assert.match(creation,/data-act="guide-propose"/);
+  assert.doesNotMatch(creation,/type="submit"|name="WIS"|name="name"|name="partyChoice"/);
+
+  const editing=gameSettingsView({state:{player:seed},editDraft:seed,guide});
+  assert.match(editing,/data-edit-mode="direct"/);
+  assert.match(editing,/name="name"[^>]*value="유담"/);
+  assert.match(editing,/name="job"[^>]*value="지도 수선공"/);
+  assert.match(editing,/name="WIS" value="12"/);
+  assert.match(editing,/name="hp" value="0"/);
+  assert.match(editing,/name="avatarUrl"/);
+  assert.match(editing,/data-avatar-file/);
+  assert.match(editing,/type="submit"/);
+  assert.doesNotMatch(editing,/name="guideAnswer"/);
+
   for (let i=0;i<3;i++) guide=skipGuideStep(guide);
   assert.match(stage(guide),/마지막으로 수치를 수정할까/);
   assert.doesNotMatch(stage(guide),/name="WIS"|type="submit"/);

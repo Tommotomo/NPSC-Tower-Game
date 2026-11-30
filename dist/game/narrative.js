@@ -2,7 +2,7 @@ import {fieldView} from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
 import {campaignOpeningReply} from './campaign-opening.js';
 import { placeById } from './data.js';
-import { partyRoster, scenePerson } from './party.js';
+import { localShopkeepers, partyRoster, scenePerson } from './party.js';
 import {addressedPartyName, socialReply, streetDetail} from './party-story.js';
 import { RAON, quietBeats } from './raon.js';
 import { castInquiry } from './cast-inquiry.js';
@@ -373,7 +373,7 @@ function fieldInquiry(state,words) {
 
 export function interpret(state, words, target, {stay = state.ui.stay === true} = {}) {
   const addressee = addressedPartyName(state, words);
-  const present = addressee && partyRoster(state).present.includes(addressee);
+  const present = addressee && (partyRoster(state).present.includes(addressee) || localShopkeepers(state.place).includes(addressee));
   const context = present ? {...state,encounter:addressee} : state;
   const reply = interpretHere(context, words, target, stay, present ? null : addressee);
   return present && reply.role === 'companion' ? {...reply,speaker:addressee} : reply;
