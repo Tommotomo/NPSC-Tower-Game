@@ -18,7 +18,7 @@ import {createView, characterView, companionView, journalView, stayButton, cityD
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, refreshOpenJournal} from './scene-archive.js';
-import {chartedPlace, mapPlaces, mapZoomLevels, renderMap, restoredRouteNote, revealMapSelection} from './map.js';
+import {bindMapPanning, chartedPlace, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './map.js';
 import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {themeButton} from './theme.js';
 import {objectiveTargetRoom, showToast} from './tactical-intel.js';
@@ -45,6 +45,8 @@ let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory 
 let editGuide = null, editStart = null, guideSettingsReturn = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
+let routePosition = null;
+bindMapPanning(document);
 const exampleProfile = requested === 'motion'
   ? {name:'예시 등반자',sheet:{resources:{hp:72,maxHp:100,mp:24,maxMp:40}}}
   : {presetId:'baek-youngwon'};
@@ -118,6 +120,7 @@ function startExample() {
 }
 
 function renderScene() {
+  routePosition = readMapPosition(scene.querySelector('.floor-map__viewport')) ?? routePosition;
   notebook.hidden = Boolean(setup);
   kit.hidden = Boolean(setup);
   if (setup === 'entry') {
@@ -142,7 +145,7 @@ function renderScene() {
     '<div class="preview-field-controls">'+(training ? '<p>'+h(here.description)+'</p>' : '')+'<nav aria-label="현장 행동">'+controls.join('')+'</nav>'+(training ? cityDiscoveryControls(state,'preview-discover') : '')+
     (sceneNote ? '<p class="preview-scene-note">'+h(sceneNote)+'</p>' : '')+'</div>' + reading +
     (routeMap ? '<div class="preview-map">'+route+(restored ? '<p>'+h(restored)+'</p>' : '')+actionButton('지도 닫기','preview-close-map','x','tower-btn secondary')+'</div>' : '');
-  if (routeMap) revealMapSelection(scene.querySelector('.floor-map__viewport'));
+  if (routeMap) restoreMapPosition(scene.querySelector('.floor-map__viewport'),routePosition);
   paintPreviewPicker();
   if (shownPlace && shownPlace !== state.place) motion.reveal(scene.querySelector('.vx-scene-art'));
   if (shownTurn != null && shownTurn !== state.turn) motion.reveal(scene.querySelector('.stage-prose, .preview-scene-note'));
@@ -353,6 +356,7 @@ function onClick(event) {
     const target = objectiveTargetRoom(state);
     routeMap = {selected: target, view: 'map'};
     renderScene();
+    revealMapSelection(scene.querySelector('.floor-map__viewport'),true);
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
   }
@@ -479,6 +483,7 @@ function onClick(event) {
         sceneNote = known ? chartedPlace(state,placeById[id]).name+'의 상점 위치를 표시했어.' : '현재 위치에서 발견한 지점까지 표시돼.';
       }
       renderScene();
+      revealMapSelection(scene.querySelector('.floor-map__viewport'),true);
       scene.querySelector('.floor-map__pin[aria-pressed="true"]')?.focus();
       announcement.textContent = chartedPlace(state,placeById[selected]).name + ' 지도 열람 중';
       return;

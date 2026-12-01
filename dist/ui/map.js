@@ -212,8 +212,8 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const section = (key, content, active) => '<div class="floor-map__panel" id="' + base + '-panel-' + key +
     '" role="tabpanel" aria-labelledby="' + base + '-tab-' + key + '"' +
     (active ? '' : ' hidden') + '>' + content + '</div>';
-  const graphic = '<div class="floor-map__viewport" tabindex="0" aria-label="' + mapName + '. 노드를 클릭해 선택할 수 있어.">' +
-    '<div class="floor-map__world" style="--map-zoom:' + scale + ';height:'+(scale * height / artSize.height * 100)+'%"><div class="floor-map__art">' +
+  const graphic = '<div class="floor-map__viewport" tabindex="0" aria-label="' + mapName + '. 지도를 끌어 이동하거나 지점을 눌러 선택할 수 있어.">' +
+    '<div class="floor-map__world" style="--map-zoom:' + scale + ';--map-y-zoom:' + (scale * height / artSize.height) + '"><div class="floor-map__art">' +
     '<svg class="floor-map__routes" viewBox="0 '+top+' '+artSize.width+' '+height+'" preserveAspectRatio="none" aria-hidden="true">' +
     floorGuides(places, points) + routes(places, current, visited, selected, points) + '</svg>' +
     mapPins(places, current, visited, selected, target, readonly, points, top) +
@@ -228,15 +228,88 @@ export function renderMap({ places, current, visited, selected, target = null, v
     '</section>';
 }
 
-export function revealMapSelection(viewport) {
+export function revealMapSelection(viewport, center=false) {
   const pin = viewport?.querySelector('.floor-map__pin[aria-pressed="true"]');
   if (!pin) return;
   const area = viewport.getBoundingClientRect();
   const node = pin.getBoundingClientRect();
-  if (node.top < area.top || node.bottom > area.top + viewport.clientHeight) {
+  if (center || node.top < area.top || node.bottom > area.top + viewport.clientHeight) {
     viewport.scrollTop += node.top - area.top - (viewport.clientHeight - node.height)/2;
   }
-  if (node.left < area.left || node.right > area.left + viewport.clientWidth) {
+  if (center || node.left < area.left || node.right > area.left + viewport.clientWidth) {
     viewport.scrollLeft += node.left - area.left - (viewport.clientWidth - node.width)/2;
   }
+}
+
+export function readMapPosition(viewport) {
+  if (!viewport?.clientWidth || !viewport.clientHeight) return null;
+  const area = viewport.getBoundingClientRect();
+  const art = viewport.querySelector('.floor-map__art').getBoundingClientRect();
+  return {
+    left:viewport.scrollLeft, top:viewport.scrollTop,
+    x:(area.left + viewport.clientWidth/2 - art.left) / art.width,
+    y:(area.top + viewport.clientHeight/2 - art.top) / art.height,
+    zoom:viewport.firstElementChild.style.getPropertyValue('--map-zoom'),
+    pick:viewport.querySelector('.floor-map__pin[aria-pressed="true"]')?.dataset.id,
+  };
+}
+
+export function restoreMapPosition(viewport, previous) {
+  const current = readMapPosition(viewport);
+  if (!current) return;
+  if (previous?.zoom !== current.zoom && Number.isFinite(previous?.x) && Number.isFinite(previous?.y)) {
+    // Zoom around the point the player was reading.
+    const art = viewport.querySelector('.floor-map__art').getBoundingClientRect();
+    viewport.scrollLeft += (previous.x - current.x) * art.width;
+    viewport.scrollTop += (previous.y - current.y) * art.height;
+  } else if (previous && !previous.zoom) {
+    // Older saves measured offsets from the artwork without the pan margins.
+    const world = getComputedStyle(viewport.firstElementChild);
+    viewport.scrollLeft = previous.left + parseFloat(world.paddingLeft);
+    viewport.scrollTop = previous.top + parseFloat(world.paddingTop);
+  } else {
+    viewport.scrollLeft = previous?.left ?? (viewport.scrollWidth - viewport.clientWidth)/2;
+    viewport.scrollTop = previous?.top ?? (viewport.scrollHeight - viewport.clientHeight)/2;
+  }
+  if (current.pick !== previous?.pick) revealMapSelection(viewport);
+}
+
+export function bindMapPanning(doc) {
+  let drag = null, draggedViewport = null;
+  doc.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    draggedViewport = null;
+    if (event.pointerType !== 'mouse') return;
+    const viewport = event.target.closest?.('.floor-map__viewport');
+    if (!viewport) return;
+    drag = {viewport,id:event.pointerId,x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+  });
+  doc.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const {viewport,x,y,left,top} = drag;
+    if (event.buttons !== 1 || !viewport.isConnected) { endDrag(); return; }
+    const dx = event.clientX - x, dy = event.clientY - y;
+    if (!draggedViewport) {
+      if (Math.hypot(dx,dy) < 5) return;
+      draggedViewport = viewport;
+      viewport.classList.add('is-panning');
+      try { viewport.setPointerCapture(event.pointerId); } catch { /* The mouse may have left the document. */ }
+    }
+    viewport.scrollLeft = left - dx;
+    viewport.scrollTop = top - dy;
+  });
+  function endDrag() {
+    drag?.viewport.classList.remove('is-panning');
+    drag = null;
+  }
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+    doc.addEventListener(name,event => { if (event.pointerId === drag?.id) endDrag(); });
+  }
+  doc.defaultView.addEventListener('blur',endDrag);
+  doc.addEventListener('click',event => {
+    if (!event.detail || !draggedViewport?.contains(event.target)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    draggedViewport = null;
+  },true);
 }

@@ -39,7 +39,20 @@
   background-size: 23px 23px;
   scrollbar-color:#587875 #122e35; scrollbar-width:thin;
 }
-.floor-map__world { flex:none; margin:auto; width:calc(100% * var(--map-zoom)); height:calc(100% * var(--map-zoom)); display:grid; place-items:center; }
+.floor-map__world {
+  box-sizing:content-box;
+  flex:none;
+  display:grid;
+  place-content:center;
+  grid-template-columns:min(100%,calc(100% * var(--map-zoom)));
+  grid-template-rows:min(100%,calc(100% * var(--map-y-zoom)));
+  width:max(100%,calc(100% * var(--map-zoom)));
+  height:max(100%,calc(100% * var(--map-y-zoom)));
+  padding-inline:clamp(14px,calc(28cqw * var(--map-zoom)),128px);
+  padding-block:clamp(12px,calc(var(--map-height) * .35 * var(--map-zoom)),108px);
+}
+.floor-map__viewport { cursor:grab; user-select:none; }
+.floor-map__viewport.is-panning, .floor-map__viewport.is-panning .floor-map__pin { cursor:grabbing; }
 .floor-map__art {
   position:relative; width:min(100%,calc(2.65 * var(--map-height) * var(--map-zoom))); height:100%;
   background-image: url('../assets/cutaway.webp'); background-size:100% 100%;

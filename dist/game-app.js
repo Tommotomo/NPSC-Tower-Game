@@ -25,7 +25,7 @@ import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
-import {chartedPlace, knownRoute, mapPlaces, mapZoomLevels, renderMap, restoredRouteNote, revealMapSelection} from './ui/map.js';
+import {bindMapPanning, chartedPlace, knownRoute, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
@@ -71,7 +71,7 @@ let changingParty = false, campaignPrompt = null;
 let toolBeforeSettings = 'map', modelOpen = false;
 let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null;
 let activePanel = 'map', expanded = false, returnFocus = null, editingBeforePanel = null;
-let peekScroll = {left:0,top:0};
+let peekScroll = null;
 let closing = false, afterClose = null;
 let generating = false, changingModel = false, replyError = '';
 let waitStartedAt = 0, waitTimer = null;
@@ -97,7 +97,8 @@ const motion = bindPlayMotion(document, () => playing() ? state.id : null);
 const sceneSections = ['.play-rail','.vx-scene-art','.vx-scene-meta','.stage-reading','.scene-choices'];
 const sourceMarkup = new WeakMap();
 const toolRender = new WeakMap();
-const mapSelections = new WeakMap();
+const mapViewports = new WeakMap();
+bindMapPanning(document);
 let shownPlace = null;
 const sidebarMode = () => playing() && !compact.matches;
 const mapUI = () => playing() ? state.ui : preview;
@@ -637,23 +638,21 @@ function show() {
   paintReplyControls();
 }
 
+function mapHost() {
+  return dialog.open && activePanel === 'map' ? peek : $('play-tool');
+}
+
 function readPan() {
-  const host = dialog.open && activePanel === 'map' ? peek : $('play-tool');
-  const viewport = host?.querySelector('.floor-map__viewport');
-  if (viewport) peekScroll = {left:viewport.scrollLeft,top:viewport.scrollTop};
+  const position = readMapPosition(mapHost()?.querySelector('.floor-map__viewport'));
+  if (position) peekScroll = position;
 }
 
 function restoreMapViewport(host) {
   const viewport = host.querySelector('.floor-map__viewport');
-  if (!viewport) { mapSelections.delete(host); return; }
-  viewport.scrollLeft = peekScroll.left;
-  viewport.scrollTop = peekScroll.top;
-  const selection = [state?.id, state?.place, mapUI().mapPick, mapUI().peekZoom || 1].join('/');
-  if (mapSelections.get(host) !== selection) {
-    revealMapSelection(viewport);
-    peekScroll = {left:viewport.scrollLeft,top:viewport.scrollTop};
-    mapSelections.set(host,selection);
-  }
+  if (!viewport?.clientWidth || mapViewports.get(host) === viewport) return;
+  restoreMapPosition(viewport,peekScroll);
+  mapViewports.set(host,viewport);
+  if (host === mapHost()) readPan();
 }
 
 function mapContent() {
@@ -704,6 +703,7 @@ function renderRightHud() {
   const markup = mapMarkup + presenceMarkup;
   const previous = host.firstElementChild && toolRender.get(host);
   if (previous?.markup !== markup) {
+    if (previous && host === mapHost()) readPan();
     const prevPresenceScroll = host.querySelector('.presence-body')?.scrollTop ?? 0;
     host.innerHTML = markup;
     toolRender.set(host, {view:'right-hud', markup});
@@ -891,6 +891,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
   renderPanel(peek);
   if (!wasOpen) {
     dialog.showModal();
+    if (id === 'map') restoreMapViewport(peek);
     motion.reveal(peek.querySelector('.tool-body'));
     dialog.scrollTop = 0;
     peek.scrollTop = 0;
@@ -1163,7 +1164,7 @@ function setGame(next) {
       }
     } catch { /* The durable save already contains the last committed draft. */ }
   }
-  peekScroll = state?.ui.peekPan || {left:0,top:0};
+  peekScroll = state?.ui.peekPan || null;
 }
 
 async function start() {
@@ -1450,11 +1451,12 @@ document.addEventListener('click',async event => {
   }
   if (action === 'focus-objective') {
     const target = objectiveTargetRoom(state);
-    if (Object.hasOwn(places, target) && await update(next => { next.ui.mapPick = target; })) {
+    if (Object.hasOwn(places, target) && await update(next => { next.ui.mapPick = target; next.ui.mapView = 'map'; })) {
       sfx.play('ping');
       if (expanded) { expanded = false; show(); }
       else if (sidebarMode()) renderRightHud();
       else openPanel('map', button);
+      revealMapSelection(mapHost()?.querySelector('.floor-map__viewport'),true);
       showToast('TARGET', `지도에서 [${placeName(target)}] 지점을 포커스했습니다.`);
     }
     return;
@@ -1497,18 +1499,20 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'show-place' && Object.hasOwn(places,id)) {
-    if (await update(next => {next.ui.mapPick = id;})) {
+    if (await update(next => {next.ui.mapPick = id; next.ui.mapView = 'map';})) {
       sfx.play('ping');
       if (sidebarMode()) {
         const focusMap = () => {
           if (expanded) { expanded = false; show(); }
           else renderRightHud();
+          revealMapSelection(mapHost()?.querySelector('.floor-map__viewport'),true);
           showToast('MAP', `지도에서 [${placeName(id)}] 구역을 선택했습니다.`);
         };
         if (dialog.open) closePanel(focusMap);
         else focusMap();
       } else {
         openPanel('map',button);
+        revealMapSelection(mapHost()?.querySelector('.floor-map__viewport'),true);
       }
     }
     return;
@@ -1675,8 +1679,11 @@ window.addEventListener('pagehide',() => {
   if (!playing() || activePanel !== 'map' || !panelHost()?.querySelector('.floor-map__viewport')) return;
   readPan();
   const last = state.ui.peekPan;
-  if (last?.left !== peekScroll.left || last?.top !== peekScroll.top) update(next => {next.ui.peekPan = peekScroll;});
+  if (peekScroll && (last?.left !== peekScroll.left || last?.top !== peekScroll.top)) update(next => {next.ui.peekPan = peekScroll;});
 });
+document.addEventListener('scroll',event => {
+  if (event.target.matches?.('.floor-map__viewport') && mapHost()?.contains(event.target)) readPan();
+},true);
 const headerObserver = new ResizeObserver(syncHeaderHeight);
 headerObserver.observe($('topbar'));
 if (designPreview) {

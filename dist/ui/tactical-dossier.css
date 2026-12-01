@@ -3440,10 +3440,11 @@ html[data-skin="field"] .play-window .field-kit .kit-bag-dock.is-open {
 }
 .play-window {
   position: absolute;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: min(25rem, calc(100% - 16px));
-  height: min(25.5rem, 62dvh, calc(100% - 16px));
+  width: min(var(--window-width, 25rem), calc(100% - 16px));
+  height: min(var(--window-height, min(25.5rem, 62dvh)), calc(100% - 16px));
   margin: 0;
   color: var(--ink-primary);
   background: var(--bg-panel);
@@ -3457,7 +3458,31 @@ html[data-skin="field"] .play-window .field-kit .kit-bag-dock.is-open {
   width: min(13rem, calc(100% - 16px));
 }
 .play-window.is-front { border-top-color: var(--point); }
-.play-window.is-folded .window-code { display: none; }
+.play-window.is-folded :is(.window-code, .window-resize-handle) { display: none; }
+.window-resize-handle {
+  position: absolute;
+  z-index: 4;
+  width: 20px;
+  height: 20px;
+  touch-action: none;
+  user-select: none;
+}
+.window-resize-handle::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 6px;
+  height: 6px;
+  border: solid var(--ink-muted);
+  border-width: 2px 0 0 2px;
+  transform: translate(-50%, -50%) rotate(var(--corner-angle));
+  pointer-events: none;
+}
+.window-resize-handle:hover::after, .window-resize-handle:active::after { border-color: var(--sub); }
+.window-resize-handle[data-window-resize="nw"] { --corner-angle: 0deg; top: -7px; left: -7px; cursor: nwse-resize; }
+.window-resize-handle[data-window-resize="ne"] { --corner-angle: 90deg; top: -7px; right: -7px; cursor: nesw-resize; }
+.window-resize-handle[data-window-resize="se"] { --corner-angle: 180deg; bottom: -7px; right: -7px; cursor: nwse-resize; }
+.window-resize-handle[data-window-resize="sw"] { --corner-angle: 270deg; bottom: -7px; left: -7px; cursor: nesw-resize; }
 .play-window .window-titlebar {
   display: flex;
   align-items: center;
@@ -3539,6 +3564,7 @@ html[data-skin="field"] .play-window .vx-sheet {
 .play-window .field-kit .kit-bag-grid-scroll { max-height: min(12rem, 27dvh); }
 @media (pointer: coarse) {
   .window-control { width: 40px; height: 40px; }
+  .window-resize-handle { width: 26px; height: 26px; }
 }
 
 /* ----------------------------------------------------------------------------

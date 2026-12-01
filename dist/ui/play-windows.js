@@ -1,8 +1,11 @@
 import {escapeHTML as h, icon} from './shared.js';
 import {syncPartyPicker} from './party-controls.js';
 
+const inset = 8, minWidth = 240, minHeight = 144;
+const corners = ['nw','ne','sw','se'];
+
 export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
-  const windows = new Map(), positions = new Map();
+  const windows = new Map(), layouts = new Map();
   const doc = root.ownerDocument, viewport = doc.defaultView;
   let front = null, z = 0, drag = null, draggedTitle = null;
 
@@ -16,26 +19,25 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
     }
   }
 
-  function readPosition(id) {
-    if (positions.has(id)) return positions.get(id);
+  function readLayout(id) {
+    if (layouts.has(id)) return layouts.get(id);
     if (storageKey) try {
-      const point = JSON.parse(viewport.localStorage.getItem(storageKey+':'+id));
-      if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) return point;
+      const layout = JSON.parse(viewport.localStorage.getItem(storageKey+':'+id));
+      if (Number.isFinite(layout?.x) && Number.isFinite(layout?.y)) return layout;
     } catch { /* Storage can be disabled. */ }
     return null;
   }
 
-  function remember(win) {
-    const point = {x:win.el.offsetLeft,y:win.el.offsetTop};
-    positions.set(win.id,point);
+  function saveLayout(win) {
+    layouts.set(win.id,win.layout);
     if (storageKey) try {
-      viewport.localStorage.setItem(storageKey+':'+win.id,JSON.stringify(point));
+      viewport.localStorage.setItem(storageKey+':'+win.id,JSON.stringify(win.layout));
     } catch { /* Keep the current session's position. */ }
   }
 
   function bound(value, limit) {
-    const inset = Math.max(0, Math.min(8, limit / 2));
-    return Math.round(Math.max(inset,Math.min(value,limit-inset)));
+    const margin = Math.max(0, Math.min(inset, limit / 2));
+    return Math.round(Math.max(margin,Math.min(value,limit-margin)));
   }
 
   function place(win,x,y) {
@@ -44,7 +46,37 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
   }
 
   function fit(win) {
-    if (root.clientWidth && root.clientHeight) place(win,win.el.offsetLeft,win.el.offsetTop);
+    if (root.clientWidth && root.clientHeight && drag?.win !== win) place(win,win.layout.x,win.layout.y);
+  }
+
+  function remember(win) {
+    win.layout.x = win.el.offsetLeft;
+    win.layout.y = win.el.offsetTop;
+    saveLayout(win);
+  }
+
+  function setSize(win,width,height) {
+    win.layout.width = Math.round(width);
+    win.layout.height = Math.round(height);
+    win.el.style.setProperty('--window-width',win.layout.width+'px');
+    win.el.style.setProperty('--window-height',win.layout.height+'px');
+  }
+
+  function bounds(win) {
+    const el = win.el;
+    return {left:el.offsetLeft,top:el.offsetTop,width:el.offsetWidth,height:el.offsetHeight};
+  }
+
+  function resize(win,corner,start,dx,dy) {
+    const west = corner.endsWith('w'), north = corner.startsWith('n');
+    const anchorX = start.left + (west ? start.width : 0);
+    const anchorY = start.top + (north ? start.height : 0);
+    const maxWidth = (west ? anchorX : root.clientWidth-anchorX) - inset;
+    const maxHeight = (north ? anchorY : root.clientHeight-anchorY) - inset;
+    const width = Math.max(1,Math.min(maxWidth,Math.max(minWidth,start.width+(west ? -dx : dx))));
+    const height = Math.max(1,Math.min(maxHeight,Math.max(minHeight,start.height+(north ? -dy : dy))));
+    setSize(win,width,height);
+    place(win,west ? anchorX-width : anchorX,north ? anchorY-height : anchorY);
   }
 
   function updateFold(win,folded) {
@@ -70,12 +102,15 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
     el.setAttribute('aria-labelledby',el.id+'-title');
     const titleId = h(el.id)+'-title', bodyId = h(el.id)+'-body';
     el.innerHTML = `<header class="window-titlebar hatch-strip" tabindex="0" role="group"
-      aria-label="${h(label)} 제목 표시줄, 방향키로 창 이동" title="드래그하거나 방향키로 창 이동">
+      aria-label="${h(label)} 제목 표시줄, 방향키로 이동, Ctrl과 방향키로 크기 조절"
+      aria-keyshortcuts="Control+ArrowLeft Control+ArrowRight Control+ArrowUp Control+ArrowDown"
+      title="드래그하거나 방향키로 이동 · Ctrl과 방향키로 크기 조절">
       <h2 id="${titleId}">${code ? '<span class="window-code dossier-mono" aria-hidden="true">'+h(code)+' // </span>' : ''}${h(label)}</h2>
       <div class="window-actions"><button type="button" class="window-control" aria-controls="${bodyId}"></button>
       <button type="button" class="window-control" data-window-action="close" aria-label="${h(label)} 닫기" title="${h(label)} 닫기">${icon('x')}</button></div>
-      </header><div class="tool-body" id="${bodyId}"></div>`;
-    const win = {id,label,el,opener:trigger,bar:el.firstElementChild,body:el.lastElementChild,toggle:el.querySelector('button')};
+      </header><div class="tool-body" id="${bodyId}"></div>
+      ${corners.map(corner => `<span class="window-resize-handle" aria-hidden="true" data-window-resize="${corner}"></span>`).join('')}`;
+    const win = {id,label,el,opener:trigger,layout:{},bar:el.firstElementChild,body:el.querySelector('.tool-body'),toggle:el.querySelector('button')};
     updateFold(win,false);
     windows.set(id,win);
     root.append(el);
@@ -89,13 +124,16 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
     if (trigger && !win.el.contains(trigger)) win.opener = trigger;
     if (win.body.hidden) updateFold(win,false);
     render(id,win.el);
-    if (existing) fit(win);
-    else {
+    if (!existing) {
       const cascade = (windows.size-1)*28;
-      const point = readPosition(id);
-      place(win,point?.x ?? (root.clientWidth-win.el.offsetWidth)/2+cascade,
-        point?.y ?? (root.clientHeight-win.el.offsetHeight)/2+cascade);
+      const saved = readLayout(id);
+      if (Number.isFinite(saved?.width) && saved.width > 0 && Number.isFinite(saved.height) && saved.height > 0) {
+        setSize(win,Math.max(minWidth,saved.width),Math.max(minHeight,saved.height));
+      }
+      win.layout.x = saved?.x ?? (root.clientWidth-win.el.offsetWidth)/2+cascade;
+      win.layout.y = saved?.y ?? (root.clientHeight-win.el.offsetHeight)/2+cascade;
     }
+    fit(win);
     raise(win);
     win.bar.focus({preventScroll:true});
     onSound?.(existing ? 'paper' : 'panelOpen');
@@ -105,9 +143,13 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
   function close(id, restoreFocus=true) {
     const win = windows.get(id);
     if (!win) return;
-    if (drag?.win === win) drag = null;
+    if (drag?.win === win) {
+      win.layout.x = win.el.offsetLeft;
+      win.layout.y = win.el.offsetTop;
+      drag = null;
+    }
     const hadFocus = win.el.contains(doc.activeElement);
-    if (root.clientWidth && root.clientHeight) remember(win);
+    saveLayout(win);
     win.el.remove();
     windows.delete(id);
     if (front === win) {
@@ -129,11 +171,14 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
     const win = eventWindow(event);
     if (!win) return;
     raise(win);
-    if (event.button !== 0 || drag || !win.bar.contains(event.target) || event.target.closest('button')) return;
+    if (event.button !== 0 || drag) return;
+    const grip = event.target.closest('[data-window-resize]');
+    if (grip && win.body.hidden) return;
+    if (!grip && (!win.bar.contains(event.target) || event.target.closest('button'))) return;
     draggedTitle = null;
-    drag = {win,id:event.pointerId,x:event.clientX,y:event.clientY,left:win.el.offsetLeft,top:win.el.offsetTop,moved:false};
+    drag = {win,id:event.pointerId,x:event.clientX,y:event.clientY,start:bounds(win),corner:grip?.dataset.windowResize,moved:false};
     win.bar.focus({preventScroll:true});
-    try { win.bar.setPointerCapture(event.pointerId); } catch { /* Pointer capture may be unavailable. */ }
+    try { (grip || win.bar).setPointerCapture(event.pointerId); } catch { /* Pointer capture may be unavailable. */ }
     event.preventDefault();
   });
   viewport.addEventListener('pointermove',event => {
@@ -141,17 +186,22 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
     if (!drag.moved && Math.hypot(dx,dy) < 4) return;
     drag.moved = true;
-    drag.win.el.dataset.dragging = 'true';
-    place(drag.win,drag.left+dx,drag.top+dy);
+    if (drag.corner) resize(drag.win,drag.corner,drag.start,dx,dy);
+    else {
+      drag.win.el.dataset.dragging = 'true';
+      place(drag.win,drag.start.left+dx,drag.start.top+dy);
+    }
   });
   function endDrag(event) {
     if (!drag || event.pointerId !== drag.id) return;
+    const win = drag.win;
     if (drag.moved) {
-      draggedTitle = drag.win;
-      remember(drag.win);
-      delete drag.win.el.dataset.dragging;
+      if (!drag.corner) draggedTitle = win;
+      remember(win);
+      delete win.el.dataset.dragging;
     }
     drag = null;
+    fit(win);
   }
   viewport.addEventListener('pointerup',endDrag);
   viewport.addEventListener('pointercancel',endDrag);
@@ -178,13 +228,16 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
       event.preventDefault(); event.stopPropagation(); close(win.id);
       return;
     }
-    if (event.target !== win.bar || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target !== win.bar || event.metaKey || event.altKey) return;
     const moves = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if (Object.hasOwn(moves,event.key)) {
       const [dx,dy] = moves[event.key], step = event.shiftKey ? 40 : 10;
-      place(win,win.el.offsetLeft+dx*step,win.el.offsetTop+dy*step);
+      if (event.ctrlKey) {
+        if (win.body.hidden) return;
+        resize(win,'se',bounds(win),dx*step,dy*step);
+      } else place(win,win.el.offsetLeft+dx*step,win.el.offsetTop+dy*step);
       remember(win);
-    } else if (win.body.hidden && ['Enter',' '].includes(event.key)) open(win.id);
+    } else if (!event.ctrlKey && win.body.hidden && ['Enter',' '].includes(event.key)) open(win.id);
     else return;
     event.preventDefault(); event.stopPropagation();
   });
