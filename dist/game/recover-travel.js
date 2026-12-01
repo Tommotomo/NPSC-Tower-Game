@@ -14,15 +14,15 @@ export function recoverSavedTravel(state, setLocation) {
   if (state.log[index - 1]?.turn === state.turn) return;
 
   const reply = state.log.slice(index + 1);
-  const narration = reply.find(line => line.role === 'gm');
+  const narration = reply.filter(line => line.role === 'gm').map(line=>line.text).join('\n\n');
   if (!narration || reply.some(line => {
     if (line.turn !== state.turn || line.place !== from) return true;
-    if (line.role === 'system') return line.rpUpdateOf !== action.id;
+    if (line.role === 'system') return ![line.rpUpdateOf,line.rpResourceOf,line.rpDiscoveryOf].includes(action.id);
     return !['gm','companion'].includes(line.role) || line.source !== 'ai' || line.replyTo !== action.id;
   })) return;
 
   const to = declaredDestination(state, action.text);
-  if (!placeById[from].exits.includes(to) || !confirmsArrival(state, narration.text, to)) return;
+  if (!placeById[from].exits.includes(to) || !confirmsArrival(state, narration, to)) return;
   // Expeditions did not exist in v21. Keep old prose mentioning these places in its original city.
   if (placeById[from].towerFloor != null || placeById[to].towerFloor != null) return;
   const needsOpening = from === 'hall' && to === 'bellgate' &&

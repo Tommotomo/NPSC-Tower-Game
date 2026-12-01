@@ -15,6 +15,7 @@ const model = 'tower-example';
 const otherModel = 'tower-example-mini';
 let selectedModel = model;
 let configured = true;
+let rejectNextSceneSave = false;
 const settings = () => ({provider:'openai',model:selectedModel,configuredProviders:['openai'],
   registeredModels:[model,otherModel].map(model=>({provider:'openai',model}))});
 const options = ['라온에게 수정을 고른 이유를 묻는다.', '창가에서 날개의 경첩을 살펴본다.'];
@@ -40,7 +41,13 @@ window.setupPlaytest = w => {
   }});
   Object.defineProperty(w,'localStorage',{value:{
     get length(){return records.size;}, key:i=>[...records.keys()][i],
-    getItem:key=>records.get(key)??null, setItem:(key,value)=>records.set(key,value), removeItem:key=>records.delete(key)
+    getItem:key=>records.get(key)??null, setItem:(key,value)=>{
+      if (rejectNextSceneSave && key.startsWith('npsc:tower:training:save:')) {
+        rejectNextSceneSave=false;
+        throw new w.DOMException('테스트 저장 공간 부족','QuotaExceededError');
+      }
+      records.set(key,value);
+    }, removeItem:key=>records.delete(key)
   }});
   const fetchAsset = w.fetch.bind(w);
   w.fetch = async (url,init) => {
@@ -57,7 +64,8 @@ window.setupPlaytest = w => {
     if (url==='/api/game-model/models') return Response.json({models:[{id:model,label:model}]});
     assert(configured,'모델을 등록하지 않은 등반자가 생성 요청을 보냄');
     const packet = JSON.parse(JSON.parse(init.body).prompt);
-    const result = value => Response.json({model,provider:'openai',text:JSON.stringify(value)});
+    const requestedModel=selectedModel;
+    const result = value => Response.json({model:requestedModel,provider:'openai',text:JSON.stringify(value)});
     assert(url==='/api/game-model/scene' && init.method==='POST','알 수 없는 모델 요청');
     if (!packet.thisTurn) {
       const name=packet.party.meeting;
@@ -68,15 +76,99 @@ window.setupPlaytest = w => {
     }
     return new Promise((resolve,reject) => {
       const body=JSON.parse(init.body);
-      assert(body.expectedProvider==='openai' && body.expectedModel===model,'선택한 모델 고정');
-      requests.push({...body,finish:text=>resolve(Response.json({text,model,provider:'openai'}))});
+      assert(body.expectedProvider==='openai' && body.expectedModel===requestedModel,'선택한 모델 고정');
+      requests.push({...body,finish:text=>resolve(Response.json({text,model:requestedModel,provider:'openai'}))});
       init.signal.addEventListener('abort',()=>reject(new DOMException('aborted','AbortError')),{once:true});
     });
   };
   w.open = () => {throw Error('모델 설정이 새 창을 열었어.');};
 };
 
-try {
+async function verifyRegeneration(page) {
+  const {createGame}=await import(new URL('game/engine.js',app));
+  const {statusData}=await import(new URL('ui/status-data.js',app));
+  const fixture=createGame({name:'해솔',ability:'염동력'});
+  fixture.ui.replyMode='ai';
+  configured=true;selectedModel=model;requests.length=0;
+  records.clear();testSession.clear();
+  const key='npsc:tower:training:save:'+fixture.id;
+  records.set(key,JSON.stringify(fixture));records.set('npsc:tower:training:active',fixture.id);
+  const before=frame.contentDocument;
+  frame.srcdoc=page;
+  const saved=()=>JSON.parse(records.get(key));
+  const find=selector=>frame.contentDocument.querySelector(selector);
+  const icon=()=>find('#regenerate-scene');
+  const picker=()=>find('[name="playModel"]');
+  const ready=()=>icon() && !icon().disabled;
+  await until(()=>frame.contentDocument!==before && find('#draft') && ready(),'0턴에서 다시 받기 준비');
+  const modelBox=picker().getBoundingClientRect(), retryBox=icon().getBoundingClientRect(), sendBox=find('#scene-send').getBoundingClientRect();
+  assert(retryBox.width>0 && modelBox.right<=retryBox.left+1 && retryBox.right<=sendBox.left+1,'모델 선택 오른쪽과 전송 왼쪽에 다시 받기 표시');
+  icon().click();
+  await until(()=>saved().log[0]?.profileOpening==='model' && ready(),'기존 기본 프롤로그를 모델 장면으로 교체');
+  assert(saved().id===fixture.id && saved().turn===0 && saved().clock.elapsedMinutes===fixture.clock.elapsedMinutes &&
+    saved().log[0].id===fixture.log[0].id && saved().log[0].openingTitle==='성문의 자개단추','0턴·등반자·게임 시각을 유지한 프롤로그 교체');
+  const draft=find('#draft');
+  function type(text) {
+    draft.value=text;
+    draft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  }
+  const text='나는 이능력을 사용해 돌 밑의 흔적을 살펴본다.';
+  const evidence='돌 밑에서 별 문양이 드러났다.';
+  const result=description=>JSON.stringify({scene:[{gm:description+' '+evidence}],
+    discoveries:[{name:'별 문양',evidence}],choices:['돌의 모서리를 살핀다.','한 걸음 물러난다.']});
+  async function nextRequest(count) {
+    await until(()=>requests.length>=count,'요청 수 '+count);
+    const request=requests[count-1];
+    assert(requests.length===count && JSON.parse(request.prompt).thisTurn.declaration===text,'같은 선언을 한 번만 전송');
+    return request;
+  }
+  const hasText=(record,words)=>record.log.some(line=>line.role==='gm' && line.text.includes(words));
+  function resources(record) {
+    const {vitals,progress}=statusData(record);
+    return JSON.stringify({turn:record.turn,clock:record.clock,place:record.place,items:record.items,
+      vitals:vitals.map(row=>[row.current,row.max]),xp:progress.current,
+      players:record.log.filter(line=>line.role==='player').map(line=>line.id)});
+  }
+  type(text);
+  find('#action-form').requestSubmit();
+  (await nextRequest(1)).finish('{');
+  await until(()=>saved().pendingReply && ready() && find('#reply-controls')?.textContent.includes('같은 행동'),'실패한 미완료 턴 재요청 가능');
+  const action=saved().pendingReply.id;
+  icon().click();icon().click();
+  (await nextRequest(2)).finish(result('접힌 천 위로 빛이 번진다.'));
+  await until(()=>saved().turn===1 && !saved().pendingReply && ready(),'같은 대기 턴을 아이콘으로 완료');
+  const prior=saved(), mechanics=resources(prior), priorLog=JSON.stringify(prior.log);
+  assert(statusData(prior).vitals[1].current===9 && statusData(prior).progress.current===25,'최초 턴에서 MP와 발견 보상 반영');
+  assert(prior.log.filter(line=>line.role==='player').length===1 && prior.log.some(line=>line.id===action),'선언 id 유지');
+  const following='다음에는 종소리를 기다린다.';
+  type(following);
+  picker().value='openai/'+otherModel;
+  picker().dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+  await until(()=>selectedModel===otherModel && !picker().disabled && ready(),'다른 모델 선택 완료');
+  icon().click();icon().click();
+  const invalid=await nextRequest(3);
+  assert(icon().disabled && invalid.expectedModel===otherModel,'생성 중 다시 누르기 차단 및 선택 모델 고정');
+  invalid.finish('{');
+  await until(()=>ready() && find('#reply-controls')?.textContent.trim(),'완료된 장면 재생성 오류 안내');
+  assert(JSON.stringify(saved().log)===priorLog && resources(saved())===mechanics && find('#draft').value===following,
+    '응답 오류에서 기존 장면·게임 수치·작성 중인 선언 보존');
+  icon().click();
+  const replacement=await nextRequest(4);
+  assert(replacement.expectedModel===otherModel && !replacement.prompt.includes('접힌 천 위로 빛이 번진다.'),'교체 요청 모델과 이전 답변 제외');
+  rejectNextSceneSave=true;
+  replacement.finish(result('은빛 선이 돌의 모서리를 가른다.'));
+  await until(()=>ready() && icon().title.includes('저장 다시 시도'),'생성 성공·저장 실패 시 받은 답변 복구');
+  assert(JSON.stringify(saved().log)===priorLog && resources(saved())===mechanics,'저장 실패 시 기존 슬롯 보존');
+  icon().click();icon().click();
+  await until(()=>hasText(saved(),'은빛 선이 돌의 모서리를 가른다.') && ready(),'받은 답변을 재호출 없이 저장');
+  const updated=saved();
+  assert(requests.length===4 && resources(updated)===mechanics && !hasText(updated,'접힌 천 위로 빛이 번진다.'),
+    '모델 재호출·중복 소비·중복 보상 없이 이전 답변 교체');
+  assert(updated.log.some(line=>line.replyTo===action && line.model===otherModel) && find('#draft').value===following,
+    '같은 선언의 새 모델 정보와 작성 중이던 초안 유지');
+}
+
+async function run() {
   const html = await (await fetch(new URL('index.html',app))).text();
   const page = new DOMParser().parseFromString(html,'text/html');
   const base = page.createElement('base');
@@ -84,7 +176,13 @@ try {
   const setup = page.createElement('script');
   setup.textContent = 'parent.setupPlaytest(window)';
   page.head.prepend(base,setup);
-  frame.srcdoc = '<!doctype html>'+page.documentElement.outerHTML;
+  const testPage='<!doctype html>'+page.documentElement.outerHTML;
+  if (new URL(location.href).searchParams.has('regenerate')) {
+    await verifyRegeneration(testPage);
+    output.textContent='PASS · 모델 변경, 대기·완료 장면 다시 받기, 중복 요청 차단, 저장만 재시도, 턴·보상·초안 유지';
+    return;
+  }
+  frame.srcdoc = testPage;
   const find = selector=>frame.contentDocument.querySelector(selector);
   const choices = ()=>[...frame.contentDocument.querySelectorAll('[data-act="choose"]')];
   const state = ()=>JSON.parse(records.get('npsc:tower:training:save:'+records.get('npsc:tower:training:active'))||'null');
@@ -223,7 +321,7 @@ try {
   await until(()=>find('#draft') && find('#draft')!==draft && find('[data-act="retry-ai"]'),'중단한 턴에서 복구');
   draft=find('#draft');
   assert(requests.length===5 && state().pendingReply.id===interrupted && state().turn===4,'대기 중 재접속은 모델을 재호출하지 않아야 함');
-  find('[data-act="retry-ai"]').click();
+  find('#regenerate-scene').click();
   await checkRequest(5,'이 기록에서 다시 만나자.');
   await finish(5);
   const travel='노을쇠로 이동한다.';
@@ -342,8 +440,10 @@ try {
   offline.requestSubmit();
   await until(()=>find('#draft') && state()?.player.name==='다래','이름만으로 기본 서술 시작');
   assert(state().place==='bellgate' && state().turn===0 && state().encounter===null && state().ui.replyMode==='practice','혼자 도착한 기본 서술 첫 장면');
-  output.textContent = 'PASS · 이름만으로 기본 서술 시작, 새 등반자 시트 작성과 복원, 생업 예시와 자유 편집, 종문성 첫 만남, 기존 프로필 재시작·편집·취소, 다음 장면 반영, 모델·기본 서술 전환, 선택지 전송과 중단한 턴 복구';
-} catch (error) {
+  await verifyRegeneration(testPage);
+  output.textContent = 'PASS · 이름만으로 기본 서술 시작, 새 등반자 시트 작성과 복원, 생업 예시와 자유 편집, 종문성 첫 만남, 기존 프로필 재시작·편집·취소, 다음 장면 반영, 모델·기본 서술 전환, 선택지 전송, 중단한 턴 복구와 완료된 장면 다시 받기';
+}
+try { await run(); } catch (error) {
   output.textContent = 'FAIL · '+error.message;
   throw error;
 }

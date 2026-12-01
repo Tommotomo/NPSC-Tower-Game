@@ -4,7 +4,7 @@
 import {createAnswerCache} from '../dist/game/answer-cache.js';
 import {createGame,createTrainingGame,saveGame} from '../dist/game/engine.js';
 import {openGameStore} from '../dist/game/game-store.js';
-import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
+import {advanceScene,completedSceneTarget,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
 import {changeParty} from '../dist/game/party.js';
 import {recallScenes} from '../dist/game/scene-memory.js';
 
@@ -104,6 +104,19 @@ try {
   await deliver(first,waiting,createAnswerCache(sessionStore));
   const finished=await second.load();
   check(finished.turn===1002 && !finished.pendingReply && finished.log.filter(l=>l.replyTo===pendingId).length===2 && generations===1,'기존 모델 응답으로 1회 복구');
+  const target=completedSceneTarget(finished), revision=finished.revision;
+  const rewriteId='regenerate:'+target.token;
+  await first.reply(finished.id,rewriteId,async()=>{
+    let duplicate=false;
+    try {await second.reply(finished.id,rewriteId,()=>{duplicate=true;},revision);} catch (error) {check(/다른 탭/.test(error.message),'동시 재생성 거부');}
+    check(!duplicate,'잠긴 장면 중복 요청');
+    replaceCompletedScene(finished,target,{provider:'test',model:'replacement',text:JSON.stringify({gm:'다람쥐는 도토리를 남겨 두고 가지로 올랐다.'})});
+    await first.save(finished);
+  },revision);
+  let staleCall=false;
+  try {await second.reply(finished.id,rewriteId,()=>{staleCall=true;},revision);} catch (error) {check(/다른 탭/.test(error.message),'오래된 재생성 요청 거부');}
+  const replaced=await second.load();
+  check(!staleCall && replaced.turn===1002 && replaced.log.findLast(line=>line.replyTo===pendingId)?.text.includes('가지로 올랐다'),'새 모델 응답 저장 및 이전 세대 요청 차단');
   changeParty(finished,'join','여울');
   const beforeSwitch=finished.log.at(-1).text;
   const other=createGame({name:'다른 등반자'});await second.save(other);

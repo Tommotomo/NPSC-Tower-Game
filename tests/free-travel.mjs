@@ -189,7 +189,8 @@ test('a pure v21 reply pending at update time reconciles upon completion without
   const oldAction=s.pendingReply.scene.log[0];
   oldAction.text=raised;
   delete oldAction.travelChecked;
-  answer(s,arrival);
+  finishScene(s,s.pendingReply.id,{text:JSON.stringify({scene:[{gm:'작업대에서 발소리가 멀어진다.'},
+    {speaker:'남라온',text:'이쪽이야.'},{gm:arrival}]})});
   checkHall(s);
   assert.equal(s.turn,2);
   assert.equal(s.log.findLast(line=>line.role==='gm').text,arrival);

@@ -1,4 +1,5 @@
 import {floorEncounters} from './floor-world.js';
+import {playResourceValues} from './play-resources.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
 import {recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
 import {includeScenePeople,scenePerson} from './party.js';
@@ -151,11 +152,12 @@ export function cityObjective(state) {
 export function stageCityEncounter(state,id) {
   const encounter = options(state).find(([key]) => key === id)?.[1];
   if (!encounter) throw Error('현재 장소와 기록에서 선택할 수 없는 만남이야.');
-  const beforeResources={...state.player.sheet?.resources};
+  const beforeResources=playResourceValues(state);
   recordTowerNpcAction(state,encounter);
   encounter.applyField?.(state);
   const preparation = recordExpeditionEncounter(state,{...encounter,id});
-  const settledResources=['hp','mp'].filter(key=>state.player.sheet?.resources?.[key]!==beforeResources[key]);
+  const afterResources=playResourceValues(state);
+  const settledResources=['hp','mp'].filter(key=>afterResources[key]!==beforeResources[key]);
   state.turn++;
   advanceWorldClock(state,encounter.combatHit ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
   state.field.revision++;

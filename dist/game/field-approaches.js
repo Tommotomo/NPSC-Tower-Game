@@ -1,4 +1,5 @@
 import {expeditionEncounter} from './expedition.js';
+import {changePlayResource,playResourceValues} from './play-resources.js';
 import {combatActions} from './expedition-combat.js';
 import {statBand} from './expedition-stats.js';
 import {effectiveStat} from './stat-growth.js';
@@ -6,14 +7,13 @@ import {castPerson,castProgression} from './cast-library.js';
 import {characterAffinities} from './affinity.js';
 
 function changeHp(state,delta) {
-  const sheet=state.player.sheet;
-  state.player={...state.player,sheet:{...sheet,resources:{...sheet.resources,hp:sheet.resources.hp+delta}}};
+  return changePlayResource(state,'hp',delta);
 }
 
 function directRoute(state,trace) {
   const floor=trace?.observeFloor;
   if (![1,2,3,6].includes(floor)) return null;
-  const hp=state.player.sheet?.resources?.hp;
+  const hp=playResourceValues(state).hp;
   const dex=statBand(state,'DEX');
   const lift=floor===2 || floor===6;
   const strong=lift && statBand(state,'STR')>0;
@@ -43,7 +43,7 @@ function combinedSurvey(state,main,side) {
 function assistance(state,main,side) {
   const floor=state.tower.activeFloor;
   if (!state.partyMembers?.length || state.log.some(line=>line.role==='system' && line.supportFloor===floor)) return [];
-  const health=state.player.sheet?.resources || {};
+  const health=playResourceValues(state);
   const trail=state.tower.npcTrail;
   const worn=Object.values(state.field.equipped || {}).find(id=>id && trail?.wear?.[id]>0);
   const affinities=characterAffinities(state);
@@ -84,7 +84,7 @@ export function fieldApproaches(state,main,side) {
   const floor=state.tower?.activeFloor;
   if (state.pendingReply || !(floor>0) || state.place!=='tower'+floor || !state.tower.exploredFloors.includes(floor)) return [];
   const rows=[...combatActions(state,main),directRoute(state,main),combinedSurvey(state,main,side),...assistance(state,main,side)].filter(Boolean);
-  const hp=state.player.sheet?.resources;
+  const hp=playResourceValues(state);
   const id=state.place+'-safe-rest';
   if (Number.isInteger(hp?.hp) && Number.isInteger(hp.maxHp) && hp.hp<hp.maxHp && !state.log.some(line=>line.cityEvent===id)) {
     rows.push({id,fieldUtility:true,people:[],label:'위험 구간에서 물러나 숨을 고른다 (HP +1)',invitation:'안전한 곳에서 이번 층에 한 번 숨을 돌릴 수 있다.',

@@ -1,4 +1,5 @@
 import {placeById, PRACTICE} from './data.js';
+import {changePlayResource} from './play-resources.js';
 import {formatMoney} from './currency.js';
 import {cityMarkets} from './city-markets.js';
 import {hasBorrowedBottle} from './city-exploration.js';
@@ -556,7 +557,7 @@ export function fieldView(s) {
   for (const item of dynamicItemList(s)) {
     const meta=itemCategoryMeta(item);
     const effect=itemRecovery(item,meta.consumable);
-    const recovery=effect && recoveryAction(s.player,effect);
+    const recovery=effect && recoveryAction(s,effect);
     const decorated = decorateItem({
       id: item.id, name: item.name, category: item.category, subcategory: item.subcategory, quantity: item.quantity,
       description: item.description,
@@ -676,9 +677,9 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay}={}) {
       const effect=itemRecovery(dyn,meta.consumable);
       if (meta.consumable) {
         if (effect) {
-          const {gain,blocked}=recoveryAction(s.player,effect);
+          const {gain,blocked}=recoveryAction(s,effect);
           if (blocked) throw Error(blocked);
-          s.player.sheet.resources[effect.resource]+=gain;
+          changePlayResource(s,effect.resource,gain);
           message=dyn.name+' 1개 사용 · '+effect.resource.toUpperCase()+' '+gain+' 회복.';
         }
         takeDynamicItem(s, dyn.id, 1);

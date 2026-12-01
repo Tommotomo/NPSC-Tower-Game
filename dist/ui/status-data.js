@@ -14,6 +14,7 @@ import {towerNpcs} from '../game/tower-npc-data.js';
 import {localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
 import {extractScenePresence, isNonSceneLookup} from '../game/party-events.js';
 import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
+import {playResourceValues} from '../game/play-resources.js';
 
 const questStatuses = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const towerNpcRoles = new Map(towerNpcs.map(npc => [npc.name,npc.role]));
@@ -179,6 +180,7 @@ export function statusData(state) {
   }));
   const floor = floorSceneContext(state);
   const mission = currentMission(state,here,floor);
+  const resources=playResourceValues(state);
 
   return {
     turn:state.turn,
@@ -196,8 +198,8 @@ export function statusData(state) {
       visits, visitedCount:visits.filter(place => place.visited).length, total:visits.length,
     },
     vitals:[
-      {key:'hp',label:'체력',current:sheet.resources?.hp ?? null,max:sheet.resources?.maxHp ?? null},
-      {key:'mp',label:'마나',current:sheet.resources?.mp ?? null,max:sheet.resources?.maxMp ?? null},
+      {key:'hp',label:'체력',current:resources.hp,max:resources.maxHp},
+      {key:'mp',label:'마나',current:resources.mp,max:resources.maxMp},
     ],
     career, progress:{key:'exp',label:'원정 XP',current:career.xp,max:career.nextXp},
     attributes:STAT_FIELDS.map(({key,label}) => [key,label,effectiveStat(state,key)]),

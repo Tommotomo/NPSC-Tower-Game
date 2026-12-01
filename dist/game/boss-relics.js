@@ -1,4 +1,5 @@
 import {floorByNumber} from './tower-db.js';
+import {changePlayResource,playResource} from './play-resources.js';
 import {expeditionEncounter,recordExpeditionEncounter,sideExpeditionEncounter} from './expedition.js';
 import {partyRoster} from './party.js';
 
@@ -35,15 +36,12 @@ const usedHere = (s,id)=>s.log.some(line=>line.place === s.place && line.role ==
 const trail = s=>s.tower?.npcTrail;
 const equipped = s=>Object.values(s.field.equipped || {}).filter(Boolean);
 const worn = s=>equipped(s).sort((a,b)=>(trail(s)?.wear[b] || 0)-(trail(s)?.wear[a] || 0))[0];
-const health = s=>s.player?.sheet?.resources;
 function hpRoom(s) {
-  const r=health(s);
-  return Number.isInteger(r?.hp) && Number.isInteger(r?.maxHp) ? Math.max(0,r.maxHp-r.hp) : 0;
+  const {current,maximum}=playResource(s,'hp');
+  return maximum===null ? 0 : maximum-current;
 }
 function heal(s,amount) {
-  const gain=Math.min(amount,hpRoom(s));
-  if (gain) s.player={...s.player,sheet:{...s.player.sheet,resources:{...health(s),hp:health(s).hp+gain}}};
-  return gain;
+  return changePlayResource(s,'hp',amount);
 }
 function relieve(s,key,amount) {
   const gain=Math.min(trail(s)?.[key] || 0,amount);

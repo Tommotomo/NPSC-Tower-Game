@@ -1,4 +1,5 @@
 import {PROFILE_FIELDS, RESOURCE_FIELDS, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
+import {playResourceValues} from './play-resources.js';
 import {THRESHOLD_WISDOM_HELP} from './threshold.js';
 import {getJobView} from './job-system.js';
 import {effectiveStat,statGrowthView} from './stat-growth.js';
@@ -91,8 +92,9 @@ export function playerSheetInquiry(words,player,otherName,careerState) {
     const value = key === 'level' && career ? career.level : sheet[key];
     if (!overview || value) rows.push(label+' · '+shown(value));
   }
+  const pools=careerState ? playResourceValues(careerState) : sheet.resources;
   for (const {key,label} of overview ? RESOURCE_FIELDS : resources) {
-    const value = sheet.resources?.[key];
+    const value = pools?.[key];
     if (!overview || value != null) rows.push(label+' · '+shown(value));
   }
   const listAllStats = overview || (statList.test(subject) && !stats.length && !asksPoints);

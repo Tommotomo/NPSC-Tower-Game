@@ -36,7 +36,7 @@ test('solo local narration varies with the action and preserves sheets and openi
   }
   assert.match(gm(s).text,/소리/);
   go(s,{kind:'act',text:'내 최대 HP는?'});
-  assert.equal(gm(s).text,'서리의 인물 시트\n최대 HP · 미기록');
+  assert.equal(gm(s).text,'서리의 인물 시트\n최대 HP · 10');
   assert.deepEqual(s.player,original);
   assert.equal(s.companion,null);
 });

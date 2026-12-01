@@ -74,6 +74,11 @@ function legacyList(exclude) {
   try {return listGames(exclude);} catch {return [];} // IndexedDB can have a different storage permission.
 }
 const busyReply=()=>Error('다른 탭에서 이 장면을 받고 있어. 그 답변이 끝난 뒤 최신 기록을 열어 줘.');
+function checkReplyTarget(state,id,completedRevision) {
+  const matches=completedRevision===undefined ? state?.pendingReply?.id===id :
+    state && !state.pendingReply && state.revision===completedRevision;
+  if (!matches) throw conflict();
+}
 async function withReplyLock(slot,run,fallback) {
   if (!globalThis.navigator?.locks) return fallback();
   return navigator.locks.request('npsc:tower:reply:'+slot,{ifAvailable:true},lock=>{
@@ -131,9 +136,9 @@ function makeStore(db) {
       return active===imported.id ? imported : openSlot(active,false);
     },
     select:id=>openSlot(id,true),
-    async reply(slot,id,work) {
+    async reply(slot,id,work,completedRevision) {
       const leaseKey='reply:'+slot, token=crypto.randomUUID();
-      const check=record=>{if (record?.state.pendingReply?.id!==id) throw conflict();};
+      const check=record=>checkReplyTarget(record?.state,id,completedRevision);
       return withReplyLock(slot,async()=>{
         await transaction(db,['slots'],'readonly',async tx=>check(await request(tx.objectStore('slots').get(slot))));
         return work();
@@ -197,8 +202,8 @@ export async function openGameStore() {
     if (error?.name==='VersionError') throw Error('더 새 버전에서 저장한 등반 기록이야. 페이지를 업데이트해 줘.');
     const save=state=>globalThis.navigator?.locks
       ? navigator.locks.request('npsc:tower:legacy:'+state.id,()=>saveGame(state)) : saveGame(state);
-    const reply=(slot,id,work)=>{
-      const checked=()=>{if(readLegacyGame(slot).pendingReply?.id!==id) throw conflict();return work();};
+    const reply=(slot,id,work,completedRevision)=>{
+      const checked=()=>{checkReplyTarget(readLegacyGame(slot),id,completedRevision);return work();};
       return withReplyLock(slot,checked,checked);
     };
     return {load:loadGame,save,list:listGames,select:selectGame,refresh:listGames,reply,close(){}};

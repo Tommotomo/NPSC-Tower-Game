@@ -1,8 +1,10 @@
 import {JOB_CATALOG} from './job-catalog.js';
+import {changePlayResource,playResource} from './play-resources.js';
 import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
 import {expeditionEncounter, nearestScoutTrace, recordExpeditionEncounter} from './expedition.js';
 import {matchSkillProfile,traitProfile} from './job-aptitude.js';
 import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,validStatGrowth} from './stat-growth.js';
+import {FIRST_VISIT_XP,RP_DISCOVERY_XP} from './rp-exploration.js';
 
 const levels = [1,15,30,50,75,100,150,200];
 const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
@@ -14,20 +16,6 @@ for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
 }
 export const JOB_WEAPONS = [...arms.values()];
 const masteryStep = 1000;
-
-function manaPool(state) {
-  const r=state.player.sheet.resources;
-  const sheet=Number.isInteger(r.mp);
-  const maximum=r.maxMp ?? (sheet ? null : 10);
-  return {sheet,maximum,current:sheet ? r.mp : Math.min(maximum,state.career?.reserveMp ?? maximum)};
-}
-
-function setMana(state,pool,amount) {
-  if (pool.sheet) {
-    const sheet=state.player.sheet;
-    state.player={...state.player,sheet:{...sheet,resources:{...sheet.resources,mp:amount}}};
-  } else state.career.reserveMp=amount;
-}
 
 function currentWeapon(state, defaultWeapon) {
   const worn = state.field?.equipped;
@@ -41,16 +29,19 @@ function currentWeapon(state, defaultWeapon) {
 // Permanent receipts survive revisions, interrupted scenes and pre-career saves.
 // Reopening a notebook or replaying a resolved encounter never awards XP again.
 function earnedXp(state) {
-  const events = new Set();
+  const events = new Set(), firstVisits = new Set(), findings = new Set();
   for (const line of state.log || []) {
-    if (line?.role === 'system' && line.cityEvent && !line.fieldUtility && !/^tower\d+-(?:trace|response|register)$/.test(line.cityEvent)) events.add(line.cityEvent);
+    if (line?.role !== 'system') continue;
+    if (line.cityEvent && !line.fieldUtility && !/^tower\d+-(?:trace|response|register)$/.test(line.cityEvent)) events.add(line.cityEvent);
+    if (Array.isArray(line.firstVisits)) for (const place of line.firstVisits) firstVisits.add(place);
+    if (line.rpDiscovery?.key) findings.add(line.place+':'+line.rpDiscovery.key);
   }
   const field = state.field || {};
   const tower = state.tower || {};
   return 100 * ((tower.clearedFloors?.length || 0) + (field.trips || 0) + Number(state.completed === true)
       + Object.values(field.quests || {}).filter(q=>q === 'claimed').length)
     + 25 * ((tower.observedFloors?.length || 0) + (field.discoveries?.length || 0))
-    + 60 * events.size;
+    + 60 * events.size + FIRST_VISIT_XP * firstVisits.size + RP_DISCOVERY_XP * findings.size;
 }
 
 function sheetLevel(sheet) {
@@ -228,19 +219,19 @@ export function getJobView(state) {
   const activeWeaponSlot = equipped?.id === primary.id ? 'main' : equipped?.id === secondary.id ? 'side' : null;
   const available = affinities(state.player);
   const traits = state.player.traits || traitProfile(state.player.bio);
-  const mana = manaPool(state);
+  const mana = playResource(state,'mp');
   const discipline=job?.training;
   const trained=discipline && effectiveStat(state,discipline.stat)>=15;
   const surplusXp=Math.max(0,rawXp-19900);
   const masteryBonus=c.masteredId ? Math.min(2,Math.floor(surplusXp/masteryStep)) : 0;
   const skills = acquired(job,branch,c.stage).map(skill=>{
     const remaining = Math.max(0,(c.readyAt[skill.id] || 0)-state.turn);
-    const hp = state.player.sheet.resources;
     let reason = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 주세요.' : remaining ? remaining+'턴 뒤에 다시 쓸 수 있습니다.' : '';
     if (!reason && !equipped) reason='캐릭터 인포에서 무기를 장착해 주세요.';
     if (!reason && skill.effect==='recover') {
-      if (!Number.isInteger(hp.hp) || !Number.isInteger(hp.maxHp)) reason='현재 HP와 최대 HP를 시트에 기록한 뒤 회복할 수 있습니다.';
-      else if (hp.hp>=hp.maxHp) reason='이미 HP가 가득 찼습니다.';
+      const hp=playResource(state,'hp');
+      if (hp.maximum===null) reason='최대 HP를 시트에 기록한 뒤 회복할 수 있습니다.';
+      else if (hp.current>=hp.maximum) reason='이미 HP가 가득 찼습니다.';
     }
     const mastered=skill.id===c.masteredId;
     const baseCost=skill.mpCost || 0;
@@ -279,10 +270,9 @@ function receipt(state,text,extra={}) {
 const rejected = (state,reason) => ({ok:false,state,reason});
 
 export function restJobMana(state) {
-  const pool=manaPool(state);
+  const pool=playResource(state,'mp');
   if (state.pendingReply || pool.maximum===null || pool.current>=pool.maximum) return rejected(state,'최대 MP를 기록하고 마나가 부족할 때 호흡을 정비할 수 있습니다.');
-  const next=structuredClone(state),gain=Math.min(4,pool.maximum-pool.current);
-  setMana(next,pool,pool.current+gain);
+  const next=structuredClone(state),gain=changePlayResource(next,'mp',4);
   next.turn++;
   advanceWorldClock(next,WORLD_MINUTES.rest);
   next.field.revision++;
@@ -331,14 +321,6 @@ export function equipJobWeapon(state,slot) {
   return receipt(next,'직업 무기 장착 · '+getJobView(next).equippedWeapon,{jobEquipment:true});
 }
 
-function recover(state,key,maxKey,points) {
-  const r = state.player.sheet.resources;
-  if (!Number.isInteger(r[key]) || !Number.isInteger(r[maxKey])) return 0;
-  const gain = Math.min(points,Math.max(0,r[maxKey]-r[key]));
-  if (gain) state.player={...state.player,sheet:{...state.player.sheet,resources:{...r,[key]:r[key]+gain}}};
-  return gain;
-}
-
 // Only the next real check or expedition discovery spends a prepared skill.
 export function spendJobPreparation(state) {
   const c = state.career, prepared = c?.prepared;
@@ -349,10 +331,8 @@ export function spendJobPreparation(state) {
   let recovery = '';
   if (prepared.effect==='guard' || prepared.effect==='rally') {
     const health = prepared.effect==='guard';
-    const pool=manaPool(state);
-    const gain = health ? recover(state,'hp','maxHp',2*prepared.power) : pool.maximum===null ? 0 : Math.min(pool.maximum-pool.current,2*prepared.power);
-    if (gain && !health) setMana(state,pool,pool.current+gain);
-    if (gain) recovery = ' · '+(health?'HP':pool.sheet?'MP':'원정 마나')+' +'+gain;
+    const gain=changePlayResource(state,health?'hp':'mp',2*prepared.power);
+    if (gain) recovery = ' · '+(health?'HP':playResource(state,'mp').sheet?'MP':'원정 마나')+' +'+gain;
   }
   return '직업 기술 「'+prepared.name+'」 적용 · 원정 경험치 +'+amount+recovery;
 }
@@ -367,8 +347,7 @@ export function useJobSkill(state,id,mode='standard') {
   const cost=mode==='ability' ? skill.abilityCost : skill.cost;
   if (view.mana.current<cost) return rejected(state,'MP '+cost+'가 필요합니다. 호흡 정비로 회복하세요.');
   const next = structuredClone(state);
-  if (cost) setMana(next,view.mana,view.mana.current-cost);
-  const c = next.career;
+  if (cost) changePlayResource(next,'mp',-cost);
   const power = skill.effectivePower + Number(mode==='ability');
   const encounter = expeditionEncounter(next);
   let effect = '', event = {};
@@ -377,17 +356,17 @@ export function useJobSkill(state,id,mode='standard') {
     const prepared = recordExpeditionEncounter(next,encounter);
     const weaponPractice=view.activeWeaponSlot==='main' ? 5 : 0;
     const practice = 5*power+weaponPractice;
-    c.bonusXp+=practice;
+    next.career.bonusXp+=practice;
     effect = [encounter.receipt,'직업 기술로 해결 · 경험치 +'+practice+(weaponPractice ? ' (주무기 숙련 +5 포함)' : ''),prepared].filter(Boolean).join(' · ');
     event = {cityEvent:encounter.id,people:[],...(encounter.rewards ? {towerRewards:encounter.rewards.map(i=>({id:i.id,name:i.name,quantity:1}))} : {})};
-    if (skill.effect==='insight' && c.jobId==='scout') {
+    if (skill.effect==='insight' && next.career.jobId==='scout') {
       const trace=nearestScoutTrace(next);
       if (trace) {
         event.mapMarker=trace.floor;
         effect+=' · 정찰 표식 · '+trace.floor+'층 '+trace.dungeonName+' 곁에 미해결 샛길 흔적이 있다.';
       }
     }
-    if (skill.effect==='insight' && c.jobId==='mechanic') {
+    if (skill.effect==='insight' && next.career.jobId==='mechanic') {
       const wear=next.tower.npcTrail?.wear || {};
       const gear=Object.values(next.field.equipped || {}).filter(id=>id && wear[id]>0).sort((a,b)=>wear[b]-wear[a])[0];
       if (gear) {
@@ -397,20 +376,20 @@ export function useJobSkill(state,id,mode='standard') {
       }
     }
   } else if (skill.effect==='recover') {
-    const gain = recover(next,'hp','maxHp',power*6);
+    const gain = changePlayResource(next,'hp',power*6);
     if (gain) effect='HP +'+gain;
   }
   if (!effect) {
-    c.prepared={id,name:skill.name,power,effect:skill.effect};
+    next.career.prepared={id,name:skill.name,power,effect:skill.effect};
     effect='다음 문지방 판정 +'+power+' 또는 다음 현장 발견에 경험치 +'+(5*power);
     if (skill.effect==='guard') effect+=' · 적용 시 HP 최대 '+(2*power)+' 회복';
     if (skill.effect==='rally') effect+=' · 적용 시 MP 최대 '+(2*power)+' 회복';
   }
   next.turn++;
   next.field.revision++;
-  c.readyAt[id]=next.turn+Math.max(0,skill.cooldown-Number(mode==='trait'));
+  next.career.readyAt[id]=next.turn+Math.max(0,skill.cooldown-Number(mode==='trait'));
   advanceWorldClock(next,WORLD_MINUTES.skill);
-  c.lastUse={id,name:skill.name,turn:next.turn,mode};
+  next.career.lastUse={id,name:skill.name,turn:next.turn,mode};
   const variant = mode==='ability' ? '이능 응용 · '+skill.ability : mode==='trait' ? '형질 응용 · '+skill.trait : '기본 운용';
   return receipt(next,'「'+skill.name+'」 · '+view.equippedWeapon+' · '+variant+(cost ? ' · '+(view.mana.sheet?'MP':'원정 마나')+' −'+cost : '')+'\n'+skill.text+'\n'+effect,
     {jobSkill:id,jobMode:mode,...event});

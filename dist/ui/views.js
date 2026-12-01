@@ -187,6 +187,8 @@ export function sceneWriter(state, pickerHTML='') {
       <label class="sr-only" for="draft">말이나 행동 직접 입력</label>
       <textarea class="composer-input" id="draft" name="draft" rows="2" maxlength="2000" placeholder="${h(sceneWriterPlaceholder(state))}">${h(state.ui.draft)}</textarea>
       <div class="composer-actions"><div class="composer-model" data-composer-model>${pickerHTML}</div>
+        ${renderButton({action:'regenerate-scene',glyph:'refresh',className:'scene-regenerate',
+          attrs:'id="regenerate-scene" aria-label="장면 다시 받기" title="다시 받을 장면이 없습니다." disabled'})}
         ${renderButton({type:'submit',className:'vx-send dossier-mono',
           contentHTML:'<span>SEND</span><span aria-hidden="true">↗</span>',
           attrs:'id="scene-send" aria-label="장면에 보내기"'+(pending || (!state.ui.draft.trim() ? ' disabled' : ''))})}

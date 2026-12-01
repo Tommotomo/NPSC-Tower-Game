@@ -8,7 +8,8 @@ import {openGameStore} from './game/game-store.js';
 import {createModelClient} from './game/model-client.js';
 import {createModelRequestHistory} from './game/model-request-history.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './ui/model-settings.js';
-import {advanceScene, buildSceneRequest, finishScene, needsSceneModel, campaignEntry, travelFromDeclaration, needsOpeningChoice, forkOpeningChoice} from './game/reply-turn.js';
+import {advanceScene, buildSceneRequest, finishScene, needsSceneModel, campaignEntry, travelFromDeclaration, needsOpeningChoice, forkOpeningChoice, completedSceneTarget, buildCompletedSceneRequest, replaceCompletedScene} from './game/reply-turn.js';
+import {openingRegenerationToken,buildRegenerateOpeningRequest,applyRegeneratedOpening} from './game/profile-opening.js';
 import {getSceneChoices} from './game/choices.js';
 import {fieldView, performFieldAction} from './game/field-kit.js';
 import {floorSceneContext} from './game/floor-world.js';
@@ -78,6 +79,7 @@ let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
 let closing = false, afterClose = null;
 let generating = false, changingModel = false, replyError = '';
+let savingCachedReply = false;
 let waitStartedAt = 0, waitTimer = null;
 let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
@@ -296,12 +298,17 @@ function syncWaitingTelemetry({cachedAnswer = false, link = modelClient.status} 
         stopWaitingTimer();
         return;
       }
-      const pending = state.pendingReply;
-      const cached = Boolean(pending && answerCache.read(state.id, pending.id));
-      syncWaitingTelemetry({cachedAnswer: cached, link: modelClient.status});
+      syncWaitingTelemetry({cachedAnswer:savingCachedReply, link:modelClient.status});
     }, 100);
   }
 }
+
+function currentRegenerationTarget(game) {
+  if (game.turn!==0) return completedSceneTarget(game);
+  const token=openingRegenerationToken(game);
+  return token ? {mode:'opening',turn:0,token} : null;
+}
+const regenerationKey=target=>'regenerate:'+target.token;
 
 function paintReplyControls() {
   if (dialog.open && activePanel === 'settings') renderPanel(peek);
@@ -313,11 +320,13 @@ function paintReplyControls() {
   }
   const practice = state.ui.replyMode !== 'ai';
   const pending = state.pendingReply;
-  const cachedAnswer = Boolean(pending && answerCache.read(state.id,pending.id));
+  const target = pending ? null : currentRegenerationTarget(state);
+  const cacheKey = pending?.id ?? (target && regenerationKey(target));
+  const cachedAnswer = Boolean(cacheKey && answerCache.read(state.id,cacheKey));
   const waiting = Boolean(generating || changingModel);
   const locked = waiting || cachedAnswer || switching || sending;
   const link = modelClient.status;
-  syncWaitingTelemetry({cachedAnswer, link});
+  syncWaitingTelemetry({cachedAnswer:savingCachedReply, link});
   const footerMarkup = waiting
     ? ''
     : replyControls({practice,pending,busy:generating,changingModel,link,failure:replyError,cachedAnswer});
@@ -330,6 +339,17 @@ function paintReplyControls() {
     sourceMarkup.set(host,markup);
   }
   status.hidden = !footerMarkup;
+  const regenerate=$('regenerate-scene');
+  if (regenerate) {
+    const reason = waiting ? '장면 응답을 기다리는 중' :
+      sending || switching || savingProfile || changingParty ? '현재 작업을 마친 뒤 다시 받을 수 있어.' :
+      designPreview ? '플레이 중인 등반 기록에서 사용할 수 있어.' :
+      !pending && !target ? '이 장면은 게임에서 확정한 기록이야.' :
+      !cachedAnswer && ((practice && !pending) || link.phase!=='ready') ? '다시 받을 롤플레잉 모델을 선택해 줘.' : '';
+    regenerate.disabled=Boolean(reason);
+    regenerate.title=reason || (cachedAnswer ? '받은 장면 저장 다시 시도' : '장면 다시 받기');
+    regenerate.setAttribute('aria-busy',String(generating));
+  }
   for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"]')) {
@@ -389,19 +409,27 @@ function notifyTurnFieldChanges(beforeIds, turnId) {
   return sounded;
 }
 
-async function fetchPendingScene({basic=false} = {}) {
-  const pending = state?.pendingReply;
-  if (!pending || generating || sending || changingModel || designPreview) return;
+async function fetchSceneReply({basic=false,regenerate=false} = {}) {
+  if (!playing() || generating || sending || changingModel || switching || savingProfile || changingParty || designPreview) return;
+  const pending=state.pendingReply;
+  const target=regenerate && !pending ? currentRegenerationTarget(state) : null;
+  if (!pending && !target) return;
+  const refocusRegenerate=regenerate && document.activeElement===$('regenerate-scene');
   const slot = state.id;
+  const id=pending?.id ?? regenerationKey(target);
+  const turn=pending?.turn ?? target.turn;
+  const sameTarget=()=>state?.id===slot && (pending ? state.pendingReply?.id===id :
+    !state.pendingReply && currentRegenerationTarget(state)?.token===target.token);
   const beforePlace = state.place;
-  const cached = !basic && answerCache.read(slot,pending.id);
+  const cached = !basic && answerCache.read(slot,id);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   if (basic) sending = true;
   else generating = true;
+  savingCachedReply=Boolean(cached);
   replyError = '';
   paintReplyControls();
   try {
-    const requestModel = !basic && !cached && needsSceneModel(state,pending.id);
+    const requestModel = !basic && !cached && (Boolean(target) || needsSceneModel(state,id));
     if (requestModel && modelClient.status.phase !== 'ready') {
       await modelClient.getSettings();
       if (modelClient.status.phase !== 'ready') {
@@ -410,22 +438,40 @@ async function fetchPendingScene({basic=false} = {}) {
         return;
       }
     }
-    if (state?.id !== slot || state.pendingReply?.id !== pending.id) return;
-    await store.reply(slot,pending.id,async()=>{
+    if (target) {
+      if (draftDirty && !await saveDraft()) return;
+      await saving;
+    }
+    if (!sameTarget()) return;
+    await store.reply(slot,id,async()=>{
       let reply = cached;
-      if (requestModel) reply = await modelClient.generate(buildSceneRequest(state,pending.id), {
-        context:{turn:pending.turn,playerName:state.player.name},
-      });
-      if (state?.id !== slot || state.pendingReply?.id !== pending.id) return;
-      const saved = await update(next => reply ? answerCache.apply(next,pending.id,reply) : finishScene(next,pending.id), message => {
+      const opening=target?.mode==='opening' ? buildRegenerateOpeningRequest(state) : null;
+      if (requestModel) {
+        const request=opening || (target ? buildCompletedSceneRequest(state,target) : buildSceneRequest(state,id));
+        reply=await modelClient.generate(request,{context:{...(opening ? {kind:'opening'} : {}),turn,playerName:state.player.name}});
+        if (opening) reply={...reply,openingRequest:opening};
+      }
+      if (!sameTarget()) return;
+      const commit=(next,replyId,result)=>{
+        if (opening) applyRegeneratedOpening(next,result,result.openingRequest ?? opening);
+        else if (target) replaceCompletedScene(next,target,result);
+        else finishScene(next,replyId,result);
+      };
+      const saved = await update(next => reply ? answerCache.apply(next,id,reply,commit) : finishScene(next,id), message => {
         // Valid prose survives a storage failure. Rejected prose leaves the paid retry to the player.
-        if (answerCache.read(slot,pending.id)) notice(message);
+        if (answerCache.read(slot,id)) notice(message);
         else { replyError = message; sfx.play('fail'); }
       });
       if (saved) {
         answerCache.clear(slot);
-        announce(state.turn + (basic ? '턴 장면을 기본 서술로 마쳤어.' : '턴 장면이 도착했어.'));
+        announce(state.turn + (target ? '턴 장면을 다시 받았어.' : basic ? '턴 장면을 기본 서술로 마쳤어.' : '턴 장면이 도착했어.'));
         show();
+        if (target) {
+          const reader=content.querySelector('[data-logscroll]');
+          if (reader) reader.scrollTop=0;
+          sfx.play('arrive');
+          return;
+        }
         if (basic) content.focus({preventScroll:true});
         const changePinged = notifyTurnFieldChanges(readyBefore, pending.id);
         if (!changePinged) {
@@ -435,14 +481,18 @@ async function fetchPendingScene({basic=false} = {}) {
           else sfx.play('arrive');
         }
       }
-    });
+    },target ? state.revision : undefined);
   } catch (error) {
     replyError = error.message || '장면을 받지 못했어. 같은 턴으로 다시 시도할 수 있어.';
     sfx.play('fail');
   } finally {
     if (basic) sending = false;
     else generating = false;
+    savingCachedReply=false;
     paintReplyControls();
+    if (refocusRegenerate && state?.id===slot && document.activeElement===document.body) {
+      $('regenerate-scene')?.focus({preventScroll:true});
+    }
   }
 }
 
@@ -1029,7 +1079,7 @@ async function chooseScene(kind, destination, renderedTurn) {
       notifyTurnFieldChanges(readyBefore, latestPlayer?.id);
     }
   };
-  if (useAI && state.pendingReply) void fetchPendingScene();
+  if (useAI && state.pendingReply) void fetchSceneReply();
   if (dialog.open) closePanel(refresh); else refresh();
 }
 
@@ -1069,7 +1119,7 @@ async function confirmCampaignChoice(form) {
     window.scrollTo(0,0);
     content.focus({preventScroll:true});
     announce('종문성에서 본편을 시작했어.');
-    if (state.pendingReply) void fetchPendingScene();
+    if (state.pendingReply) void fetchSceneReply();
   } catch (error) { notice(error.message); }
   finally { switching = false; form.inert = false; paintReplyControls(); }
 }
@@ -1521,8 +1571,11 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
-  if (action === 'retry-ai' && !switching) {sfx.play('send'); return void fetchPendingScene();}
-  if (action === 'finish-practice' && !switching) return void fetchPendingScene({basic:true});
+  if (action === 'regenerate-scene' || action === 'retry-ai') {
+    sfx.play('send');
+    return void fetchSceneReply({regenerate:action==='regenerate-scene'});
+  }
+  if (action === 'finish-practice' && !switching) return void fetchSceneReply({basic:true});
 });
 document.addEventListener('click',event => {
   if (!event.target.closest?.('[data-act="theme-toggle"]')) return;

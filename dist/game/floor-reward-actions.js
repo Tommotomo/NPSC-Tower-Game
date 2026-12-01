@@ -1,4 +1,5 @@
 import {floorRecipes,floorUseKinds,worksiteTargets,recordTargets,campMeal,riverFish} from './floor-reward-plans.js';
+import {changePlayResource} from './play-resources.js';
 import {floorByNumber,lootInZone,TOWER_LOOT} from './tower-db.js';
 import {expeditionEncounter,sideExpeditionEncounter,recordExpeditionEncounter,nearestScoutTrace} from './expedition.js';
 import {wearSlot} from './equipment.js';
@@ -32,7 +33,7 @@ const useLabel={
 const ingredients=[riverFish,...TOWER_LOOT.filter(i=>i.tags?.includes('food'))];
 
 function prepare(s,item) {
-  if (item.id===campMeal.id) return {kind:'eat',...recoveryAction(s.player,campMeal.effect)};
+  if (item.id===campMeal.id) return {kind:'eat',...recoveryAction(s,campMeal.effect)};
   const raw=item.id===rawId(item.floor);
   const recipe=raw && articles.get(item.floor);
   if (recipe) return {kind:'craft',recipe,label:recipe.name+' 만들기',
@@ -125,7 +126,7 @@ export function applyFloorReward(s,item) {
   if (!a || a.blocked || !(s.items[item.id]>0)) throw Error(a?.blocked || '지금 사용할 수 없는 층 보상이야.');
   if (a.kind==='eat') {
     s.items[item.id]--;
-    s.player.sheet.resources.hp+=a.gain;
+    changePlayResource(s,'hp',a.gain);
     return {text:campMeal.name+'을 먹었다. HP '+a.gain+' 회복.'};
   }
   if (a.kind==='craft') {

@@ -1,4 +1,5 @@
 import {TOWER_LOOT,TOWER_ZONES,floorByNumber} from './tower-db.js';
+import {changePlayResource,playResourceValues} from './play-resources.js';
 import {expeditionEncounter,recordExpeditionEncounter,sideExpeditionEncounter,seasonalFloorForZone} from './expedition.js';
 import {magoBell} from './mago-bell.js';
 import {floorRewardAction,applyFloorReward} from './floor-reward-actions.js';
@@ -54,7 +55,6 @@ const chalkId = 'item.tower.chalk';
 const sideFloors = [4,5,7];
 const hasEvent = (s,id) => s.log.some(line=>line.role === 'system' && line.cityEvent === id);
 const settled = (s,item) => s.log.some(line=>line.role === 'system' && line.place === s.place && line.fieldId === item.id && line.fieldAction === 'use');
-const health = s=>s.player?.sheet?.resources;
 
 function targetFloor(s) {
   const n = s.tower?.activeFloor;
@@ -89,7 +89,7 @@ export function expeditionUse(s,item) {
   if (!tool) return null;
   const {kind,zoneId} = tool;
   if (kind === 'camp' || kind === 'food') {
-    const r=health(s);
+    const r=playResourceValues(s);
     return {label:kind === 'food' ? '먹고 체력 회복' : '응급 휴식',blocked:!Number.isInteger(r?.hp) || !Number.isInteger(r?.maxHp) ? '시트에 현재·최대 HP를 기록해 줘.' : r.hp >= r.maxHp ? '체력이 가득 찼어.' : ''};
   }
   if (kind === 'lure') return {label:'방울로 사슴을 옆길로 유인',blocked:floor?.floor !== 7 ? '종귀사슴이 모인 7층에서 울려 줘.'
@@ -139,9 +139,7 @@ export function useExpeditionItem(s,item) {
   }
   if (kind === 'mark') return {text:floor.dungeonName+'에 '+item.name+'로 귀환 표식을 남겼다. 지도에서 이곳을 다시 찾을 수 있다.',mapMarker:floor.floor};
   if (kind === 'camp' || kind === 'food') {
-    const r=health(s);
-    const amount = Math.min(6,r.maxHp-r.hp);
-    s.player={...s.player,sheet:{...s.player.sheet,resources:{...r,hp:r.hp+amount}}};
+    const amount=changePlayResource(s,'hp',6);
     s.items[item.id]--;
     return {text:item.name+'을 사용해 휴식했다. HP +'+amount};
   }

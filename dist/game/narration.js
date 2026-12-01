@@ -10,6 +10,9 @@ import { addressedPartyName } from './party-story.js';
 import { encounterCasting } from './encounter-casting.js';
 import { applyPartyEvents, extractScenePresence, isNonSceneLookup } from './party-events.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
+import {playResourceValues} from './play-resources.js';
+import {applyRpResources} from './rp-resources.js';
+import {recordRpDiscovery} from './rp-exploration.js';
 import {recordAffinityAction} from './affinity-actions.js';
 import { applyQuestProgress } from './quest-progress.js';
 import { applyItemUpdates } from './item-updates.js';
@@ -299,7 +302,7 @@ function fitLongText(scene, systemLength, prompt) {
   return prompt;
 }
 
-export function buildTurnRequest(state, playerEntryId) {
+export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
   const current = activeTurn(state, playerEntryId);
   if (!current) throw new Error('이 행동은 이미 처리됐거나 다음 턴으로 넘어갔어.');
   const expeditionRecord=current.aftermath.find(line=>line.expeditionBackground);
@@ -348,7 +351,7 @@ export function buildTurnRequest(state, playerEntryId) {
     worldTime: formatWorldClock(state),
     journey: journeyContext(state,current),
     stay: state.ui.stay === true,
-    player: playerContext(actor,career.level),
+    player: {...playerContext(actor,career.level),...(!sheetInquiry && freeAction ? {vitals:playResourceValues(state)} : {})},
     party: {travellingWith:state.companion ?? null,meeting:state.encounter ?? null},
     roster:sceneRoster(state,current,roster,chosenOpening,dossier),
     casting,
@@ -427,7 +430,8 @@ export function buildTurnRequest(state, playerEntryId) {
     const {stage,score} = affinities.get(name);
     return {person:name,stage,score};
   });
-  const system=buildSceneInstructions(scene,{chosenOpening});
+  const system=buildSceneInstructions(scene,{chosenOpening})+(proseOnly
+    ? '\n이미 확정된 일지의 지문과 대사를 다시 쓴다. 이 턴의 판정, 이동, 인물, 수치, 단서와 장부 결과는 모두 고정이다. confirmedEvents의 사실을 지키고 새로운 보상, 피해, 발견, 만남이나 장부 변경을 만들지 않는다.' : '');
   let prompt = JSON.stringify(scene);
   const tooLong = () => system.length + prompt.length > 32_000;
   while (scene.previousTurns.length > 1 && tooLong()) {
@@ -488,7 +492,7 @@ export function buildTurnRequest(state, playerEntryId) {
 export function parseReply(text) {
   const reply = readSceneObject(text);
   const invalid = reason => new Error('AI 장면 응답 형식 오류 · '+reason);
-  if (Object.keys(reply).some(key => !['gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates'].includes(key))) {
+  if (Object.keys(reply).some(key => !['scene','gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates','discoveries'].includes(key))) {
     throw invalid('장면에 지원하지 않는 항목이 있어.');
   }
   function records(key,limit) {
@@ -509,32 +513,45 @@ export function parseReply(text) {
         /[\u0000-\u0008\u000b-\u001f\u007f]|<\/?[a-zA-Z][\s\S]*?>|\[\[\/?SCENE_|^\s*\[(?:SYSTEM|OOC)\s*:/i.test(value)) throw invalid('서술 또는 대사에 표시할 수 없는 내용이 있어.');
     lines.push({role,text:value,...(speaker ? {speaker} : {})});
   }
-  // A paragraph list carries the same narration as a string with blank lines.
-  const gm = Array.isArray(reply.gm) && reply.gm.every(paragraph=>typeof paragraph==='string')
-    ? reply.gm.join('\n\n') : reply.gm;
-  add('gm',gm);
-  for (const entry of records('dialogue',16)) {
-    const speaker = typeof entry?.speaker === 'string' ? entry.speaker.trim() : '';
-    if (!entry || typeof entry !== 'object' || !speaker || !validPartyName(speaker)) continue;
-    add('companion',entry.text,speaker);
-  }
-  if (reply.companion!=null && typeof reply.companion!=='string') throw invalid('companion 대사는 텍스트여야 해.');
-  if (reply.companion && !lines.some(line=>line.role==='companion' && line.text===reply.companion.trim())) {
-    add('companion',reply.companion);
+  if (Object.hasOwn(reply,'scene')) {
+    if (!Array.isArray(reply.scene) || reply.scene.length>32 || ['gm','companion','dialogue'].some(key=>Object.hasOwn(reply,key))) {
+      throw invalid('scene에는 읽는 순서대로 장면 하나를 담아 줘.');
+    }
+    for (const entry of reply.scene) {
+      if (!entry || typeof entry!=='object' || Array.isArray(entry)) throw invalid('scene의 지문이나 대사 형식을 확인해 줘.');
+      const keys=Object.keys(entry);
+      if (keys.length===1 && keys[0]==='gm') add('gm',entry.gm);
+      else if (keys.length===2 && Object.hasOwn(entry,'text') && typeof entry.speaker==='string' && validPartyName(entry.speaker.trim())) {
+        add('companion',entry.text,entry.speaker.trim());
+      } else throw invalid('scene의 각 항목에는 gm 지문 또는 화자와 대사를 적어 줘.');
+    }
+  } else {
+    // Older model replies had separate narration and dialogue, with no placement information.
+    const gm = Array.isArray(reply.gm) && reply.gm.every(paragraph=>typeof paragraph==='string')
+      ? reply.gm.join('\n\n') : reply.gm;
+    add('gm',gm);
+    for (const entry of records('dialogue',16)) {
+      const speaker = typeof entry?.speaker === 'string' ? entry.speaker.trim() : '';
+      if (speaker && validPartyName(speaker)) add('companion',entry.text,speaker);
+    }
+    if (reply.companion!=null && typeof reply.companion!=='string') throw invalid('companion 대사는 텍스트여야 해.');
+    if (reply.companion && !lines.some(line=>line.role==='companion' && line.text===reply.companion.trim())) {
+      add('companion',reply.companion);
+    }
   }
   if (!lines.some(line=>/[\p{L}\p{N}]/u.test(line.text))) throw invalid('표시할 서술이나 대사가 비어 있어.');
   // Older replies already ignored excess or unrecognized party event proposals.
   const partyEvents = Array.isArray(reply.partyEvents) ? reply.partyEvents.slice(0,16)
     : reply.partyEvents && typeof reply.partyEvents==='object' ? [reply.partyEvents] : [];
   return {lines, choices:readChoicePair(reply.choices), updates:records('updates',32),
-    partyEvents,questUpdates:records('questUpdates',16),itemUpdates:records('itemUpdates',16)};
+    partyEvents,questUpdates:records('questUpdates',16),itemUpdates:records('itemUpdates',16),discoveries:records('discoveries',8)};
 }
 
 // Evaluate only this turn's declaration and committed GM text. A copy keeps a
 // malformed reply or a failed validation from touching the visible save.
-function commitTurnUpdates(state, current, log, source, updates, questUpdates = [], itemUpdates = []) {
+function commitTurnUpdates(state, current, log, source, {updates,questUpdates,itemUpdates,discoveries} = {}) {
   const player = current.player;
-  const confirmed = {...state, log, field: structuredClone(state.field), items: {...state.items}};
+  const confirmed = {...state, log, career:structuredClone(state.career), field: structuredClone(state.field), items: {...state.items}};
   delete confirmed.pendingReply;
   const turnLines = log.slice(log.indexOf(player)+1).filter(line=>line.turn===player.turn);
   const gm = turnLines.filter(line=>line.role==='gm');
@@ -546,6 +563,11 @@ function commitTurnUpdates(state, current, log, source, updates, questUpdates = 
       declaration:player.text, gm:gmText, updates,
       turn:player.turn, id:player.id, source,
     });
+    if ((!player.sceneAction || player.sceneAction==='act') && !isCastRecordLookup(current)) {
+      const outcome={player,aftermath:current.aftermath,gm:gmText,source,discoveries};
+      applyRpResources(confirmed,outcome);
+      recordRpDiscovery(confirmed,outcome);
+    }
     applyQuestProgress(confirmed,{
       declaration:player.text, gm:gmText, dialogue, questUpdates,
       turn:player.turn, id:player.id, source,
@@ -556,6 +578,7 @@ function commitTurnUpdates(state, current, log, source, updates, questUpdates = 
     });
   }
   state.player = confirmed.player;
+  state.career = confirmed.career;
   state.field = confirmed.field;
   state.items = confirmed.items;
   state.log = confirmed.log;
@@ -572,8 +595,7 @@ function projectParty(state,current,gm,events,source) {
   return next;
 }
 
-function settlePartyLimits(text,receipts) {
-  const settled=new Set();
+function settlePartyLimits(text,receipts,settled=new Set()) {
   for (const line of receipts) if (line.partyFullFor && line.evidence) {
     for (const evidence of [line.evidence,...(line.relatedEvidence || [])]) if (text.includes(evidence)) {
       const message=settled.has(line.id) ? '' : line.partyFullFor.join('·')+' 동행은 자리가 날 때까지 보류됐다.';
@@ -585,7 +607,7 @@ function settlePartyLimits(text,receipts) {
 }
 
 function commitProjection(state,next) {
-  for (const key of ['player','log','field','items','partyMembers','scenePeople','collaborators','encounter','companion']) {
+  for (const key of ['player','career','log','field','items','partyMembers','scenePeople','collaborators','encounter','companion']) {
     if (Object.hasOwn(next,key)) state[key]=next[key];
   }
   syncCharacterLevel(state);
@@ -594,8 +616,7 @@ function commitProjection(state,next) {
 export function commitLocalTurnUpdates(state, id) {
   const current = activeTurn(state,id);
   if (!current) return;
-  if (current.aftermath.some(line=>line.expeditionBackground)) return;
-  if (current.aftermath.some(line=>line.topic==='atlas.record')) return;
+  if (current.aftermath.some(line=>line.localDetail || line.expeditionBackground || line.topic==='atlas.record')) return;
   const gm = current.aftermath.filter(line=>line.role==='gm').map(line=>line.text).join('\n\n');
   const next = projectParty(state,current,gm,[],'local');
   const limits=next.log.slice(state.log.length).filter(line=>line.partyFullFor);
@@ -625,7 +646,7 @@ export function hasRecordedTurnAnswer(state,id) {
     isCastRecordLookup(current);
 }
 
-export function applyTurnReply(state, playerEntryId, text) {
+export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixedLocation=false}={}) {
   const current = activeTurn(state, playerEntryId);
   if (!current) return false;
   if (current.aftermath.some(line=>line.expeditionBackground)) return true;
@@ -637,19 +658,23 @@ export function applyTurnReply(state, playerEntryId, text) {
   }
   const sheetInquiry = current.aftermath.some(line=>line.topic==='player.sheet');
   const before = partyRoster(state);
-  const gm = parsed.lines.find(line=>line.role==='gm');
-  if (gm && current.aftermath.some(line=>line.combatHit)) {
-    gm.text=current.aftermath.find(line=>line.role==='gm').text;
+  let gmLines=parsed.lines.filter(line=>line.role==='gm');
+  if (gmLines.length && current.aftermath.some(line=>line.combatHit)) {
+    const first=gmLines[0];
+    first.text=current.aftermath.find(line=>line.role==='gm').text;
+    gmLines=[first];
+    parsed.lines=parsed.lines.filter(line=>line.role!=='gm' || line===first);
   }
-  if ((!before.present.length || sheetInquiry || current.player.sceneAction) && !gm) {
+  if ((!before.present.length || sheetInquiry || current.player.sceneAction) && !gmLines.length) {
     throw new Error('AI가 장면 본문을 완성하지 못했어. 같은 장면을 다시 받을 수 있어.');
   }
   const connected = state.ui.replyMode === 'ai';
   // Old free-action saves can still reconcile a declared arrival after applying their reply.
-  const fixedPlace = current.player.travelChecked ||
+  const fixedPlace = fixedLocation || current.player.travelChecked ||
     (connected && ['move','inspect','discover','start-campaign'].includes(current.player.sceneAction));
-  if (fixedPlace && gm && !sheetInquiry) {
-    const arrival = narratedArrival(state,gm.text);
+  let gmText=gmLines.map(line=>line.text).join('\n\n');
+  if (fixedPlace && gmText && !sheetInquiry) {
+    const arrival = narratedArrival(state,gmText);
     if (arrival && arrival !== state.place) {
       if (connected) {
         throw new Error('모델이 서술한 도착지('+placeById[arrival].name+')가 이번 장면의 위치('+placeById[state.place].name+')와 달라. ‘장면 다시 받기’를 누르면 같은 턴을 다시 요청해.');
@@ -661,15 +686,19 @@ export function applyTurnReply(state, playerEntryId, text) {
       return true;
     }
   }
-  const next = projectParty(state,current,gm?.text,parsed.partyEvents,'ai');
+  const next = proseOnly ? {...state,log:state.log.slice()} : projectParty(state,current,gmText,parsed.partyEvents,'ai');
   const receipts = next.log.slice(state.log.length);
-  if (gm) gm.text=settlePartyLimits(gm.text,receipts);
+  if (receipts.some(line=>line.partyFullFor)) {
+    const settled=new Set();
+    for (const line of gmLines) line.text=settlePartyLimits(line.text,receipts,settled);
+    gmText=gmLines.map(line=>line.text).join('\n\n');
+  }
   const castRecord = current.aftermath.some(line => line.topic === 'cast.record');
-  if (gm?.text && !sheetInquiry && !castRecord && current.player.sceneAction !== 'start-campaign' && !isNonSceneLookup(current.player)) {
+  if (!proseOnly && gmText && !sheetInquiry && !castRecord && current.player.sceneAction !== 'start-campaign' && !isNonSceneLookup(current.player)) {
     const departedThisTurn = new Set(
       receipts.filter(line => line.partyAction === 'dismiss' || line.partyAction === 'leave').map(line => line.person),
     );
-    const narratedPresent = extractScenePresence(next, gm.text).filter(name => !departedThisTurn.has(name) && permitsMagoPresence(next,name));
+    const narratedPresent = extractScenePresence(next, gmText).filter(name => !departedThisTurn.has(name) && permitsMagoPresence(next,name));
     if (narratedPresent.length) includeScenePeople(next, narratedPresent);
   }
   const cityPeople = current.aftermath
@@ -681,6 +710,7 @@ export function applyTurnReply(state, playerEntryId, text) {
     ...receipts.filter(line => line.partyAction === 'meet').map(line => line.person),
     ...cityPeople,
     ...localShopkeepers(state.place),
+    ...(proseOnly ? current.aftermath.filter(line=>line.role==='companion').map(line=>line.speaker) : []),
   ])];
   const presentSet = new Set(presentCandidates);
   const addressed = addressedPartyName(state,current.player.text);
@@ -694,15 +724,16 @@ export function applyTurnReply(state, playerEntryId, text) {
     if (!clean || clean === state.player.name || nonSpeakers.has(clean)) return null;
     const matchedPresent = resolveSpeakerAlias(clean, presentCandidates);
     if (matchedPresent) return matchedPresent;
+    if (proseOnly) return null;
     if (!permitsMagoPresence(state,clean)) return null;
     if (resolveSpeakerAlias(clean, canonNames)) return null;
     if (before.known.includes(clean)) {
-      return (gm?.text?.includes(clean) || current.player.text.includes(clean)) ? clean : null;
+      return (gmText.includes(clean) || current.player.text.includes(clean)) ? clean : null;
     }
-    return gm?.text ? clean : null;
+    return gmText ? clean : null;
   };
   const lines = parsed.lines.flatMap(line=>{
-    if (line.role==='gm') return [line];
+    if (line.role==='gm') return line.text ? [line] : [];
     const speaker = resolveSpeaker(line.speaker);
     return speaker ? [{...line,speaker}] : [];
   });
@@ -716,7 +747,7 @@ export function applyTurnReply(state, playerEntryId, text) {
   const generated = affinityRecord ? [{...affinityRecord,replyTo:playerEntryId}] : lines.map(line=>{
     const index = originalLines.findIndex(entry=>entry.role===line.role && (entry.role==='gm' || entry.speaker===line.speaker));
     const id = index>=0 ? originalLines.splice(index,1)[0].id : crypto.randomUUID();
-    return {...line,id,...(returningOpening && line.role==='gm' ? {openingTitle:returningOpening.openingTitle,profileOpening:'model',choices:parsed.choices || returningOpening.choices} : {}),...(openingDialogue && line.speaker && line.speaker===state.encounter ? {campaignOpeningDialogue:true} : {}),
+    return {...line,id,...(returningOpening && line===gmLines[0] ? {openingTitle:returningOpening.openingTitle,profileOpening:'model',choices:parsed.choices || returningOpening.choices} : {}),...(openingDialogue && line.speaker && line.speaker===state.encounter ? {campaignOpeningDialogue:true} : {}),
       ...(topic ? {topic} : {}),place:current.player.place,turn:current.player.turn,source:'ai',replyTo:playerEntryId};
   });
   if (parsed.choices) {
@@ -728,7 +759,11 @@ export function applyTurnReply(state, playerEntryId, text) {
   const insertAt = firstProse < 0 ? current.aftermath.length : firstProse;
   const systemTail = current.aftermath.slice(insertAt).filter(entry => !narrativeRole(entry.role));
   const log = state.log.slice(0,current.index + 1 + insertAt).concat(generated,systemTail,receipts);
-  commitTurnUpdates(next,current,log,'ai',parsed.updates,parsed.questUpdates,parsed.itemUpdates);
+  if (proseOnly) {
+    state.log=log;
+    return true;
+  }
+  commitTurnUpdates(next,current,log,'ai',parsed);
   commitProjection(state,next);
   return true;
 }

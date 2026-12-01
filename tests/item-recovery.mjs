@@ -19,7 +19,7 @@ test('legacy explicit recovery, caps, incomplete resources and blocking survive 
   assert.throws(()=>operate(restored,'use',id),/가득/);
   assert.equal(view(restored,id).quantity,1);
   const mp=grantDynamicItem(restored,{name:'별빛 차',category:'식료품',effect:{resource:'mp',amount:3}});
-  assert.throws(()=>operate(restored,'use',mp.id),/현재·최대/);
+  assert.throws(()=>operate(restored,'use',mp.id),/가득/);
   restored.player.sheet.resources.mp=0;
   operate(restored,'use',mp.id);
   assert.equal(restored.player.sheet.resources.mp,3);

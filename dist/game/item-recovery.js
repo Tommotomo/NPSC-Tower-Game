@@ -1,3 +1,5 @@
+import {playResource} from './play-resources.js';
+
 // Older RP items only saved a description. Infer from an explicit, single
 // recovery statement so that percentages, future effects and flavor stay prose.
 const legacyRecovery = /^(?:(?:사용|섭취)\s*시\s*|(?:마시|먹으|사용하)면\s*)?(HP|MP|체력|마력)(?:이|가|을|를)?\s*\+?([1-9]\d{0,3})(?:점|만큼|을|를)?\s*회복(?:한다|합니다|된다|됩니다|시킨다)?$/iu;
@@ -23,12 +25,10 @@ export function itemRecovery(item, consumable) {
   return validRecovery(effect) ? {resource:effect.resource,amount:effect.amount} : null;
 }
 
-export function recoveryAction(player,effect) {
+export function recoveryAction(state,effect) {
   const {resource,amount}=effect;
   const label=resource.toUpperCase()+' '+amount+' 회복';
-  const resources=player?.sheet?.resources;
-  const maximum=resources?.[resource==='hp' ? 'maxHp' : 'maxMp'];
-  const current=resources?.[resource];
+  const {current,maximum}=playResource(state,resource);
   const blocked = !Number.isInteger(current) || !Number.isInteger(maximum)
     ? '캐릭터 시트에 현재·최대 '+resource.toUpperCase()+'를 기록해 줘.'
     : current >= maximum ? resource.toUpperCase()+'가 가득 찼어.' : '';

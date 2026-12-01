@@ -11,6 +11,7 @@
 const app = new URL('../dist/',location.href);
 const frame=document.querySelector('#screen'), rows=[];
 const clockOnly=new URL(location.href).searchParams.has('clock');
+const regenerateOnly=new URL(location.href).searchParams.has('regenerate');
 const expectedHeights = {
   sceneExit:32, dismiss:32, bagSummary:32, nav:36, settingsIcon:36, themeIcon:36, choice:40, send:40, stay:32,
   notebookTab:36, mapTab:36, zoom:32, supplyTab:36, shopAction:40, close:40,
@@ -32,6 +33,7 @@ function storage(entries=[]) {
 function prepareStorage() {
   const state=createTrainingGame({name:'수첩 검사'}),other=createGame({name:'이전 등반자'});
   if (clockOnly) state.clock.startDate='2026-12-31';
+  if (regenerateOnly) state.ui.replyMode='ai';
   moveTo(state,'prep');
   const local=storage([state,other,createGame({name:longName})].map(s=>['npsc:tower:training:save:'+s.id,JSON.stringify(s)])
     .concat([['npsc:tower:training:active',state.id]]));
@@ -39,6 +41,12 @@ function prepareStorage() {
     Object.defineProperty(w,'localStorage',{value:local});
     Object.defineProperty(w,'sessionStorage',{value:storage()});
     Object.defineProperty(w,'indexedDB',{value:undefined});
+    if (regenerateOnly) {
+      const fetchAsset=w.fetch.bind(w);
+      w.fetch=(url,options)=>url==='/api/game-model/settings'
+        ? Promise.resolve(w.Response.json({provider:'openai',model:'layout-test',configuredProviders:['openai']}))
+        : fetchAsset(url,options);
+    }
   };
 }
 async function measure(width,page) {
@@ -56,6 +64,25 @@ async function measure(width,page) {
   const click=async(selector)=>{await wait(()=>visible(selector) && !visible(selector).disabled,'버튼 '+selector);visible(selector).click();};
   const panel=id=>click('#topbar '+act('open-panel',id));
   const close=async()=>{if(find('#map-dialog').open){await click('#map-dialog '+act('close-panel'));await wait(()=>!find('#map-dialog').open,'창 닫힘');}};
+  async function measureRegenerate() {
+    const pickerSelector='#action-form [name="playModel"]';
+    await w.customElements.whenDefined('wa-select');
+    await wait(()=>visible(pickerSelector) && (!regenerateOnly || visible(pickerSelector).value==='openai/layout-test'),'모델 선택 표시 '+width);
+    await visible(pickerSelector).updateComplete;
+    const picker=visible(pickerSelector), button=visible('#regenerate-scene'), send=visible('#scene-send');
+    check(button && send && button.closest('.vx-compose-box')===picker.closest('.vx-compose-box') &&
+      send.closest('.vx-compose-box')===picker.closest('.vx-compose-box'),'같은 입력창에 조작 세 개 표시 '+width);
+    const [p,r,s,box]=[picker,button,send,picker.closest('.vx-compose-box')].map(el=>el.getBoundingClientRect());
+    check(Math.abs((s.top+s.bottom-p.top-p.bottom)/2)<2 && Math.abs((r.top+r.bottom-p.top-p.bottom)/2)<2 &&
+      r.left-p.right>=0 && r.left-p.right<=10 && s.left>=r.right,'모델 선택·장면 다시 받기·전송 순서 '+width);
+    check(r.width>=24 && r.height>=24 && Math.abs(r.width-r.height)<1 && p.left>=box.left && s.right<=box.right &&
+      doc().documentElement.scrollWidth<=width+1,'재요청 버튼 크기와 입력창 가로 넘침 '+width);
+    check(button.type==='button' && button.dataset.act==='regenerate-scene' && button.getAttribute('aria-label')==='장면 다시 받기' &&
+      button.title && button.querySelector('[aria-hidden="true"] svg')?.getBoundingClientRect().width>0,'재요청 이름과 아이콘 '+width);
+    rows.push({width,control:'regenerate-scene',buttonWidth:r.width,buttonHeight:r.height,gapAfterModel:r.left-p.right});
+    document.getElementById('metrics').textContent=JSON.stringify(rows,null,2);
+  }
+  if (regenerateOnly) { await measureRegenerate(); return; }
   if (clockOnly) {
     const clock=()=>visible('.scene-banner-top .scene-world-clock');
     check(clock() && /\d{1,2}월 \d{1,2}일 · \d{2}:\d{2}/.test(clock().textContent),'게임 날짜와 시간 표시 '+width);
@@ -186,11 +213,7 @@ async function measure(width,page) {
   sample('choice',act('choose'));sample('send','#scene-send');sample('stay',act('toggle-stay'));
   const model = visible('#action-form [name="playModel"]');
   await squareSelect(model);
-  const send = visible('#scene-send').getBoundingClientRect();
-  const picker = model.getBoundingClientRect();
-  check(model.closest('.vx-compose-box')===find('#scene-send').closest('.vx-compose-box') &&
-    Math.abs((send.top+send.bottom-picker.top-picker.bottom)/2)<2 &&
-    send.left-picker.right>=0 && send.left-picker.right<=10,'전송 버튼 왼쪽의 모델 선택 '+width);
+  await measureRegenerate();
   check(!visible('#reply-controls') && !find('.play-stage '+act('model-settings')),'빈 하단 모델 줄 제거 '+width);
   check([...doc().querySelectorAll('.choice-marker')].map(el=>el.textContent).join(' ')==='A. B.','선택지 표기 '+width);
   const exitSelector='.vx-scene-exits '+act('move');
@@ -250,11 +273,13 @@ try {
   const init=html.createElement('script');init.textContent='parent.setupScaleTest(window)';html.head.prepend(base,init);
   const page='<!doctype html>'+html.documentElement.outerHTML;
   const failures=[];
-  for(const width of (clockOnly ? [1440,390,360,320] : [1440,390])) {
+  const widths=regenerateOnly ? [1440,1024,768,390,320] : clockOnly ? [1440,390,360,320] : [1440,390];
+  for(const width of widths) {
     try { await measure(width,page); }
-    catch(error) { if (!clockOnly) throw error; failures.push(error.message); }
+    catch(error) { if (!clockOnly && !regenerateOnly) throw error; failures.push(error.message); }
   }
   if (failures.length) throw Error(failures.join(' / '));
-  document.getElementById('result').textContent=clockOnly ? 'PASS · 데스크톱·모바일 시계, 모닥불 대기·수면, 지도 배율, 새로고침' : 'PASS · 데스크톱·모바일 버튼과 탭, 키보드 이동';
+  document.getElementById('result').textContent=regenerateOnly ? 'PASS · 320–1440px 모델 선택·장면 다시 받기·전송 배치와 접근성' :
+    clockOnly ? 'PASS · 데스크톱·모바일 시계, 모닥불 대기·수면, 지도 배율, 새로고침' : 'PASS · 데스크톱·모바일 버튼과 탭, 키보드 이동';
 } catch(error) {document.getElementById('result').textContent='FAIL · '+error.message;throw error;}
 </script></html>

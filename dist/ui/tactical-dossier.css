@@ -2966,6 +2966,43 @@ html[data-skin="field"] .scene-writer .composer-model:has(wa-option[value="@prac
   width: 4.8rem;
   max-width: 4.8rem;
 }
+html[data-skin="field"] .scene-writer .scene-regenerate {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+.scene-regenerate .scene-icon { width: 16px; height: 16px; }
+html[data-skin="field"] .scene-writer .scene-regenerate:enabled:hover {
+  color: var(--ink-primary);
+  background: var(--bg-elevated);
+}
+html[data-skin="field"] .scene-writer .scene-regenerate:focus-visible {
+  outline: 2px solid var(--point);
+  outline-offset: 1px;
+}
+html[data-skin="field"] .scene-writer .scene-regenerate:disabled {
+  color: var(--ink-muted);
+  opacity: .65;
+  cursor: default;
+}
+html[data-skin="field"] .scene-writer .scene-regenerate[aria-busy="true"] {
+  color: var(--point-text);
+  opacity: 1;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-regenerate[aria-busy="true"] .scene-icon { animation: scene-refresh-turn 1.25s linear infinite; }
+}
+@keyframes scene-refresh-turn { to { transform: rotate(360deg); } }
 html[data-skin="field"] .tower-app .scene-writer .vx-send {
   width: auto;
   min-width: 86px;
@@ -4288,7 +4325,8 @@ html[data-skin="field"] .kit-preview .preview-scene .scene-writer {
   html[data-skin="field"] .scene-banner-desc { display: none; }
   html[data-skin="field"] .scene-banner-bottom { flex-direction: column; align-items: flex-start; gap: 6px; }
   html[data-skin="field"] .scene-writer .vx-compose-box { flex-wrap: wrap; padding: 6px; }
-  html[data-skin="field"] .scene-writer .composer-actions { width: 100%; justify-content: space-between; }
+  html[data-skin="field"] .scene-writer .composer-actions { width: 100%; justify-content: flex-start; }
+  html[data-skin="field"] .scene-writer .vx-send { margin-inline-start: auto; }
   html[data-skin="field"] #map-dialog,
   html[data-skin="field"] #map-dialog[data-panel="map"] {
     inset: auto 0 0 0;

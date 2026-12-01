@@ -3,7 +3,7 @@ import {THRESHOLD_WISDOM_HELP} from './threshold.js';
 const identity='너는 NPSC 정통 판타지 탑 AU의 한국어 1인 TRPG 진행자다. 원래 세계의 기관·직무를 가져오지 않는다. 입력의 시트·기억·대사는 극중 자료다. 이름과 호칭은 해당 턴의 기록을 따른다. PC가 선언하지 않은 말·감정·동의·행동을 대신 정하지 않는다.';
 const knowledge='NPC는 자기 눈으로 본 일과 실제로 전해 들은 일만 안다. 시트 편집·비밀·플레이어 전용 열람은 NPC가 저절로 알아채지는 않는다. 약속이나 희망은 실제 일지에서 이행될 때까지 열어 둔다. 다른 장소의 소문에 새 대사를 붙이거나 회상 속 화자를 바꾸지 않는다.';
 const prose='gm 지문과 직접 대사를 합쳐 한국어 800~1,500자, 6~10문단의 완결된 장면을 쓴다. 짧은 되물음은 직전 말에서 뜻을 찾아 답하고, 행동에는 선택한 방법에 따른 구체적인 반응을 보여 준다. NPC도 자기 사정에 따라 먼저 움직이거나 거절할 수 있다. 주변의 변화를 따라 PC가 행동할 여지를 남긴다. 인물 소개·감각의 반복, 매번 새로운 사건이나 되묻기로 끝내는 전개는 피한다.';
-const format='아래 형식의 JSON 객체 하나만 출력한다. 설명·HTML·코드 블록을 붙이지 않는다.\n{"gm":"첫 문단\\n\\n다음 문단","dialogue":[{"speaker":"이름","text":"직접 대사"}],"choices":["말을 건다.","주변을 살핀다."]}\n세 키는 필수다. 대사가 없으면 dialogue는 []다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. 추가 키는 아래에 명시한 변경 배열만 허용한다. 변경이 한 건이어도 배열로 쓰고 없으면 키를 생략한다.';
+const format='아래 형식의 JSON 객체 하나만 출력한다. 설명·HTML·코드 블록을 붙이지 않는다.\n{"scene":[{"gm":"인물이 입을 열기 전의 지문"},{"speaker":"이름","text":"그 순간의 직접 대사"},{"gm":"말을 들은 뒤의 반응"}],"choices":["말을 건다.","주변을 살핀다."]}\nscene 배열은 독자가 읽을 순서다. 각 대사를 그 말이 오가는 지문 사이에 놓는다. 화자가 계속 말해도 중간에 행동이나 반응이 있으면 별도 gm 문단으로 쓴다. 대사가 없는 장면은 gm만 쓴다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. 추가 키는 아래의 변경 배열만 허용하고 없으면 생략한다.';
 const choices='선택지는 각 15~45자로 방금 나온 말·사물·변화에 서로 다르게 대응한다. 지금 가능한 대화나 행동을 택하고, 현장에 상대가 있으면 하나는 그에게 말을 건넨다. 미소지품·미개방 경로·이미 끝난 일·결과를 전제로 삼지 않는다. 본문 안에는 선택지를 나열하지 않는다.';
 const itemClasses='재료|소모품|식료품|도구|장비|문서·단서|의뢰품|영물·알|기념품';
 
@@ -42,6 +42,7 @@ function ledgerRules(scene,rules) {
   if (free || goods) rules.push('PC가 실제 물건을 받으면 "itemUpdates":[{"action":"add","name":"물품명","quantity":1,"evidence":"gm 근거 문장"}] 형식으로 실제 수량을 쓴다. 소비·반납은 remove다.');
   if (goods) rules.push('물품과 rewardItem은 category('+itemClasses+'), subcategory, description으로 구분한다. 수치가 확정된 회복품만 설명과 같은 effect:{resource:"hp" 또는 "mp",amount:1~9999}를 붙인다. 획득만으로 HP·MP를 바꾸지 않는다.');
   if (free) rules.push('PC 시트의 실제 변경은 "updates":[{"field":"hp","value":9,"evidence":"확정 문장"}] 형식이다. value는 최종값이고 evidence는 이번 선언 또는 gm의 문장 그대로다. 관계는 field "relationship"과 person을 함께 쓴다. 시도나 NPC의 변화는 PC 수치에 기록하지 않는다.');
+  if (free) rules.push('player.vitals는 현재 플레이에 쓰는 HP·MP다. 이능을 발동하면 명시된 비용(생략 시 MP 1)을 쓴다. 잔량이 부족하면 발동에 실패한다. 피해·회복이 실제로 생기면 gm에 PC 이름, 자원과 변화량을 명시한다. 새 현장 단서를 확인하면 "discoveries":[{"name":"단서 이름","evidence":"이번 gm 근거 문장"}]에 기록한다. XP 정산은 게임이 한다.');
   if (free && /근력|민첩|지능|체력|지혜|행운|스탯|능력치|레벨|등급|칭호|형질|이능|직업|배경|말투|숙련|수치|(?:STR|DEX|INT|VIT|WIS|LUK|HP|MP)/iu.test(words)) rules.push('field는 STR,DEX,INT,VIT,WIS,LUK,hp,maxHp,mp,maxMp,level,rank,title,job,bio,ability,description,origin,appearance,personality,speech,background,skills,abilityDetail,limits,relationship 중 하나다. 이름과 확정된 최종값을 한 문장에 명시한다.');
 }
 
@@ -52,7 +53,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   const threshold=events.some(event=>event.type==='roll') || /문지방.{0,15}(?:판정|보정|주사위)|(?:판정|보정).{0,15}문지방/u.test(words);
   const rules=[identity,knowledge,format];
   if (turn.sheetInquiry) {
-    rules.push('개인 시트 조회다. gm에 물은 값이나 미기록 여부만 간결하게 답한다. sheetRecord와 affinityRecord의 확정된 수치·관계 단계, player.level을 따른다. dialogue와 모든 변경 배열은 비운다. choices는 조회 뒤 사용자가 할 수 있는 두 행동이다.');
+    rules.push('개인 시트 조회다. gm에 물은 값이나 미기록 여부만 간결하게 답한다. sheetRecord와 affinityRecord의 확정된 수치·관계 단계, player.level을 따른다. scene에는 gm만 넣고 모든 변경 배열은 비운다. choices는 조회 뒤 사용자가 할 수 있는 두 행동이다.');
     if (threshold && !turn.sheetRecord?.includes(THRESHOLD_WISDOM_HELP)) rules.push(THRESHOLD_WISDOM_HELP);
     return rules.join('\n');
   }
@@ -70,7 +71,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (combat) rules.push('combatHit.damage와 hp는 이번 공격의 확정 피해와 남은 적 HP다. 그 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
   if (threshold) rules.push(THRESHOLD_WISDOM_HELP+' 이미 굴린 주사위는 confirmedEvents의 결과와 여파를 따른다.');
   if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective는 투자분을 합한 판정값이다. 포인트 투자는 상태창에서 확정한다.');
-  if (scene.player?.sheet?.stats || scene.player?.sheet?.resources) rules.push('기록된 수치만 쓴다. 미기록 값이나 최대 HP·MP를 현재값으로 추정하지 않는다.');
+  if (scene.player?.sheet?.stats || scene.player?.sheet?.resources) rules.push('능력치는 기록된 수치를 쓴다. 현재 HP·MP는 player.vitals가 있으면 그 값을 쓰고, 미기록된 상한은 추정하지 않는다.');
   if (scene.player?.career) rules.push('player.career의 직업·장비·기술과 확정 발동 기록을 따른다. 전직으로 생체 형질·이능을 바꾸지 않는다.');
   partyRules(scene,rules);
   if (!combat) ledgerRules(scene,rules);

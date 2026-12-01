@@ -15,14 +15,14 @@ function request(state,command) {
 test('the response and optional change examples from a real scene request match the game parser',()=>{
   const s=createGame({name:'여울'},{firstMeeting:'백해든'});
   const {system}=request(s,{kind:'act',text:'백해든, 의뢰 물건을 반납하고 내 HP도 살펴볼게.'});
-  const sample=system.split('\n').find(line=>line.startsWith('{"gm":'));
+  const sample=system.split('\n').find(line=>line.startsWith('{"scene":'));
   const example=JSON.parse(sample);
   const {lines,choices}=parseReply(sample);
-  assert.deepEqual(Object.keys(example),['gm','dialogue','choices']);
-  assert.match(lines[0].text,/\n\n/);
-  assert.equal(lines[1].speaker,example.dialogue[0].speaker);
+  assert.deepEqual(Object.keys(example),['scene','choices']);
+  assert.deepEqual(lines.map(line=>line.role),['gm','companion','gm']);
+  assert.equal(lines[1].speaker,example.scene[1].speaker);
   assert.deepEqual(choices,example.choices);
-  for (const key of ['updates','partyEvents','questUpdates','itemUpdates']) {
+  for (const key of ['updates','partyEvents','questUpdates','itemUpdates','discoveries']) {
     const fragment=system.match(new RegExp('"'+key+'":\\[\\{[^}]+\\}\\]'))?.[0];
     assert.ok(fragment,key);
     const change=JSON.parse('{'+fragment+'}');
@@ -30,7 +30,7 @@ test('the response and optional change examples from a real scene request match 
     assert.deepEqual(result[key],change[key]);
     assert.equal(result[key].length,1);
   }
-  assert.deepEqual(parseReply(JSON.stringify({...example,dialogue:[]})).lines,[lines[0]]);
+  assert.deepEqual(parseReply(JSON.stringify({...example,scene:[example.scene[0]]})).lines,[lines[0]]);
 });
 
 test('평범한 대화에는 서술·동의·지식·화자·두 선택지와 자발적 RP 결과의 형식을 보존한다',()=>{

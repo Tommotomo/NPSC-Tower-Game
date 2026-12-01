@@ -17,8 +17,8 @@ export function createAnswerCache(storage = () => globalThis.sessionStorage) {
       }
       return cached?.slot===slot && cached.id===id ? cached.result : null;
     },
-    apply(state,id,result) {
-      try {finishScene(state,id,result);} catch (error) {clear(state.id);throw error;}
+    apply(state,id,result,commit=finishScene) {
+      try {commit(state,id,result);} catch (error) {clear(state.id);throw error;}
       last={slot:state.id,id,result};
       try {storage()?.setItem(key(state.id),JSON.stringify(last));} catch { /* The current tab retains the answer in memory. */ }
     },

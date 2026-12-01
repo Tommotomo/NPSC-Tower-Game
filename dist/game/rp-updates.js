@@ -1,4 +1,5 @@
 import {editedPlayerProfile, PROFILE_FIELDS, RESOURCE_FIELDS, restorePlayerProfile, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
+import {changePlayResource,playResource,playResourceValues} from './play-resources.js';
 import {partyRoster,resolveSpeakerAlias} from './party.js';
 import {getJobView} from './job-system.js';
 import {effectiveStat} from './stat-growth.js';
@@ -89,7 +90,7 @@ function currentValue(state,field,person) {
   }
   if (textFields.has(field)) return (topFields.has(field) ? state.player[field] : state.player.sheet?.[field]) ?? '';
   if (statKeys.has(field)) return effectiveStat(state,field);
-  return state.player.sheet?.resources?.[field] ?? null;
+  return playResourceValues(state)[field] ?? null;
 }
 
 function textValue(value) {
@@ -269,8 +270,9 @@ function collectChanges(state,declarations,narration,updates) {
   }
   for (const [current,max] of [['hp','maxHp'],['mp','maxMp']]) {
     const key=current+'\n', cap=max+'\n';
-    const value=proposals.get(key)?.value ?? currentValue(state,current);
-    const limit=proposals.get(cap)?.value ?? currentValue(state,max);
+    const proposed=proposals.get(key), raw=state.player.sheet?.resources;
+    const value=proposed?.value ?? raw?.[current] ?? null;
+    const limit=proposals.get(cap)?.value ?? (proposed?.delta!==undefined ? playResource(state,current).maximum : raw?.[max] ?? null);
     if (value!==null && limit!==null && value>limit) {
       proposals.delete(key);
       proposals.delete(cap);
@@ -282,13 +284,17 @@ function collectChanges(state,declarations,narration,updates) {
 export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],turn=state.turn,id,source='local'}={}) {
   if (!id || turn!==state.turn || state.log.some(entry=>entry.rpUpdateOf===id)) return [];
   const changes=[];
+  const adjustments=[];
   const patch={sheet:{stats:{},resources:{}}};
-  for (const proposal of collectChanges(state,sentenceFacts(declaration),sentenceFacts(gm),updates)) {
+  const proposals=[...collectChanges(state,sentenceFacts(declaration),sentenceFacts(gm),updates)];
+  for (const proposal of proposals) {
     const {field,person}=proposal;
     const profilePatch=topFields.has(field) ? patch : patch.sheet;
     const previous=appendFields.has(field) && Object.hasOwn(profilePatch,field) ? profilePatch[field] : currentValue(state,field,person);
     let value=proposal.value;
-    if (previous===value) continue;
+    const recordsImplicitPool=proposal.delta===undefined && RESOURCE_FIELDS.some(f=>f.key===field) &&
+      state.player.sheet?.resources?.[field]==null;
+    if (previous===value && !recordsImplicitPool) continue;
     if (appendFields.has(field) && previous) {
       if (previous.split('\n').includes(value)) continue;
       value=previous+'\n'+value;
@@ -296,7 +302,16 @@ export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],tur
     }
     if (numericFields.has(field) && field!=='level') {
       if (statKeys.has(field)) patch.sheet.stats[field]=value-(state.career?.statGrowth?.allocated?.[field] ?? 0);
-      else patch.sheet.resources[field]=value;
+      else if (field==='hp' || field==='mp') {
+        const cap=field==='hp' ? 'maxHp' : 'maxMp';
+        const pool=playResource(state,field);
+        const setsCap=proposals.some(change=>change.field===cap);
+        if (!setsCap && proposal.delta!==undefined && pool.maximum!==null) adjustments.push([field,value-previous]);
+        else {
+          patch.sheet.resources[field]=value;
+          if (!setsCap && !pool.sheet && value<=pool.maximum) patch.sheet.resources[cap]=pool.maximum;
+        }
+      } else patch.sheet.resources[field]=value;
     } else if (field!=='relationship') {
       profilePatch[field]=value;
     }
@@ -308,6 +323,7 @@ export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],tur
     restorePlayerProfile(player);
     state.player=editedPlayerProfile(player,patch,turn);
   }
+  for (const [key,delta] of adjustments) changePlayResource(state,key,delta);
   for (const change of changes) {
     const label=change.field==='relationship' ? change.person+' 관계' :
       (numericFields.get(change.field) || textFields.get(change.field)).label;

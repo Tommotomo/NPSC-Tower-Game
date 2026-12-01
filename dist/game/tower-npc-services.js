@@ -1,4 +1,5 @@
 import {TOWER_FLOORS,TOWER_LOOT} from './tower-db-data.js';
+import {changePlayResource,playResourceValues} from './play-resources.js';
 import {riverFish} from './floor-reward-plans.js';
 import {statBand} from './expedition-stats.js';
 
@@ -19,13 +20,8 @@ const owns = (s,id)=>(s.items[id] || 0)>0;
 const room = (s,id)=>Number.isSafeInteger((s.items[id] || 0)+1);
 const seen = (s,kind)=>s.log.filter(line=>line.role === 'system' && line.npcService?.kind === kind);
 const take = (s,id)=>{s.items[id]=(s.items[id] || 0)+1;};
-const health = s=>s.player?.sheet?.resources;
 function heal(s,amount) {
-  const r = health(s);
-  if (!Number.isInteger(r?.hp) || !Number.isInteger(r?.maxHp) || r.hp >= r.maxHp) return 0;
-  const gain = Math.min(amount,r.maxHp-r.hp);
-  s.player={...s.player,sheet:{...s.player.sheet,resources:{...r,hp:r.hp+gain}}};
-  return gain;
+  return changePlayResource(s,'hp',amount);
 }
 const newTrail = ()=>({fatigue:0,wet:0,wind:0,wear:{},lining:null,brace:null});
 const ledger = s=>s.tower.npcTrail ||= newTrail();
@@ -70,7 +66,7 @@ export function npcReturnShortcut(s) {
 export function npcItemUse(s,item) {
   const id=item.id;
   if ([fruit.id,lunch.id,bandage.id].includes(id)) {
-    const r=health(s);
+    const r=playResourceValues(s);
     return {label:id === bandage.id ? '상처에 붕대 감기' : '먹고 체력 회복',blocked:!Number.isInteger(r?.hp)||!Number.isInteger(r?.maxHp) ? '캐릭터 시트에 현재·최대 HP를 기록해 줘.' : r.hp>=r.maxHp ? '체력이 가득 찼어.' : ''};
   }
   if (id === wick.id) return {label:'심지를 갈고 가까운 지형 살피기',blocked:s.tower.activeFloor > 0 ? '' : '탑 안에서 사용할 수 있어.'};

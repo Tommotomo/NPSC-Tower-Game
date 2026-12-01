@@ -125,14 +125,16 @@ export function extendLocalScene(state, {player, aftermath}) {
   const gm = aftermath.find(line => line.role === 'gm');
   const spoken = aftermath.find(line => line.role === 'companion');
   const topic = spoken?.topic || gm?.topic || '';
-  if (gm?.localDetail || (!gm && !spoken)) return;
+  if (aftermath.some(line=>line.localDetail) || (!gm && !spoken)) return;
   const offer=sceneInvitation(state,{player,aftermath});
   // Keep record lookups literal and let long authored scenes end on their own when no related response is open.
   if (!offer && (topic === 'floor.report' || topic === 'player.sheet' || topic === 'cast.record' || topic.startsWith('recall') ||
       (gm?.topic?.startsWith('city.') && !spoken) || aftermath.some(line => line.campaignStart || line.firstAscent || line.cityEvent))) return;
   const detail=offer?.invitation || extraParagraph(state,player,aftermath,topic);
   const meta={localDetail:true,...(offer ? {localOffer:offer.id,localOfferLabel:offer.label} : {})};
-  if (gm) {
+  if (gm && spoken) {
+    state.log.splice(state.log.indexOf(spoken)+1,0,{id:crypto.randomUUID(),role:'gm',text:detail,place:player.place,turn:player.turn,topic,...meta});
+  } else if (gm) {
     state.log[state.log.indexOf(gm)] = {...gm,text:gm.text+'\n\n'+detail,...meta};
   } else {
     state.log.splice(state.log.indexOf(spoken),0,{id:crypto.randomUUID(),role:'gm',text:detail,place:player.place,turn:player.turn,...meta});

@@ -4,7 +4,8 @@ import {createGame,createTrainingGame,restoreRecord,updatePlayerProfile} from '.
 import {advanceScene,buildSceneRequest} from '../dist/game/reply-turn.js';
 import {campaignOpeningTitle} from '../dist/game/campaign-opening.js';
 import {getSceneChoices} from '../dist/game/choices.js';
-import {generateProfileOpening} from '../dist/game/profile-opening.js';
+import {applyRegeneratedOpening,buildRegenerateOpeningRequest,canRegenerateOpening,generateProfileOpening,openingRegenerationToken} from '../dist/game/profile-opening.js';
+import {changeParty} from '../dist/game/party.js';
 
 const choices=['봉투의 도장을 살펴본다.','다리 아래에서 물소리를 듣는다.'];
 const filler='성문 위에서 빗물이 떨어져 잉크 자국 한쪽을 씻어 낸다. ';
@@ -44,14 +45,16 @@ test('the opening example uses the accepted solo and companion shapes, including
     await generateProfileOpening(state,{async generate({system}){
       const sample=system.split('\n').find(line=>line.startsWith('{"title":'));
       const doc=JSON.parse(sample);
-      assert.deepEqual(Object.keys(doc),['title','gm','companion','choices']);
-      assert.match(doc.gm,/\n\n/);
-      assert.equal(typeof doc.companion,'string');
-      const wire=JSON.stringify({...doc,gm,companion:actor?'발자국이 여기서 멎었네요.':''});
+      assert.deepEqual(Object.keys(doc),['title','scene','choices']);
+      const scene=[{gm}];
+      if (actor) scene.push({speaker:actor,text:'발자국이 여기서 멎었네요.'},{gm:'가람은 고개를 들어 다리를 본다.'});
+      const wire=JSON.stringify({...doc,scene});
       return {text:wire.replace('\\n\\n','\r\n\r\n'),provider:'test',model:'mock'};
     }});
     assert.equal(state.log.find(line=>line.profileOpening==='model').text,gm);
     assert.deepEqual(getSceneChoices(state),['말을 건다.','주변을 살핀다.']);
+    const story=restoreRecord(structuredClone(state)).log.filter(line=>['gm','companion'].includes(line.role));
+    assert.deepEqual(story.map(line=>line.role),actor ? ['gm','companion','gm'] : ['gm']);
   }
 });
 
@@ -124,4 +127,75 @@ test('equally grounded prose can omit a PC name, mention a PC containing a cast 
     assert.equal(state.log.length,1);assert.equal(state.log[0].text,gm.trim());
     assert.deepEqual(state.partyMembers,[]); assert.deepEqual(state.scenePeople,[]);
   }
+});
+
+test('regenerating a saved prologue replaces its entire ordered exchange and leaves turn-zero history intact',async()=>{
+  const state=createGame({name:'봄'},{firstMeeting:'가람',travelTogether:true});
+  const originalId=state.log[0].id;
+  await generateProfileOpening(state,modelReply({gm:undefined,scene:[
+    {gm:makeScene('종문성에서 가람과 봄이 마주 선 첫 기록.',350)},
+    {speaker:'가람',text:'처음 건넨 인사.'},{gm:'밧줄 아래로 두 번째 장면이 이어진다.'},{speaker:'가람',text:'처음 받은 답.'},
+  ]}));
+  state.revision=7;
+  changeParty(state,'meet','윤슬');
+  const prior=structuredClone(state);
+  const token=openingRegenerationToken(state), request=buildRegenerateOpeningRequest(state);
+  assert.equal(token,state.log[0].generationId);
+  assert.deepEqual(JSON.parse(request.prompt).party,{meeting:'가람',travellingWith:'가람'});
+  const gm=makeScene('종문성에서 가람은 바닥에 떨어진 새 도장을 본다.',350);
+  const result=await modelReply({title:'새로운 도장',gm:undefined,scene:[
+    {gm},{speaker:'가람',text:'새로 찍힌 자국이에요.'},{gm:'가람이 젖은 종이를 들어 올린다.'},
+  ]}).generate();
+  applyRegeneratedOpening(state,result,request);
+  const restored=restoreRecord(structuredClone(state));
+  const story=restored.log.filter(line=>line.topic===state.log[0].topic && ['gm','companion'].includes(line.role));
+  assert.deepEqual(story.map(line=>line.text),[gm.trim(),'새로 찍힌 자국이에요.','가람이 젖은 종이를 들어 올린다.']);
+  assert.deepEqual(story.map(line=>line.role),['gm','companion','gm']);
+  assert.equal(story[0].id,originalId);
+  assert.notEqual(openingRegenerationToken(restored),token);
+  assert.deepEqual(restored.log.filter(line=>!story.includes(line)),prior.log.filter(line=>line.topic!==state.log[0].topic));
+  const {log:ignored,...oldState}=prior, {log:updated,...afterState}=state;
+  assert.deepEqual(afterState,oldState);
+  const accepted=structuredClone(state);
+  assert.throws(()=>applyRegeneratedOpening(state,result,request),/현재 프롤로그/);
+  assert.deepEqual(state,accepted);
+});
+
+test('a basic solo opening can be regenerated, while invalid replies and stale requests preserve its previous version',async()=>{
+  const state=createGame({name:'해솔'}), token=openingRegenerationToken(state);
+  const request=buildRegenerateOpeningRequest(state);
+  const good=await modelReply({}).generate(), bad=await modelReply({gm:'짧은 지문'}).generate();
+  const before=structuredClone(state);
+  assert.ok(canRegenerateOpening(state));
+  assert.throws(()=>applyRegeneratedOpening(state,bad,request));
+  assert.deepEqual(state,before);
+  const other=createGame({name:'해솔'});
+  assert.throws(()=>applyRegeneratedOpening(other,good,request));
+  updatePlayerProfile(state,{origin:'종을 고치러 왔다.'});
+  assert.throws(()=>applyRegeneratedOpening(state,good,request),/설정/);
+  applyRegeneratedOpening(state,good,buildRegenerateOpeningRequest(state));
+  assert.notEqual(openingRegenerationToken(state),token);
+  assert.equal(state.log.filter(line=>line.role==='gm').length,1);
+  assert.equal(state.log.filter(line=>line.role==='companion').length,0);
+  assert.deepEqual(getSceneChoices(state),choices);
+  const pending=buildRegenerateOpeningRequest(state);
+  advanceScene(state,{kind:'act',text:'도장을 본다.',expectedTurn:0},true);
+  assert.equal(openingRegenerationToken(state),null);
+  assert.throws(()=>applyRegeneratedOpening(state,good,pending));
+  assert.equal(canRegenerateOpening(createTrainingGame({name:'해솔'})),false);
+  assert.throws(()=>buildRegenerateOpeningRequest({...state,pendingReply:null,turn:1}));
+});
+
+test('older saved model openings without a generation token can be replaced and invalidate previously built requests',async()=>{
+  const state=createGame({name:'하람'});
+  const fromLocal=buildRegenerateOpeningRequest(state);
+  await generateProfileOpening(state,modelReply({}));
+  const reply=await modelReply({title:'물방울의 흔적'}).generate();
+  assert.throws(()=>applyRegeneratedOpening(state,reply,fromLocal));
+  delete state.log[0].generationId;
+  const saved=restoreRecord(structuredClone(state));
+  assert.equal(openingRegenerationToken(saved),saved.log[0].id);
+  applyRegeneratedOpening(saved,reply,buildRegenerateOpeningRequest(saved));
+  assert.equal(campaignOpeningTitle(saved),'물방울의 흔적');
+  assert.notEqual(openingRegenerationToken(saved),saved.log[0].id);
 });

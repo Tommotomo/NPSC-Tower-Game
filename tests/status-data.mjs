@@ -53,7 +53,7 @@ test('the status notebook reads only disclosed locations, actual party, and avai
   assert.equal(book.nearby[0].affection.stage,'얼굴만 아는 사이');
   assert.equal(book.nearby[0].affection.score,0);
   assert.equal(book.nearby[0].thought,null);
-  assert.deepEqual(book.vitals.map(v=>v.current),[null,null]);
+  assert.deepEqual(book.vitals.map(v=>[v.current,v.max]),[[10,10],[10,10]]);
   assert.equal(book.progress.current,0);
   assert.ok(book.attributes.every(a=>a[2]===null));
   assert.deepEqual(book.equipment.map(({id,item}) => [id,item]),[['weapon',null],['accessory',null],['armor',null]]);
@@ -107,9 +107,9 @@ test('the sheet projects entered text, real zeroes and partial resource pairs in
   let html=renderStatusNotebook(state);
   assert.ok(html.includes('옛 친구 &lt;윤&gt;'));
   const missing = '<span class="sb-missing" data-side-type="helper">미기록</span>';
-  assert.ok(html.includes(gameNumber('hp',0)+'/0') && html.includes(missing+'/17'));
-  assert.ok(!html.includes('<meter '));
-  assert.ok(!html.includes('class="sb-vital-tip"'));
+  assert.ok(html.includes(gameNumber('hp',0)+'/0') && html.includes(gameNumber('mp',17)+'/17'));
+  assert.equal((html.match(/<meter /g) ?? []).length,1);
+  assert.ok(html.includes('class="sb-vital-tip"'));
   updatePlayerProfile(state,{sheet:{resources:{maxHp:7,mp:0,maxMp:null},stats:{DEX:null},skills:''}});
   html=renderStatusNotebook(state);
   assert.ok(html.includes(gameNumber('hp',0)+'/7') && html.includes(gameNumber('mp',0)+'/'+missing));

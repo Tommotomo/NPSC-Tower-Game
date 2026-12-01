@@ -51,7 +51,7 @@ test('a private query, refusal or stay never volunteers for the local story, gra
   act(s,'그 일에는 끼어들지 않고 좀 더 기다린다.');
   assert.equal(offered(s),undefined);
   act(s,'내 최대 HP는?');
-  assert.deepEqual(currentGM(s).map(line=>line.text),['연두의 인물 시트\n최대 HP · 미기록']);
+  assert.deepEqual(currentGM(s).map(line=>line.text),['연두의 인물 시트\n최대 HP · 10']);
   act(s,'이 층의 보스가 누구야?');
   assert.deepEqual(currentGM(s).map(line=>line.text),[phase.boss.evidence]);
   assert.ok(!currentGM(s)[0].text.includes('자동인형'));

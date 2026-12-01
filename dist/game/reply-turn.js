@@ -8,8 +8,10 @@ import { placeById } from './data.js';
 import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates, hasRecordedTurnAnswer } from './narration.js';
 import {settleBondEvent} from './bond-events.js';
 import {advanceWorldClock,formatWorldClock,restPlan,WORLD_MINUTES} from './world-clock.js';
+import {captureStagedScene,rememberCompletedScene} from './completed-scene.js';
 
 export { needsOpeningChoice };
+export {completedSceneTarget,buildCompletedSceneRequest,replaceCompletedScene} from './completed-scene.js';
 
 // Version 1 records from the original free-action game may already have a
 // resolved roll or reward. Their pending model reply only replaces the prose.
@@ -61,7 +63,7 @@ function alreadyMet(state,name) {
   return !!name && partyRoster(state).known.includes(name);
 }
 
-function writeCampaignEntry(next,choice,{seenCity,known,movement,declaration,actionId=crypto.randomUUID()}) {
+function writeCampaignEntry(next,choice,{seenCity,known,movement,arrivalRecords=[],declaration,actionId=crypto.randomUUID()}) {
   const {firstMeeting:name,travelTogether} = choice;
   const previous = next.partyMembers;
   const met = withTravelPartners(name ? [name] : [],next.player.name);
@@ -74,6 +76,7 @@ function writeCampaignEntry(next,choice,{seenCity,known,movement,declaration,act
   const line = (role,text,extra={}) => ({id:crypto.randomUUID(),place:'bellgate',turn:next.turn,role,text,...extra});
   next.log.push(line('player',declaration || '종문성에서 본편을 시작한다.',{id:actionId,sceneAction:'start-campaign',target:'bellgate',partyStart:choice}));
   if (movement) next.log.push(movement);
+  next.log.push(...arrivalRecords);
   next.log.push(line('gm',opening.gm,opening.openingTitle ? {openingTitle:opening.openingTitle,choices:opening.choices} : {}));
   if (opening.companion) next.log.push(line('companion',opening.companion,{speaker:name,campaignOpeningDialogue:true}));
   for (const person of previous) {
@@ -91,17 +94,17 @@ function stageReturningOpening(next,choice,declaration) {
   if (campaignEntry(next) !== 'bellgate') throw Error('종문성에서 본편을 시작할 수 있어.');
   const seenCity = next.visited.includes('bellgate');
   const known = alreadyMet(next,choice.firstMeeting);
-  let movement;
+  let movement, arrivalRecords=[];
   if (next.place === 'hall') {
     const start = next.log.length;
     moveTo(next,'bellgate');
-    [movement] = next.log.splice(start);
+    [movement,...arrivalRecords] = next.log.splice(start).filter(line=>line.role==='system');
   } else {
     next.turn++;
     next.field.revision++;
     advanceWorldClock(next,WORLD_MINUTES.action);
   }
-  writeCampaignEntry(next,choice,{seenCity,known,movement,declaration});
+  writeCampaignEntry(next,choice,{seenCity,known,movement,arrivalRecords,declaration});
 }
 
 // Keep the original slot untouched. Only its last, automatic opening is replaced in the fork.
@@ -110,6 +113,7 @@ export function forkOpeningChoice(state,partyStart) {
   const choice = readOpeningChoice(partyStart,state.player.name);
   const next = structuredClone(state);
   next.id = crypto.randomUUID();
+  delete next.completedScene;
   next.player.id = crypto.randomUUID();
   next.createdAt = next.updatedAt = new Date().toISOString();
   next.revision = 0;
@@ -191,6 +195,7 @@ function finishRest(state,command,declaration) {
   advanceWorldClock(state,minutes);
   state.turn=turn;
   state.log=log;
+  delete state.completedScene;
   state.field.revision++;
   state.ui.scrollTop=0;
   if (declaration && state.ui.draft.trim()===declaration) {
@@ -292,6 +297,7 @@ export function needsSceneModel(state,id) {
 
 export function finishScene(state, id, result) {
   const next = pendingState(state,id);
+  const stage=captureStagedScene(next,id);
   if (result !== undefined) finishAIReply(next,id,result);
   else commitLocalTurnUpdates(next,id);
   if (next !== state) {
@@ -322,4 +328,6 @@ export function finishScene(state, id, result) {
     recoverSavedTravel(state,setLocation);
   }
   settleBondEvent(state,id);
+  // A v21 arrival recovered from the first answer has no staged destination to replay.
+  rememberCompletedScene(state,stage?.log[0].place===state.place ? stage : null);
 }

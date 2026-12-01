@@ -17,8 +17,12 @@ test('every mode keeps the writer and two choices, including when replaying a co
     assert.match(html,/<textarea[^>]+id="draft"/);
     assert.equal(html.match(/data-act="choose"/g)?.length,2);
     assert.deepEqual([...html.matchAll(/class="choice-marker">([AB]\.)<\/span>/g)].map(match=>match[1]),['A.','B.']);
-    assert.match(html,/data-composer-model><\/div>\s*<button type="submit"[^>]*id="scene-send"/);
-    assert.match(html,/id="scene-send"/);
+    const controls = html.match(/data-composer-model><\/div>\s*(<button[^>]*>.*?)<\/button>\s*(<button[^>]*>)/s);
+    assert.ok(controls, '모델 선택 바로 뒤에 장면 다시 받기와 전송 버튼이 있어야 한다.');
+    assert.match(controls[1], /^<button type="button"[^>]*data-act="regenerate-scene"[^>]*id="regenerate-scene"/);
+    assert.match(controls[1], /aria-label="장면 다시 받기"[^>]*title="[^"]+"[^>]*disabled>/);
+    assert.match(controls[1], /aria-hidden="true"><svg/);
+    assert.match(controls[2], /^<button type="submit"[^>]*id="scene-send"/);
   }
 });
 

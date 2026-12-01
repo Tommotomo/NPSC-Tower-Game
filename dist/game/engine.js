@@ -5,6 +5,8 @@ import { thresholdModifiers } from './threshold.js';
 import {syncCharacterLevel,initialCareer,spendJobPreparation,validCareer,validStagedGrowth} from './job-system.js';
 import {validStagedCombat} from './expedition-combat.js';
 import {recoverSavedTravel} from './recover-travel.js';
+import {rpAbilityCost} from './rp-resources.js';
+import {playResource} from './play-resources.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
 import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-db.js';
@@ -13,6 +15,7 @@ import {expireNpcLining} from './tower-npc-services.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
 import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,travelMinutes,validWorldClock,WORLD_MINUTES} from './world-clock.js';
+import {FIRST_VISIT_XP} from './rp-exploration.js';
 export { PRESETS, PLACES, COMPANION, PRACTICE };
 
 const VERSION = 1;
@@ -41,6 +44,13 @@ function addLine(state, role, text, extra = {}) {
     if (!line.speaker) throw Error('이 장면에서 대화를 나눌 인물을 먼저 만나 줘.');
   }
   state.log.push(line);
+}
+
+function recordFirstVisits(state,firstVisits,id) {
+  if (!firstVisits.length) return;
+  const names=firstVisits.map(place=>placeById[place].name).join(' · ');
+  addLine(state,'system','첫 방문 · '+names+' · 원정 +'+(FIRST_VISIT_XP*firstVisits.length)+' XP',
+    {firstVisits,...(id ? {id} : {})});
 }
 
 function newSlot(profile, place, discovered, explorePick=place) {
@@ -214,6 +224,12 @@ export function restoreRecord(state) {
       pendingScene.career.syncedSheetLevel = state.career.syncedSheetLevel;
     }
     const staged = {...state,...pendingScene,turn:state.pendingReply.turn,log:state.log.concat(pendingScene.log)};
+    const action=pendingScene.log[0];
+    if (pendingScene.place!==state.place && ['move','start-campaign'].includes(action.sceneAction) &&
+        !pendingScene.log.some(line=>line.firstVisits)) {
+      const arrivals=pendingScene.visited.filter(place=>!state.visited.includes(place));
+      recordFirstVisits(staged,arrivals,action.id.slice(0,82)+'-first-visit');
+    }
     syncCharacterLevel(staged);
     pendingScene.log=staged.log.slice(state.log.length);
     if (staged.player !== state.player) pendingScene.player = staged.player;
@@ -356,6 +372,7 @@ export function moveTo(state, placeId) {
     throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }
   const arrival = arrivalNarration({...state,encounter:null}, placeId);
+  const firstVisits = [via,placeId].filter(id=>id && !state.visited.includes(id));
   for (const stop of visitedRoute.slice(1,-1)) {
     const floor=placeById[stop].towerFloor ?? null;
     expireNpcLining(state,floor);
@@ -370,6 +387,10 @@ export function moveTo(state, placeId) {
   const ascent = placeById[placeId].towerFloor > 0 &&
     (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
   addLine(state, 'system', route.join(' → '), visitedRoute.length ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {});
+  if (firstVisits.length) {
+    recordFirstVisits(state,firstVisits);
+    syncCharacterLevel(state);
+  }
   const cart = floorNpcScene(state,true);
   addLine(state, 'gm', cart ? arrival+'\n\n'+cart.situation : arrival);
 }
@@ -414,6 +435,11 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
   if (!words) throw new Error('선언할 행동을 적어 줘.');
   if (!hasPlace(target) || !state.discovered.includes(target)) throw new Error('지도에서 발견한 대상을 골라 줘.');
   if (target !== state.place && !placeById[state.place].exits.includes(target)) throw new Error('이곳에서 닿는 대상을 선택해 줘.');
+  const cost=inspect ? null : rpAbilityCost(state,words);
+  if (cost!==null) {
+    const mana=playResource(state,'mp').current;
+    if (mana<cost) throw new Error('이능을 쓰려면 MP '+cost+'이 필요해. 현재 MP는 '+mana+'야.');
+  }
   state.turn += 1;
   state.field.revision += 1;
   state.ui.draft = '';
