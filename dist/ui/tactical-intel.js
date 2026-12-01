@@ -4,8 +4,9 @@ import {floorSceneContext} from '../game/floor-world.js';
 import {canEnterFloor} from '../game/tower-db.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
 import {npcPortraitUrl} from '../game/portraits.js';
+import {npcPortraitLevel} from '../game/party.js';
 import {statusData} from './status-data.js';
-import {castProgressionLabel} from '../game/cast-library.js';
+import {castCareerLabel} from '../game/cast-library.js';
 import {actionButton, escapeHTML as h} from './shared.js';
 
 const presenceLabels = {party:'파티원', npc:'현장 NPC', extra:'엑스트라'};
@@ -61,11 +62,15 @@ export function operatorPortrait(player = {}) {
   return `${fallback}<img class="dossier-portrait-img" src="${h(src)}" alt="${h((player?.name || '등반자') + ' 프로필 이미지')}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-portrait-img>`;
 }
 
-export function npcPortrait(name = '') {
+export function npcPortrait(name = '', state) {
   const fallback = npcPortraitSVG(name);
   const src = npcPortraitUrl(name);
-  if (!src) return fallback;
-  return `${fallback}<img class="dossier-portrait-img" src="${h(src)}" alt="${h(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-portrait-img>`;
+  const image = src ? `<img class="dossier-portrait-img" src="${h(src)}" alt="${h(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-portrait-img>` : '';
+  const level = state ? npcPortraitLevel(state, name) : null;
+  if (level === null) return fallback + image;
+  const label = level === '???' ? '레벨 미확인' : '레벨 ' + level;
+  const text = level === '???' ? level : 'LV.' + String(level).padStart(2,'0');
+  return `${fallback}${image}<span class="sb-lv-badge dossier-mono" role="img" aria-label="${label}" title="${label}">${text}</span>`;
 }
 
 export function objectiveTargetRoom(state) {
@@ -228,14 +233,14 @@ export function renderPresenceIntelPanel(state) {
     peopleHTML = nearby.map(person => {
       const isTraveller = person.kind === 'party';
       const isHelper = model.helpers.includes(person.name);
-      const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, castProgressionLabel(person.progression)].filter(Boolean).join(' · ');
+      const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, castCareerLabel(person.progression)].filter(Boolean).join(' · ');
       const relLabel = relationMap.get(person.name);
       const bondPct = relLabel ? 78 : isTraveller ? 68 : isHelper ? 60 : 45;
       const bondText = relLabel || (isTraveller ? '동행' : isHelper ? '협력' : '조우');
       return `
         <article class="presence-card" data-kind="${person.kind}">
           <div class="presence-card-top">
-            <div class="presence-avatar">${npcPortrait(person.name)}</div>
+            <div class="presence-avatar">${npcPortrait(person.name,state)}</div>
             <div class="presence-meta">
               <div class="presence-name-row">
                 <strong class="presence-name">[ ${h(person.name)} ]</strong>

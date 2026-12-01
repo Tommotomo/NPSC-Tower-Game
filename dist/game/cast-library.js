@@ -28,10 +28,13 @@ export function castProgression(person) {
   return {level, job:job?.name ?? null, branch:branch?.name ?? null, note};
 }
 
-export function castProgressionLabel(progression) {
+export function castCareerLabel(progression) {
   if (!progression) return '';
-  const career = progression.branch ? progression.job + ' → ' + progression.branch : progression.job || '전직 없음';
-  return 'Lv.' + progression.level + ' · ' + career;
+  return progression.branch ? progression.job + ' → ' + progression.branch : progression.job || '전직 없음';
+}
+
+export function castProgressionLabel(progression) {
+  return progression ? 'Lv.' + progression.level + ' · ' + castCareerLabel(progression) : '';
 }
 
 export function cleanSpeechSample(line) {

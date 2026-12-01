@@ -19,7 +19,7 @@ import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
 import { partyControls } from './party-controls.js';
 import { partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
-import { castProgressionLabel, cleanSpeechSample } from '../game/cast-library.js';
+import { castCareerLabel, cleanSpeechSample } from '../game/cast-library.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
 import { expeditionBonds } from '../game/bond-records.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
@@ -389,9 +389,9 @@ export function companionView({state, places}) {
     details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
   }
   return `<section class="vx-sheet vx-partner">${controls}
-    <div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name)}</div><div class="vx-person-title">
+    <div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name,state)}</div><div class="vx-person-title">
       <h3 class="vx-person-name">${h(person.name)}</h3>
-      ${person.progression ? `<p class="vx-person-role">${h(castProgressionLabel(person.progression))}</p>` : ''}
+      ${person.progression ? `<p class="vx-person-role">${h(castCareerLabel(person.progression))}</p>` : ''}
       <p class="vx-person-role">${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
     </div></div>
     ${introduced?.evidence ? '<section><h4>첫 만남</h4>'+paragraphs(introduced.evidence)+'</section>' : ''}

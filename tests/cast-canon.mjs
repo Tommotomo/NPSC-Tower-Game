@@ -122,7 +122,7 @@ test('the companion panel reads the same original text and distinguishes sample 
   const state = createGame({name:'초행자'},withRaon);
   const html = companionView({state,places:PLACES,companion:COMPANION});
   const profile = raon.profile;
-  assert.ok(html.includes('Lv.42') && html.includes('기계공 → 인형사'));
+  assert.ok(html.includes('LV.42') && html.includes('기계공 → 인형사'));
   assert.ok(html.includes(escapeHTML(raon.progression.note)));
   for (const line of [...profile.background,...profile.appearance,...profile.behavior,...profile.speech,...raon.relationships.flatMap(r=>r.paragraphs)]) {
     assert.ok(html.includes(escapeHTML(line)),line);

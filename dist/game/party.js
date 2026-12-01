@@ -122,8 +122,20 @@ export function validPartyRoster(state) {
     (state.encounter === null || present.has(state.encounter)) && collaborators.every(name => present.has(name));
 }
 
+function travellingParty(state) {
+  return state.partyMembers ?? (state.companion ? [state.companion] : []);
+}
+
+// Portraits get their subjects from the scene or roster. Only travelling together reveals a level.
+export function npcPortraitLevel(state,name) {
+  if (!name || name === state.player?.name) return null;
+  const level = castPerson(name)?.progression?.level;
+  if (travellingParty(state).includes(name)) return level ?? 1;
+  return level == null ? null : '???';
+}
+
 export function partyRoster(state) {
-  const travellers = [...(state.partyMembers ?? (state.companion ? [state.companion] : []))];
+  const travellers = [...travellingParty(state)];
   const present = [...new Set([...travellers,...(state.scenePeople ?? (state.encounter ? [state.encounter] : []))])];
   const known = new Set();
   for (const line of state.log || []) {
