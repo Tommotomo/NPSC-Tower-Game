@@ -34,6 +34,7 @@ import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-i
 import { sceneFontSelectHTML } from './display-prefs.js';
 import { sceneEncounterBars } from './encounter-bar.js';
 import { expeditionActionPad } from './expedition-action-pad.js';
+import { isEditableLogEntry, logEditedBadge, logEditForm, logEditTrigger } from './log-edit.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -110,15 +111,42 @@ function paragraphs(text, {decorateClues = false} = {}) {
   }).join('');
 }
 
-function displayLine(entry, state) {
+function displayLine(entry, state, {editingLogId = null} = {}) {
+  const busy = Boolean(state.pendingReply);
   if (entry.role === 'player') {
     if (entry.sceneAction === 'move' || entry.sceneAction === 'inspect') return '';
     const turnTag = entry.turn ? 'T-' + String(entry.turn).padStart(2, '0') : 'PRL';
-    return `<div class="stage-player-line"><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(entry,state))}</strong><span>${turnTag}</span></div>${paragraphs(entry.text)}</div>`;
+    const speaker = sceneSpeaker(entry, state);
+    const editable = isEditableLogEntry(entry);
+    const editing = editable && editingLogId === entry.id;
+    const tools = editable && !editing
+      ? `<span class="log-entry-tools">${logEditedBadge(entry.edited)}${logEditTrigger(entry, {busy, label: speaker, surface: 'scene'})}</span>`
+      : '';
+    const body = editing ? logEditForm(entry, {label: speaker, surface: 'scene', busy}) : paragraphs(entry.text);
+    return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${tools}</span></div>${body}</div>`;
   }
-  if (entry.role === 'gm') return `<div class="stage-gm-block">${paragraphs(entry.text, {decorateClues:true})}</div>`;
+  if (entry.role === 'gm') {
+    const editable = isEditableLogEntry(entry);
+    const editing = editable && editingLogId === entry.id;
+    if (editing) {
+      return `<div class="stage-gm-entry is-editable is-editing" data-log-id="${h(entry.id)}"><div class="stage-gm-block">${logEditForm(entry, {label: '장면 서술', surface: 'scene', busy})}</div></div>`;
+    }
+    const tools = editable
+      ? `<div class="log-entry-tools is-gm-tools">${logEditedBadge(entry.edited)}${logEditTrigger(entry, {busy, label: '장면 서술', surface: 'scene'})}</div>`
+      : '';
+    return `<div class="stage-gm-entry${editable ? ' is-editable' : ''}" data-log-id="${h(entry.id)}"><div class="stage-gm-block">${paragraphs(entry.text, {decorateClues:true})}</div>${tools}</div>`;
+  }
   if (entry.role === 'companion') {
-    return `<blockquote><span>${h(sceneSpeaker(entry,state))}</span>${paragraphs(entry.text)}</blockquote>`;
+    const speaker = sceneSpeaker(entry, state);
+    const editable = isEditableLogEntry(entry);
+    const editing = editable && editingLogId === entry.id;
+    if (editing) {
+      return `<div class="stage-companion-entry is-editable is-editing" data-log-id="${h(entry.id)}"><blockquote><span>${h(speaker)}</span>${logEditForm(entry, {label: speaker, surface: 'scene', busy})}</blockquote></div>`;
+    }
+    const tools = editable
+      ? `<div class="log-entry-tools is-quote-tools">${logEditedBadge(entry.edited)}${logEditTrigger(entry, {busy, label: speaker, surface: 'scene'})}</div>`
+      : '';
+    return `<div class="stage-companion-entry${editable ? ' is-editable' : ''}" data-log-id="${h(entry.id)}"><blockquote><span>${h(speaker)}</span>${paragraphs(entry.text)}</blockquote>${tools}</div>`;
   }
   if (entry.bondOffer) {
     const openQuest = actionButton('의뢰 보기', 'open-panel', '', 'sb-map-link',
@@ -146,7 +174,7 @@ function sceneGroups(state) {
   return groups;
 }
 
-export function sceneReading(state) {
+export function sceneReading(state, options = {}) {
   const groups = sceneGroups(state);
   const current = groups.pop();
   const recent = groups.slice(-3);
@@ -155,11 +183,11 @@ export function sceneReading(state) {
     : '앞선 대화';
   const history = recent.length ? renderDisclosure({className:'stage-history',summary:rangeLabel,
     bodyHTML:'<div class="stage-history-body">'+recent.map(group =>
-      `<section><h3 class="dossier-mono">[ ${h(group.turn ? 'T-' + String(group.turn).padStart(2, '0') : 'PRL')} // ${h(placeById[group.place].name)} ]</h3>${group.entries.map(entry => displayLine(entry,state)).join('')}</section>`
+      `<section><h3 class="dossier-mono">[ ${h(group.turn ? 'T-' + String(group.turn).padStart(2, '0') : 'PRL')} // ${h(placeById[group.place].name)} ]</h3>${group.entries.map(entry => displayLine(entry,state,options)).join('')}</section>`
     ).join('')+'</div>'}) : '';
   const pending = state.pendingReply;
   const waiting = pending && (pending.scene?.log || state.log).find(entry => entry.id === pending.id && entry.role === 'player');
-  const latest = current ? current.entries.map(entry => displayLine(entry,state)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
+  const latest = current ? current.entries.map(entry => displayLine(entry,state,options)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
   return history + latest + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
 }
 
@@ -245,9 +273,9 @@ export function cityDiscoveryControls(state, action = 'discover-city') {
   return before+after;
 }
 
-export function sceneStoryBody(state,companion,discoveryAction='discover-city') {
+export function sceneStoryBody(state,companion,discoveryAction='discover-city',options={}) {
   const {before,after} = sceneDiscoveries(state,discoveryAction);
-  return before+sceneReading(state)+after;
+  return before+sceneReading(state,options)+after;
 }
 
 export function sceneReadingTitle(state) {
@@ -347,7 +375,7 @@ export function sceneArtwork(state,{controls=true}={}) {
   </header>`;
 }
 
-export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null}) {
+export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, editingLogId = null}) {
   return `<div class="play-desk is-reading-layout${notebookOpen ? ' notebook-open' : ''}">
     ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem})}
     <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
@@ -368,7 +396,7 @@ export function sceneView({state, companion, statusTab = 'status', notebookOpen 
           </div>
         </header>
         ${sceneEncounterBars(state)}
-        <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion)}</div>
+        <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion,'discover-city',{editingLogId})}</div>
       </article>
       <div id="reply-telemetry" class="reply-telemetry" aria-live="polite" hidden></div>
       ${sceneWriter(state)}

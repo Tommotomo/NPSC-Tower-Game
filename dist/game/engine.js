@@ -28,6 +28,8 @@ const SLOT_PREFIX = 'npsc:tower:training:save:';
 const slotKey = id => SLOT_PREFIX + id;
 const scenes = new Set(['explore', 'scene', 'character', 'journal']);
 const roles = new Set(['gm', 'player', 'companion', 'roll', 'system']);
+const editableLogRoles = new Set(['companion', 'gm', 'player']);
+export const LOG_EDIT_MAX_LENGTH = 4000;
 const hasPlace = id => typeof id === 'string' && Object.hasOwn(placeById, id);
 const isText = value => typeof value === 'string';
 const whole = value => Number.isSafeInteger(value) && value >= 0;
@@ -118,6 +120,32 @@ export function updatePlayerProfile(state,patch) {
   return state.player;
 }
 
+export function isEditableLogEntry(entry) {
+  if (!entry || !goodId(entry.id) || !editableLogRoles.has(entry.role)) return false;
+  if (entry.expeditionBackground || entry.affinityLookup) return false;
+  if (['atlas.record', 'player.sheet', 'cast.testimony'].includes(entry.topic)) return false;
+  if (entry.role === 'player' && ['move', 'inspect', 'start-campaign'].includes(entry.sceneAction)) return false;
+  return true;
+}
+
+export function editLogEntry(state, id, text) {
+  if (!state || !Array.isArray(state.log)) throw Error('수정할 등반 기록을 찾을 수 없어.');
+  if (state.pendingReply) throw Error('진행 중인 장면을 먼저 마친 뒤 기록을 수정해 줘.');
+  if (!goodId(id)) throw Error('수정할 기록을 찾을 수 없어.');
+  const index = state.log.findIndex(line => line.id === id);
+  if (index < 0) throw Error('수정할 기록을 찾을 수 없어.');
+  const entry = state.log[index];
+  if (!isEditableLogEntry(entry)) throw Error('대사나 서술 기록만 수정할 수 있어.');
+  if (!isText(text)) throw Error('수정할 내용을 확인해 줘.');
+  const nextText = text.replace(/\r\n?/g, '\n').trim();
+  if (!nextText) throw Error('수정할 내용을 비워 둘 수는 없어.');
+  if (nextText.length > LOG_EDIT_MAX_LENGTH) throw Error('수정 내용은 ' + LOG_EDIT_MAX_LENGTH + '자 안으로 적어 줘.');
+  if (nextText === entry.text) return { entry, changed: false };
+  const updated = { ...entry, text: nextText, edited: true };
+  state.log[index] = updated;
+  return { entry: updated, changed: true };
+}
+
 function isValidState(s) {
   return !!s && goodId(s.id) && whole(s.revision) && isText(s.updatedAt) && isText(s.createdAt) && goodId(s.player?.id)
     && validPlayerProfile(s.player,s.turn) && validWorldClock(s.clock) && validAffinityCheckpoint(s)
@@ -128,7 +156,7 @@ function isValidState(s) {
     && PLACES.every(p => p.towerFloor == null || s.visited.includes(p.id) === s.tower.exploredFloors.includes(p.towerFloor))
     && whole(s.turn) && typeof s.completed === 'boolean' && s.practice?.id === PRACTICE.id
     && typeof s.practice.prepared === 'boolean' && whole(s.practice.attempts)
-    && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn))
+    && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn) && (l.edited === undefined || typeof l.edited === 'boolean'))
     && s.ui && scenes.has(s.ui.screen) && isText(s.ui.draft)
     && [s.ui.target, s.ui.explorePick, s.ui.mapPick].every(hasPlace) && ['map','list'].includes(s.ui.mapView);
 }

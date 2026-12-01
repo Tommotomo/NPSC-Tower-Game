@@ -3689,6 +3689,212 @@ html[data-skin="field"] .stage-history h3 {
   font-weight: 700;
   color: var(--sub);
 }
+html[data-skin="field"] .stage-history:has(.log-edit-form) .stage-history-body {
+  max-height: 360px;
+}
+
+/* Inline Log Entry Edit (Scene, Recent History & Journal) */
+html[data-skin="field"] .stage-companion-entry {
+  position: relative;
+  margin: 0 0 10px;
+}
+html[data-skin="field"] .stage-companion-entry blockquote {
+  margin: 0;
+}
+html[data-skin="field"] .stage-companion-entry.is-editable blockquote > span {
+  display: block;
+  padding-right: 112px;
+}
+html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
+  padding-right: 0;
+}
+.stage-player-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.log-entry-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--dossier-font);
+}
+.log-entry-tools.is-quote-tools {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 1;
+}
+.log-entry-tools.is-gm-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 10px;
+}
+.stage-gm-entry {
+  margin: 0;
+}
+.stage-gm-entry.is-editable > .stage-gm-block {
+  margin-bottom: 6px;
+}
+.log-entry-tools.is-journal-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+.journal-line.is-editable {
+  position: relative;
+}
+.journal-line.is-editable > strong {
+  display: block;
+  padding-right: 112px;
+}
+.journal-line.is-editing > strong {
+  padding-right: 0;
+  margin-bottom: 6px;
+}
+.log-edited-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--sub-border);
+  background: var(--sub-soft);
+  color: var(--sub);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+.log-edit-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border-hair);
+  border-radius: 0;
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  font-family: var(--dossier-font);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.54;
+  transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+.log-edit-trigger .scene-icon {
+  width: 11px;
+  height: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.log-edit-trigger .scene-icon svg {
+  width: 11px;
+  height: 11px;
+}
+:is(.stage-companion-entry, .stage-gm-entry, .stage-gm-block, .stage-player-line, .journal-line):is(:hover, :focus-within) .log-edit-trigger {
+  opacity: 1;
+}
+.log-edit-trigger:hover:not(:disabled),
+.log-edit-trigger:focus-visible {
+  opacity: 1;
+  color: var(--sub);
+  border-color: var(--sub-border);
+  background: var(--sub-soft);
+  outline: none;
+}
+.log-edit-trigger:focus-visible {
+  outline: 2px solid var(--sub);
+  outline-offset: 1px;
+}
+.log-edit-trigger:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+@media (hover: none) {
+  .log-edit-trigger {
+    opacity: 0.88;
+  }
+}
+.log-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--sub-border);
+  border-left: 3px solid var(--sub);
+}
+html[data-skin="field"] .stage-companion-entry.is-editing blockquote .log-edit-form {
+  margin-top: 6px;
+  padding: 8px 10px;
+}
+html[data-skin="field"] .stage-player-line.is-editing .log-edit-form {
+  margin-top: 4px;
+  border-left-color: var(--point);
+}
+.log-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+}
+.log-edit-kicker {
+  color: var(--sub);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.log-edit-hint {
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+.log-edit-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: var(--bg-input);
+  color: var(--ink-primary);
+  font-family: var(--dossier-font);
+  font-size: calc(var(--scene-font-size, 15px) - 0.5px);
+  line-height: 1.65;
+  resize: vertical;
+}
+.log-edit-input:focus {
+  outline: 2px solid var(--sub);
+  outline-offset: 1px;
+  border-color: var(--sub);
+}
+.log-edit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.log-edit-note {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.log-edit-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+html[data-skin="field"] .log-edit-actions .tower-btn {
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
 
 /* City Discovery Controls */
 .mago-stop {

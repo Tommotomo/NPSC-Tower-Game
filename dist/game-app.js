@@ -17,7 +17,7 @@ import {getJobView} from './game/job-system.js';
 import {canEnterFloor} from './game/tower-db.js';
 import {seasonalFloorForZone} from './game/expedition.js';
 import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
-import {PLACES, createGame, updatePlayerProfile} from './game/engine.js';
+import {PLACES, createGame, editLogEntry, isEditableLogEntry, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
 import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
@@ -88,6 +88,7 @@ const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','shop','bag']);
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {shop:'all', bag:'all'}, fieldBagItem = null;
 let fieldShopId = 'general', fieldTradeMode = 'buy';
+let editingLog = null, savingLogEdit = false;
 let store, saving=Promise.resolve(true), draftVersion=0, switching=false, sending=false;
 const draftKey=id=>'npsc:tower:draft:'+id;
 function draftStamp(s) {
@@ -112,9 +113,13 @@ const sidebarMode = () => playing() && !compact.matches;
 const mapUI = () => playing() ? state.ui : preview;
 bindAtlas(()=>playing() ? state : null);
 const placeName = id => chartedPlace(state,places[id]).name;
-const canEditPlayer = () => Boolean(state && !fault && !switching && !changingParty && !savingProfile && !sending && !changingModel && !state.pendingReply && !activeReplyKind);
+const canEditPlayer = () => Boolean(state && !fault && !switching && !changingParty && !savingProfile && !savingLogEdit && !sending && !changingModel && !state.pendingReply && !activeReplyKind);
 const canAct = () => playing() && canEditPlayer();
-const journalSearch = bindJournalSearch(document,() => playing() ? state : null);
+const journalSearch = bindJournalSearch(
+  document,
+  () => playing() ? state : null,
+  () => editingLog?.surface === 'journal' ? editingLog.id : null,
+);
 const canMove = id => canAct() && (travelExits(state).includes(id) || visitedTravelRoute(state,id).length>2)
   && (!Number.isInteger(places[id].towerFloor) || canEnterFloor(state,places[id].towerFloor).ok);
 const panelHost = () => dialog.open ? peek : $('play-tool');
@@ -434,6 +439,7 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   if (basic) sending = true;
   else activeReplyKind = cached ? 'save' : regenerate ? 'regenerate' : 'generate';
+  editingLog = null;
   replyError = '';
   paintReplyControls();
   try {
@@ -609,7 +615,8 @@ function campaignEntryButton() {
 }
 
 function showPlay() {
-  const html = sceneView({state,companion:scenePerson(state),statusTab,notebookOpen,bagCategory,bagItem});
+  const editingLogId = editingLog?.surface === 'scene' ? editingLog.id : null;
+  const html = sceneView({state,companion:scenePerson(state),statusTab,notebookOpen,bagCategory,bagItem,editingLogId});
   const form = $('action-form');
   motion.sync();
   if (!form || shownSlot !== state.id) {
@@ -630,6 +637,7 @@ function showPlay() {
   const scroll = content.querySelector('[data-logscroll]');
   const scrollTop = scroll?.scrollTop ?? 0;
   const historyOpen = Boolean(content.querySelector('.stage-history')?.open);
+  const historyScroll = content.querySelector('.stage-history-body')?.scrollTop ?? 0;
   const cityOpen = Boolean(content.querySelector('.city-discoveries')?.open);
   const desk = content.querySelector('.play-desk');
   desk.classList.toggle('notebook-open',notebookOpen);
@@ -666,7 +674,11 @@ function showPlay() {
   const field = $('draft');
   if (field.value !== state.ui.draft) field.value = state.ui.draft;
   const historyList = content.querySelector('.stage-history');
-  if (historyList && previousTurn === state.turn) historyList.open = historyOpen;
+  if (historyList && previousTurn === state.turn) {
+    historyList.open = historyOpen;
+    const historyBody = historyList.querySelector('.stage-history-body');
+    if (historyBody) historyBody.scrollTop = historyScroll;
+  }
   const cityMenu = content.querySelector('.city-discoveries');
   if (cityMenu && previousTurn === state.turn) cityMenu.open = cityOpen;
   const reader = content.querySelector('[data-logscroll]');
@@ -780,7 +792,12 @@ function renderRightHud() {
 
 function renderInfoWindow(id,host,selectedCompanion) {
   motion.sync();
-  const ctx = {state,places:PLACES,companion:scenePerson(state),search:journalSearch.options()};
+  const ctx = {
+    state,
+    places:PLACES,
+    companion:scenePerson(state),
+    search:{...journalSearch.options(), editingLogId: editingLog?.surface === 'journal' ? editingLog.id : null},
+  };
   let body;
   switch (id) {
     case 'field': body = fieldKitPanel(state,fieldTab,{feedback:fieldFeedback,id:'modal-field-kit',category:fieldCategories[fieldTab] || 'all',
@@ -1076,6 +1093,7 @@ async function chooseScene(kind, destination, renderedTurn) {
     command.text = destination;
   }
   rememberDraft($('draft'));
+  editingLog = null;
   const prevPlace = state.place;
   const prevLogLen = state.log.length;
   const beforeEncounters = activeEncounterDetails(state);
@@ -1242,8 +1260,81 @@ async function saveProfile(form) {
   }
 }
 
+function logEditRoot(surface) {
+  return surface === 'journal' ? $('window-journal') || document : content;
+}
+
+function focusLogEditor(id, surface) {
+  const input = logEditRoot(surface).querySelector(`.log-edit-form[data-edit-log-id="${CSS.escape(id)}"] .log-edit-input`);
+  if (!input) return;
+  input.focus({preventScroll: false});
+  const end = input.value.length;
+  input.setSelectionRange(end, end);
+}
+
+function focusLogEditTrigger(id, surface) {
+  logEditRoot(surface).querySelector(`[data-act="edit-log"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+}
+
+function startLogEdit(id, surface = 'scene') {
+  if (!playing() || !canEditPlayer()) return;
+  const entry = state.log.find(line => line.id === id);
+  if (!isEditableLogEntry(entry)) return;
+  editingLog = {id, surface: surface === 'journal' ? 'journal' : 'scene'};
+  sfx.play('click');
+  show();
+  focusLogEditor(id, editingLog.surface);
+}
+
+function cancelLogEdit({refocus = true} = {}) {
+  if (!editingLog) return;
+  const prev = editingLog;
+  editingLog = null;
+  sfx.play('click');
+  show();
+  if (refocus) focusLogEditTrigger(prev.id, prev.surface);
+}
+
+async function saveLogEdit(form) {
+  if (!playing() || !canEditPlayer()) return;
+  const id = form.dataset.editLogId;
+  const surface = form.dataset.surface === 'journal' ? 'journal' : 'scene';
+  const textarea = form.querySelector('.log-edit-input');
+  if (!id || !textarea) return;
+  const nextText = textarea.value;
+  savingLogEdit = true;
+  form.inert = true;
+  let outcome = null;
+  const ok = await update(next => {
+    outcome = editLogEntry(next, id, nextText);
+  }, message => {
+    notice(message);
+    sfx.play('fail');
+  });
+  savingLogEdit = false;
+  if (!ok) {
+    if (form.isConnected) {
+      form.inert = false;
+      textarea.focus({preventScroll: true});
+    }
+    paintReplyControls();
+    return;
+  }
+  editingLog = null;
+  show();
+  if (outcome?.changed) {
+    sfx.play('success');
+    showToast('로그 수정', '말투·대사를 수정해 이후 AI 문맥에 반영했습니다.');
+    announce('기록을 수정했어. 이후 AI 문맥에 바로 반영돼.');
+  } else {
+    sfx.play('click');
+  }
+  focusLogEditTrigger(id, surface);
+}
+
 function setGame(next) {
   editDraft = null; editStart = null;
+  editingLog = null; savingLogEdit = false;
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null;
@@ -1691,6 +1782,8 @@ document.addEventListener('click',async event => {
     }
     return;
   }
+  if (action === 'edit-log') return startLogEdit(id, button.dataset.surface);
+  if (action === 'cancel-log-edit') return cancelLogEdit();
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
   if (action === 'regenerate-scene' || action === 'retry-ai') {
     sfx.play('send');
@@ -1698,6 +1791,21 @@ document.addEventListener('click',async event => {
   }
   if (action === 'finish-practice' && !switching) return void fetchSceneReply({basic:true});
 });
+document.addEventListener('keydown',event => {
+  const editForm = event.target?.closest?.('.log-edit-form');
+  if (!editForm || event.isComposing || event.keyCode === 229) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    cancelLogEdit();
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) editForm.requestSubmit();
+  }
+},true);
 document.addEventListener('click',event => {
   if (!event.target.closest?.('[data-act="theme-toggle"]')) return;
   sfx.play('click');
@@ -1771,6 +1879,11 @@ document.addEventListener('submit',async event => {
     const field = $('draft');
     chooseScene('act',field.value,Number(event.target.dataset.turn));
     field.focus({preventScroll:true});
+    return;
+  }
+  if (event.target.matches?.('.log-edit-form')) {
+    event.preventDefault();
+    await saveLogEdit(event.target);
     return;
   }
   if (event.target.id === 'edit-player-form') {
