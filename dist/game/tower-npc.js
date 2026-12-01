@@ -53,6 +53,16 @@ const ranges = {
 };
 function eligible(id,floor) {return ranges[id]?.some(([first,last])=>floor >= first && floor <= last);}
 const byId = new Map(towerNpcs.map(n=>[n.id,n]));
+// Only completed encounters in this expedition reveal a dossier. Party names can be typed freely.
+export function metTowerNpcs(state) {
+  const records = new Set();
+  for (const stops of [state?.tower?.npcPlacements,state?.tower?.regionalNpcStops]) {
+    for (const stop of stops || []) {
+      if (stop.met && byId.has(stop.npcId)) records.add(byId.get(stop.npcId));
+    }
+  }
+  return [...records];
+}
 const stopsForFloor = (tower,n)=>n <= 10 ? tower.npcPlacements : tower.regionalNpcStops;
 const meetingId = p=>'tower'+p.floor+'-meet-'+(p.npcId === merchantId ? 'mago' : p.npcId.toLowerCase());
 

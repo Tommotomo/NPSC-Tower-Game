@@ -1,6 +1,8 @@
 import { castPerson, castProgression, castProgressionLabel, cleanSpeechSample, mentionedPeople } from './cast-library.js';
 import { castContext } from './cast-canon-data.js';
 import {expeditionBonds} from './bond-records.js';
+import {towerNpcs} from './tower-npc-data.js';
+import {metTowerNpcs} from './tower-npc.js';
 
 // A named subject and an explicit request are both needed. Merely mentioning
 // someone's face, voice or past as part of an action keeps the normal scene.
@@ -22,6 +24,43 @@ const listenerInPair = /(?<![가-힣])(?:너|당신|그쪽|그대)(?:와|과|이
 const asksPartner = /(?:과|와|이?랑|하고)\s*(?:서로\s*)?(?:무슨|어떤|아는|친한|친분|동료|언제|어떻게|함께|같이)/u;
 const mimic = /(?:말투|어투|목소리)(?:를\s*(?:흉내|따라)|로\s*(?:대신|안녕|인사|대답해|말해\s*줘|말한다|속삭|외친))/u;
 const firstPersonSubject = /(?:^|\s)(?:내|제|나의|저의)\s*$/u;
+const expeditionNames = towerNpcs.map(({name})=>({name,words:new RegExp('(?<![가-힣])'+name+
+  '(?=$|[\\s,.!?？]|(?:에게|한테|씨|님|이랑|하고|은|는|이|가|의|도|과|와|을|를|야|아)(?=$|[\\s,.!?？]))','u')}));
+const listenerBackground = /(?:^|[\s,])(?:네|너의|당신(?:의)?|그쪽(?:의)?|그대(?:의)?)\s*(?:배경|내력|과거|사연|출신)/u;
+
+function expeditionBackground(words,subjectWords,actorName,interlocutor,state) {
+  if (!state) return null;
+  let targets = expeditionNames.filter(entry=>entry.name!==actorName && entry.words.test(subjectWords));
+  if (!targets.length && !mentionedPeople(subjectWords,actorName,{includeCompanion:true}).length) {
+    targets = expeditionNames.filter(entry=>entry.name!==actorName && (entry.words.test(words) ||
+      entry.name===interlocutor && listenerBackground.test(words)));
+  }
+  if (!targets.length) return null;
+  const seen=metTowerNpcs(state);
+  const records = targets.map(({name})=>seen.find(npc=>npc.name===name));
+  const passages = records.filter(Boolean).map(npc=>'원정 인물 기록에서 '+npc.name+'의 배경을 읽는다.\n\n'+npc.background.join('\n\n'));
+  if (records.some(npc=>!npc)) passages.push('이번 원정에서 직접 확인한 인물 배경 기록이 없다.');
+  return {role:'gm',topic:'cast.record',expeditionBackground:true,text:passages.join('\n\n')};
+}
+
+// A dossier is written for the player. A person asked in the scene can only
+// give their own account, including a mistaken belief or a gap in their memory.
+export function castTestimony(words, speaker, present = []) {
+  const accounts = castPerson(speaker)?.profile.testimony;
+  if (!accounts?.length || /도시록|설정집|프로필|명부|인물\s*기록/u.test(words)) return null;
+  if (!/[?？]|묻|물어|궁금|말해\s*줘|알려\s*줘/u.test(words) ||
+      !/행방|어디|어딨|소식|어떻게\s*알|무슨\s*사이|어떤\s*사이|관계|오빠|언니|동생|남매|자매|가족|기억|연인|세뇌|무슨\s*일|왜.{0,15}찾|찾.{0,8}이유/u.test(words)) return null;
+  const named = mentionedPeople(words,null,{includeCompanion:true}).filter(person=>person.name!==speaker);
+  if (named.length > 1) return null;
+  const record = named.length ? accounts.find(entry=>named.some(person=>person.name===entry.about)) :
+    accounts.find(entry=>['오빠','언니','동생'].some(term=>words.includes(term) && entry.line.includes(term)));
+  if (!record) return null;
+  let text = record.line;
+  if (speaker === '차무연' && record.about === '모세' && present.includes('모세')) {
+    text = '지금은 내 눈앞에 있어. 십여 년 전엔 내 제일 친한 벗이었지. 헤어진 뒤 어떻게 지냈는지는 나도 몰라.';
+  }
+  return {role:'companion',topic:'cast.testimony',speaker,text};
+}
 
 function record(person, section) {
   const profile = person.profile;
@@ -31,7 +70,7 @@ function record(person, section) {
   }
   if (section.key === 'identity') return profile.brief || profile.background.join('\n\n') || profile.title;
   const lines = profile[section.key];
-  if (section.key === 'speech') return lines.map(line => '“' + cleanSpeechSample(line) + '”').join('\n');
+  if (section.key === 'speech') return [profile.voice,...lines.map(line=>'“'+cleanSpeechSample(line)+'”')].filter(Boolean).join('\n');
   return lines.join('\n\n');
 }
 
@@ -58,6 +97,16 @@ export function castInquiry(words, actorName, interlocutor, state) {
   if (mimic.test(words)) return null;
   const options = {includeCompanion:true};
   const subjectWords = words.replace(/[가-힣]+(?:에게|한테)\s*|[가-힣]+(?:아|야)[,，]\s*/gu, ' ');
+  if (/원래\s*세계|원작/u.test(words) && /이력|기록|설정|직업|직무|역할|어떤\s*일|무슨\s*일|일했|뭐\s*했|비서|분석팀|관계|사이/u.test(words) && asksForDetails.test(words)) {
+    const people = mentionedPeople(subjectWords,actorName,options);
+    if (!people.length && interlocutor) {
+      const listener = castPerson(interlocutor);
+      if (listener) people.push(listener);
+    }
+    if (people.length) return {role:'gm',topic:'cast.record',text:people.map(person=>
+      person.name+'의 원래 세계 기록\n\n'+(person.originalWorld || '도시록에는 아직 원래 세계의 이력이 기록되어 있지 않다.')
+    ).join('\n\n')};
+  }
   const groupQuestion = /가나안(?:은|이|이란|이라는\s*곳은)?\s*(?:뭐|무슨|어떤\s*(?:곳|공동체|조직|단체))|가나안에\s*(?:대해|관해)|가나안(?:의)?\s*(?:공동체|배경|내력|기록|설정)/u;
   if (groupQuestion.test(subjectWords) && asksForDetails.test(words) && !mentionedPeople(subjectWords, actorName, options).length) {
     return {role:'gm', topic:'cast.record', text:['도시록에서 가나안 공동체의 기록을 펼친다.', ...castContext.groups.가나안.paragraphs].join('\n\n')};
@@ -69,6 +118,10 @@ export function castInquiry(words, actorName, interlocutor, state) {
       (key === 'relationships' && relationshipQuestionEnding.test(words));
   });
   if (!selected.length) return null;
+  if (selected.some(section=>section.key==='background')) {
+    const entry=expeditionBackground(words,subjectWords,actorName,interlocutor,state);
+    if (entry) return entry;
+  }
 
   const relationshipQuestion = selected.some(section => section.key === 'relationships');
   if (relationshipQuestion && playerInPair.test(actorName ? subjectWords.replaceAll(actorName, '나') : subjectWords)) return null;
@@ -82,7 +135,7 @@ export function castInquiry(words, actorName, interlocutor, state) {
   }
   // A second-person request for a written detail refers to the person in this scene.
   if (!subjects.length && interlocutor && selected.some(section=>section.key!=='identity') &&
-      /(?:^|[\s,])(?:네|(?:너|당신|그쪽|그대)(?:의|은|는)?)\s*(?:(?:몇|어떤|무슨)\s*)?(?:말투|외모|외형|직업|레벨|렙|전직|전문직|기본직|내력|과거|성격|습관|사연|관계)/u.test(subjectWords)) {
+      /(?:^|[\s,])(?:네|(?:너|당신|그쪽|그대)(?:의|은|는)?)\s*(?:(?:몇|어떤|무슨)\s*)?(?:말투|외모|외형|직업|레벨|렙|전직|전문직|기본직|배경|내력|과거|성격|습관|사연|관계)/u.test(subjectWords)) {
     const person = castPerson(interlocutor);
     if (person) subjects.push(person);
   }

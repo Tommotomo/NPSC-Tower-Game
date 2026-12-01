@@ -141,7 +141,7 @@ export function stageCityEncounter(state,id) {
     if (person.name === '남라온' && id === 'workshop') prose += ' 라온이 제 공구함 뚜껑을 한 손으로 열어 보고는 잠시 말을 멈춘다.';
     else if (person.name === '남라온') {
       prose += ' 라온이 선 끝에 날짜를 적는다.';
-      spoken.push({speaker:'남라온',text:'여기까지는 우리가 찾은 길.'});
+      spoken.push({speaker:'남라온',text:'여기까지가 우리가 찾은 길이에요!'});
     }
     else prose += id === 'workshop' ? ' 곁에 있는 '+person.name+'도 주민의 이야기를 듣는다.' : ' 곁에 있는 '+person.name+'도 종이 위에 이어진 선을 살펴본다.';
     receipt += ' 함께한 사람 · '+person.name;

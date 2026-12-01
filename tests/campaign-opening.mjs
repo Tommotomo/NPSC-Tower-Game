@@ -103,7 +103,7 @@ test('the explicit training fixture retains its original prologue and shares new
   assert.equal(training.place,'hall');assert.deepEqual(training.visited,['hall']);
   assert.deepEqual(training.discovered,['prep','hall','gate','bellgate']);
   assert.deepEqual([training.ui.target,training.ui.explorePick,training.ui.mapPick],['hall','gate','hall']);
-  assert.equal(training.log.length,2);assert.match(training.log[0].text,/청동 꽃/);assert.match(training.log[1].text,/처음 건 내 새고/);
+  assert.equal(training.log.length,2);assert.match(training.log[0].text,/청동 꽃/);assert.match(training.log[1].text,/들으셨어요\? 처음 건 제 새고/);
   assert.ok(training.log.every(line=>line.turn===0 && line.place==='hall'));assert.deepEqual(openingLines(training),[]);
   for (const key of ['field','items','practice']) assert.deepEqual(training[key],campaign[key]);
   assert.deepEqual(training.player.sheet,campaign.player.sheet);

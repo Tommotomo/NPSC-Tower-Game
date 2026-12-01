@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {BOND_CHAPTERS} from '../dist/game/bond-chapters.js';
 import {BOND_STORIES} from '../dist/game/bond-stories.js';
+import {castCanon} from '../dist/game/cast-canon-data.js';
 import {castPerson} from '../dist/game/cast-library.js';
 import {createGame, restoreRecord, setLocation} from '../dist/game/engine.js';
 import {fieldView, performFieldAction} from '../dist/game/field-kit.js';
@@ -33,7 +35,45 @@ test('each recorded pair can speak in their own voices without a player prompt',
     assert.equal(s.log.some(entry=>entry.bondOffer),false);
   }
   assert.equal(unique.size,BOND_STORIES.length);
-  assert.equal(unique.size,49);
+  const canonPairs = new Set(castCanon.flatMap(person => person.relationships.map(
+    relation => [person.name,relation.name].sort().join('/'))));
+  assert.deepEqual(unique,canonPairs);
+  assert.deepEqual(new Set(Object.keys(BOND_CHAPTERS)),new Set(BOND_STORIES.map(story => story.id)));
+});
+
+test('speaker-specific voices continue through commissions, later chapters and endings', () => {
+  const linesBySpeaker = new Map();
+  function add(name,text) {
+    if (!linesBySpeaker.has(name)) linesBySpeaker.set(name,[]);
+    linesBySpeaker.get(name).push(text);
+  }
+  for (const story of BOND_STORIES) {
+    const chapter = BOND_CHAPTERS[story.id];
+    for (const pair of [story,chapter.ascent,chapter.trust,chapter.epilogue].filter(Boolean)) {
+      assert.equal(pair.lines.length,2,story.id);
+      pair.lines.forEach((line,index) => add(story.people[index],line));
+    }
+    for (const quest of [story.quest,chapter.quest].filter(Boolean)) add(story.people[1],quest.offer);
+  }
+  for (const line of linesBySpeaker.get('단우주')) assert.doesNotMatch(line,/(?:요|니다|시오|습니까)[.!?⋯\s]|(?:요|니다|시오|습니까)$/u);
+  for (const line of linesBySpeaker.get('남라온')) assert.match(line,/(?:요|니다)[?!.⋯]/u);
+  for (const line of linesBySpeaker.get('권파도')) assert.match(line,/예|이소|입니꺼|습니꺼|깁니더|랍니더|하모/u);
+});
+
+test('the old friends reunite only in person and their first reunion survives reloading', () => {
+  const story = BOND_STORIES.find(entry => entry.id === 'missing-from-the-quay');
+  const s = createGame({name:'나그네'},{firstMeeting:'차무연',travelTogether:true});
+  ask(s);
+  assert.deepEqual(dialogue(s),[]);
+  changeParty(s,'meet','모세');
+  ask(s);
+  assert.deepEqual(dialogue(s),story.people.map((name,i) => [name,story.lines[i]]));
+  const saved = reload(s);
+  changeParty(saved,'dismiss','모세');
+  ask(saved);
+  changeParty(saved,'meet','모세');
+  for (let i=0; i<4; i++) ask(saved);
+  assert.equal(dialogue(saved).length,2);
 });
 
 test('private lookups, absent NPCs and unrelated travellers do not trigger a bond', () => {

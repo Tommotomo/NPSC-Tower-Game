@@ -56,7 +56,7 @@ test('named NPCs keep their civilian roles and link only to eligible expedition 
 test('all 27 individually named NPCs reach the selected-model request with their full attributed text', () => {
   assert.equal(castCanon.length,27);
   assert.equal(castCanon.filter(p=>p.profile.brief).length,4);
-  assert.equal(castCanon.flatMap(p=>p.profile.speech).length,62);
+  assert.equal(castCanon.flatMap(p=>p.profile.speech).length,65);
   const ordinary = request('조용히 주변에 귀를 기울인다.');
   assert.deepEqual(ordinary.offstageReferences,{people:[]});
   for (const person of castCanon) {

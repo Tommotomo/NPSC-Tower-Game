@@ -1,4 +1,5 @@
 import {openingHook} from './opening-hooks.js';
+import {travelPartner} from './party.js';
 
 // Bellgate's rain-affected mill bridge, shared carts and blue-thread seed sacks
 // come from the Atlas entries “길이 막힌 아침” and “겨울밀과 해빙수”.
@@ -11,13 +12,13 @@ const tippedScoop = '널빤지 한 장이 짐 무게를 못 이기고 기운다.
 const rescueScoop = '난간 아래로 손을 넣어 수레꾼의 됫박을 꺼낸다.';
 const scoopDeclaration = /^(?:(?:나는|내가|저는|제가)\s+)?(?:직접\s+)?(?:수레꾼의\s+)?됫박(?:을|은)?\s*(?:(?:조심히|조심스럽게|직접)\s+)?(?:꺼낸다|꺼내\s*준다|건진다|건져\s*준다|건네\s*준다)[.!]?$/u;
 const bridgeScene = [bridge,bridgeWork,tippedScoop].join('\n\n');
-const birdAtBridge = bridgeScene+'\n\n'+blueThread+' 그때 손바닥 두 개만 한 쇠새가 포르르 날아들어 실 끝을 문다. 분홍 머리를 높이 묶은 장인이 손등을 내민다. “그건 네 둥지에 쓰면 안 돼.” 새가 실을 놓고 내려앉는다. 밀가루 묻은 쇠 발이 손등에 희끗한 자국을 두 개 남긴다.';
+const birdAtBridge = bridgeScene+'\n\n'+blueThread+' 그때 손바닥 두 개만 한 쇠새가 포르르 날아들어 실 끝을 문다. 분홍 머리를 높이 묶은 장인이 손등을 내민다. “앗, 그 실은 둥지에 쓰면 안 돼요!” 새가 실을 놓고 내려앉는다. 밀가루 묻은 쇠 발이 손등에 희끗한 자국을 두 개 남긴다.';
 
 export const CAMPAIGN_OPENING = {
   title:'밀 다리의 첫 수레',
   topic:'campaign.opening',
   gm:morning+' '+birdAtBridge,
-  companion:'안녕, 난 남라온이야. 얜 내가 만든 새고. 남의 실은 탐내면서 내가 달아 준 가방끈엔 통 안 앉네. 네 옆에 빈 자리, 여기 얘 좀 앉혀도 돼?',
+  companion:'안녕하세요! 저는 남라온이에요. 얘는 제가 만든 새고요! 남의 실은 탐내면서 제가 달아 준 가방끈엔 통 안 앉네요. 옆에 빈 자리에 잠깐 앉혀도 돼요?',
   choices:['라온아, 여기 앉혀도 돼. 새 발자국이 난 손은 괜찮아?', '제분공에게 파란 실을 꿴 밀자루는 어디로 가는지 묻는다.'],
 };
 
@@ -32,7 +33,8 @@ function baseOpening(name,arrival) {
 
 export const FIRST_ASCENT_TEXT = '밀 다리 끝, 탑문 돌턱의 바깥 면에는 수레바퀴가 남긴 홈이 깊다. 안으로 이어진 홈은 불빛에 붉게 물든다. 층계 위에서 망치가 얇은 쇠를 내려칠 때마다 문짝의 경첩이 작게 울린다.\n\n탑문을 건너 처음 닿는 하층 도시, 노을쇠다. 돌계단을 따라 늘어선 대장간 한 곳에서 장인이 작은 문고리를 뒤집어 기름을 한 방울 떨군다. 골목의 철종이 울리자 도시락 든 아이가 문 하나를 앞두고 멈춘다. 광차 바퀴가 지나간 뒤에야 아이는 식지 말라고 보자기를 여미고 맞은편 문을 두드린다.\n\n공방 안에서 망치질이 뚝 끊긴다. 아이를 맞으러 나온 사람은 손을 앞치마에 두 번 훔치고도 손금에 낀 그을음이 마음에 걸리는지, 보자기 네 귀 가운데 아랫부분만 모아 쥔다. “식었어?” 묻는 말에 아이가 그 손등을 그릇 옆구리에 대 준다. 대답 대신 웃음이 먼저 새어 나온다.\n\n광차가 사라진 골목에선 닫혔던 문들이 다시 열린다. 문을 먼저 연 쪽이 맞은편 사람에게 턱짓을 하고, 기다렸던 짐수레가 그제야 두 집 사이를 지난다. 쇠붙이 부딪히는 소리뿐이던 거리에서 조금 전 그 짧은 종소리가 무슨 일을 했는지 눈에 들어온다.';
 
-const raonReturnLine = '이 녀석, 아까부터 파란 실만 보면 목이 길어진다? 제분공이 다시 묶는 동안 여기 두고 싶어. 네 옆에 잠깐 앉혀도 돼?';
+const legacyRaonReturnLine = '이 녀석, 아까부터 파란 실만 보면 목이 길어진다? 제분공이 다시 묶는 동안 여기 두고 싶어. 네 옆에 잠깐 앉혀도 돼?';
+const raonReturnLine = '얘 좀 보세요! 아까부터 파란 실만 보면 목이 길어져요. 제분공이 다시 묶을 때까지 옆에 잠깐 앉혀도 돼요?';
 
 function returningScene(hasVisitedCity,name,previouslyMet) {
   const arrival = hasVisitedCity ? '다시 찾은 종문성 성문 앞에 마른 널빤지가 길게 놓였다.' : '탑 바깥 도시 종문성에 닿자 젖은 짚 냄새가 먼저 난다.';
@@ -45,18 +47,25 @@ function returningScene(hasVisitedCity,name,previouslyMet) {
   };
 }
 
-function personalOpening(opening,player) {
+export function showOpeningPartner(gm,name,playerName) {
+  const partner = travelPartner(name,playerName);
+  if (!partner || gm.includes(partner)) return gm;
+  return gm+'\n\n채이레가 감정표를 꺼내자 곁에 있던 위새봄이 수첩을 펴고 봉인의 모양을 받아 적는다. 채이레는 기록이 끝날 때까지 기다렸다가 나란히 길을 내준다.';
+}
+
+function personalOpening(opening,player,name) {
+  opening = {...opening,gm:showOpeningPartner(opening.gm,name,player?.name)};
   const hook=openingHook(player);
   if (!hook) return opening;
   return {...opening, gm:opening.gm.replace(tippedScoop,hook.scene), openingTitle:hook.title, choices:[...hook.choices]};
 }
 
 export function firstOpening(name,arrival=morning,player) {
-  return personalOpening(baseOpening(name,arrival),player);
+  return personalOpening(baseOpening(name,arrival),player,name);
 }
 
 export function returningOpening(hasVisitedCity,name,previouslyMet=name==='남라온',player) {
-  return personalOpening(returningScene(hasVisitedCity,name,previouslyMet),player);
+  return personalOpening(returningScene(hasVisitedCity,name,previouslyMet),player,name);
 }
 
 export function campaignOpeningTitle(state,turn=state.turn) {
@@ -89,7 +98,7 @@ export function needsOpeningChoice(state) {
 
 const replies = {
   perch:{
-    role:'companion', text:'응, 이 정도는 괜찮아. 아픈 건 얘가 한 발로만 오래 서 있을 때야. 자, 여긴 둘 다 디딜 수 있지? ……봐, 손에 밀가루로 찍힌 이 세 줄. 오늘은 수첩에 그릴 필요도 없겠다.',
+    role:'companion', text:'네! 이 정도는 괜찮아요. 아픈 건 얘가 한 발로만 오래 서 있을 때예요. 여기선 둘 다 디딜 수 있죠? 보세요, 손에 밀가루로 찍힌 이 세 줄! 오늘은 수첩에 그릴 필요도 없겠어요.',
     choices:['라온아, 새가 한 발을 드는 건 어떻게 알아?', '쇠새 곁에 머물며 날개가 가라앉을 때까지 기다린다.'],
   },
   scoop:{
@@ -100,7 +109,7 @@ const replies = {
     choices:['제분공에게 파란 실만 보고도 씨밀을 알아보는지 묻는다.', '널빤지 곁에서 젖은 밀을 펴 말리는 모습을 조금 더 본다.'],
   },
   room:{
-    role:'companion', text:'물론이지. 네 옆은 비워 둘게. 얘는 내 가방에 앉히면 돼. ……거긴 실이 없어, 이 고집쟁이야. 내가 혼잣말하는 것 같으면 보통 얘한테 잔소리하는 중이야.',
+    role:'companion', text:'물론이죠! 옆은 비워 둘게요. 얘는 제 가방에 앉히면 돼요. ……거기엔 실이 없는데요! 제가 혼잣말하는 것 같으면 보통 얘한테 잔소리하는 중이에요.',
   },
   wait:{
     role:'gm', text:'라온은 대답을 재촉하지 않고 새를 제 가방 위에 앉힌다. 돌기둥 곁에서 젖은 줄을 감는 소리가 난다. 제분공이 새 자루에 밀을 한 바가지씩 옮기는 동안 사람 길은 그대로 열려 있다.',
@@ -114,7 +123,7 @@ const replies = {
 };
 
 const continuations = {
-  balance:{role:'companion',text:'가방 위에 앉혔을 땐 소리로 알아. 발 둘이면 짤깍, 한 발이면 짤, 하고 끝나거든. 네 옆에서는 아주 고르게 나지? 나도 손 말고 귀로 보고 있어.'},
+  balance:{role:'companion',text:'가방 위에 앉혔을 땐 소리로 알아요! 발 둘이면 짤깍, 한 발이면 짤, 하고 끝나거든요. 지금은 아주 고르게 나죠? 저도 손 말고 귀로 보고 있어요.'},
   perched:{role:'gm',text:'두 쇠 발이 나란히 멎는다. 마지막으로 튀어나와 있던 날개깃 하나가 옆 깃 아래 포개지는 동안 라온도 가방 고리를 건드리지 않는다.'},
   knot:{role:'gm',text:'“매듭부터 찾죠. 젖은 포대는 손으로 짚어도 되니까.” 제분공은 잠깐 눈을 감고 실을 짚어 보인다. 손을 펴자 엄지에 짧은 파란 보풀이 남아 있다.'},
   dry:{role:'gm',text:'짐꾼이 널빤지 가운데 뭉친 밀을 손등으로 민다. 바깥의 마른 밀은 금세 한 겹으로 퍼지고, 물 먹은 밀은 둘씩 셋씩 붙어 남는다. 제분공은 그 덩이부터 손끝으로 헤친다.'},
@@ -151,7 +160,7 @@ function raonOpening(state,turn) {
   return state.log.some(line => line.turn===turn && line.place==='bellgate' && line.role==='companion' &&
     (!line.speaker || line.speaker==='남라온') && (line.topic===CAMPAIGN_OPENING.topic || line.campaignOpeningDialogue ||
       // Returning records created before speaker stamps had only the authored line.
-      line.text===raonReturnLine));
+      line.text===raonReturnLine || line.text===legacyRaonReturnLine));
 }
 
 export function campaignOpeningReply(state,words) {

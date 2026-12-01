@@ -71,10 +71,10 @@ test('turn requests attach full voiceGuide and full roster.voices speech arrays 
 });
 
 test('0-turn profile opening sends all companion speech samples and explicit tone instructions', async () => {
-  const state = createGame({name: '봄'}, {firstMeeting: '백해든', travelTogether: true});
+  const state = createGame({name: '봄'}, {firstMeeting: '천태율', travelTogether: true});
   let captured = null;
   const filler = '종문성의 화덕 연기가 골목 너머로 낮게 퍼지며 쇳소리가 간간이 들린다. ';
-  const gm = ('종문성 밀 다리 앞에서 봄과 백해든이 마주쳤다. ' + filler.repeat(30)).slice(0, 900);
+  const gm = ('종문성 밀 다리 앞에서 봄과 천태율이 마주쳤다. ' + filler.repeat(30)).slice(0, 900);
   const model = {
     generate: async req => {
       captured = req;
@@ -84,8 +84,8 @@ test('0-turn profile opening sends all companion speech samples and explicit ton
         text: JSON.stringify({
           title: '화덕 앞의 짧은 문답',
           gm,
-          companion: '결론부터 말씀하시죠. 하실 말씀이 뭡니까.',
-          choices: ['권양기 수리에 관해 묻는다.', '잠시 숨을 고르고 인사한다.'],
+          companion: '천천히 말씀하세요. 여기서 기다리겠습니다.',
+          choices: ['다리에서 무엇을 기다리는지 묻는다.', '잠시 숨을 고르고 인사한다.'],
         }),
       };
     },
@@ -95,7 +95,9 @@ test('0-turn profile opening sends all companion speech samples and explicit ton
   assert.match(captured.system, /companion\.speech/);
   const packet = JSON.parse(captured.prompt);
   assert.equal(packet.companion.speech.length, 3);
-  assert.deepEqual(packet.companion.speech, characterSpeechSamples(castPerson('백해든')));
+  assert.deepEqual(packet.companion.speech, characterSpeechSamples(castPerson('천태율')));
+  assert.equal(packet.companion.direction,castPerson('천태율').profile.voice);
+  assert.match(captured.system,/companion\.direction/);
 });
 
 test('local dialogue reflects each character Atlas speech register instead of uniform polite endings', () => {
@@ -123,6 +125,48 @@ test('local dialogue reflects each character Atlas speech register instead of un
   const politeGame = createGame({name: '연두'}, {firstMeeting: '사현우'});
   act(politeGame, '내 이름 기억해?', politeGame.place);
   assert.match(politeGame.log.at(-1).text, /이라고 하셨죠\? 기억하고 있어요/);
+});
+
+test('the corrected voices reach local dialogue, the dossier and the selected model', () => {
+  function say(state, words) {
+    act(state,words,state.place);
+    const line=state.log.at(-1);
+    assert.equal(line.role,'companion',words);
+    return line.text;
+  }
+  for (const name of ['단우주','권파도','천태율','연혜성','남라온']) {
+    const profile=castPerson(name).profile;
+    const state=createGame({name:'연두'},{firstMeeting:name});
+    assert.ok(castInquiry(name+'의 말투를 알려 줘.','연두').text.includes(profile.voice));
+    assert.ok(companionView({state,places:PLACES}).includes(profile.voice));
+    advanceScene(state,{kind:'act',text:'인사를 건넨다.',expectedTurn:state.turn},true);
+    const request=buildSceneRequest(state,state.pendingReply.id);
+    const guide=JSON.parse(request.prompt).voiceGuide.find(entry=>entry.name===name);
+    assert.equal(guide.direction,profile.voice);
+    assert.deepEqual(guide.speech,characterSpeechSamples(castPerson(name)));
+    assert.match(request.system,/voiceGuide\.direction/);
+  }
+  const dan=createGame({name:'연두',sheet:{job:'선장'}},{firstMeeting:'단우주'});
+  assert.match(say(dan,'안녕!'),/먼저 말씀해 줘/);
+  assert.match(say(dan,'내 이름 기억해?'),/연두, 기억해\./);
+  const kwon=createGame({name:'연두'},{firstMeeting:'권파도'});
+  assert.match(say(kwon,'안녕!'),/왔네예/);
+  assert.match(say(kwon,'내 이름 기억해?'),/잊겠습니꺼/);
+  assert.match(say(kwon,'내가 도울게, 약속할게.'),/단디 기억할게예/);
+  const tae=createGame({name:'연두'},{firstMeeting:'천태율'});
+  assert.match(say(tae,'안녕!'),/봐 드리죠/);
+  assert.match(say(tae,'천태율에게 사람이 쓰러졌다고 외친다.'),/어느 쪽입니꺼/);
+  assert.match(say(tae,'천태율에게 환자가 드디어 눈을 떴다고 알린다.'),/눈 떴다꼬예/);
+  assert.match(say(tae,'내 이름 기억해?'),/기억하고 있습니다/);
+  const friend=createGame({name:'권파도'},{firstMeeting:'천태율'});
+  assert.match(say(friend,'안녕!'),/왔나\?/);
+  const newFriend=createGame({name:'초행자'},{firstMeeting:'천태율'});
+  newFriend.log.push({id:'agreement',turn:0,role:'system',rpChange:{field:'relationship',person:'천태율',value:'친구'}});
+  assert.match(say(newFriend,'내 이름 기억해?'),/와 잊겠노/);
+  const yeon=createGame({name:'연두'},{firstMeeting:'연혜성'});
+  assert.match(say(yeon,'내 마음을 읽을 수 있어?'),/네…… 입 밖에 내지 않은 생각도 들려요/);
+  const raon=createGame({name:'연두'},{firstMeeting:'남라온'});
+  assert.match(say(raon,'안녕!'),/안녕하세요!/);
 });
 
 test('Proposal 2 tactical telemetry waiting indicator renders header badge, scanner bar, phases, and elapsed time', () => {

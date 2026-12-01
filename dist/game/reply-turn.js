@@ -1,5 +1,5 @@
 import {CAMPAIGN_OPENING, returningOpening, needsOpeningChoice, FIRST_ASCENT_TEXT} from './campaign-opening.js';
-import { partyRoster, readPartyName } from './party.js';
+import { partyRoster, readPartyName, withTravelPartners } from './party.js';
 import {recoverSavedTravel} from './recover-travel.js';
 import { act, createGame, moveTo, setLocation } from './engine.js';
 import { matchCityAction, stageCityEncounter } from './city-exploration.js';
@@ -63,10 +63,11 @@ function alreadyMet(state,name) {
 function writeCampaignEntry(next,choice,{seenCity,known,movement,declaration,actionId=crypto.randomUUID()}) {
   const {firstMeeting:name,travelTogether} = choice;
   const previous = next.partyMembers;
+  const met = withTravelPartners(name ? [name] : [],next.player.name);
   next.encounter = name;
   next.companion = travelTogether ? name : null;
-  next.partyMembers = travelTogether ? [name] : [];
-  next.scenePeople = name && !travelTogether ? [name] : [];
+  next.partyMembers = travelTogether ? met : [];
+  next.scenePeople = travelTogether ? [] : met;
   next.collaborators = [];
   const opening = returningOpening(seenCity,name,known,next.player);
   const line = (role,text,extra={}) => ({id:crypto.randomUUID(),place:'bellgate',turn:next.turn,role,text,...extra});
@@ -75,10 +76,13 @@ function writeCampaignEntry(next,choice,{seenCity,known,movement,declaration,act
   next.log.push(line('gm',opening.gm,opening.openingTitle ? {openingTitle:opening.openingTitle,choices:opening.choices} : {}));
   if (opening.companion) next.log.push(line('companion',opening.companion,{speaker:name,campaignOpeningDialogue:true}));
   for (const person of previous) {
-    if (person !== next.companion) next.log.push(line('system','동행 종료 · '+person,{partyAction:'leave',person}));
+    if (!next.partyMembers.includes(person)) next.log.push(line('system','동행 종료 · '+person,{partyAction:'leave',person}));
   }
   if (name) next.log.push(line('system',(known ? '다시 만남 · ' : '첫 만남 · ')+name,{partyAction:'meet',person:name}));
-  if (next.companion && !previous.includes(next.companion)) next.log.push(line('system','동행 시작 · '+name,{partyAction:'join',person:name}));
+  for (const person of met.slice(1)) next.log.push(line('system','함께 만남 · '+person,{partyAction:'meet',person}));
+  for (const person of next.partyMembers) {
+    if (!previous.includes(person)) next.log.push(line('system','동행 시작 · '+person,{partyAction:'join',person}));
+  }
   next.log.push(line('system',(opening.openingTitle || CAMPAIGN_OPENING.title)+' · 종문성에서 본편을 시작했다.',{campaignStart:true,openingChoice:true}));
 }
 

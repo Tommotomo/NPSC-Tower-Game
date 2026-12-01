@@ -1,5 +1,5 @@
 import {selectField, selectValue, setSelectOptions} from './select-field.js';
-import {listPartyNames, partyRoster} from '../game/party.js';
+import {listPartyNames, partyRoster, travelPartner} from '../game/party.js';
 import {actionButton, renderButton, renderDisclosure, escapeHTML as h} from './shared.js';
 
 const custom = '@custom';
@@ -8,11 +8,15 @@ const labels = {meet:'만나기',join:'동행 시작',leave:'동행 끝내기',d
 const previousMeeting = '@met:';
 
 function personOptions(playerName, start, known=[]) {
+  const label = name => {
+    const partner=travelPartner(name,playerName?.trim());
+    return partner ? name+' · '+partner+' 동행' : name;
+  };
   return [
     {value:'', label:start ? '혼자 시작' : '인물 선택'},
     {value:custom, label:'이름 직접 입력'},
-    ...(known.length ? [{label:'만난 인물',options:known.map(name=>({value:previousMeeting+name,label:name}))}] : []),
-    {label:'도시록 인물',options:listPartyNames(playerName?.trim()).filter(name=>!known.includes(name)).map(name=>({value:name,label:name}))},
+    ...(known.length ? [{label:'만난 인물',options:known.map(name=>({value:previousMeeting+name,label:label(name)}))}] : []),
+    {label:'도시록 인물',options:listPartyNames(playerName?.trim()).filter(name=>!known.includes(name)).map(name=>({value:name,label:label(name)}))},
   ];
 }
 
@@ -56,14 +60,16 @@ function partyButton(action,name,disabled=false,label=labels[action]) {
   return actionButton(label,'party-change','','tower-btn'+(secondary ? ' secondary' : ''),`data-command="${action}"${who}${disabled ? ' disabled' : ''}`);
 }
 
-function memberRow(name,roster,focus,locked) {
+function memberRow(name,roster,focus,locked,playerName) {
   const travelling = roster.travellers.includes(name), helping = roster.helpers.includes(name);
+  const together=roster.present.includes(travelPartner(name,playerName));
   const roles = [travelling && '동행 중', helping && '현장 협력 중', name===focus && '대화 상대'].filter(Boolean);
   const actions = [];
   if (name !== focus) actions.push(partyButton('meet',name,locked,'말 걸기'));
-  actions.push(partyButton(travelling ? 'leave' : 'join',name,locked));
+  const travelAction=travelling ? 'leave' : 'join';
+  actions.push(partyButton(travelAction,name,locked,together ? '두 사람 '+labels[travelAction] : labels[travelAction]));
   actions.push(partyButton(helping ? 'end-cooperation' : 'cooperate',name,locked));
-  if (!travelling) actions.push(partyButton('dismiss',name,locked));
+  if (!travelling) actions.push(partyButton('dismiss',name,locked,together ? '두 사람과 헤어지기' : labels.dismiss));
   return renderDisclosure({
     className:'party-member',attrs:'data-party-member="'+h(name)+'"',open:name===focus,
     summaryHTML:'<strong>'+h(name)+'</strong><small>'+h(roles.join(' · ') || '현장에서 만남')+'</small>',
@@ -75,7 +81,7 @@ export function partyControls(state) {
   const roster = partyRoster(state);
   const locked = Boolean(state.pendingReply);
   const focus = state.encounter || state.companion;
-  const here = roster.present.map(name=>memberRow(name,roster,focus,locked)).join('');
+  const here = roster.present.map(name=>memberRow(name,roster,focus,locked,state.player.name)).join('');
   return `<section class="party-arrangement" aria-label="만남과 동행"><h3>만남과 동행</h3>
     <dl class="vx-facts"><div><dt>대화 상대</dt><dd>${h(focus || '없음')}</dd></div></dl>
     ${here ? '<div class="party-roster">'+here+'</div>' : '<p class="vx-empty">지금은 혼자야. 장면 속에서 만난 인물이 여기에 기록돼.</p>'}

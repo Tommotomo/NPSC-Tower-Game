@@ -9,7 +9,11 @@ const read = async name => JSON.parse(await readFile(join(source,name+'.json'),'
 const [cast, context, {jobs}] = await Promise.all([read('cast'),read('cast-context'),read('jobs')]);
 const branchesByJob = new Map(jobs.map(job => [job.id, new Set(job.branches.map(branch => branch.id))]));
 const castByName = new Map(cast.map(person => [person.name, person]));
-for (const {name, progression, relationships = []} of cast) {
+for (const {name, progression, relationships = [], travelPartner} of cast) {
+  if (travelPartner !== undefined &&
+      (travelPartner === name || castByName.get(travelPartner)?.travelPartner !== name)) {
+    throw Error(name + '의 고정 동행인 이름과 상대편의 동행 기록을 확인해 줘.');
+  }
   const contacts = new Set();
   for (const {name:other, note, paragraphs} of relationships) {
     const counterpart = castByName.get(other);

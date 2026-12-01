@@ -1,6 +1,6 @@
 import {castCanon} from './cast-canon-data.js';
 import {castPerson,characterReference} from './cast-library.js';
-import {metMagoHere,permitsMagoPresence} from './tower-npc.js';
+import {metMagoHere,metTowerNpcs,permitsMagoPresence} from './tower-npc.js';
 
 const customRole = '직접 등록한 인물';
 const roleSuffixes = ['상인','사공','짐꾼','주인','장인','당번','주민','아이','종지기','돛지기','제분공','점원'];
@@ -9,6 +9,21 @@ const stripHonorific = value => String(value ?? '').trim().replace(/\s*(?:씨|�
 
 export function localShopkeepers(placeId) {
   return placeId === 'prep' ? ['준비실 보급 상인'] : [];
+}
+
+export function travelPartner(name, playerName) {
+  if (name === playerName) return null;
+  const partner = castPerson(name)?.travelPartner;
+  return partner && partner !== playerName ? partner : null;
+}
+
+export function withTravelPartners(names,playerName) {
+  const result = new Set(names);
+  for (const name of names) {
+    const partner = travelPartner(name,playerName);
+    if (partner) result.add(partner);
+  }
+  return [...result];
 }
 
 export function speakerAliases(name) {
@@ -55,19 +70,23 @@ export function resolveSpeakerAlias(rawName, candidates = []) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-export function partyPerson(name) {
+export function partyPerson(name,state) {
   if (!name) return null;
   const person = castPerson(name);
-  if (!person) return {name,role:customRole,canon:false,craft:'',appearance:'',manner:'',speech:[],relationships:[]};
+  if (!person) {
+    const npc=metTowerNpcs(state).find(record=>record.name===name);
+    return {name,role:npc?.role ?? customRole,canon:false,expedition:Boolean(npc),
+      craft:npc?.background.join('\n\n') ?? '',appearance:'',manner:'',speech:[],relationships:[]};
+  }
   const ref = characterReference(person);
   return {name,role:ref.title,canon:true,progression:ref.progression,craft:ref.background.join('\n\n'),appearance:ref.appearance.join('\n\n'),
-    manner:ref.behavior.join('\n\n'),speech:ref.speech,relationships:ref.relationships,
+    manner:ref.behavior.join('\n\n'),speech:ref.speech,...(ref.voice ? {voice:ref.voice} : {}),relationships:ref.relationships,
     ...(ref.brief ? {brief:ref.brief} : {}),...(ref.summary ? {summary:ref.summary} : {}),
     ...(ref.records ? {records:ref.records} : {})};
 }
 
 export function scenePerson(state) {
-  return partyPerson(state.encounter || state.companion);
+  return partyPerson(state.encounter || state.companion,state);
 }
 
 export function listPartyNames(playerName) {
@@ -107,6 +126,11 @@ export function restorePartyRoster(state, actor=state.player?.name, turn=state.t
     state.scenePeople = [...visitors];
   }
   if (!Object.hasOwn(state,'collaborators')) state.collaborators = [];
+  // A saved visit to either member of the pair now includes their companion.
+  if (validPartyRoster(state)) {
+    state.partyMembers = withTravelPartners(state.partyMembers,actor);
+    state.scenePeople = withTravelPartners(state.scenePeople,actor).filter(name=>!state.partyMembers.includes(name));
+  }
 }
 
 function nameList(value) {
@@ -156,9 +180,20 @@ export function storyIntroduction(state,name) {
   return first && ['local','ai'].includes(first.source) && typeof first.evidence === 'string' && first.evidence.trim() ? first : null;
 }
 
+export function castIdentityKnown(state,name) {
+  if (!castPerson(name)) return false;
+  const introduction = new RegExp('(?:^|[.!?…]\\s*|(?:나는|저는|난|전|제\\s*이름은|내\\s*이름은)\\s*)'+name+
+    '(?:입니다|이에요|예요|이야|야|이?라고\\s*(?:해|합니다)|이오|이라\\s*(?:하|부르))','u');
+  const namedSelf = new RegExp('(?:자신|자기|본인)(?:을|의\\s*이름을)\\s*'+name+'(?:이?라고|이라|라)\\s*(?:소개|밝)','u');
+  return state.log.some(line=>
+    line.role==='system' && line.cityEvent && line.people?.includes(name) ||
+    line.person===name && line.partyAction==='meet' && (line.openingChoice || namedSelf.test(line.evidence || '')) ||
+    line.role==='companion' && line.speaker===name && (line.topic==='party.introduce' || introduction.test(line.text)));
+}
+
 export function includeScenePeople(state,names) {
   const visitors = new Set(state.scenePeople);
-  for (const name of names) {
+  for (const name of withTravelPartners(names,state.player.name)) {
     if (typeof name === 'string' && validPartyName(name) && name !== state.player.name && !state.partyMembers.includes(name)) visitors.add(name);
   }
   state.scenePeople = [...visitors];
@@ -175,7 +210,7 @@ function note(state,action,person,meta) {
   state.log.push(entry);
 }
 
-function applyAction(state,action,person,meta) {
+function applyToPerson(state,action,person,meta) {
   const travelling=state.partyMembers.includes(person);
   const visiting=state.scenePeople.includes(person);
   const helping=state.collaborators.includes(person);
@@ -225,6 +260,24 @@ function applyAction(state,action,person,meta) {
       throw Error('만남 또는 동행 방식을 선택해 줘.');
   }
   note(state,action,person,meta);
+  return true;
+}
+
+function applyAction(state,action,person,meta) {
+  const changed = applyToPerson(state,action,person,meta);
+  const partner = travelPartner(person,state.player.name);
+  if (!changed || !partner || !['meet','join','leave','dismiss'].includes(action)) return changed;
+  // Talking to one person or asking them to help remains an individual choice.
+  // Don't substitute the companion's name into the first person's RP evidence.
+  const linked = {source:meta.source,replyTo:meta.replyTo};
+  if (action === 'meet') {
+    if (!state.scenePeople.includes(partner) && !state.partyMembers.includes(partner)) {
+      state.scenePeople = [...state.scenePeople,partner];
+      note(state,'meet',partner,linked);
+    }
+  } else {
+    applyToPerson(state,action,partner,linked);
+  }
   return true;
 }
 

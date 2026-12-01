@@ -1,5 +1,5 @@
 import {castPerson, castProgression, characterSpeechSamples, mentionedPeople} from './cast-library.js';
-import {partyRoster} from './party.js';
+import {partyRoster,travelPartner} from './party.js';
 
 // Streets, docks and workshops provide occasions to cross paths. These are
 // possible visits by people with business here, never a change of residence.
@@ -64,15 +64,18 @@ function stableRank(seed) {
 }
 
 export function canAppearHere(state,name) {
-  return name !== state.player.name && Boolean(routes[state.place]?.includes(name));
+  const route=routes[state.place];
+  return name !== state.player.name && !!route && (route.includes(name) || route.includes(travelPartner(name,state.player.name)));
 }
 
-function candidate(name) {
+function candidate(name,playerName) {
   const person=castPerson(name);
   if (!person) return {name,role:'현장에서 만날 인물',cue:''};
   const speech=characterSpeechSamples(person);
   const progression = castProgression(person);
-  return {name, role:person.role, cue:observable[name],
+  const partner=travelPartner(name,playerName);
+  return {name, role:person.role, cue:observable[name]+(partner ? ' '+partner+'도 곁에 함께 있다.' : ''),
+    ...(partner ? {accompaniedBy:partner} : {}),
     ...(progression ? {progression:{level:progression.level,job:progression.job,branch:progression.branch}} : {}),
     ...(speech.length ? {speech} : {})};
 }
@@ -119,7 +122,7 @@ export function encounterCasting(state,{player,aftermath=[]}={}) {
   const incoming=[...text.matchAll(approachesPlayer)];
   const named=seek.test(text) || incoming.length ? soughtNames(text,state,roster,mentioned,incoming) : [];
   if (named.length) {
-    const candidates=named.filter(name=>canAppearHere(state,name) || !castPerson(name)).slice(0,3).map(candidate);
+    const candidates=named.filter(name=>canAppearHere(state,name) || !castPerson(name)).slice(0,3).map(name=>candidate(name,state.player.name));
     return candidates.length ? {mode:'sought',candidates,allowLocal:false} : noCasting();
   }
   // An active conversation or a mention of a particular offstage person
@@ -138,6 +141,6 @@ export function encounterCasting(state,{player,aftermath=[]}={}) {
   const candidates=pool.filter(name=>name!==state.player.name && !roster.present.includes(name))
     .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
       stableRank(seed+'|'+left)-stableRank(seed+'|'+right))
-    .slice(0,2).map(candidate);
+    .slice(0,2).map(name=>candidate(name,state.player.name));
   return {mode:activelySeeking ? 'sought':'chance',candidates,allowLocal:true};
 }

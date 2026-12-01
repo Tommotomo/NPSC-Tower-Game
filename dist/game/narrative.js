@@ -6,9 +6,10 @@ import { placeById } from './data.js';
 import { localShopkeepers, partyRoster, scenePerson } from './party.js';
 import {addressedPartyName, socialReply, streetDetail} from './party-story.js';
 import { RAON, quietBeats } from './raon.js';
-import { castInquiry } from './cast-inquiry.js';
+import { castInquiry, castTestimony } from './cast-inquiry.js';
 import { playerSheetInquiry } from './player-sheet-inquiry.js';
 import {affinityActionReply} from './affinity-actions.js';
+import {characterAffinities} from './affinity.js';
 
 import { recallScenes } from './scene-memory.js';
 import {formatMoney} from './currency.js';
@@ -130,55 +131,55 @@ function speech(state, key) {
   }
   if (key === 'notice') {
     const details = {
-      hall:['나는 경첩부터 봐. 그런데 여기서는 내 새가 먼저 멈추더라. 그다음에 보니까 청동 꽃잎 하나만 손때가 탄 것처럼 밝았어.', '난 발소리가 두 번 돌아온 쪽이야. 새는 한 번만 디뎠는데 두 번째 소리까지 귀를 쫑긋했거든.'],
-      prep:state.practice.prepared ? ['접힌 자국의 양쪽을 봐. 획 하나씩만 떼어 보면 어긋난 것 같은데, 마주 놓으니까 반달 하나가 되잖아.', '저 추를 종이 끝에 놓은 게 좋아. 내가 그렸으면 손으로 자꾸 가리고 봤을 텐데, 두 선이 한눈에 들어와.'] : ['쇳가루가 수북한데 종이 한 귀만 깨끗해. 뭘 손질했는지는 아직 모르겠어. 내 손에 묻은 가루랑 굵기도 좀 다르고.', '나도 종이부터. 다른 건 가루가 쌓여 있는데 접힌 끝에는 자꾸 손이 닿았잖아. 어느 손가락으로 넘겼는지 궁금해.'],
-      gate:state.completed ? ['지금은 빛이 한 줄이야. 맞물리기 전에는 중간에 그늘이 졌는데, 거기만 달라졌어.', '불은 움직이는데 문 아래 선은 제자리에 있어. 나는 그 차이가 제일 잘 보여.'] : ['철살 사이를 지날 때 나는 높은 소리는 바람 같아. 그 뒤에 짧게 딱 하는 건 쇠끼리 닿을 때 소리에 더 가까워.', '화로 불은 출렁여도 문 밑의 가는 선은 같은 자리야. 새 부리 끝하고 나란히 두면 잘 보여.'],
+      hall:['저는 경첩부터 봐요. 그런데 여기서는 제 새가 먼저 멈추더라고요! 그때 보니까 청동 꽃잎 하나만 손때가 탄 것처럼 밝았어요.', '저는 발소리가 두 번 돌아온 쪽이요! 새는 한 번만 디뎠는데 두 번째 소리에도 귀를 쫑긋했거든요.'],
+      prep:state.practice.prepared ? ['접힌 자국 양쪽을 보세요! 획 하나씩 떼어 보면 어긋난 것 같은데, 마주 놓으니까 반달 하나가 되잖아요.', '저 추를 종이 끝에 놓은 게 좋아요. 제가 그렸으면 손으로 가리고 봤을 텐데, 이렇게 하니까 두 선이 한눈에 들어와요!'] : ['쇳가루가 수북한데 종이 한 귀만 깨끗하죠? 뭘 손질했는지는 아직 모르겠어요. 제 손에 묻은 가루랑 굵기도 좀 달라요.', '저도 종이부터요! 다른 데는 가루가 쌓여 있는데 접힌 끝에는 자꾸 손이 닿았잖아요. 어느 손가락으로 넘겼을까요?'],
+      gate:state.completed ? ['지금은 빛이 한 줄이에요! 맞물리기 전에는 중간에 그늘이 졌는데, 거기만 달라졌어요.', '불은 움직이는데 문 아래 선은 제자리에 있어요. 저는 그 차이가 제일 잘 보여요!'] : ['철살 사이로 들리는 높은 소리는 바람 같아요. 그 뒤에 짧게 딱 하는 소리요! 그게 쇠끼리 닿을 때 소리에 더 가까워요.', '화로 불은 출렁여도 문 밑의 가는 선은 같은 자리예요. 보세요, 새 부리 끝하고 나란히 두면 잘 보여요!'],
     };
-    return beat(state,'companion','notice.'+room,details[room] || ['난 내 새가 어디에 앉을지부터 봐. 무게가 있어도 괜찮은 자리랑 사람들 손이 자주 닿는 자리는 대개 다르거든.']);
+    return beat(state,'companion','notice.'+room,details[room] || ['저는 제 새가 어디에 앉을지부터 봐요. 무게를 올려도 괜찮은 자리랑 사람 손이 자주 닿는 자리는 대개 다르거든요.']);
   }
   if (key === 'downtime') return beat(state,'companion','downtime',[
-    '공구 없이도 손으로 만들 수 있는 게 뭐가 있나 생각해. 제일 쉬운 건 손등에 새 한 마리 앉혀 놓고 같이 아무것도 안 하는 거고.',
-    '뭐 하나 만들면 남이 쓰는 것도 보고 싶거든. 나 없이도 한 손으로 잘 열리는 문 같은 거. 그 생각하다 보면 쉴 때도 경첩 소릴 듣고 있더라.',
-    '나는 손이 바쁠 때보다 가만히 있을 때 나중에 하고 싶은 일이 떠올라. 적을 종이부터 찾으면 또 잊어버리고.',
+    '공구 없이도 손으로 뭘 만들 수 있을까 생각해요. 제일 쉬운 건 손등에 새 한 마리 앉혀 놓고 같이 아무것도 안 하는 거예요!',
+    '뭐 하나 만들면 남이 쓰는 것도 보고 싶어요. 저 없이도 한 손으로 잘 열리는 문 같은 거요. 그 생각하다 보면 쉴 때도 경첩 소릴 듣고 있더라고요!',
+    '저는 손이 바쁠 때보다 가만히 있을 때 나중에 하고 싶은 일이 떠올라요. 적을 종이부터 찾으면 또 잊어버리고요!',
   ]);
   if (key === 'debrief') return beat(state,'companion','debrief',state.completed ? [
-    '표식이 맞아들 때 먼지가 동그랗게 밀렸어. 난 불빛보다 그걸 먼저 봤지. 작업대에서 경첩 맞출 때도 쇳가루가 먼저 움직이거든.',
-    '함 뚜껑 열리는 소리. 그전에는 소리가 날 때마다 어디서 났는지 찾았는데, 그때만은 둘 다 같은 데를 보고 있었잖아.',
-    '내 수첩에는 마지막에 찍힌 자국 하나 그리고 싶어. 잘 맞은 자리를 기억해 두면 다음에 어긋난 걸 알아보기가 쉬워.',
-  ] : ['난 새가 한쪽 발로 가만히 서 있던 게 남아. 뭘 더 하기 전에도 그런 건 기억해 둘 수 있잖아.', '오늘 들은 소리 하나를 골라 두고 싶어. 다 적으려 들면 다음 날엔 어떤 소리가 제일 컸는지도 모르겠더라.']);
+    '표식이 맞아들 때 먼지가 동그랗게 밀렸어요. 저는 불빛보다 그걸 먼저 봤죠! 작업대에서 경첩 맞출 때도 쇳가루가 먼저 움직이거든요.',
+    '함 뚜껑 열리는 소리요! 그전엔 소리가 나면 어디서 났는지부터 찾았는데, 그때는 둘 다 같은 데를 보고 있었잖아요.',
+    '제 수첩에는 마지막에 찍힌 자국을 그리고 싶어요. 잘 맞은 자리를 기억해 두면 어긋난 것도 금세 알아봐요!',
+  ] : ['새가 한쪽 발로 가만히 서 있던 게 남아요. 다음 일을 시작하기 전에도 그런 건 기억해 둘 수 있잖아요.', '오늘 들은 소리 하나를 골라 두고 싶어요! 다 적으려 들면 다음 날엔 뭐가 제일 컸는지도 모르겠더라고요.']);
   if (key === 'tools') return beat(state,'companion','tools',[
-    '가장 작은 줄. 꼭 내 엄지만 한 데가 닳아서 쥐면 저절로 같은 자리에 들어가. 남이 쓰면 그 자리가 조금씩 달라져.',
-    '내가 안 빌려주는 건 태엽 열쇠야. 거기 칼집 하나가 있어서 눈 안 돌리고도 몇 바퀴 감았는지 알 수 있거든.',
+    '가장 작은 줄이요! 딱 제 엄지만 한 데가 닳아서 쥐면 저절로 손이 그리 가요. 다른 분이 쓰시면 닳는 자리가 조금씩 달라져요.',
+    '제가 안 빌려 드리는 건 태엽 열쇠예요. 칼집 하나가 있어서 안 보고도 몇 바퀴 감았는지 알 수 있거든요!',
   ]);
   if (Object.hasOwn(quietBeats,key)) return beat(state,'companion',key,quietBeats[key]);
   if (key === 'hint' && cityName(room)) {
     return beat(state,'companion','local.help.'+room,[
-      '여기서 뭘 먼저 할지는 네가 골라도 돼. 나는 사람들한테 물어보고 싶어. 매일 같은 일을 하는 사람만 아는 게 있잖아.',
-      '급한 일 있어? 아니면 난 네 곁에서 얘기 조금 더 듣고 싶어. 여기서 기다려도 좋고.',
+      '먼저 하고 싶은 걸 고르세요! 저는 여기 사람들한테 물어보고 싶어요. 매일 같은 일을 하는 분만 아는 게 있잖아요.',
+      '급한 일 있으세요? 저는 곁에서 얘기 조금 더 듣고 싶어요. 여기서 기다려도 좋아요!',
     ]);
   }
   if (key === 'hint') {
     const phase = state.completed ? 'done' : state.practice.attempts ? 'retry' : state.practice.prepared ? 'prepared' : 'new';
     const hints = {
-      done: ['문 아래 선이 쭉 이어졌지? 그게 맞물렸다는 표시야. 우리가 한 일은 일지에 남아 있어.', '여기서 받은 병은 네 소지품에 있어. 내 손에 쥐여 주지 마. 나 지금 양손에 기름 묻었어.'],
-      retry: ['홈 안쪽을 봐. 아까 먼지가 떨어진 데 바로 거기. 내가 불빛을 가려 줄 테니 이번엔 그 자리를 짚어 봐.', '새 발 끝이 닿은 자리에 반달 모양으로 흔적이 났지? 문지방을 다시 조사해 봐.'],
-      prepared: ['도면에 그려진 반달 기억나? 통로 입구에 짝이 있어. 문지방에 난 홈을 한번 맞춰 봐.', '도면대로라면 돌아가는 건 문짝이 아니라 발밑의 황동이야. 입구에서 그 표식을 봐.'],
-      new: ['준비실 작업대에 접힌 도면이 있더라. 펴 보면 문 아래 빛이 왜 어긋났는지 알 것 같아. 아니면 문지방부터 같이 볼래?', '내가 먼저 가면 새 발자국만 남아. 네가 확인할 건 두 군데야. 준비실 도면, 그리고 통로 입구의 문지방.'],
+      done: ['문 아래 선이 쭉 이어졌죠? 맞물렸다는 표시예요! 우리가 한 일은 일지에 남아 있어요.', '여기서 받은 병은 소지품에 있어요. 앗, 제 손에는 쥐여 주지 마세요! 지금 양손에 기름 묻었어요.'],
+      retry: ['홈 안쪽을 보세요. 아까 먼지가 떨어진 데요! 제가 불빛을 가려 드릴 테니 이번엔 그 자리를 짚어 보세요.', '새 발끝이 닿은 자리에 반달 모양 흔적이 났죠? 문지방을 다시 조사해 보세요!'],
+      prepared: ['도면에 그려진 반달 기억나세요? 통로 입구에 짝이 있어요. 문지방에 난 홈을 한번 맞춰 보세요!', '도면대로라면 돌아가는 건 발밑의 황동이에요. 입구에서 그 표식을 찾아보세요!'],
+      new: ['준비실 작업대에 접힌 도면이 있었어요! 펴 보면 문 아래 빛이 왜 어긋났는지 알 것 같아요. 문지방부터 같이 볼까요?', '제가 먼저 가면 새 발자국만 남아요. 확인하실 곳은 두 군데예요. 준비실 도면하고 통로 입구의 문지방이요!'],
     };
     return {role:'companion', topic:'hint.' + phase, text:selectLine(state,'hint.' + phase,hints[phase])};
   }
   if (key === 'scout') {
-    const scout = {hall:'갔다 와! ……봐, 작업대 위에서 한 바퀴, 통로 앞에서 반 바퀴. 마지막에 왜 방향을 틀었는지 수정판을 보자.',prep:'작업대 밑에 넣어 볼게. ……나왔다! 발에 쇳가루 묻은 거 봐. 누가 종이를 펼쳤다가 도로 접은 자리야.',gate:'문틈은 날개까지 넣기엔 좁아. 머리만, 그래, 거기까지만! 눈에 달린 판에 문 아래 빛이 찍혔어.'};
-    return {role:'companion',topic:'scout.'+room,text:selectLine(state,'scout.'+room,[scout[room] || '멀리 보내진 않을게. 사람 머리 위까지 내 게 날아다니면 놀라잖아. 나랑 가방 사이로 한 바퀴, 그 정도면 어때?', '잠깐, 같은 곳을 또 보내기 전에 이걸 봐. 두 번 날릴 것 없이 수정판에 첫 비행이 남았어. 어디를 더 가까이 보고 싶어?'])};
+    const scout = {hall:'자, 출발이에요! 보세요, 작업대 위에서 한 바퀴, 통로 앞에서 반 바퀴. 마지막에 왜 방향을 틀었는지 수정판으로 볼까요?',prep:'작업대 밑에 넣어 볼게요. ……나왔어요! 발에 쇳가루 묻은 거 보세요. 누가 종이를 펼쳤다가 도로 접은 자리예요.',gate:'문틈은 날개까지 넣기엔 좁아요. 머리만 내밀면…… 네, 거기까지예요! 눈에 달린 판에 문 아래 빛이 찍혔어요.'};
+    return {role:'companion',topic:'scout.'+room,text:selectLine(state,'scout.'+room,[scout[room] || '멀리 보내지는 않을게요. 사람 머리 위로 날아다니면 놀라잖아요. 저랑 가방 사이로 한 바퀴, 그 정도면 어때요?', '잠깐만요, 얘를 같은 곳에 또 보내기 전에 이걸 보세요! 수정판에 첫 비행이 남았어요. 어디를 더 가까이 보고 싶으세요?'])};
   }
   if (key === 'comfort') {
     return {role:'companion',topic:key,text:selectLine(state,key,[
-      '그럼 잠깐 여기 서자. 이리 와, 내 옆은 발밑이 잘 보여. 먼저 들어가야 할 건 발이 아니라 내 새야.',
-      '안 급해. 같이 가겠다고 해 놓고 내가 너보다 한 발 먼저 가면 그게 무슨 같이 가는 거야.',
+      '그럼 잠깐 여기 서요. 제 옆에 오시면 발밑이 잘 보여요. 먼저 들어갈 건 제 새예요!',
+      '급할 거 없어요. 같이 가기로 했잖아요! 발맞춰 갈게요.',
     ])};
   }
   if (key === 'player') {
-    return {role:'companion',topic:key,text:selectLine(state,key,[state.player.name + '. 제대로 기억했지? 쇠에 새긴 이름보다 직접 불렀을 때 돌아보는 얼굴이 더 잘 남거든.', ...RAON.player])};
+    return {role:'companion',topic:key,text:selectLine(state,key,[state.player.name + ' 님! 제대로 기억했죠? 쇠에 새긴 이름보다 직접 불렀을 때 돌아보는 얼굴이 더 잘 남거든요.', ...RAON.player])};
   }
   return {role:'companion',topic:key,text:selectLine(state,key,RAON[key])};
 }
@@ -213,18 +214,18 @@ const waits = /기다린|기다리|기다려|머문|머물|머무|조용히\s*(?
 const citySubject = /소원|50층|100층|200층|쉰 층|층수|몇\s*층|공략 기록|탑을 오르는 이유|탑에 오르는 이유|화폐|재화|환전|동화|금화|은화|보석의 가치|거스름돈|종문성|노을쇠|돛나루|물버들뜰|맷돌골|화덕|교대.{0,10}빵|반죽|빵\s*표|돌턱|밀\s*다리|철종|골목\s*종|광차|도시락|수리\s*선반|국병|손\s*그림자|우편\s*계단|물때|물높이|밥사발|빈\s*사발|마른\s*뜰|돌금|모자이크|이\s*(?:도시|동네)|여기\s*사람들/u;
 
 const cityConversation = {
-  'shared-oven': ['같은 판에 여남은 집 반죽이 오르니까 각자 자기 표를 낸대. 내 건 새 발자국으로 할까? 밀가루가 발에 묻으면 걔가 제일 먼저 알아보겠네.', '표가 같으면 저녁을 나눠 먹는 사이로 보인다잖아. 모양을 예쁘게 내는 것보다 먹을 사람이 보고 알아보는 게 좋겠다.'],
-  'late-shift-bread': ['교대 늦은 사람 빵은 따뜻한 돌턱에 둔대. 기다린 사람이 먼저 집에 가도 거기 남는 게 있구나.', '나 같으면 그 돌턱이 참 반가울 것 같아. 혼자 늦었다고 생각했는데 내 빵은 제시간에 와 있었던 거잖아.'],
-  'bridge-and-oven': ['다리가 닫혀도 반죽은 계속 부풀지. 누가 밤새 밀자루를 지켰는지 화덕 앞에서는 안 보일 때도 있겠네.'],
-  'alley-bells': ['광차가 지나는 동안에는 도시락 든 애도 종이 그치길 기다린대. 내가 만든 새 소리는 저 종이랑 헷갈리면 안 되겠어.', '밥 식었다는 말이 대장간에는 종 고쳐 달라는 소식이래. 같은 한마디인데 손에 든 게 망치냐 도시락이냐에 따라 다르게 들리잖아.'],
-  'repair-shelf': ['어느 문에 달렸던 경첩인지 듣고 싶어. 누가 한 손으로 미는 문인지 알면, 그냥 뻑뻑하다는 말하고는 다르게 손을 보게 되거든.'],
-  'soup-bottle-shelf': ['국병 목에 두른 끈 색을 식당끼리 알아본대. 빌린 데로 꼭 돌아갈 필요는 없어. 맞은편 식당에 맡겨도 병은 제자리로 간다니, 내 공구에도 그게 되면 좋겠다.'],
-  'shadow-puppets': ['우편 계단에서 손그림자를 만든대. 쇳조각 없이 날개를 만들어 보는 건 오랜만인데. 이만큼 벌리면 새처럼 보여?'],
-  'bottle-delay': ['배가 며칠씩 늦으면 아래엔 뚜껑만, 위엔 빈 병만 쌓인대. 국은 손에 있는데 담아 갈 병이 없으면 속상하겠어.'],
-  'two-water-routes': ['물높이에 따라 밧줄을 다른 말뚝으로 옮긴대. 그래서 집을 알려 줄 때도 노 저어 올 길이랑 걸어올 길을 둘 다 말해 준대. 주소가 두 개인 셈이네.'],
-  'supper-bowl': ['옛 말뚝에 빈 사발을 엎어 둔대. 손님이 오면 그걸 거두고 새 정박지로 데려가 주는 거야. 물 위에서 밥 한 끼 같이 먹으려면 그렇게 서로를 기다리는구나.'],
-  'dry-courtyard': ['거기선 돌금으로 놀이판을 만든대. 자, 지금은 내 손바닥에 한 판만 그려 보자. 뭐부터 놓을래?'],
-  'submerged-mosaic': ['물에 잠기는 그림이래. 보고 싶은 때마다 펼쳐 볼 수 있는 종이 그림하고는 기다리는 시간부터 다르겠어.'],
+  'shared-oven': ['같은 판에 여남은 집 반죽이 오르니까 각자 자기 표를 낸대요. 제 건 새 발자국으로 할까요? 밀가루가 발에 묻으면 얘가 제일 먼저 알아보겠죠!', '표가 같으면 저녁을 나눠 먹는 사이로 보인대요. 예쁜 모양도 좋지만 먹을 분이 딱 알아보면 더 좋겠어요!'],
+  'late-shift-bread': ['교대가 늦은 사람 빵은 따뜻한 돌턱에 둔대요. 기다리던 분이 먼저 집에 가도 빵은 따뜻하겠네요.', '저 같으면 그 돌턱이 참 반가울 것 같아요! 혼자 늦었다고 생각했는데 제 빵은 제시간에 와 있었던 거잖아요.'],
+  'bridge-and-oven': ['다리가 닫혀도 반죽은 계속 부풀죠. 누가 밤새 밀자루를 지켰는지 화덕 앞에서는 안 보일 때도 있겠네요.'],
+  'alley-bells': ['광차가 지나는 동안엔 도시락 든 아이도 종이 그치길 기다린대요. 제 새 소리는 저 종이랑 헷갈리면 안 되겠어요!', '밥 식었다는 말이 대장간에는 종 고쳐 달라는 소식이래요. 손에 든 게 망치냐 도시락이냐에 따라 같은 말이 다르게 들리죠!'],
+  'repair-shelf': ['어느 문에 달렸던 경첩인지 듣고 싶어요. 누가 한 손으로 미는 문인지 알면 어디부터 손볼지도 달라지거든요!'],
+  'soup-bottle-shelf': ['국병 목에 두른 끈 색을 식당끼리 알아본대요. 맞은편 식당에 맡겨도 병이 제자리로 간대요! 제 공구에도 그런 끈이 있으면 좋겠네요.'],
+  'shadow-puppets': ['우편 계단에서 손그림자를 만든대요. 쇳조각 없이 날개 만드는 건 오랜만이에요! 이만큼 벌리면 새처럼 보여요?'],
+  'bottle-delay': ['배가 며칠씩 늦으면 아래엔 뚜껑만, 위엔 빈 병만 쌓인대요. 국은 있는데 담아 갈 병이 없으면 속상하겠어요.'],
+  'two-water-routes': ['물높이에 따라 밧줄을 다른 말뚝으로 옮긴대요. 집을 알려 줄 때도 노 저어 올 길이랑 걸어올 길을 둘 다 말해 준대요. 주소가 두 개인 셈이네요!'],
+  'supper-bowl': ['옛 말뚝에 빈 사발을 엎어 둔대요. 손님이 오면 그걸 거두고 새 정박지로 모셔 간대요. 물 위에서 밥 한 끼 같이 먹으려고 서로를 그렇게 기다리는 거예요!'],
+  'dry-courtyard': ['거기선 돌금으로 놀이판을 만든대요. 자, 제 손바닥에 한 판만 그려 봐요! 뭐부터 놓을래요?'],
+  'submerged-mosaic': ['물에 잠기는 그림이래요. 보고 싶을 때 펼치는 종이 그림하고는 기다리는 시간부터 다르겠어요.'],
 };
 
 const localDetails = {
@@ -306,7 +307,7 @@ function memoryReply(state,words) {
     const source = state.log.findLast(entry => entry.turn < state.turn && witnessed.has(entry.turn) && (promiseQuery
       ? entry.role === 'player' && promise.test(entry.text) && !remembers.test(entry.text)
       : entry.role === 'companion' && (entry.speaker || '남라온') === speaker && /[?？]/.test(entry.text)));
-    if (!source) return speaker === '남라온' ? {role:'companion',topic:'recall.none',text:'내가 기억하는 말 중에는 아직 그런 게 없어. 어떤 얘기였어?'} : {role:'gm',topic:'recall.none',text:speaker+' 앞에서 그런 이야기를 나눈 기록은 아직 없다.'};
+    if (!source) return speaker === '남라온' ? {role:'companion',topic:'recall.none',text:'제가 기억하는 말 중에는 아직 그런 게 없어요. 어떤 얘기였어요?'} : {role:'gm',topic:'recall.none',text:speaker+' 앞에서 그런 이야기를 나눈 기록은 아직 없다.'};
     query = source.text;
   }
   const scenes = recallScenes(state,query,{beforeTurn:state.turn,includeRecent:false,limit:3,snippetLength:140});
@@ -316,11 +317,11 @@ function memoryReply(state,words) {
     const mentioned = entries.find(line=>line.text === query) || entries.find(line=>line.role === 'player' && !remembers.test(line.text));
     if (!mentioned) continue;
     if (speaker !== '남라온') return {role:'gm',topic:'recall',text:scene.placeName+'에서 '+mentioned.speaker+'의 말이 떠오른다. “'+mentioned.text+'”'};
-    const whose = mentioned.role === 'player' ? '네가' : '내가';
-    return {role:'companion',topic:'recall',text:scene.placeName+'에서 '+whose+' 이렇게 말했어. “'+mentioned.text+'”'+(promiseQuery ? ' 나 그 말 기억해.' : '')};
+    const whose = mentioned.role === 'player' ? '직접' : '제가';
+    return {role:'companion',topic:'recall',text:scene.placeName+'에서 '+whose+' 이렇게 말했죠. “'+mentioned.text+'”'+(promiseQuery ? ' 저 그 말 기억해요!' : '')};
   }
   if (speaker !== '남라온') return {role:'gm',topic:'recall.none',text:speaker+' 앞에서 그 이야기를 나눈 대목은 기록에서 찾을 수 없다.'};
-  return {role:'companion',topic:'recall.none',text:'내가 들었던 말하고 섞고 싶진 않아. 어느 얘기를 말하는 거야?'};
+  return {role:'companion',topic:'recall.none',text:'제가 들은 말하고 섞고 싶지는 않아요. 어느 얘기인지 조금 더 들려주실래요?'};
 }
 
 function answerToQuestion(state,words,question) {
@@ -329,18 +330,18 @@ function answerToQuestion(state,words,question) {
   if (!answer || !/^(?:응|네[ ,.!]|아니|글쎄|좋아|그래|맞아|싫어|나는|난 |전 |저는|내가|그쪽|이쪽|둘\s*중|첫|두\s*번|두\s*번째)|(?:쪽|거|걸|소리|모양|이름|부탁|어때서|좋아서)(?:부터|였어|야|이야|요|예요|이지|인걸|이었어)?[.! ]*$|(?:부터|거든|같아|좋아해|보였어|보여|할래|볼래|볼게|싫어|좋더라|들렸어|라고\s*불러)[.! ]*$/u.test(answer)) return null;
   const q = question;
   let reply;
-  if (/뭐가 먼저|눈에 들어|먼저 눈/u.test(q) && /소리|울림|두\s*번/u.test(answer)) reply='두 번째 소리 말이지. 나도 그게 걸렸어. 내 새는 발을 들고 있었으니까. 아까 넌 눈보다 귀가 먼저였구나.';
-  else if (/뭐가 먼저|눈에 들어|먼저 눈/u.test(q) && /빛|반짝|꽃|바닥/u.test(answer)) reply='그걸 먼저 봤구나. 나는 소리 나는 쪽만 보느라 빛이 닿는 면을 놓쳤어. 다른 쪽을 본 사람하고 얘기하니 이게 좋네.';
-  else if (/불리고|이름.{0,12}(?:부를|부르)|뭐라고.{0,8}불/u.test(q)) reply='응. 남들이 붙여 준 이름보다 네가 직접 고른 게 입에 더 잘 붙을 것 같아.';
-  else if (/매운|어느 쪽/u.test(q) && /맵|매운|순한|양념/u.test(answer)) reply=/순한|안\s*매|덜\s*매|못\s*먹/u.test(answer)?'순한 쪽이구나. 그럼 양념 그릇은 내 옆에만 두면 되겠다.':'그럼 양념은 가운데 놓아야겠네. 내 앞에만 있으면 내가 다 먹어 버리거든.';
-  else if (/어떻게 달라|들어 줄래/u.test(q) && /소리|걸려|뻑뻑|딱|울/u.test(answer)) reply='그 소리면 이번에는 열쇠를 더 감지 말고 깃만 움직여 볼게. 같은 소리가 나면 태엽 쪽은 멀쩡한 거니까.';
-  else if (/새처럼 보여/u.test(q)) reply=/토끼|아니/u.test(answer)?'토끼 귀! 그럼 이쪽 손가락만 접으면 한쪽 귀가 내려오겠네. 새밖에 못 만든다고 생각했는데.':'그럼 부리를 한 번 벌려 볼게. 쇠로 만들 땐 하루 걸릴 걸 손가락으로 하니까 금방이네.';
-  else if (/뭐부터 놓을래/u.test(q)) reply=/먼저 놓는|라온이 먼저/u.test(answer)?'그럼 내가 먼저. 손금 두 줄 만나는 데에 돌 하나 놓은 셈 치자. 네 쪽 자리는 여기 비어 있어.':'돌 하나구나. 난 같은 줄 끝에 하나 둘래. 손을 쥐면 말이 다 없어지니까 펴고 있어야겠다.';
-  else if (/같은 박자/u.test(q)) reply=/늦|아니/u.test(answer)?'둘째가 늦었어? 들켰다. 이번엔 손을 높이 안 들고 쳐 볼게.':'맞았구나. 나 혼자 치면 마지막이 자꾸 빨라지는데 네가 들어 주니까 그 박자가 남네.';
-  else if (/같이 하면|손 보태|손이 필요한/u.test(q)) reply=/이야기|얘기|말만|들어/u.test(answer)?'그럼 공구는 이 안에. 말할 때 내가 자꾸 손을 뻗으면 오늘은 가방끈 좀 잡아 줘.':'그럼 여기서 볼게. 내가 먼저 손대면 어느 쪽에서 난 소리인지 헷갈리잖아.';
-  else if (/모르겠|글쎄|아직은 잘/u.test(answer)) reply='그럴 때 있지. 나는 한참 뒤에 공구 닦다가 그때 하고 싶던 말이 생각나더라.';
-  else if (/^(?:아니|싫어|됐어|아직은)/u.test(answer)) reply='알겠어. 그건 접어 두자. 네 대답 듣기도 전에 손부터 쓰려고 했네.';
-  else reply='응. 아까 “'+q+'” 하고 물을 때는 내 생각만 하고 있었어. 네 쪽 이야기도 듣길 잘했다.';
+  if (/뭐가 먼저|눈에 들어|먼저 눈/u.test(q) && /소리|울림|두\s*번/u.test(answer)) reply='두 번째 소리요! 저도 그게 걸렸어요. 제 새는 발을 들고 있었거든요. 아까 눈보다 귀가 먼저였군요!';
+  else if (/뭐가 먼저|눈에 들어|먼저 눈/u.test(q) && /빛|반짝|꽃|바닥/u.test(answer)) reply='그걸 먼저 보셨군요! 저는 소리 나는 쪽만 보느라 빛이 닿는 면을 놓쳤어요. 다른 쪽을 보신 분하고 얘기하니 이런 게 좋네요.';
+  else if (/불리고|이름.{0,12}(?:부를|부르)|뭐라고.{0,8}불/u.test(q)) reply='네! 직접 고르신 이름으로 부를게요. 그게 입에도 더 잘 붙을 것 같아요.';
+  else if (/매운|어느 쪽/u.test(q) && /맵|매운|순한|양념/u.test(answer)) reply=/순한|안\s*매|덜\s*매|못\s*먹/u.test(answer)?'순한 쪽이군요! 그럼 양념 그릇은 제 옆에만 둘게요.':'그럼 양념은 가운데 놓을까요? 제 앞에만 있으면 제가 다 먹어 버리거든요!';
+  else if (/어떻게 달라|들어 줄래/u.test(q) && /소리|걸려|뻑뻑|딱|울/u.test(answer)) reply='그 소리라면 이번엔 열쇠를 더 감지 말고 깃만 움직여 볼게요. 같은 소리가 나면 태엽 쪽은 멀쩡한 거니까요!';
+  else if (/새처럼 보여/u.test(q)) reply=/토끼|아니/u.test(answer)?'토끼 귀요? 그럼 이쪽 손가락만 접으면 한쪽 귀가 내려오겠네요! 새밖에 못 만든 줄 알았는데요.':'그럼 부리를 한 번 벌려 볼게요! 쇠로 만들면 하루 걸릴 걸 손가락으로 하니까 금방이네요.';
+  else if (/뭐부터 놓을래/u.test(q)) reply=/먼저 놓는|라온이 먼저/u.test(answer)?'그럼 제가 먼저요! 손금 두 줄이 만나는 데 돌 하나 놓을게요. 이쪽 자리는 비워 뒀어요.':'돌 하나군요! 저는 같은 줄 끝에 하나 놓을래요. 손을 쥐면 말이 다 없어지니까 펴고 있어야겠네요.';
+  else if (/같은 박자/u.test(q)) reply=/늦|아니/u.test(answer)?'둘째가 늦었어요? 들켰네요! 이번엔 손을 높이 안 들고 쳐 볼게요.':'맞았군요! 혼자 치면 마지막이 자꾸 빨라지는데 들어 주시니까 그 박자가 남네요.';
+  else if (/같이 하면|손 보태|손이 필요한/u.test(q)) reply=/이야기|얘기|말만|들어/u.test(answer)?'그럼 공구는 이 안에 넣을게요! 얘기하다가 제가 자꾸 손을 뻗으면 가방끈 좀 잡아 주세요.':'네! 그럼 여기서 볼게요. 제가 먼저 손대면 어느 쪽에서 난 소리인지 헷갈리잖아요.';
+  else if (/모르겠|글쎄|아직은 잘/u.test(answer)) reply='그럴 때 있죠. 저는 한참 뒤에 공구 닦다가 그때 하고 싶던 말이 생각나더라고요!';
+  else if (/^(?:아니|싫어|됐어|아직은)/u.test(answer)) reply='알겠어요! 그건 접어 둬요. 대답도 듣기 전에 제가 손부터 쓰려고 했네요.';
+  else reply='네! 아까 “'+q+'” 하고 여쭤볼 때는 제 생각만 하고 있었어요. 이야기를 듣길 잘했어요.';
   return {role:'companion',topic:'answer',text:reply};
 }
 
@@ -416,7 +417,9 @@ export function interpret(state, words, target, {stay = state.ui.stay === true} 
 
 function interpretHere(state, words, target, stay, absentAddressee) {
   const person = scenePerson(state);
-  const inquiry = playerSheetInquiry(words,state.player,person?.name,state) || castInquiry(words,state.player.name,person?.name,state);
+  const inquiry = playerSheetInquiry(words,state.player,person?.name,state) ||
+    (!absentAddressee && person && castTestimony(words,person.name,partyRoster(state).present)) ||
+    castInquiry(words,state.player.name,person?.name,state);
   if (inquiry) return inquiry;
   const report = fieldInquiry(state,words);
   if (report) return {role:'gm',topic:'floor.report',text:report};
@@ -426,6 +429,8 @@ function interpretHere(state, words, target, stay, absentAddressee) {
   const opening = campaignOpeningReply(state,words);
   if (opening) return opening;
   const raon = person?.name === '남라온';
+  const partyReply = mode => socialReply(state,person,words,mode,
+    person.name==='천태율' ? characterAffinities(state).get(person.name) : null);
   const previous = state.log.findLast(entry => entry.turn < state.turn && entry.role !== 'player');
   const lastTopic = previous?.role === 'companion' && (previous.speaker || '남라온') === person?.name ? previous.topic?.split('.')[0] : null;
   const remembered = person && memoryReply(state,words);
@@ -444,12 +449,12 @@ function interpretHere(state, words, target, stay, absentAddressee) {
     const city = cityReply(state,words,previous);
     if (city) return city;
     if (/손그림자를\s*(?:만|해)|손가락을\s*겹쳐/u.test(clause)) return beat(state,'companion','shadows',[
-      '손 하나만 여기 얹어 봐도 돼? 내 엄지를 부리로 쓰면 네 손가락은 훨씬 큰 날개가 되겠어.',
-      '나는 한쪽 귀만 접어 볼게. 어라, 새 한 마리가 토끼가 됐네. 쇠로는 절대 이렇게 빨리 못 바꿔.',
+      '손 하나만 여기 얹어 봐도 돼요? 제 엄지를 부리로 쓰면 훨씬 큰 날개를 만들 수 있겠어요!',
+      '저는 한쪽 귀만 접어 볼게요. 어라, 새 한 마리가 토끼가 됐어요! 쇠로는 이렇게 빨리 못 바꿔요.',
     ]);
     if (/놀이판을\s*그/u.test(clause)) return beat(state,'companion','palm.game',[
-      '이 선이 끝이야? 그럼 여기가 내 자리네. 말은 손가락으로 짚으면 되겠다.',
-      '판이 네 손에 딱 맞네. 나는 새 발은 빼 둘게. 한꺼번에 두 칸이나 누르잖아.',
+      '이 선이 끝이에요? 그럼 여기가 제 자리네요! 말은 손가락으로 짚으면 되겠어요.',
+      '판이 손에 딱 맞네요! 저는 새 발은 빼 둘게요. 한꺼번에 두 칸이나 눌러 버리거든요.',
     ]);
     if (/그림을\s*그|스케치|윤곽을\s*(?:따|그)|모습을\s*(?:베껴|그려|그린)|수첩에.{0,32}(?:그리|그려|그린|옮|적|남)|기록을\s*남/u.test(clause)) return beat(state,'gm','draw',quietBeats.draw);
     if (/노래|휘파람|콧노래|흥얼|박수|춤을|춤춰|박자를\s*(?:맞|따|바)/.test(clause)) return speech(state,'music');
@@ -468,7 +473,7 @@ function interpretHere(state, words, target, stay, absentAddressee) {
       if (section) return {role:'gm',topic:'city.'+section.cityId+'.'+section.id,text:section.text};
     }
     if (person && (isQuestion.test(words) || words.includes(person.name) || /안녕|반가|인사|고마|고맙|감사|자기소개|대화|약속/u.test(words))) {
-      const reply = socialReply(state,person,words,isQuestion.test(words));
+      const reply = partyReply(isQuestion.test(words));
       if (reply) return reply;
     }
     if (isQuestion.test(words)) return {role:'gm',topic:'observe',text:streetDetail(state.place,'observe') || placeById[state.place].description};
@@ -517,13 +522,13 @@ function interpretHere(state, words, target, stay, absentAddressee) {
     return beat(state,'gm',key,lines);
   }
   if (!raon) {
-    const reply = person && socialReply(state,person,words,true);
+    const reply = person && partyReply(true);
     return reply || {role:'gm',topic:'explore.'+state.place,text:streetDetail(state.place,'observe') || placeById[state.place].description};
   }
   if (/이야기|얘기|말을\s*(?:건|꺼)|말하고|들려|나는|나도|라온아|라온에게|좋아해|알겠어|응[.,! ]*$/.test(words) || stay) return speech(state,'share');
   return beat(state,'companion','clarify.'+state.place,[
-    '내가 한 손 보태도 돼? 아니면 여기서 지켜볼까? 둘 다 괜찮아.',
-    '내가 먼저 움직이면 네 쪽에 걸리겠네. 어디까지만 같이 하면 될지 말해 줘.',
-    '잠깐만, 공구는 내려놨어. 손이 필요한 일이야, 아니면 네 얘기를 들으면 돼?',
+    '제가 한 손 보태도 돼요? 아니면 여기서 지켜볼까요? 둘 다 좋아요!',
+    '제가 먼저 움직이면 걸리겠네요. 어디까지만 같이 하면 될지 말해 주세요!',
+    '잠깐만요, 공구는 내려놨어요! 손이 필요한 일이에요, 아니면 제가 얘기를 들으면 돼요?',
   ]);
 }

@@ -85,9 +85,10 @@ export function speechRegister(person) {
 // Only attributed material enters a model request. Archival material whose
 // speaker is unknown remains solely a reading reference in the atlas.
 export function characterReference(person) {
-  const {title,background,appearance,behavior,speech,brief} = person.profile;
+  const {title,background,appearance,behavior,speech,voice,brief} = person.profile;
   return {
     name:person.name, title, background, appearance, behavior, speech, brief, progression:castProgression(person),
+    ...(voice ? {voice} : {}),
     ...(brief && brief !== person.summary ? {summary:person.summary} : {}),
     ...(brief && person.details?.length ? {records:person.details} : {}),
     relationships:(person.relationships || []).map(({name,paragraphs,note})=>({name,paragraphs:paragraphs?.length ? paragraphs : [note]})),

@@ -18,7 +18,8 @@ import { journalArchive } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
 import { partyControls } from './party-controls.js';
-import { partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
+import { castIdentityKnown, partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
+import {metTowerNpcs} from '../game/tower-npc.js';
 import { castCareerLabel, cleanSpeechSample } from '../game/cast-library.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
 import { expeditionBonds } from '../game/bond-records.js';
@@ -373,7 +374,10 @@ function bondArchive(records) {
 export function companionView({state, places}) {
   const person = scenePerson(state);
   const controls = partyControls(state);
-  if (!person) return '<section class="vx-sheet vx-partner">'+controls+'</section>';
+  const previous=metTowerNpcs(state).filter(npc=>npc.name!==person?.name);
+  const expeditionArchive = previous.length ? archiveDisclosure('원정에서 만난 인물',
+    previous.map(npc=>archiveDisclosure(npc.name+' · '+npc.role,paragraphs(npc.background.join('\n\n')))).join('')) : '';
+  if (!person) return '<section class="vx-sheet vx-partner">'+controls+expeditionArchive+'</section>';
   const here = places.find(place => place.id === state.place);
   const latest = state.log.findLast(entry => entry.role === 'companion' && sceneSpeaker(entry,state) === person.name &&
     (!state.pendingReply || entry.turn !== state.pendingReply.turn));
@@ -381,13 +385,17 @@ export function companionView({state, places}) {
   const affinity=characterAffinities(state).get(person.name);
   const introduced=storyIntroduction(state,person.name);
   const status=[roster.travellers.includes(person.name) ? '동행 중' : '대화 중', roster.helpers.includes(person.name) && '현장 협력 중'].filter(Boolean).join(' · ');
-  const details = introduced ? [] : [
-    ['인물 배경', person.craft], ['외견', person.appearance], ['행동 양식', person.manner],
-  ].filter(([,text]) => text).map(([label,text]) => archiveDisclosure(label, paragraphs(text)));
+  const details = [];
+  if (person.craft && (!introduced || person.expedition || castIdentityKnown(state,person.name))) {
+    details.push(archiveDisclosure('인물 배경',paragraphs(person.craft)));
+  }
+  if (!introduced && person.appearance) details.push(archiveDisclosure('외견',paragraphs(person.appearance)));
+  if (!introduced && person.manner) details.push(archiveDisclosure('행동 양식',paragraphs(person.manner)));
   const bonds = expeditionBonds(state).filter(record=>record.people.includes(person.name));
   if (bonds.length) details.unshift(bondArchive(bonds));
   if (person.progression) details.unshift(archiveDisclosure('도시록 · 원정에서 맡는 일', paragraphs(person.progression.note)));
-  if (!introduced && person.speech.length) details.push(archiveDisclosure('말투 샘플', person.speech.map(line => `<blockquote>${h(cleanSpeechSample(line))}</blockquote>`).join('')));
+  if (!introduced && person.speech.length) details.push(archiveDisclosure('말투 샘플',
+    (person.voice ? paragraphs(person.voice) : '')+person.speech.map(line => `<blockquote>${h(cleanSpeechSample(line))}</blockquote>`).join('')));
   for (const relation of introduced ? [] : person.relationships) {
     details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
   }
@@ -401,6 +409,7 @@ export function companionView({state, places}) {
       <p class="affinity-hint">대화를 나누고 함께 탐사하면 가까워져. 모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 연인은 서로 마음을 확인한 장면에서 기록돼.</p></section>` : ''}
     ${introduced?.evidence ? '<section><h4>첫 만남</h4>'+paragraphs(introduced.evidence)+'</section>' : ''}
     ${details.length ? '<section class="companion-record">'+details.join('')+'</section>' : ''}
+    ${expeditionArchive}
     ${latest ? `<section class="vx-last-words"><h4>최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
     ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/#people/'+encodeURIComponent(person.name),{newTab:true}) : ''}
   </section>`;

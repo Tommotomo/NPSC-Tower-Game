@@ -267,7 +267,7 @@ function activeVoiceGuide({companion, fellowTraveller, roster, casting, addresse
     const canon = castPerson(name);
     if (!canon) continue;
     const speech = characterSpeechSamples(canon);
-    if (speech.length) guide.push({name, speech});
+    if (speech.length) guide.push({name,speech,...(canon.profile.voice ? {direction:canon.profile.voice} : {})});
     if (guide.length >= 8) break;
   }
   return guide;
@@ -307,6 +307,9 @@ function fitLongText(scene, systemLength, prompt) {
 export function buildTurnRequest(state, playerEntryId) {
   const current = activeTurn(state, playerEntryId);
   if (!current) throw new Error('이 행동은 이미 처리됐거나 다음 턴으로 넘어갔어.');
+  const expeditionRecord=current.aftermath.find(line=>line.expeditionBackground);
+  if (expeditionRecord) return {system:'직접 확인한 원정 인물 기록을 그대로 전달한다.',
+    prompt:JSON.stringify({thisTurn:{background:expeditionRecord.text}})};
   const actor = state.player;
   const career = getJobView(state);
   const here = placeById[current.player.place];
@@ -371,6 +374,11 @@ export function buildTurnRequest(state, playerEntryId) {
     localEncounters: recentCityEncounters(state,current.player.turn,here.id),
     thisTurn: { turn: current.player.turn, action:current.player.sceneAction || 'act', declaration: clip(current.player.text, 2000), target: target.name, physicallyAtTarget: target.id === here.id, confirmedEvents: events },
   };
+  const accounts = roster.present.flatMap(speaker=>{
+    const testimony = castPerson(speaker)?.profile.testimony;
+    return testimony?.length ? [{speaker,testimony}] : [];
+  });
+  if (accounts.length) scene.roster.witnessAccounts = accounts;
   if (state.career?.stage) {
     scene.player.career = {level:career.level,title:career.title,weapon:career.equippedWeapon,skills:career.skills.map(s=>s.name),lastUse:career.lastUse};
   }
@@ -403,6 +411,8 @@ export function buildTurnRequest(state, playerEntryId) {
   }
   const arrangedScene = ['move','inspect','discover','start-campaign'].includes(current.player.sceneAction);
   let instruction = arrangedScene ? SCENE_INSTRUCTION : DECLARATION_INSTRUCTION;
+  if (scene.voiceGuide?.some(voice=>voice.direction)) instruction += ' voiceGuide.direction은 화자별 말투 설정이다. 이전 기록의 어미보다 우선하고, 상대와 감정에 따른 말투 전환은 그 인물의 설정과 현재 장면에 맞춘다.';
+  if (accounts.length) instruction += ' roster.witnessAccounts는 각 인물이 직접 기억하거나 사실로 믿는 말이다. 도시록을 열람하는 등반자와 장면의 화자를 구분한다. 인물은 자신이 모르는 행방이나 잃어버린 기억을 다른 사람의 자료에서 가져와 말하지 않는다.';
   if (interaction) instruction += ' thisTurn.affinityAction은 지금 등반자가 그 인물에게 한 행동이다. 상대의 반응을 장면으로 보여 준다. 사과만으로 용서·화해·연애를 확정하지 않는다.';
   if (sheetInquiry) instruction += ' 관계 조회는 thisTurn.affinityRecord에 적힌 단계와 점수대로, 등반자의 현재 레벨은 player.level의 확정된 숫자로 답한다.';
   instruction += ' playerAffinities는 등반자와 각 인물의 현재 관계다. 말투와 친밀감에 반영하되 우정 점수만으로 연인이 되지는 않는다. 새 연애나 이별은 당사자 쌍방의 확정된 선택을 따르고, 일방적인 고백이나 질문을 관계 확정으로 취급하지 않는다.';
@@ -573,6 +583,7 @@ function commitProjection(state,next) {
 export function commitLocalTurnUpdates(state, id) {
   const current = activeTurn(state,id);
   if (!current) return;
+  if (current.aftermath.some(line=>line.expeditionBackground)) return;
   const gm = current.aftermath.filter(line=>line.role==='gm').map(line=>line.text).join('\n\n');
   const next = projectParty(state,current,gm,[],'local');
   commitTurnUpdates(next,current,next.log,'local');
@@ -583,7 +594,13 @@ export function commitLocalTurnUpdates(state, id) {
 export function applyTurnReply(state, playerEntryId, text) {
   const current = activeTurn(state, playerEntryId);
   if (!current) return false;
+  if (current.aftermath.some(line=>line.expeditionBackground)) return true;
   const parsed = parseReply(text);
+  const readingDossier = /도시록|설정집|인물\s*기록|원래\s*세계|원작/u.test(current.player.text);
+  if (current.aftermath.some(line=>line.topic==='cast.testimony' || (readingDossier && line.topic==='cast.record'))) {
+    commitLocalTurnUpdates(state,playerEntryId);
+    return true;
+  }
   const sheetInquiry = current.aftermath.some(line=>line.topic==='player.sheet');
   const before = partyRoster(state);
   const gm = parsed.lines.find(line=>line.role==='gm');

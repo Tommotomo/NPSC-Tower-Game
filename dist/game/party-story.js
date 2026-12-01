@@ -175,15 +175,15 @@ const introductions = new Map(Object.entries({
   백해든:'백해든입니다. 승강기를 고칩니다. 권양기 소리가 이상하면 제게 말씀하십시오.',
   위재이:'위재이. 유물이 있으면 그 힘을 잠깐 끌어다 쓰지. 호위 일 받아.',
   편도아:'편도아입니다. 피난길에 천막을 치고 그 둘레에 결계를 세웁니다.',
-  단우주:'단우주예요. 지도를 그려요. 지금은 사라진 골목도 기억나는 대로 남겨 두고요.',
+  단우주:'단우주야. 탐사 기록이랑 내가 본 길을 맞춰서 지도를 그려. 어제 여기 지나갔으면, 어느 쪽이 막혔는지 좀 들려줘.',
   하늘:'하늘이라고 해요. 순례하면서 예지로 본 조각들이 무엇을 뜻하는지 살펴요.',
   채이레:'채이레다. 유물을 가져오면 진짜인지 가짜인지 가려 주지.',
   도의현:'도의현이에요. 절벽에서 떨어진 짐이 있으면 제가 끌어올려요. 손이 안 닿아도요.',
   위새봄:'위새봄입니다. 주민회 서기를 맡고 있습니다.',
   해원결:'해원결이라고 합니다. 요양소에 오시면 저를 찾으세요.',
   천태율:'천태율이에요. 여기저기 다니면서 다친 분들을 봐 드리죠.',
-  권파도:'권파도입니다. 격리 병동을 지킵니다.',
-  연혜성:'연혜성입니다. 서로 하는 말이 달라 중재가 필요할 때 저를 부르곤 하지요.',
+  권파도:'권파도라 카이소. 요양소 안쪽 병동 지키는 게 내 일입니더. 찾는 분 있으면 내한테 말하이소.',
+  연혜성:'연혜성이에요…… 두 분이 할 말이 많을 때 절 부르곤 하지요. 앉으시겠어요? 차는 넉넉해요.',
   주연호:'서사관 주연호입니다. 하실 말씀이 있으면 듣겠습니다.',
   태사랑:'태사랑이야. 마무리가 곤란한 일이 있으면 얘기해 봐.',
   명이한:'명이한입니다. 가장 깊은 곳의 문을 지킵니다.',
@@ -230,12 +230,54 @@ function namedLine(word,particle,pair) {
   return word + (last >= 0 && last < 11172 && last % 28 ? particle : pair);
 }
 
-export function socialReply(state,person,words,mode) {
+const personalReplies = {
+  단우주:{
+    greeting:'반가워. 길 오는 데 불편한 데는 없었어? 짧게라도 알려 주면 지도에 적어 둘게.',
+    remember:name=>name+', 기억해. 이름은 제대로 불러야지.',
+    promise:'응, 기억할게. 다음에 만나면 어디까지 했는지 내가 먼저 얘기할게.',
+  },
+  권파도:{
+    greeting:'잘 왔네예. 먼 길 오신다고 욕봤지예? 요 앉아서 좀 쉬이소.',
+    remember:name=>name+' 님 맞지예? 내가 와 잊겠습니꺼.',
+    promise:'내 그 말 단디 기억할게예. 약속한 날에 봅시더.',
+  },
+  연혜성:{
+    greeting:'아아…… 오셨군요. 마침 물이 끓었어요. 천천히 와 앉으세요.',
+    remember:name=>name+'…… 그렇게 불러 드렸지요. 기억하고 있어요.',
+    promise:'그 말씀…… 잘 간직해 둘게요. 차가 한 잔 더 남았는데, 조금 더 계시겠어요?',
+  },
+};
+
+const taeyulFamiliar = {
+  greeting:'왔나? 니 올 줄 알았으면 찻물 좀 더 올려 둘 걸 그랬네. 이리 와 앉아라.',
+  remember:name=>name+', 맞제? 내가 니 이름을 와 잊겠노.',
+  promise:'그래, 그 말 기억해 둘게. 내도 약속 단디 지킬게.',
+  introduce:'내 천태율 아이가. 요 계단참에서 아픈 사람들 돌본다. 니도 어디 아프면 바로 온나.',
+};
+
+export function socialReply(state,person,words,mode,affinity) {
   const say = (topic,text) => ({role:'companion',speaker:person.name,topic,text});
   const gm = (topic,text) => ({role:'gm',topic,text});
   const location = placeById[state.place];
   const register = speechRegister(person);
+  let voice = personalReplies[person.name];
+  if (person.name==='천태율') {
+    const reportedNow = !/다면|라면|때에는|때는|그때|지난번|만약|연습|소문|가정/u.test(words);
+    if (reportedNow && /피가\s*(?:안\s*멎|멎지\s*않)|사람(?:이|은)\s*쓰러졌|숨을\s*못\s*쉬/u.test(words)) {
+      return say('party.urgent','뭐라꼬예? 어느 쪽입니꺼! 내가 갈 테니 길 좀 비켜 주이소!');
+    }
+    if (reportedNow && /환자(?:가|분이)\s*(?:드디어\s*)?(?:눈을\s*떴|깨어났)/u.test(words)) {
+      return say('party.relief','눈 떴다꼬예? 아이고, 잘됐다! 내 얼른 가 봐야겠네예!');
+    }
+    const friendly = (affinity?.score ?? 0) >= 0 && (
+      ['해원결','권파도'].includes(state.player.name) || affinity?.score >= 60 || affinity?.stage === '연인');
+    if (friendly) voice = taeyulFamiliar;
+  }
+  if (person.name==='연혜성' && /독심|마음.{0,4}읽|생각.{0,5}읽/u.test(words)) {
+    return say('party.mind','네…… 입 밖에 내지 않은 생각도 들려요. 지금은 들려주고 싶은 말씀만 천천히 해 주세요.');
+  }
   if (/내\s*이름.{0,7}기억/u.test(words)) {
+    if (voice?.remember) return say('party.player',voice.remember(state.player.name));
     const line = register === 'banmal'
       ? state.player.name + ', 맞지? 기억하고 있어.'
       : register === 'formal'
@@ -244,13 +286,17 @@ export function socialReply(state,person,words,mode) {
     return say('party.player', line);
   }
   if (/누구|자기소개|이름.{0,6}(?:뭐|묻|물어|알려)|무슨\s*일을\s*(?:하|해)|직업/u.test(words)) {
-    return say('party.introduce',introductions.get(person.name) || '제 이름은 '+person.name+'입니다. 어떻게 부르면 될까요?');
+    return say('party.introduce',voice?.introduce || introductions.get(person.name) || '제 이름은 '+person.name+'입니다. 어떻게 부르면 될까요?');
   }
   if (/눈에\s*띄|뭐가\s*(?:보|먼저)|무엇이\s*보|둘러보자|같이\s*(?:보|봐)/u.test(words)) {
     const detail=streetDetail(state.place,'observe') || location.description;
     return gm('party.notice',person.name+'의 시선이 멎은 곳을 따라 본다. '+detail);
   }
   if (/안녕|반가|인사/u.test(words)) {
+    if (person.name==='단우주' && /선배|상관|선장|어른/u.test([words,state.player.sheet?.job,state.player.sheet?.rank,state.player.sheet?.title].join(' '))) {
+      return say('party.greeting','먼저 말씀해 줘. 적어 둔 건 여기 있어. 다 읽을 때까지 기다릴게.');
+    }
+    if (voice?.greeting) return say('party.greeting',voice.greeting);
     if (Object.hasOwn(greetings,person.name)) return say('party.greeting',greetings[person.name]);
     if (!state.log.some(line=>line.role==='companion' && line.speaker===person.name && ['party.greeting','party.introduce'].includes(line.topic))) return say('party.greeting',introductions.get(person.name) || '반가워요. 제 이름은 '+person.name+'입니다.');
     return gm('party.greeting',namedLine(person.name,'이','가')+' 당신 쪽으로 몸을 돌려 인사를 받는다. '+location.name+'의 소음 사이로 두 사람의 목소리가 가까워진다.');
@@ -260,6 +306,7 @@ export function socialReply(state,person,words,mode) {
     return gm('party.route',namedLine(person.name,'이','가')+' 길이 갈라지는 곳을 가리킨다. '+location.name+'에서 이어지는 길을 지도 위에 짚어 본다. '+paths+'.');
   }
   if (/약속(?:할|하자|해|한다)|해\s*줄게|잊지\s*않을게/u.test(words)) {
+    if (voice?.promise) return say('party.promise',voice.promise);
     const line = register === 'banmal'
       ? '들었어. 그 얘기, 잊지 않을게.'
       : register === 'formal'

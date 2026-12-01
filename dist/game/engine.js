@@ -1,6 +1,6 @@
 import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
 import { firstOpening } from './campaign-opening.js';
-import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster} from './party.js';
+import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners} from './party.js';
 import { thresholdModifiers } from './threshold.js';
 import {syncCharacterLevel,initialCareer,spendJobPreparation,validCareer} from './job-system.js';
 import {recoverSavedTravel} from './recover-travel.js';
@@ -65,10 +65,13 @@ export function createGame(profile = {}, {firstMeeting=null,travelTogether=false
   const name = firstMeeting == null || firstMeeting === '' ? null : readPartyName(firstMeeting,state.player.name);
   if (travelTogether && !name) throw Error('동행을 시작할 인물을 선택해 줘.');
   state.encounter = name;
-  state.scenePeople = name ? [name] : [];
+  state.scenePeople = withTravelPartners(name ? [name] : [],state.player.name);
   const opening=firstOpening(name,undefined,state.player);
   addLine(state,'gm',opening.gm,{topic:opening.topic,openingChoice:true,...(opening.openingTitle ? {openingTitle:opening.openingTitle,choices:opening.choices} : {}),...(name ? {partyAction:'meet',person:name} : {})});
   if (opening.companion) addLine(state,'companion',opening.companion,{topic:opening.topic});
+  for (const person of state.scenePeople.slice(1)) {
+    addLine(state,'system','함께 만남 · '+person,{partyAction:'meet',person,openingChoice:true});
+  }
   if (travelTogether) {
     changeParty(state,'join',name);
     state.log.at(-1).openingChoice=true;
@@ -82,7 +85,7 @@ export function createTrainingGame(profile = {}) {
   state.companion = COMPANION.name;
   state.partyMembers = [COMPANION.name];
   addLine(state, 'gm', '태엽새 한 마리가 청동 꽃이 새겨진 바닥에 내려앉는다. 얇은 쇠 발이 돌에 닿자 아치 너머에서 딱, 같은 소리가 한 번 더 난다. 남라온이 손바닥을 펴 보이지만 새는 통로를 향한 채 움직이지 않는다.\n\n라온은 새를 재촉하는 대신 작업복에서 기름 묻은 천을 꺼낸다. 청동 꽃잎에 천을 대고 문지르자 한쪽 가장자리만 유난히 밝다. 돌아갈 자리를 가리키듯 손가락을 대 보던 라온이 멈칫한다. 천을 떼는 순간 아래쪽에서 손톱으로 돌을 긁는 듯한 작은 소리가 났다.\n\n태엽새가 한쪽 발을 들었다가 공중에서 잠깐 멈춘다. 라온이 그 발밑에 손등을 넣어 조심스레 받아 낸다. 이제 새의 두 발은 모두 라온의 손에 있는데, 아치 너머에선 여전히 한 박자 늦은 소리가 난다. “어라.” 라온은 작업복 주머니에서 열쇠를 반쯤 꺼냈다가 도로 집어넣는다.\n\n천으로 문질러 둔 꽃잎 위에는 천의 올을 따라 가늘게 갈린 자국이 남았다. 꽃잎 바깥의 선은 그보다 깊다. 빛이 비스듬히 들자 선 한쪽에만 그늘이 낀다. 라온은 그 자리에 손을 더 대지 않고 새를 든 손을 낮춘다. 작은 부리가 돌에 닿을 듯한 높이에서 방 안에 잠시 기척이 끊긴다.\n\n아치 위에 매달린 붉은 깃발이 돌벽에서 천천히 떨어진다. 깃자락에 밀린 먼지가 두 갈래로 갈린다. 기둥 밑에는 고스란히 쌓이는데 청동 꽃잎 쪽으로 간 먼지는 잇따라 틈 안으로 빨려 든다. 라온은 낡은 소맷부리에서 실밥 한 올을 뽑아 꽃잎에 걸쳐 둔다. 실 끝은 문지방을 향해 팽팽해졌다가 바람이 멎으면 돌 위로 내려앉는다. 깃발은 벌써 축 늘어졌는데, 한동안 잠잠하던 실밥이 이번에는 준비실 쪽을 향해 들린다. 라온의 시선도 그쪽으로 돌아간다.');
-  addLine(state, 'companion', '들었어? 처음 건 내 새고, 두 번째 건 아니야. 난 귀부터 대 보고 싶은데. 넌 뭐가 먼저 눈에 들어와?');
+  addLine(state, 'companion', '들으셨어요? 처음 건 제 새고, 두 번째 건 아니에요! 저는 귀부터 대 보고 싶은데, 뭐가 먼저 눈에 들어오세요?');
   return state;
 }
 
@@ -365,13 +368,13 @@ function resolveThreshold(state) {
     { die, bonus, total, difficulty: PRACTICE.difficulty, success, wisdom, wisdomModifier });
   if (!success) {
     addLine(state, 'gm', '먼지가 툭 떨어진다. 황동 표식이 돌아가지는 않았지만, 테두리 안쪽의 작은 홈 하나가 빛을 받는다.');
-    if ((state.encounter || state.companion) === COMPANION.name) addLine(state, 'companion', '잠깐만, 방금 움찔한 거 봤어? 이번엔 내가 새 부리로 홈을 짚어 줄게. 다시 해 봐!');
+    if ((state.encounter || state.companion) === COMPANION.name) addLine(state, 'companion', '잠깐만요, 방금 움찔한 거 보셨어요? 이번엔 제가 새 부리로 홈을 짚어 드릴게요. 다시 해 보세요!');
     return;
   }
   state.completed = true;
   state.items[PRACTICE.rewardId] += 1;
   addLine(state, 'gm', '표식의 홈이 바닥의 선과 맞물린다. 문지방 옆의 작은 함이 열리고 유리병 하나가 볕을 받아 반짝인다.');
-  if ((state.encounter || state.companion) === COMPANION.name) addLine(state, 'companion', '봤지? 내 새는 괜히 우는 법이 없다니까. 병은 네 몫이야.');
+  if ((state.encounter || state.companion) === COMPANION.name) addLine(state, 'companion', '보셨죠? 제 새가 괜히 우는 게 아니라니까요! 병은 챙겨 가세요.');
   addLine(state, 'system', '문지방의 표식을 확인했다. 물약 01 ×1 획득.', { itemId: PRACTICE.rewardId, quantity: 1 });
 }
 
@@ -409,6 +412,7 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
       if (gesture) addLine(state,'gm',gesture);
     }
     addLine(state, reply.role, reply.text, {topic:reply.topic,...(reply.speaker ? {speaker:reply.speaker} : {}),
+      ...(reply.expeditionBackground ? {expeditionBackground:true} : {}),
       ...(reply.affinityLookup ? {affinityLookup:true} : {}),
       ...(reply.affinityAction ? {affinityAction:reply.affinityAction} : {})});
   }

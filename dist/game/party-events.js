@@ -312,9 +312,9 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
       if (!applyScenePartyAction(state,action,person,{source,evidence:proof.raw,replyTo:player.id})) continue;
       confirmedKeys.add(key);
       accepted.push({action,person,evidence:proof.raw});
-      if (action==='meet') present.add(person);
-      if (action==='dismiss' || action==='leave') {
-        if (!partyRoster(state).present.includes(person)) present.delete(person);
+      if (action==='meet' || action==='dismiss' || action==='leave') {
+        present.clear();
+        for (const name of partyRoster(state).present) present.add(name);
       }
     }
   }

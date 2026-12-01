@@ -49,12 +49,15 @@ export function settleBondEvent(state, actionId) {
   }
   const progress = bondProgress(state);
   let selected;
+  const focusPeople = new Set([state.companion,state.encounter].filter(Boolean));
   for (const story of BOND_STORIES) {
     if (!story.people.every(name => present.has(name) && name !== state.player.name)) continue;
     const pair = progress.get(story.id);
-    if (selected && selected.lastTurn <= pair.lastTurn) continue;
+    const focus = story.people.filter(name=>focusPeople.has(name)).length;
+    if (selected && (selected.lastTurn < pair.lastTurn ||
+        selected.lastTurn === pair.lastTurn && selected.focus >= focus)) continue;
     const event = nextEvent(story, pair);
-    if (event) selected = {story, event, lastTurn:pair.lastTurn};
+    if (event) selected = {story, event, lastTurn:pair.lastTurn, focus};
   }
   if (!selected) return;
 

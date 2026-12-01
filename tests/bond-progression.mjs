@@ -141,7 +141,7 @@ test('when several pairs travel together each gets a hearing and offers keep the
 });
 
 test('a legacy first commission can lead to a second entirely in town, with climbing still available later', () => {
-  const story = BOND_STORIES.find(story => story.quest?.place === 'bellgate');
+  const story = BOND_STORIES.find(story => story.id === 'roof-and-alley');
   const firstId = 'bond.'+story.id, sequel = firstId+'.followup';
   let s = createGame({name:'나그네'},{firstMeeting:story.people[0],travelTogether:true});
   changeParty(s,'join',story.people[1]);
