@@ -51,7 +51,7 @@ async function openManifest(config, wrappingKey, expires) {
 }
 
 async function unlock(pin) {
-  if (typeof pin !== 'string' || !/^[0-9]{6}$/u.test(pin)) return {ok:false, error:'invalid'};
+  if (typeof pin !== 'string') return {ok:false, error:'invalid'};
   const config = await configuration();
   const password = await crypto.subtle.importKey('raw', encoder.encode(pin), 'PBKDF2', false, ['deriveKey']);
   const wrappingKey = await crypto.subtle.deriveKey(

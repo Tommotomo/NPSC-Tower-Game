@@ -79,12 +79,6 @@
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy || !navigator.serviceWorker) return;
-    if (!/^[0-9]{6}$/.test(input.value)) {
-      input.setAttribute('aria-invalid', 'true');
-      show('숫자 6자리를 입력해 주세요.', true);
-      input.focus();
-      return;
-    }
     setBusy(true);
     show('비밀번호를 확인하고 있습니다.');
     try {

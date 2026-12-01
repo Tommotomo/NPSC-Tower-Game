@@ -8,9 +8,7 @@ if (!inputArg || !outputArg || !title) {
   throw new Error('Usage: node scripts/build-pages.mjs <input> <new output directory> <site title> [Pages base path]');
 }
 const pin = process.env.SITE_PIN;
-if (!pin || !/^[0-9]{6}$/.test(pin) || pin.length !== 6) {
-  throw new Error('Set SITE_PIN to exactly six ASCII digits.');
-}
+if (!pin) throw new Error('Set the SITE_PIN repository secret before publishing.');
 const base = baseArg.replace(/\/$/, '');
 if (base && (!/^\/[a-z0-9._~-]+(\/[a-z0-9._~-]+)*$/i.test(base) ||
     base.split('/').some(part => part === '.' || part === '..'))) {
@@ -86,13 +84,13 @@ const html = [
   '<html lang="ko"><head>',
   '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
   '<meta name="referrer" content="no-referrer"><title>' + htmlTitle + ' · 비밀번호 입력</title>',
-  '<link rel="stylesheet" href="' + base + '/access-gate.css">',
-  '<script defer src="' + base + '/access-gate.js"></script>',
+  '<link rel="stylesheet" href="' + base + '/access-gate.css?v=' + id + '">',
+  '<script defer src="' + base + '/access-gate.js?v=' + id + '"></script>',
   '</head><body><main>',
-  '<h1>' + htmlTitle + '</h1><p>페이지를 열려면 6자리 비밀번호를 입력하세요.</p>',
+  '<h1>' + htmlTitle + '</h1><p>페이지를 열려면 비밀번호를 입력하세요.</p>',
   '<form id="access-form" method="post">',
   '<label for="access-pin">비밀번호</label>',
-  '<input id="access-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="current-password" aria-describedby="access-status" required>',
+  '<input id="access-pin" type="password" autocomplete="current-password" aria-describedby="access-status" required>',
   '<button id="access-submit" type="submit" disabled>열기</button></form>',
   '<p id="access-status" role="status" aria-live="polite"></p>',
   '<noscript>이 페이지를 열려면 브라우저에서 자바스크립트를 켜세요.</noscript>',

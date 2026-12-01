@@ -11,7 +11,7 @@ import {runInNewContext} from 'node:vm';
 const run = promisify(execFile);
 const builder = fileURLToPath(new URL('../scripts/build-pages.mjs',import.meta.url));
 const encode = new TextEncoder();
-const pin = '018246';
+const pin = 'fixture-correct-password';
 const project = '/nested-project/';
 const sample = {
   'index.html': Buffer.from('<!doctype html><title>private-fixture-home</title><script type="module" src="./ui/start.js"></script>'),
@@ -88,13 +88,13 @@ test('Pages publishes only a gate and encrypted assets while preserving source b
     await mkdir(dirname(path),{recursive:true});
     await writeFile(path,bytes);
   }
-  await assert.rejects(build(source,join(workspace,'invalid'),'12345'));
+  await assert.rejects(build(source,join(workspace,'invalid'),''));
   await build(source,published,pin);
 
   const config = JSON.parse(await readFile(join(published,'access-config.json'),'utf8'));
   assert.equal(config.version,1);
   assert.ok(config.iterations >= 600_000);
-  await assert.rejects(decryptManifest(config,'018247'),{name:'OperationError'});
+  await assert.rejects(decryptManifest(config,'another-fixture'),{name:'OperationError'});
   const manifest=await decryptManifest(config,pin);
   assert.deepEqual(Object.keys(manifest.files).sort(),Object.keys(sample).sort());
   const contentKey=await crypto.subtle.importKey('raw',Buffer.from(manifest.key,'base64'),'AES-GCM',false,['decrypt']);
@@ -115,6 +115,12 @@ test('Pages publishes only a gate and encrypted assets while preserving source b
   for(const page of [gate,fallback]) {
     assert.match(page,/<form\b/i);
     assert.match(page,/type=["']password["']/i);
+    assert.doesNotMatch(page,/<input\b[^>]*\b(?:minlength|maxlength|pattern|size)\s*=/i);
+  }
+  const publicScripts=await Promise.all(['access-gate.js','access-worker.js'].map(name=>readFile(join(published,name),'utf8')));
+  for(const publicText of [gate,fallback,...publicScripts]) {
+    assert.doesNotMatch(publicText,/(?:\d+|여섯|여섯 개|육)\s*(?:자리|글자|자릿수)|\b(?:\d+|six)[ -]?(?:digits?|characters?)\b/iu);
+    assert.doesNotMatch(publicText,/(?:\\d|\[0-9\])\{6\}/);
   }
   assert.ok(fallback.includes(project+'access-gate.js'),'deep links must load the gate script from the project root');
   for (const entry of await readdir(published,{recursive:true,withFileTypes:true})) {
@@ -134,7 +140,9 @@ test('Pages publishes only a gate and encrypted assets while preserving source b
     assert.deepEqual(await worker.message({type:'status'}),{ok:true,unlocked:false});
     assert.equal((await worker.request('ui/start.js')).status,401);
     assert.equal(await (await worker.request('nested/guide.html','navigate')).text(),gate);
-    assert.deepEqual(await worker.message({type:'unlock',pin:'018247'}),{ok:false,error:'invalid'});
+    const wrongPin=await worker.message({type:'unlock',pin:'another-fixture'});
+    assert.deepEqual(wrongPin,{ok:false,error:'invalid'});
+    assert.deepEqual(await worker.message({type:'unlock',pin:'2'}),wrongPin);
     assert.equal(sessions.size,0);
     assert.deepEqual(await worker.message({type:'unlock',pin}),{ok:true});
 
