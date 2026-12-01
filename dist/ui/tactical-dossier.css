@@ -3641,12 +3641,9 @@ html[data-skin="field"] .tower-app .dest-move-btn {
 }
 .presence-avatar {
   position: relative;
-  align-self: stretch;
-  width: auto;
-  height: auto;
-  min-width: 44px;
-  min-height: 44px;
-  aspect-ratio: 1 / 1;
+  align-self: flex-start;
+  width: 72px;
+  height: 72px;
   flex: none;
   background: #14181d;
   border: 1px solid var(--sub-border);
