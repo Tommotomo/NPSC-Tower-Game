@@ -1,4 +1,4 @@
-name: Deploy NPSC Tower Game to GitHub Pages
+name: Deploy protected NPSC Tower Game to GitHub Pages
 
 on:
   push:
@@ -24,16 +24,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Build static client
-        run: |
-          node scripts/build.mjs
-          touch dist/client/.nojekyll
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v5
+      - name: Build static client
+        run: node scripts/build.mjs
+      - name: Encrypt content for GitHub Pages
+        env:
+          SITE_PIN: ${{ secrets.SITE_PIN }}
+          PAGES_BASE: ${{ steps.pages.outputs.base_path }}
+        run: node scripts/build-pages.mjs dist/client "$RUNNER_TEMP/protected-pages" "타워 게임" "$PAGES_BASE"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "dist/client"
+          path: ${{ runner.temp }}/protected-pages
 
   deploy:
     environment:

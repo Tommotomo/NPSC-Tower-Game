@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {mkdtemp, mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
+import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
+
+const run = promisify(execFile);
+const builder = fileURLToPath(new URL('../scripts/build-pages.mjs',import.meta.url));
+const encode = new TextEncoder();
+const pin = '018246';
+const project = '/nested-project/';
+const sample = {
+  'index.html': Buffer.from('<!doctype html><title>private-fixture-home</title><script type="module" src="./ui/start.js"></script>'),
+  'nested/guide.html': Buffer.from('<!doctype html><title>private-fixture-deep-link</title>'),
+  'ui/start.js': Buffer.from('document.body.dataset.ready="private-fixture-javascript";'),
+  'data/층 기록.json': Buffer.from('{"name":"비공개층자료-fixture"}'),
+  'assets/scene.png': Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0,0xff]), Buffer.from('private-fixture-artwork')]),
+};
+
+function build(input,output,password) {
+  return run(process.execPath,[builder,input,output,'테스트 기록',project],{
+    env:{...process.env,SITE_PIN:password}, windowsHide:true,
+  });
+}
+
+async function decryptManifest(config,password) {
+  const material = await crypto.subtle.importKey('raw',encode.encode(password),'PBKDF2',false,['deriveKey']);
+  const key = await crypto.subtle.deriveKey({
+    name:'PBKDF2',salt:Buffer.from(config.salt,'base64'),iterations:config.iterations,hash:'SHA-256',
+  },material,{name:'AES-GCM',length:256},false,['decrypt']);
+  const raw = await crypto.subtle.decrypt({name:'AES-GCM',iv:Buffer.from(config.iv,'base64')},key,Buffer.from(config.sealed,'base64'));
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+
+test('Pages publishes only a gate and encrypted assets while preserving source bytes, nested paths and deep links',async t=>{
+  const workspace = await mkdtemp(join(tmpdir(),'npsc-pages-access-test-'));
+  t.after(()=>rm(workspace,{recursive:true,force:true}));
+  const source=join(workspace,'source'), published=join(workspace,'published');
+  for(const [name,bytes] of Object.entries(sample)) {
+    const path=join(source,name);
+    await mkdir(dirname(path),{recursive:true});
+    await writeFile(path,bytes);
+  }
+  await assert.rejects(build(source,join(workspace,'invalid'),'12345'));
+  await build(source,published,pin);
+
+  const config = JSON.parse(await readFile(join(published,'access-config.json'),'utf8'));
+  assert.equal(config.version,1);
+  assert.ok(config.iterations >= 600_000);
+  await assert.rejects(decryptManifest(config,'018247'),{name:'OperationError'});
+  const manifest=await decryptManifest(config,pin);
+  assert.deepEqual(Object.keys(manifest.files).sort(),Object.keys(sample).sort());
+  const contentKey=await crypto.subtle.importKey('raw',Buffer.from(manifest.key,'base64'),'AES-GCM',false,['decrypt']);
+
+  for (const [name,bytes] of Object.entries(sample)) {
+    const file=manifest.files[name];
+    assert.equal(file.size,bytes.length);
+    assert.match(file.blob,/^access-content\/[a-zA-Z0-9_-]+\.bin$/);
+    assert.equal(typeof file.type,'string');
+    const packet=await readFile(join(published,file.blob));
+    const params={name:'AES-GCM',iv:packet.subarray(0,12),additionalData:encode.encode(name)};
+    assert.deepEqual(Buffer.from(await crypto.subtle.decrypt(params,contentKey,packet.subarray(12))),bytes);
+    await assert.rejects(crypto.subtle.decrypt({...params,additionalData:encode.encode(name+'-other')},contentKey,packet.subarray(12)));
+    assert.deepEqual(await readFile(join(source,name)),bytes);
+  }
+  const gate = await readFile(join(published,'index.html'),'utf8');
+  const fallback=await readFile(join(published,'404.html'),'utf8');
+  for(const page of [gate,fallback]) {
+    assert.match(page,/<form\b/i);
+    assert.match(page,/type=["']password["']/i);
+  }
+  assert.ok(fallback.includes(project+'access-gate.js'),'deep links must load the gate script from the project root');
+  for (const entry of await readdir(published,{recursive:true,withFileTypes:true})) {
+    if(!entry.isFile()) continue;
+    const payload=await readFile(join(entry.parentPath,entry.name));
+    for(const marker of ['private-fixture-','비공개층자료-fixture',pin]) {
+      assert.equal(payload.includes(Buffer.from(marker)),false,`published ${entry.name} contains fixture plaintext`);
+    }
+  }
+  for(const name of Object.keys(sample).filter(name=>name!=='index.html')) {
+    await assert.rejects(readFile(join(published,name)),{code:'ENOENT'});
+  }
+});

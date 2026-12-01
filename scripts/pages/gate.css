@@ -1,0 +1,96 @@
+:root {
+  color-scheme: dark;
+  --canvas: #0f1114;
+  --panel: #17191e;
+  --field: #111317;
+  --ink: #eef0f3;
+  --muted: #b7bdc6;
+  --edge: #454a52;
+  --accent: #ed5135;
+  --action-ink: #161013;
+  --focus: #98c3d9;
+  --error: #ff9c85;
+  --grid: rgb(220 228 236 / 9%);
+  font: 100%/1.5 system-ui, 'Malgun Gothic', sans-serif;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --canvas: #e4e8ec;
+    --panel: #f5f7f9;
+    --field: #fff;
+    --ink: #182028;
+    --muted: #48535e;
+    --edge: #8b96a1;
+    --focus: #34647c;
+    --error: #a12916;
+    --grid: rgb(35 47 60 / 10%);
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  display: grid;
+  place-items: center;
+  min-block-size: 100vh;
+  min-block-size: 100svh;
+  margin: 0;
+  padding: 1.25rem;
+  color: var(--ink);
+  background: radial-gradient(var(--grid) 1px, transparent 1px) 0 0 / 8px 8px var(--canvas);
+}
+
+main {
+  inline-size: min(100%, 26rem);
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid var(--edge);
+  border-block-start: 4px solid var(--accent);
+  background: var(--panel);
+}
+
+h1 {
+  margin: 0 0 .45rem;
+  font-size: clamp(1.625rem, 6vw, 2.125rem);
+  letter-spacing: -.04em;
+  line-height: 1.2;
+}
+
+p { margin: 0; color: var(--muted); }
+#access-form { display: grid; gap: .625rem; margin-block-start: 1.75rem; }
+label { font-size: .9375rem; font-weight: 650; }
+
+#access-pin, button {
+  inline-size: 100%;
+  min-block-size: 3rem;
+  border-radius: 0;
+  font: inherit;
+}
+
+#access-pin {
+  padding: .5rem .875rem;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  background: var(--field);
+  font-size: 1.25rem;
+  letter-spacing: .35em;
+}
+
+#access-pin[aria-invalid='true'] { border-color: var(--error); }
+button {
+  margin-block-start: .25rem;
+  padding: .5rem 1rem;
+  border: 1px solid transparent;
+  color: var(--action-ink);
+  background: var(--accent);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+button:hover:enabled { filter: brightness(1.08); }
+button:disabled { opacity: .7; cursor: wait; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+#access-status { margin-block-start: .25rem; font-size: .9375rem; }
+#access-status:empty { margin: 0; }
+#access-status[data-error='true'] { color: var(--error); }
