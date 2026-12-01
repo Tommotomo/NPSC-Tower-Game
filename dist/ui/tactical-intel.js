@@ -1,6 +1,7 @@
 import {placeById, PRACTICE} from '../game/data.js';
 import {fieldView} from '../game/field-kit.js';
 import {floorSceneContext} from '../game/floor-world.js';
+import {canEnterFloor} from '../game/tower-db.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
 import {npcPortraitUrl} from '../game/portraits.js';
 import {statusData} from './status-data.js';
@@ -69,6 +70,7 @@ export function npcPortrait(name = '') {
 export function objectiveTargetRoom(state) {
   if (!state) return 'bellgate';
   const here = placeById[state.place];
+  if (here?.id === 'forestEntrance') return canEnterFloor(state,1).ok ? 'tower1' : 'tower0';
   if (Number.isInteger(here?.towerFloor)) {
     if (here.ascentTo && state.tower?.clearedFloors?.includes(here.towerFloor)) return here.ascentTo;
     return state.place;

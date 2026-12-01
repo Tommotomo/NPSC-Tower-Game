@@ -180,6 +180,10 @@ export function restoreRecord(state) {
   if (pendingScene) {
     pendingScene.discovered = [...new Set([...pendingScene.discovered, ...state.discovered, ...placeById[pendingScene.place].exits])];
   }
+  // Old saves could already be higher in the forest with both ends of the gate mapped.
+  for (const record of [state,pendingScene].filter(Boolean)) {
+    if (record.visited.includes('tower0') && !record.discovered.includes('forestEntrance')) record.discovered.push('forestEntrance');
+  }
   return state;
 }
 
@@ -279,7 +283,7 @@ export function saveGame(state) {
 }
 
 // Apply the location to all world and map fields without spending a turn.
-export function setLocation(state, placeId, {arriving=false}={}) {
+export function setLocation(state, placeId, {arriving=false,via=null}={}) {
   const floor = placeById[placeId].towerFloor ?? null;
   if (floor !== null) {
     const access = canEnterFloor(state, floor);
@@ -297,6 +301,7 @@ export function setLocation(state, placeId, {arriving=false}={}) {
   if (npc?.met) includeScenePeople(state,[npc.name]);
   state.collaborators = [];
   state.discovered = [...new Set([...state.discovered, placeId, ...placeById[placeId].exits])];
+  if (via && !state.visited.includes(via)) state.visited.push(via);
   if (!state.visited.includes(placeId)) state.visited.push(placeId);
   state.ui.target = state.ui.explorePick = state.ui.mapPick = placeId;
 }
@@ -304,14 +309,19 @@ export function setLocation(state, placeId, {arriving=false}={}) {
 export function moveTo(state, placeId) {
   const place = placeById[state.place];
   const exits = travelExits(state);
-  if (!hasPlace(placeId) || !exits.includes(placeId)) {
+  // The former direct command crosses the marked gate in one turn. Map steps
+  // can stop at the gate, and both routes honor the same registration check.
+  const via = (state.place === 'tower0' && placeId === 'tower1') ||
+    (state.place === 'tower1' && placeId === 'tower0') ? 'forestEntrance' : null;
+  if (!hasPlace(placeId) || (!via && !exits.includes(placeId))) {
     throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }
   const arrival = arrivalNarration({...state,encounter:null}, placeId);
-  setLocation(state,placeId,{arriving:true});
+  setLocation(state,placeId,{arriving:true,via});
   state.turn += 1;
   state.field.revision += 1;
-  addLine(state, 'system', place.name + ' → ' + placeById[placeId].name);
+  const route = [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
+  addLine(state, 'system', route.join(' → '));
   const cart = floorNpcScene(state,true);
   addLine(state, 'gm', cart ? arrival+'\n\n'+cart.situation : arrival);
 }

@@ -25,7 +25,7 @@ import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
-import {chartedPlace, knownRoute, renderMap, restoredRouteNote, revealMapSelection} from './ui/map.js';
+import {chartedPlace, knownRoute, mapPlaces, renderMap, restoredRouteNote, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
@@ -656,9 +656,8 @@ function mapContent() {
   const ui = mapUI();
   const current = playing() ? state.place : 'bellgate';
   const visited = playing() ? state.visited : [];
-  const known = new Set([current,...(playing() ? state.discovered : []),...visited,...places[current].exits]);
   const record = playing() ? state : null;
-  const knownPlaces = PLACES.filter(p => known.has(p.id)).map(p=>chartedPlace(record,p));
+  const knownPlaces = mapPlaces(record,current);
   const byId = new Map(knownPlaces.map(p=>[p.id,p]));
   const place = byId.get(ui.mapPick) || byId.get(current);
   const target = playing() ? objectiveTargetRoom(state) : 'redforge';
@@ -672,11 +671,13 @@ function mapContent() {
   const marked = playing() && Number.isInteger(place.towerFloor) && state.log.some(line=>line.role === 'system' && line.mapMarker === place.towerFloor);
   const rainSite = playing() && state.tower.firstRainZone && place.zoneId === state.tower.firstRainZone ? seasonalFloorForZone(place.zoneId) : null;
   const restored = restoredRouteNote(record,place);
+  const nextStep = adjacent ? place.id : route[1];
+  const nextLabel = adjacent ? exitLabel(current,place.id,record) : nextStep ? placeName(nextStep)+' 이동' : '';
   const move = playing()
     ? here
       ? '<span class="dest-current-pill dossier-mono">CURRENT</span>'
-      : '<div class="dest-actions">' + btn(adjacent ? 'MOVE ↗' : '이동','move','','tower-btn dest-move-btn dossier-mono',
-        `data-id="${h(place.id)}" data-turn="${state.turn}" aria-label="${h(exitLabel(current,place.id,record))}"${canMove(place.id) ? '' : ' disabled'}`) + '</div>'
+      : nextStep ? '<div class="dest-actions">' + btn(adjacent ? '여기로 이동 ↗' : nextLabel,'move','','tower-btn dest-move-btn dossier-mono',
+        `data-id="${h(nextStep)}" data-turn="${state.turn}" aria-label="${h(nextLabel)}"${canMove(nextStep) ? '' : ' disabled'}`) + '</div>' : ''
     : '';
   return `<section class="explore-board">${map}<div class="explore-dest" data-place="${h(place.id)}">
     <div class="loc-detail">
@@ -686,7 +687,7 @@ function mapContent() {
       ${rainSite ? '<p class="transition-note">첫비의 계절 채집지 · '+h(rainSite)+'층</p>' : ''}
       ${restored ? '<p class="transition-note">'+h(restored)+'</p>' : ''}
       ${lockReason ? '<p class="transition-note">'+h(lockReason)+'</p>' : ''}
-      ${route.length ? '<p class="transition-note dossier-mono">ROUTE // '+route.slice(1).map(id => h(byId.get(id).name)).join(' → ')+'</p>' : ''}
+      ${route.length && !(place.id === 'forestEntrance' && ['prep','hall','gate','bellgate','tower0'].includes(current)) ? '<p class="transition-note">이동 경로 · '+route.map(id => h(byId.get(id).name)).join(' → ')+'</p>' : ''}
     </div>${move}</div></section>`;
 }
 

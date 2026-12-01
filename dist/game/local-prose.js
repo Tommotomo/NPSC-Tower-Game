@@ -109,7 +109,7 @@ function extraParagraph(state, player, aftermath, topic) {
   const gesture = (state.encounter || state.companion) === '남라온' && raonConversation[topic];
   if (gesture && !state.log.some(line => line.text.includes(gesture))) return gesture;
   const recent = state.log.filter(line => line.place === state.place && line.role === 'gm');
-  if (placeById[state.place].towerFloor != null) {
+  if (placeById[state.place].zoneId) {
     const details = ['light','scent','sound','touch'].map(mode=>streetDetail(state.place,mode));
     const lastUse = text => recent.findLastIndex(line=>line.text.includes(text));
     return details.sort((a,b)=>lastUse(a)-lastUse(b))[0];

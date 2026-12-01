@@ -38,7 +38,7 @@ export function isExpeditionGrant(state, nameOrId) {
   if (typeof nameOrId !== 'string') return false;
   const key = normalize(nameOrId);
   if (isReservedExpeditionReward(key)) return true;
-  if (state.place !== 'tower0' && !forestFloors.some(floor=>state.place === 'tower'+floor.floor)) return false;
+  if (state.place !== 'tower0' && state.place !== 'forestEntrance' && !forestFloors.some(floor=>state.place === 'tower'+floor.floor)) return false;
   return key === normalize(plaza.reward) || [rope,chalk].some(item=>key === item.id || key === item.name);
 }
 
@@ -47,7 +47,7 @@ const register = {
   aliases:['길드에 등록한다','길드에 이름을 올리고 보급 꾸러미를 받는다','초행자 보급 꾸러미를 받는다'],
   invitation:'우물가 길드 책상에 명부가 펼쳐져 있다. 펼친 면의 빈 줄 옆에 연필이 묶여 있고, 책상 밑에는 초행자 몫 꾸러미가 쌓였다.',
   prose:'명부의 빈 줄에 이름이 올라간다. 길드원이 삼끈을 풀어 안에 든 로프 한 타래와 천으로 싼 분필 한 자루를 건넨다. 우물 맞은편 첫 계단에는 앞사람이 남긴 분필 자국이 희다.',
-  receipt:'0층 출정 등록 완료 · 초행자 보급 꾸러미에서 로프 1개와 분필 1개를 받았다. 1층 종열매 오솔길로 출발할 수 있다.',
+  receipt:'0층 출정 등록 완료 · 초행자 보급 꾸러미에서 로프 1개와 분필 1개를 받았다. 마른 우물 광장 끝의 녹종의 숲 던전 입구를 지나면 1층 종열매 오솔길이다.',
   people:[], completeFloor:0, rewards:[rope, chalk],
 };
 const observe = {
@@ -228,9 +228,14 @@ export function expeditionScene(state) {
     return {zone:upper.zoneName+' · '+upper.dungeonName,situation:upper.dungeonName+' · '+({signs:'현장 조사',sighted:'조우 대응',responded:'공략 완료'})[stage],beat,...sideSceneContext(state),
       boss:{stage,name:stage === 'signs' ? null : upper.boss,evidence:beat}};
   }
+  if (state.place === 'forestEntrance') {
+    const ready = state.tower?.clearedFloors.includes(0);
+    return {zone:'녹종의 숲 · 던전 입구',situation:ready ? '1층 종열매 오솔길로 입장' : '문턱도시 길드에서 출정 등록',
+      beat:ready ? '문틀 안쪽의 분필 화살표가 1층 종열매 오솔길로 이어진다.' : '문틀에 길드 안내판이 걸려 있다. 「첫 출정은 광장 길드 책상에서 명부에 이름을 적고 보급을 받은 뒤에.」',boss:null};
+  }
   if (state.place === 'tower0') {
     const supplied = state.tower?.clearedFloors.includes(0);
-    return {zone:plaza.zoneName+' · '+plaza.dungeonName, situation:supplied ? '첫 계단으로 이어진 분필 표식' : '초행자 길드 접수',
+    return {zone:plaza.zoneName+' · '+plaza.dungeonName, situation:supplied ? '녹종의 숲 던전 입구로 출발' : '초행자 길드 접수',
       beat:supplied ? '길드원이 방금 적은 줄에 모래를 뿌려 먹을 말린다. 광장 너머 계단에서는 이따금 종열매 소리가 난다.' : register.invitation, boss:null};
   }
   const entry = floorsByPlace.get(state.place);

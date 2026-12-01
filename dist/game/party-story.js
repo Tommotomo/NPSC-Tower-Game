@@ -4,6 +4,14 @@ import {listPartyNames,localShopkeepers,partyRoster,scenePerson,speakerAliases} 
 
 // Details belong to the place and remain available when the player travels alone.
 const streets = {
+  forestEntrance: {
+    sound:'문틀에 매단 나무 팻말이 돌기둥에 부딪친다. 문 너머에서는 종열매가 가늘게 울린다.',
+    light:'광장에서 들어오는 햇살이 문틀을 지나 계단에 걸친다.',
+    scent:'돌계단 위쪽에서 젖은 흙과 종열매 냄새가 내려온다.',
+    touch:'나무 문틀의 아랫부분에 로프가 스쳐 간 홈이 얕게 패였다.',
+    observe:'길드의 분필 표시는 마른 우물 광장을, 문틀 너머의 팻말은 1층 종열매 오솔길을 가리킨다.',
+    choices:['문틀에 매달린 팻말을 읽는다.', '문 너머 종열매 소리를 듣는다.'],
+  },
   tower0: {
     sound:'취사장 국자가 솥전을 친다. 마른 우물 저편에서는 보급 상자를 내리는 소리가 난다.',
     light:'우물 돌테 위에 내리쬔 볕이 길드 책상 다리까지 길게 번진다.',

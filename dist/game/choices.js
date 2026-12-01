@@ -145,6 +145,11 @@ function localChoices(state,current) {
   const opening = campaignChoices(state,response);
   if (opening) return opening;
   const here = placeById[state.place];
+  if (here.id === 'forestEntrance') {
+    const pair = partyChoices(state);
+    if (state.ui.stay) return pair;
+    return [state.tower.clearedFloors.includes(0) ? '1층 종열매 오솔길에 들어간다.' : '0층 문턱도시로 돌아간다.',pair[0]];
+  }
   if (here?.towerFloor != null) {
     const pair = partyChoices(state);
     if (state.ui.stay) return pair;

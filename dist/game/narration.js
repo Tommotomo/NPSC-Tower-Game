@@ -323,7 +323,7 @@ export function buildTurnRequest(state, playerEntryId) {
   const cityLore = sheetInquiry ? [] : cityLoreForScene(current.player.text,{
     cityId:here.id,previousWords:publicContext.at(-1)?.entries.map(x=>x.text).join(' ') ?? '',
   });
-  const expedition = Number.isInteger(here.towerFloor);
+  const expedition = Boolean(here.zoneId);
   const scene = {
     adventure: expedition ? '탑 원정 · '+here.name : here.id==='bellgate' ? '탑 바깥 · '+city : city ? '탑 등반 · '+city : '선택 연습 · 연습층',
     journey: journeyContext(state,current),
@@ -336,7 +336,7 @@ export function buildTurnRequest(state, playerEntryId) {
     location: { name: here.name, region:here.region || '선택 연습 · 연습층', description: here.description, adjacent: travelExits(state).map(id => placeById[id].name) },
     ...(!sheetInquiry ? {floor:floorSceneContext(state)} : {}),
     knownPlaces: PLACES.filter(place => state.discovered.includes(place.id)).map(place => ({ name: place.name, visited: state.visited.includes(place.id) })),
-    progress: expedition ? {activeFloor:here.towerFloor, observedFloors:state.tower.observedFloors, clearedFloors:state.tower.clearedFloors}
+    progress: expedition ? {activeFloor:state.tower.activeFloor, observedFloors:state.tower.observedFloors, clearedFloors:state.tower.clearedFloors}
       : city ? {trainingThresholdCompleted:state.completed} : { objective: PRACTICE.objective, documentRead: state.practice.prepared, previousOrCurrentAttempts: state.practice.attempts, completed: state.completed, potionCount: state.items[PRACTICE.rewardId] },
     fieldKit: { coins: field.coins, wallet:Object.fromEntries(moneyParts(field.coins,true).map(unit=>[unit.label,unit.amount])),
       equipped:field.equipment.map(slot=>({slot:slot.label,item:slot.item?.name || null})),

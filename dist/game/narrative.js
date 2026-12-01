@@ -48,7 +48,7 @@ const roomLines = {
 };
 
 function neutralRoomDetail(place,mode) {
-  if (placeById[place]?.towerFloor != null) return placeById[place].description;
+  if (placeById[place]?.zoneId) return placeById[place].description;
   if (mode === 'sound' && place === 'hall') return '아치를 지난 발소리가 문지방 쪽에서 길게 돌아온다.';
   if (mode === 'sound' && place === 'prep') return '작업대 밑에서 금속 조각 두 개가 부딪친다. 나무판의 떨림이 잦아들자 방 안도 조용해진다.';
   const second = place === 'hall' && ['touch','scent','observe'].includes(mode) || place === 'prep' && mode === 'scent';
@@ -116,7 +116,7 @@ export function companionGesture(state, topic) {
 
 function speech(state, key) {
   const room = state.place;
-  if (placeById[room].towerFloor != null && ['notice','hint','debrief','scout'].includes(key)) {
+  if (placeById[room].zoneId && ['notice','hint','debrief','scout'].includes(key)) {
     const floor = floorSceneContext(state);
     const detail = (key === 'scout' && streetDetail(room,'observe')) || floor.boss?.evidence || floor.beat;
     const lead = {

@@ -18,7 +18,7 @@ import {createView, characterView, companionView, journalView, stayButton, cityD
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, refreshOpenJournal} from './scene-archive.js';
-import {chartedPlace, renderMap, restoredRouteNote, revealMapSelection} from './map.js';
+import {chartedPlace, mapPlaces, renderMap, restoredRouteNote, revealMapSelection} from './map.js';
 import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {themeButton} from './theme.js';
 import {objectiveTargetRoom, showToast} from './tactical-intel.js';
@@ -132,7 +132,7 @@ function renderScene() {
   const here = chartedPlace(state,placeById[state.place]);
   const inspect = sceneAction(state);
   const controls = [stayButton(state)];
-  const route = routeMap ? renderMap({state,places:PLACES.filter(place => state.discovered.includes(place.id) || state.visited.includes(place.id) || here.exits.includes(place.id)),current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,...routeMap}) : '';
+  const route = routeMap ? renderMap({places:mapPlaces(state),current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,...routeMap}) : '';
   const restored = routeMap ? restoredRouteNote(state,placeById[routeMap.selected]) : '';
   if (inspect) controls.push(actionButton(inspect.label,'preview-inspect','search','tower-btn'));
   controls.push(sceneExitButtons(state,'preview-move'));

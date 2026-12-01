@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createGame,createTrainingGame,restoreRecord} from '../dist/game/engine.js';
+import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
+import {getSceneChoices} from '../dist/game/choices.js';
+import {travelExits} from '../dist/game/travel-exits.js';
+import {placeById} from '../dist/game/data.js';
+
+const gate='forestEntrance';
+const step=(s,command,pending=false)=>advanceScene(s,{...command,expectedTurn:s.turn},pending);
+const move=(s,place)=>step(s,{kind:'move',place});
+const act=(s,text)=>step(s,{kind:'act',text});
+const discover=(s,discovery)=>step(s,{kind:'discover',discovery});
+const reload=s=>restoreRecord(JSON.parse(JSON.stringify(s)));
+
+test('a training climber can visit the dungeon gate, register and follow the first three forest floors',()=>{
+  let s=createTrainingGame({name:'설아'});
+  assert.equal(s.place,'hall');
+  step(s,{kind:'move',place:'bellgate',partyStart:{firstMeeting:'남라온',travelTogether:true}});
+  move(s,'tower0');
+  assert.deepEqual(travelExits(s),['bellgate',gate]);
+  act(s,'녹종의 숲 던전 입구로 간다.');
+  assert.equal(s.place,gate);
+  assert.equal(s.tower.activeFloor,null);
+  assert.deepEqual(travelExits(s),['tower0','tower1']);
+  const waiting=structuredClone(s);
+  assert.throws(()=>move(s,'tower1'),/길드에 등록/);
+  assert.deepEqual(s,waiting);
+  assert.match(getSceneChoices(s)[0],/문턱도시/);
+  act(s,'입구의 팻말을 살펴본다.');
+  s=reload(s);
+  assert.equal(s.place,gate);
+  act(s,'아래층으로 내려간다.');
+  discover(s,'tower0-register');
+  act(s,'던전 입구로 간다.');
+  assert.match(getSceneChoices(s)[0],/종열매 오솔길/);
+  act(s,'다음 층으로 올라간다.');
+  for(const floor of [1,2]) {
+    assert.equal(s.place,'tower'+floor);
+    discover(s,'tower'+floor+'-trace');
+    discover(s,'tower'+floor+'-response');
+    move(s,'tower'+(floor+1));
+  }
+  assert.equal(s.place,'tower3');
+  assert.deepEqual(reload(s).tower.exploredFloors,[0,1,2,3]);
+  assert.equal(s.items['floor-reward.2'],1);
+});
+
+test('legacy crossing commands and saved or pending expeditions acquire the new connection without repeating progress',()=>{
+  let s=createGame({name:'은수'});
+  move(s,'tower0');
+  discover(s,'tower0-register');
+  move(s,'tower1');
+  assert.ok(s.visited.indexOf(gate)<s.visited.indexOf('tower1'));
+  assert.ok(s.log.some(line=>line.text==='0층 문턱도시 → 녹종의 숲 던전 입구 → 1층 종열매 오솔길'));
+  discover(s,'tower1-trace');discover(s,'tower1-response');
+  move(s,'tower2');
+  s.discovered=s.discovered.filter(id=>id!==gate);
+  s.visited=s.visited.filter(id=>id!==gate);
+  const turn=s.turn, rewards={...s.items};
+  s=reload(s);
+  assert.equal(s.place,'tower2');
+  assert.deepEqual(s.items,rewards);
+  assert.equal(s.turn,turn);
+  assert.ok(s.discovered.includes(gate));
+  assert.ok(!s.visited.includes(gate));
+  move(s,'tower1');
+  step(s,{kind:'move',place:'tower0'},true);
+  s.pendingReply.scene.discovered=s.pendingReply.scene.discovered.filter(id=>id!==gate);
+  s.pendingReply.scene.visited=s.pendingReply.scene.visited.filter(id=>id!==gate);
+  s=reload(s);
+  finishScene(s,s.pendingReply.id);
+  assert.equal(s.place,'tower0');
+  assert.ok(s.discovered.includes(gate));
+  step(s,{kind:'move',place:gate},true);
+  s=reload(s);
+  const request=JSON.parse(buildSceneRequest(s,s.pendingReply.id).prompt);
+  assert.equal(request.location.name,placeById[gate].name);
+  assert.equal(request.floor.boss,null);
+  assert.ok(!request.adventure.includes('연습층'));
+  finishScene(s,s.pendingReply.id);
+  assert.equal(reload(s).place,gate);
+});

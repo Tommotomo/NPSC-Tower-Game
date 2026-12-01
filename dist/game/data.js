@@ -57,12 +57,18 @@ export const PLACES = [
     label:'FLOODGARDEN', art:'./assets/floodgarden.webp',
     description:'물 위의 집들이 버드나무 밧줄을 당기며 흔들린다. 배를 댈 말뚝 건너로 잠긴 돌담과 담장 끝의 마른 뜰이 보인다.',
   },
+  {
+    id:'forestEntrance', name:'녹종의 숲 던전 입구', aliases:['던전 입구','녹종의 숲 입구'],
+    region:'문턱도시 · 녹종의 숲 경계', zoneId:'Z01', label:'FOREST DUNGEON ENTRANCE',
+    exits:['tower0','tower1'], ascentTo:'tower1',
+    description:'마른 우물 광장 끝의 돌계단에 나무 문틀이 서 있다. 문틀에 매단 팻말에는 「녹종의 숲 · 1층 종열매 오솔길」이라 적혀 있다. 문 너머로 잎사귀 사이의 종열매가 흔들린다.',
+  },
   ...TOWER_FLOORS.map((entry, index, route) => {
     const isHub = entry.floor === 0;
     const uncharted = entry.floor > 100;
     const name = isHub ? entry.zoneName : uncharted ? '미답 원정로' : entry.dungeonName;
-    const exits = [isHub ? 'bellgate' : 'tower'+route[index - 1].floor];
-    const ascentTo = route[index + 1] ? 'tower'+route[index + 1].floor : null;
+    const exits = [isHub ? 'bellgate' : entry.floor === 1 ? 'forestEntrance' : 'tower'+route[index - 1].floor];
+    const ascentTo = isHub ? 'forestEntrance' : route[index + 1] ? 'tower'+route[index + 1].floor : null;
     if (ascentTo) exits.push(ascentTo);
     return {
       id:'tower'+entry.floor, towerFloor:entry.floor, zoneId:entry.zoneId, name:entry.floor+'층 '+name,

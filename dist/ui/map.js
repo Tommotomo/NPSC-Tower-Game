@@ -1,5 +1,14 @@
 import { actionButton, escapeHTML as escape, renderButton, renderTabs } from './shared.js';
+import {PLACES, placeById} from '../game/data.js';
 import {floorByNumber, isFloorRecorded} from '../game/tower-db.js';
+
+const signposts = new Set(['hall','bellgate','tower0','forestEntrance']);
+
+export function mapPlaces(state, current = state?.place || 'bellgate') {
+  const known = new Set([current,...placeById[current].exits,...(state?.discovered || []),...(state?.visited || [])]);
+  return PLACES.filter(place=>known.has(place.id) || signposts.has(place.id)).map(place=>
+    known.has(place.id) ? chartedPlace(state,place) : {...place,signposted:true});
+}
 
 export function chartedPlace(state, place) {
   if (!(place?.towerFloor > 100) || !isFloorRecorded(state,place.towerFloor)) return place;
@@ -32,7 +41,7 @@ const towerPoints = {
   floodgarden: [196, 76],
 };
 const expeditionPoints = {
-  tower1: [145, 112], tower0: [145, 222], bellgate: [388, 222],
+  tower1: [190, -14], forestEntrance: [190, 105], tower0: [145, 222], bellgate: [388, 222],
   redforge: [622, 222], sailport: [622, 86], floodgarden: [388, 86],
   prep: [145, 366], hall: [388, 366], gate: [622, 366],
 };
@@ -42,11 +51,11 @@ const lens = [1, 1.5, 2];
 // discovered pair of floors, with the path turning back at each row end.
 function expeditionLayout(places) {
   const points = {...expeditionPoints};
-  let top = 0;
+  let top = places.some(place=>place.id === 'tower1') ? -84 : 0;
   for (const {id,towerFloor} of places) {
     if (!(towerFloor >= 2)) continue;
     const row = Math.floor((towerFloor - 2) / 2);
-    const y = -32 - 96 * row;
+    const y = -132 - 96 * row;
     points[id] = [(towerFloor + row) % 2 === 0 ? 190 : 580, y];
     top = Math.min(top, y - 78);
   }
@@ -70,9 +79,10 @@ export function knownRoute(places, from, to) {
   return [];
 }
 
-function pinState(id, current, visited, regional) {
+function pinState({id,signposted}, current, visited, regional) {
   if (id === current) return { key: 'here', label: '현재 위치' };
   if (visited.includes(id)) return { key: 'visited', label: '방문함' };
+  if (signposted) return { key: 'signposted', label: '이정표에 표시된 곳' };
   return { key: 'visible', label: regional ? '발견한 곳' : '시야 안' };
 }
 
@@ -80,7 +90,7 @@ function mapPins(places, current, visited, selected, target, readonly, points, t
   return places.filter(place => points[place.id]).map(place => {
     const [x, y] = points[place.id];
     const regional = points !== trainingPoints;
-    const { key, label } = pinState(place.id, current, visited, regional);
+    const { key, label } = pinState(place, current, visited, regional);
     const chosen = place.id === selected;
     const isTarget = Boolean(target && place.id === target && place.id !== current);
     const region = place.region?.split(' · ')[0] || '연습층';
@@ -151,12 +161,12 @@ function routes(places, current, visited, selected, points) {
 
 function mapList(places, current, visited, selected, target, readonly, regional) {
   return '<div class="floor-map__list">' + places.map(place => {
-    const { key } = pinState(place.id, current, visited, regional);
+    const { key } = pinState(place, current, visited, regional);
     const chosen = place.id === selected;
     const isCur = place.id === current;
     const isTarget = Boolean(target && place.id === target && !isCur);
     const floorTag = place.region || '연습층';
-    const stateCode = isCur ? 'HERE' : visited.includes(place.id) ? 'VISITED' : 'NEW';
+    const stateCode = isCur ? 'HERE' : visited.includes(place.id) ? 'VISITED' : place.signposted ? '이정표' : 'NEW';
     return renderButton({
       action: 'pick',
       className: 'floor-map__row' + (isCur ? ' is-current' : ''),
@@ -190,6 +200,11 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const at = places.find(place=>place.id === current);
   const currentZone = at?.towerFloor === 0 ? at.name.replace(/^0층 /,'')
     : Number.isInteger(at?.towerFloor) ? at.region.split(' · ').at(-1) : at?.region || '연습층';
+  const trail = ['prep','gate','hall','bellgate','tower0'].includes(current)
+    ? knownRoute(places,current,'forestEntrance') : [];
+  const directions = trail.length > 1
+    ? '<p class="floor-map__directions" aria-label="던전 입구까지 가는 길">'+trail.map(id=>escape(placeById[id].name)).join(' → ')+'</p>'
+    : '';
   const tabs = renderTabs({
     id: base, label: mapName + ' 표시 방식', items: [['map', '지도'], ['list', '목록']],
     value: inList ? 'list' : 'map', action: 'map-view', className: 'floor-map__tabs'
@@ -208,7 +223,7 @@ export function renderMap({ places, current, visited, selected, target = null, v
 
   return '<section class="floor-map' + (regional ? ' floor-map--tower' : '') + '" aria-label="' + mapName + '">' +
     '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub" data-map-zone><span class="sr-only">현재 구역 </span>'+escape(currentZone)+'</strong>' + tabs + '</header>' +
-    section('map', inList ? '' : graphic, !inList) +
+    directions + section('map', inList ? '' : graphic, !inList) +
     section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional) : '', inList) +
     '</section>';
 }

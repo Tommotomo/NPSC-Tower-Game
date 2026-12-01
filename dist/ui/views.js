@@ -32,12 +32,14 @@ export function objective(state) {
   const floor = placeById[state.place]?.towerFloor;
   if (Number.isInteger(floor)) {
     if (state.tower?.clearedFloors?.includes(floor)) {
-      if (floor === 0) return '출정 준비 완료 · 1층으로 이동 가능';
+      if (floor === 0) return '출정 준비 완료 · 녹종의 숲 던전 입구로 이동';
       const record = floorByNumber(floor);
       return record.isZoneBoss ? record.zoneName+' 원정 완료' : record.boss+' 조우 완료 · '+(floor + 1)+'층 개방';
     }
     return floorActions(state)[0]?.label || floorSceneContext(state).situation;
   }
+  if (state.place === 'forestEntrance') return canEnterFloor(state,1).ok
+    ? '첫 계단을 올라 1층 종열매 오솔길로 진입' : '0층 문턱도시 길드에서 출정 등록';
   return isCampaignOpening(state) ? campaignOpeningTitle(state) : cityObjective(state) || (state.completed ? '문지방 조사 완료' : '통로 입구의 문지방 조사');
 }
 
@@ -50,7 +52,7 @@ export function createView({presets,form,guide,preview=false}) {
       <div class="vx-entry-caption">
         <span class="dossier-mono entry-sector-stamp">[ ↘ SECTOR 00 // 탑 바깥 · ${h(start.name)} ]</span>
         <h1>종문성에서의 첫 장면</h1>
-        <p>200층 높이의 탑 아래, 종문성의 밀 다리에서 여정을 시작한다.<br>탑문 너머 첫 목적지는 하층 도시 노을쇠다.</p>
+        <p>200층 높이의 탑 아래, 종문성의 밀 다리에서 여정을 시작한다.<br>던전으로 떠나려면 0층 문턱도시의 길드를 찾아간다.</p>
       </div>
     </section>
     <section class="vx-entry-form">
@@ -227,9 +229,10 @@ export function sceneReadingTitle(state) {
 
 export function exitLabel(from,to,state) {
   const name = chartedPlace(state,placeById[to]).name;
-  if (from === 'bellgate' && to === 'redforge') return '탑 진입 · '+name;
+  if (from === 'bellgate' && to === 'redforge') return '도시 탐방 · '+name;
   if (from === 'bellgate' && to === 'hall') return '연습층 · '+name;
-  if (from === 'bellgate' && to === 'tower0') return '원정로 · '+name;
+  if ((from === 'hall' && to === 'bellgate') || (from === 'bellgate' && to === 'tower0')) return '던전 입구 방면 · '+name;
+  if (from === 'forestEntrance' && to === 'tower1') return '던전 진입 · '+name;
   if ((from === 'redforge' || from === 'tower0') && to === 'bellgate') return '탑 밖 · '+name;
   return name;
 }
@@ -240,7 +243,7 @@ export function sceneExitButtons(state,action='move') {
   return travelExits(state).map(to => {
     const destination = chartedPlace(state,placeById[to]);
     const label = to === 'tower0' && !here.exits.includes(to) ? '귀환 지름길 · 문턱도시' : exitLabel(here.id,to,state);
-    const entry = here.id === 'bellgate' && to === 'redforge';
+    const entry = to === 'forestEntrance' || (here.id === 'bellgate' && to === 'tower0') || (here.id === 'forestEntrance' && to === 'tower1');
     const isTarget = to === target && target !== here.id;
     const accessible = label === destination.name ? label+' 이동' : label;
     const floor = placeById[to].towerFloor;

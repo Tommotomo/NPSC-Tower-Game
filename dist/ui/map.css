@@ -26,6 +26,12 @@
 .floor-map__tabs button[aria-selected="true"]::before { border-radius:18px; background:#dce7d3; }
 .floor-map__tabs button[aria-selected="true"]::after {display:none}
 .floor-map__panel[hidden] { display:none; }
+.floor-map__directions {
+  margin:0; padding:6px 10px; border-bottom:1px solid var(--border-hair,#43515c);
+  background:var(--bg-panel,#14191f); color:var(--ink-secondary,#e6ecef);
+  font:inherit; font-size:12px; line-height:1.5; word-break:keep-all;
+}
+.floor-map__pin[data-state="signposted"] .floor-map__node-plate { border-style:dashed; }
 .floor-map__viewport {
   width:100%; height:var(--map-height); overflow:auto; overscroll-behavior: contain;
   background-color: #112d35;

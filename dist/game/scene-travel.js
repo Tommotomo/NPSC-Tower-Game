@@ -126,10 +126,11 @@ function singleDestination(state,words,gm) {
   const targets=new Set();
   const here = placeById[state.place];
   const destinations = [...names];
-  if (Number.isInteger(here.towerFloor)) {
+  if (Number.isInteger(here.towerFloor) || here.id === 'forestEntrance') {
     for (const {offset, pattern} of relativeFloors) {
-      const id = here.exits.find(exit => placeById[exit].towerFloor === here.towerFloor + offset);
-      if (id) destinations.push({id,pattern});
+      const floor = here.id === 'forestEntrance' ? (offset > 0 ? 1 : 0) : here.towerFloor + offset;
+      const id = 'tower'+floor;
+      if (placeById[id]) destinations.push({id,pattern});
     }
   }
   for (const {line,priorPerson} of withSubjects(state,words,gm)) {
