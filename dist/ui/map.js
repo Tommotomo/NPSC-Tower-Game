@@ -1,14 +1,16 @@
 import { actionButton, escapeHTML as escape, renderButton, renderTabs } from './shared.js';
 import {PLACES, placeById} from '../game/data.js';
-import {floorByNumber, isFloorRecorded} from '../game/tower-db.js';
+import {canEnterFloor, floorByNumber, isFloorRecorded} from '../game/tower-db.js';
 import {travelExits,visitedTravelRoute} from '../game/travel-exits.js';
 
 const signposts = new Set(['hall','bellgate','tower0','forestEntrance']);
+const rpFocusPlaces = new Set(['bellgate','redforge','sailport','floodgarden','tower0','forestEntrance']);
 
 export function mapPlaces(state, current = state?.place || 'bellgate') {
   const known = new Set([current,...placeById[current].exits,...(state?.discovered || []),...(state?.visited || [])]);
-  return PLACES.filter(place=>known.has(place.id) || signposts.has(place.id)).map(place=>
-    known.has(place.id) ? chartedPlace(state,place) : {...place,signposted:true});
+  const fastSet = state?.ui?.rpFocus === true ? rpFocusPlaces : null;
+  return PLACES.filter(place=>known.has(place.id) || signposts.has(place.id) || fastSet?.has(place.id)).map(place=>
+    known.has(place.id) || fastSet?.has(place.id) ? chartedPlace(state,place) : {...place,signposted:true});
 }
 
 export function chartedPlace(state, place) {
@@ -85,12 +87,19 @@ export function mapTravelPlan(state,places,destination) {
   if (travelExits(state).includes(destination)) return {path:[state.place,destination],next:destination,adjacent:true};
   const visited=visitedTravelRoute(state,destination);
   if (visited.length>2) return {path:visited,next:destination,fast:true};
+  if (state.ui?.rpFocus === true && Object.hasOwn(placeById, destination)) {
+    const floor = placeById[destination].towerFloor;
+    if (!Number.isInteger(floor) || canEnterFloor(state, floor).ok) {
+      return {path:[state.place,destination],next:destination,fast:true,rpFast:true};
+    }
+  }
   const path=knownRoute(places,state.place,destination);
   return {path,next:path[1] || null};
 }
 
 export function routeButtonLabel(state,plan) {
   const destination=chartedPlace(state,placeById[plan.next]).name;
+  if (plan.rpFast) return destination+' 빠른 이동';
   return plan.fast ? destination+' 이동 · '+(plan.path.length-1)+'칸 · 1턴' : destination+' 이동';
 }
 

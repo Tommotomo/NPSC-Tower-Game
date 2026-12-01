@@ -222,12 +222,12 @@ export function advanceScene(state, command, useAI) {
   };
   const start = next.log.length;
   const requested = command.kind === 'act' ? travelFromDeclaration(state,declaration) : null;
-  if (requested && requested !== state.place && state.ui.stay) {
+  if (requested && requested !== state.place && state.ui.stay && !state.ui.rpFocus) {
     throw Error('머무르기를 해제한 뒤 이동해 줘. 지도에서 이동할 수도 있어.');
   }
   const destination = command.kind === 'move' ? command.place : requested;
   const typedMove = Boolean(requested && requested !== state.place);
-  const offered = declaration && !state.ui.stay && !typedMove ? matchCityAction(state,declaration) : null;
+  const offered = declaration && (!state.ui.stay || state.ui.rpFocus) && !typedMove ? matchCityAction(state,declaration) : null;
   const entersFromHall = destination === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate';
   if (command.kind === 'start-campaign' || entersFromHall) {
     stageReturningOpening(next,readOpeningChoice(command.partyStart,state.player.name),declaration);

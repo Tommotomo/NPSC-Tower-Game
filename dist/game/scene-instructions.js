@@ -9,14 +9,21 @@ const itemClasses='재료|소모품|식료품|도구|장비|문서·단서|의�
 
 function partyRules(scene,rules) {
   const turn=scene.thisTurn, roster=scene.roster || {}, casting=scene.casting || {};
-  if (roster.leftBehind?.length) rules.push('roster.leftBehind의 인물은 이전 현장에 남았다. 장소를 옮긴 등반자와 함께 온 인물은 roster.travellers뿐이다. 이전 대화나 협력을 도착지의 대사·행동으로 잇지 않는다. 이곳에서 별도로 다시 만나는 장면이라면 처음 마주치는 순간을 지문에 명확히 쓴다.');
+  const rpFocus = scene.rpFocus === true;
+  if (roster.leftBehind?.length) {
+    rules.push(rpFocus
+      ? 'roster.leftBehind의 인물은 이전 현장에 있었으나, 롤플레잉 집중 모드에서는 이야기 전개상 따라오거나 다시 마주치는 장면이라면 자연스럽게 등장시킬 수 있다.'
+      : 'roster.leftBehind의 인물은 이전 현장에 남았다. 장소를 옮긴 등반자와 함께 온 인물은 roster.travellers뿐이다. 이전 대화나 협력을 도착지의 대사·행동으로 잇지 않는다. 이곳에서 별도로 다시 만나는 장면이라면 처음 마주치는 순간을 지문에 명확히 쓴다.');
+  }
   const present=Boolean(roster.present?.length || scene.companion || scene.fellowTraveller || scene.fieldKit?.shop?.merchant || turn.sceneNotes?.some(line=>line.speaker));
-  const casts=casting.mode==='chance' || casting.mode==='sought';
-  if (casts) {
+  const casts=casting.mode==='chance' || casting.mode==='sought' || casting.mode==='free';
+  if (rpFocus) {
+    rules.push('롤플레잉 집중 모드다. 원작 인물이나 새 조연이 장면 흐름에 맞게 자유롭게 등장하고, 동행·협력·이별·독자 행동을 지문과 대사로 자연스럽게 펼칠 수 있다.');
+  } else if (casts) {
     rules.push(casting.mode==='chance' ? 'casting.candidates 중 역할과 cue가 맞는 한 사람과 자연스럽게 길이 겹칠 수 있다.' : '현장에서 찾는 casting.candidates에게 실제로 응답할 기회를 준다.');
     if (casting.allowLocal) rules.push('이곳의 새 조연도 자기 이름과 일을 밝힐 수 있다. 후보 전원을 한꺼번에 등장시키지 않는다.');
   } else if (turn.action==='act' || turn.action==='move') rules.push('이번에는 새 만남을 만들지 않는다.');
-  if (!present && !casts) return;
+  if (!present && !casts && !rpFocus) return;
   rules.push('roster.present는 현장 인물, travellers는 이동 동행, helpers는 현지 협력자다. known과 단순 언급은 출석이 아니다.');
   if (turn.addressedTo) rules.push('thisTurn.addressedTo가 직접 답한다. 다른 인물이 대답을 가로채지 않는다.');
   if (scene.voiceGuide?.length) rules.push('화자별 voiceGuide.direction과 speech에서 종결어미·호칭·어휘·문장 호흡을 살린다. 반말·해라체·사투리·건조한 하십시오체인 인물을 평이한 존댓말로 뭉개지 않는다. 샘플을 이전 대사로 여기거나 그대로 베끼지 않는다.');
@@ -24,7 +31,9 @@ function partyRules(scene,rules) {
   if (roster.priorTies?.length || scene.confirmedRelationships?.length || scene.playerAffinities?.length) rules.push('기존 인연은 기록된 당사자 사이에서만 호칭·행동에 반영한다. 원정에서 겪은 일을 이어 가고, 친밀도·고백·사과만으로 연애·이별·용서를 확정하지 않는다.');
   if (turn.affinityAction) rules.push('affinityAction은 이번 PC의 행동이다. 상대의 반응을 현장에서 보여 준다.');
   if (turn.action==='start-campaign') return;
-  rules.push('이번 gm에 이름과 행동이 명시된 경우만 "partyEvents":[{"action":"meet","person":"인물 이름","evidence":"gm 근거 문장"}] 형식으로 기록한다. evidence는 그 gm 문장 그대로다. 처음 마주치면 meet, 여행 동행은 join/leave, 현지 협력은 cooperate/end-cooperation, 현장 작별은 dismiss다. 제안에 서로 동의하고 실제 함께 이동하거나 일을 시작해야 join·cooperate가 된다. 기존 일행은 각자의 선택을 유지한다.');
+  rules.push(rpFocus
+    ? '이번 gm에서 등장하거나 동행·협력·이별한 인물은 "partyEvents":[{"action":"meet","person":"인물 이름","evidence":"gm 근거 문장"}] 형식으로 함께 기록한다. evidence는 그 gm 문장 그대로다. 처음 마주치면 meet, 여행 동행은 join/leave, 현지 협력은 cooperate/end-cooperation, 현장 작별은 dismiss다.'
+    : '이번 gm에 이름과 행동이 명시된 경우만 "partyEvents":[{"action":"meet","person":"인물 이름","evidence":"gm 근거 문장"}] 형식으로 기록한다. evidence는 그 gm 문장 그대로다. 처음 마주치면 meet, 여행 동행은 join/leave, 현지 협력은 cooperate/end-cooperation, 현장 작별은 dismiss다. 제안에 서로 동의하고 실제 함께 이동하거나 일을 시작해야 join·cooperate가 된다. 기존 일행은 각자의 선택을 유지한다.');
   if (roster.partyCapacity) rules.push('새 동행은 roster.partyCapacity.open에 함께 움직이는 사람 모두의 자리가 있을 때만 합류한다.');
 }
 
@@ -59,10 +68,13 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
     if (threshold && !turn.sheetRecord?.includes(THRESHOLD_WISDOM_HELP)) rules.push(THRESHOLD_WISDOM_HELP);
     return rules.join('\n');
   }
-  rules.push(prose,choices,'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·재화·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다.');
+  const rpFocus = scene.rpFocus === true;
+  rules.push(prose,choices,rpFocus
+    ? 'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. 롤플레잉 집중 모드다. 이야기의 자연스러운 전개와 캐릭터 상호작용을 최우선으로 삼는다. 플레이어가 원하거나 장면 흐름상 자연스럽다면 인접 경로에 묶이지 않고 다른 도시·장소로의 빠른 이동과 도착을 지문에 바로 서술할 수 있다. 전투 피해·경험치·재화 장부는 임의로 바꾸지 않는다.'
+    : 'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·재화·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다.');
   if (turn.action==='act') rules.push('이번 선언과 직전 응답에서 이어 쓴다. 대화 중 PC 시트는 참고 자료로만 쓰고 현장 인물의 말이나 행동으로 답한다. sceneNotes가 있으면 그 답이나 단서를 발전시킨다. 질문·침묵·거절은 이동이나 수락이 아니다.');
   else rules.push('선택한 이동·조사·만남의 sceneNotes와 확정 사건에 맞춰 무엇이 달라졌는지 보여 준다.');
-  if (scene.stay) rules.push('머무르기 중이다. 현재 자리에서 선택한 대화나 일을 이어 간다.');
+  if (scene.stay && !rpFocus) rules.push('머무르기 중이다. 현재 자리에서 선택한 대화나 일을 이어 간다.');
   if (scene.journey?.selectedMove || turn.action==='move' || /입탑|연습층|문지방.{0,5}통과/u.test(words)) rules.push('종문성은 탑 바깥, 노을쇠는 하층이다. 중앙 홀 연습은 선택 사항이다. journey의 실제 이동과 이전 방문을 확인해 초행과 귀환을 구분한다.');
   if (turn.action==='start-campaign' || scene.journey?.opening?.title) rules.push(chosenOpening ? '이번에 고른 첫 만남과 동행 여부는 party와 sceneNotes대로다. 예전 연습 상대는 다시 선택됐을 때만 등장한다. 동기·배경에 맞는 구체적 사건을 제시한다.' : '기록된 첫 장면과 기존 인연을 이어 간다. 도입의 제안만으로 PC가 동의하거나 출발한 것은 아니다.');
   if (scene.cityLore?.length) rules.push('cityLore의 도시 관례·전설과 이 세이브에서 확인된 사건을 구분한다. 실제 현장이나 그 인물이 겪은 일로 옮기지 않는다.');

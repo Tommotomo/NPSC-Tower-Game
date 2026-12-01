@@ -1,19 +1,20 @@
-import {activeTowerPromptContext} from './tower-db.js';
+import {activeTowerPromptContext, canEnterFloor} from './tower-db.js';
 import {effectiveStat,statGrowthView} from './stat-growth.js';
-import {narratedArrival} from './scene-travel.js';
+import {narratedArrival, narratedFastArrival} from './scene-travel.js';
 import {expeditionBonds} from './bond-records.js';
 import {characterAffinities} from './affinity.js';
 import { extendLocalScene } from './local-prose.js';
 import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
+import { isRpFocusMode, setLocation } from './engine.js';
 import { includeScenePeople, localShopkeepers, MAX_PARTY_SIZE, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
 import { addressedPartyName } from './party-story.js';
 import { encounterCasting } from './encounter-casting.js';
 import { applyPartyEvents, checkVisitorArrivals, extractScenePresence, isNonSceneLookup } from './party-events.js';
-import {departurePeople} from './travel-presence.js';
+import {departurePeople, localPeopleAtDeparture} from './travel-presence.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
 import {playResourceValues} from './play-resources.js';
 import {applyRpResources} from './rp-resources.js';
-import {recordRpDiscovery} from './rp-exploration.js';
+import {FIRST_VISIT_XP, recordRpDiscovery} from './rp-exploration.js';
 import {recordAffinityAction} from './affinity-actions.js';
 import { applyQuestProgress } from './quest-progress.js';
 import { applyItemUpdates } from './item-updates.js';
@@ -24,14 +25,14 @@ import {travelExits} from './travel-exits.js';
 import {permitsMagoPresence} from './tower-npc.js';
 import {allowsSceneInitiative, sceneInvitation} from './scene-initiative.js';
 import { readChoicePair } from './choices.js';
-import { castPerson, characterSpeechSamples, offstageReferences } from './cast-library.js';
+import { castPerson, characterSpeechSamples, mentionedPeople, offstageReferences } from './cast-library.js';
 import { castCanon } from './cast-canon-data.js';
 import { recallScenes, sceneSpeaker } from './scene-memory.js';
 import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './player-profile.js';
 import { cityLoreForScene, cityName } from './city-lore.js';
 import {buildSceneInstructions} from './scene-instructions.js';
 import {readSceneObject} from './scene-response.js';
-import {formatWorldClock} from './world-clock.js';
+import {advanceWorldClock, formatWorldClock, travelMinutes, WORLD_MINUTES} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
 
@@ -247,7 +248,7 @@ function sceneRoster(state, current, roster, chosenOpening, dossier) {
     known:chosenOpening ? [] : relevant(roster.known,12),voices,priorTies};
 }
 
-function activeVoiceGuide({companion, fellowTraveller, roster, casting, addressed}) {
+function activeVoiceGuide({companion, fellowTraveller, roster, casting, addressed, extraNames = []}) {
   const names = [];
   const seen = new Set();
   const push = name => {
@@ -260,6 +261,7 @@ function activeVoiceGuide({companion, fellowTraveller, roster, casting, addresse
   push(fellowTraveller?.name);
   for (const name of roster?.present || []) push(name);
   for (const candidate of casting?.candidates || []) push(candidate?.name);
+  for (const name of extraNames) push(name);
   const guide = [];
   for (const name of names) {
     const canon = castPerson(name);
@@ -357,6 +359,7 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
     worldTime: formatWorldClock(state),
     journey: journeyContext(state,current),
     stay: state.ui.stay === true,
+    ...(isRpFocusMode(state) ? {rpFocus: true} : {}),
     player: {...playerContext(actor,career.level),...(!sheetInquiry && freeAction ? {vitals:playResourceValues(state)} : {})},
     party: {travellingWith:state.companion ?? null,meeting:state.encounter ?? null},
     roster:sceneRoster(state,current,roster,chosenOpening,dossier),
@@ -412,6 +415,7 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
       roster: scene.roster,
       casting: scene.casting,
       addressed: scene.thisTurn.addressedTo,
+      extraNames: isRpFocusMode(state) ? mentionedPeople(words, actor.name, {includeCompanion: true}).map(p => p.name) : [],
     });
     if (voiceGuide.length) scene.voiceGuide = voiceGuide;
   }
@@ -613,9 +617,58 @@ function settlePartyLimits(text,receipts,settled=new Set()) {
   return text.trim();
 }
 
+function applyNarratedFastTravel(state, current, destination) {
+  const from = state.place;
+  if (!destination || destination === from || !Object.hasOwn(placeById, destination)) return null;
+  const floor = placeById[destination].towerFloor ?? null;
+  if (floor !== null && !canEnterFloor(state, floor).ok) return null;
+  const departurePeople = localPeopleAtDeparture(state);
+  const firstVisit = !state.visited.includes(destination);
+  const next = {
+    ...state,
+    visited: [...state.visited],
+    discovered: [...state.discovered],
+    partyMembers: [...(state.partyMembers || [])],
+    scenePeople: [...(state.scenePeople || [])],
+    collaborators: [...(state.collaborators || [])],
+    tower: structuredClone(state.tower),
+    field: structuredClone(state.field),
+    career: structuredClone(state.career),
+    ui: {...state.ui},
+    log: state.log.slice(),
+  };
+  setLocation(next, destination, {arriving: true});
+  const extraMinutes = Math.max(0, travelMinutes(from, destination, []) - WORLD_MINUTES.action);
+  if (extraMinutes > 0) advanceWorldClock(next, extraMinutes);
+  const travelReceipts = [{
+    id: crypto.randomUUID(),
+    role: 'system',
+    place: destination,
+    turn: current.player.turn,
+    text: placeById[from].name + ' → ' + placeById[destination].name + ' · 빠른 이동',
+    departurePeople,
+    rpFastTravel: true,
+  }];
+  if (firstVisit) {
+    travelReceipts.push({
+      id: crypto.randomUUID(),
+      role: 'system',
+      place: destination,
+      turn: current.player.turn,
+      text: '첫 방문 · ' + placeById[destination].name + ' · 원정 +' + FIRST_VISIT_XP + ' XP',
+      firstVisits: [destination],
+    });
+  }
+  return {next, travelReceipts, departurePeople};
+}
+
 function commitProjection(state,next) {
-  for (const key of ['player','career','log','field','items','partyMembers','scenePeople','collaborators','encounter','companion']) {
+  const prevPlace = state.place;
+  for (const key of ['player','career','log','field','items','partyMembers','scenePeople','collaborators','encounter','companion','place','visited','discovered','tower','clock']) {
     if (Object.hasOwn(next,key)) state[key]=next[key];
+  }
+  if (state.place !== prevPlace && state.ui) {
+    state.ui.target = state.ui.explorePick = state.ui.mapPick = state.place;
   }
   syncCharacterLevel(state);
 }
@@ -664,7 +717,8 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     return true;
   }
   const sheetInquiry = current.aftermath.some(line=>line.topic==='player.sheet');
-  const before = partyRoster(state);
+  const rpFocus = isRpFocusMode(state);
+  const initialBefore = partyRoster(state);
   let gmLines=parsed.lines.filter(line=>line.role==='gm');
   if (gmLines.length && current.aftermath.some(line=>line.combatHit || line.enemyStrike)) {
     const first=gmLines[0];
@@ -672,7 +726,7 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     gmLines=[first];
     parsed.lines=parsed.lines.filter(line=>line.role!=='gm' || line===first);
   }
-  if ((!before.present.length || sheetInquiry || current.player.sceneAction) && !gmLines.length) {
+  if ((!initialBefore.present.length || sheetInquiry || current.player.sceneAction) && !gmLines.length) {
     throw new Error('AI가 장면 본문을 완성하지 못했어. 같은 장면을 다시 받을 수 있어.');
   }
   const connected = state.ui.replyMode === 'ai';
@@ -680,44 +734,56 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   const fixedPlace = fixedLocation || current.player.travelChecked ||
     (connected && ['move','inspect','discover','start-campaign'].includes(current.player.sceneAction));
   let gmText=gmLines.map(line=>line.text).join('\n\n');
-  if (fixedPlace && gmText && !sheetInquiry) {
-    const arrival = narratedArrival(state,gmText);
+  let travel = null;
+  if ((fixedPlace || rpFocus) && gmText && !sheetInquiry) {
+    const arrival = rpFocus ? narratedFastArrival(state,gmText) : narratedArrival(state,gmText);
     if (arrival && arrival !== state.place) {
-      if (connected) {
-        throw new Error('모델이 서술한 도착지('+placeById[arrival].name+')가 이번 장면의 위치('+placeById[state.place].name+')와 달라. ‘장면 다시 받기’를 누르면 같은 턴을 다시 요청해.');
+      if (rpFocus && !proseOnly && !fixedLocation) {
+        travel = applyNarratedFastTravel(state, current, arrival);
+      } else if (fixedPlace) {
+        if (connected) {
+          throw new Error('모델이 서술한 도착지('+placeById[arrival].name+')가 이번 장면의 위치('+placeById[state.place].name+')와 달라. ‘장면 다시 받기’를 누르면 같은 턴을 다시 요청해.');
+        }
+        // Disconnected play can complete the staged local scene without another request.
+        commitLocalTurnUpdates(state,playerEntryId);
+        state.log.push({id:crypto.randomUUID(),turn:state.turn,role:'system',place:state.place,
+          text:'도착지가 현재 위치와 달라 '+placeById[state.place].name+'의 기본 서술로 이어갔다.'});
+        return true;
       }
-      // Disconnected play can complete the staged local scene without another request.
-      commitLocalTurnUpdates(state,playerEntryId);
-      state.log.push({id:crypto.randomUUID(),turn:state.turn,role:'system',place:state.place,
-        text:'도착지가 현재 위치와 달라 '+placeById[state.place].name+'의 기본 서술로 이어갔다.'});
-      return true;
     }
   }
-  const absent = departurePeople(state);
-  const {unexpected,meetings} = checkVisitorArrivals(state,sheetInquiry ? '' : gmText,absent);
-  const next = proseOnly || unexpected ? {...state,log:state.log.slice()} : projectParty(state,current,gmText,parsed.partyEvents,'ai',absent,meetings);
-  const receipts = next.log.slice(state.log.length);
+  const working = travel ? travel.next : state;
+  const before = partyRoster(working);
+  const absent = travel ? travel.departurePeople : departurePeople(working);
+  const {unexpected,meetings} = checkVisitorArrivals(working,sheetInquiry ? '' : gmText,absent);
+  const next = proseOnly || (!rpFocus && unexpected) ? {...working,log:working.log.slice()} : projectParty(working,current,gmText,parsed.partyEvents,'ai',absent,meetings);
+  const receipts = next.log.slice(working.log.length);
   const returned = new Set(receipts.filter(line=>line.arrivalMeeting).map(line=>line.person));
-  const missing = unexpected || [...meetings.keys()].find(name=>!returned.has(name));
-  if (missing) {
-    if (fixedLocation || proseOnly) throw Error('이전 장소에 남은 인물('+missing+')이 등장했어. 현재 장면을 다시 요청해 줘.');
-    // Keep a successfully staged move or player action. This answer cannot
-    // add a speaker, grant a reward, or change relationships at the new site.
-    commitLocalTurnUpdates(state,playerEntryId);
-    return true;
+  if (!rpFocus) {
+    const missing = unexpected || [...meetings.keys()].find(name=>!returned.has(name));
+    if (missing) {
+      if (fixedLocation || proseOnly) throw Error('이전 장소에 남은 인물('+missing+')이 등장했어. 현재 장면을 다시 요청해 줘.');
+      // Keep a successfully staged move or player action. This answer cannot
+      // add a speaker, grant a reward, or change relationships at the new site.
+      commitLocalTurnUpdates(state,playerEntryId);
+      return true;
+    }
+  } else if (!proseOnly && meetings.size) {
+    const returningNames = [...meetings.keys()].filter(name => !partyRoster(next).present.includes(name));
+    if (returningNames.length) includeScenePeople(next, returningNames);
   }
-  const offstage = absent.filter(name=>!returned.has(name));
+  const offstage = rpFocus ? [] : absent.filter(name=>!returned.has(name));
   if (receipts.some(line=>line.partyFullFor)) {
     const settled=new Set();
     for (const line of gmLines) line.text=settlePartyLimits(line.text,receipts,settled);
     gmText=gmLines.map(line=>line.text).join('\n\n');
   }
+  const departedThisTurn = new Set(
+    receipts.filter(line => line.partyAction === 'dismiss' || line.partyAction === 'leave').map(line => line.person),
+  );
   const castRecord = current.aftermath.some(line => line.topic === 'cast.record');
   if (!proseOnly && gmText && !sheetInquiry && !castRecord && current.player.sceneAction !== 'start-campaign' && !isNonSceneLookup(current.player)) {
-    const departedThisTurn = new Set(
-      receipts.filter(line => line.partyAction === 'dismiss' || line.partyAction === 'leave').map(line => line.person),
-    );
-    const narratedPresent = extractScenePresence(next, gmText).filter(name => !offstage.includes(name) && !departedThisTurn.has(name) && permitsMagoPresence(next,name));
+    const narratedPresent = extractScenePresence(next, gmText).filter(name => !offstage.includes(name) && !departedThisTurn.has(name) && (rpFocus || permitsMagoPresence(next,name)));
     if (narratedPresent.length) includeScenePeople(next, narratedPresent);
   }
   const cityPeople = current.aftermath
@@ -728,12 +794,12 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     ...partyRoster(next).present,
     ...receipts.filter(line => line.partyAction === 'meet').map(line => line.person),
     ...cityPeople,
-    ...localShopkeepers(state.place),
+    ...localShopkeepers(working.place),
     ...(proseOnly ? current.aftermath.filter(line=>line.role==='companion').map(line=>line.speaker) : []),
   ])].filter(name=>!offstage.includes(name));
   const presentSet = new Set(presentCandidates);
-  const addressed = addressedPartyName(state,current.player.text);
-  const focused = presentSet.has(addressed) ? addressed : scenePerson(state)?.name || scenePerson(next)?.name;
+  const addressed = addressedPartyName(working,current.player.text);
+  const focused = presentSet.has(addressed) ? addressed : scenePerson(working)?.name || scenePerson(next)?.name;
   const canonNames = castCanon.map(person => person.name);
   const nonSpeakers = new Set(['진행자','GM','gm','SYSTEM','system','시스템','해설','등반자','플레이어','나','너','우리','당신']);
   const resolveSpeaker = rawSpeaker => {
@@ -743,6 +809,12 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     if (!clean || clean === state.player.name || nonSpeakers.has(clean)) return null;
     const matchedPresent = resolveSpeakerAlias(clean, presentCandidates);
     if (matchedPresent) return matchedPresent;
+    if (rpFocus) {
+      if (proseOnly) return null;
+      const matchedCanon = resolveSpeakerAlias(clean, canonNames);
+      if (matchedCanon) return matchedCanon;
+      return validPartyName(clean) ? clean : null;
+    }
     if (resolveSpeakerAlias(clean,offstage)) return null;
     if (proseOnly) return null;
     if (!permitsMagoPresence(state,clean)) return null;
@@ -758,6 +830,16 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     return speaker ? [{...line,speaker}] : [];
   });
   if (!lines.length) throw new Error('모델이 현재 장면 인물의 답변을 완성하지 못했어.');
+  if (rpFocus && !proseOnly && !sheetInquiry) {
+    const rosterNow = partyRoster(next).present;
+    const spokenNew = [...new Set(lines.filter(line => line.role === 'companion').map(line => line.speaker))]
+      .filter(name => !rosterNow.includes(name) && !departedThisTurn.has(name));
+    if (spokenNew.length) {
+      includeScenePeople(next, spokenNew);
+      if (!next.encounter) next.encounter = spokenNew[0];
+    }
+  }
+  const activePlace = working.place;
   const topic = sheetInquiry ? 'player.sheet' : campaignResponse(current.aftermath)?.topic;
   const openingDialogue = current.aftermath.some(line=>line.role==='companion' && line.campaignOpeningDialogue);
   const originalLines = current.aftermath.filter(line=>narrativeRole(line.role));
@@ -768,22 +850,29 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     const index = originalLines.findIndex(entry=>entry.role===line.role && (entry.role==='gm' || entry.speaker===line.speaker));
     const id = index>=0 ? originalLines.splice(index,1)[0].id : crypto.randomUUID();
     return {...line,id,...(returningOpening && line===gmLines[0] ? {openingTitle:returningOpening.openingTitle,profileOpening:'model',choices:parsed.choices || returningOpening.choices} : {}),...(openingDialogue && line.speaker && line.speaker===state.encounter ? {campaignOpeningDialogue:true} : {}),
-      ...(topic ? {topic} : {}),place:current.player.place,turn:current.player.turn,source:'ai',replyTo:playerEntryId};
+      ...(topic ? {topic} : {}),place:activePlace,turn:current.player.turn,source:'ai',replyTo:playerEntryId};
   });
   if (parsed.choices) {
     generated[0].choices = parsed.choices;
-    const offered = !sheetInquiry && sceneInvitation({...state,pendingReply:null},current);
+    const offered = !sheetInquiry && sceneInvitation({...working,pendingReply:null},current);
     if (offered && parsed.choices.includes(offered.label)) generated[0].localOffer = offered.id;
   }
   const firstProse = current.aftermath.findIndex(entry => narrativeRole(entry.role));
   const insertAt = firstProse < 0 ? current.aftermath.length : firstProse;
   const systemTail = current.aftermath.slice(insertAt).filter(entry => !narrativeRole(entry.role));
-  const log = state.log.slice(0,current.index + 1 + insertAt).concat(generated,systemTail,receipts);
+  const prefix = state.log.slice(0,current.index + 1 + insertAt);
+  let effectiveCurrent = current;
+  if (travel) {
+    const movedPlayer = {...current.player, place:activePlace, target:activePlace};
+    prefix[current.index] = movedPlayer;
+    effectiveCurrent = {...current, player:movedPlayer};
+  }
+  const log = prefix.concat(travel ? travel.travelReceipts : [],generated,systemTail,receipts);
   if (proseOnly) {
     state.log=log;
     return true;
   }
-  commitTurnUpdates(next,current,log,'ai',parsed);
+  commitTurnUpdates(next,effectiveCurrent,log,'ai',parsed);
   commitProjection(state,next);
   return true;
 }

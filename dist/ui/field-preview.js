@@ -228,7 +228,7 @@ function playWords(words,turn) {
 }
 
 function refocus(button) {
-  const scope = ['pick','map-view','zoom','show-place'].includes(button.dataset.act) || (button.dataset.act.startsWith('preview-') || button.dataset.act === 'toggle-stay') ? scene : kit;
+  const scope = ['pick','map-view','zoom','show-place'].includes(button.dataset.act) || (button.dataset.act.startsWith('preview-') || ['toggle-stay','toggle-rp-focus'].includes(button.dataset.act)) ? scene : kit;
   const matches = [...scope.querySelectorAll('button[data-act]:enabled')];
   if (button.dataset.act === 'zoom') {
     const zooms = matches.filter(b=>b.dataset.act === 'zoom');
@@ -371,7 +371,7 @@ async function onClick(event) {
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer'].includes(act)) return;
+  if (!['toggle-rp-focus','toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer'].includes(act)) return;
   errorBox.hidden = true;
   try {
     if (act==='delete-turn-answer') {
@@ -397,8 +397,9 @@ async function onClick(event) {
       else notebook.querySelector('[data-job-heading]')?.focus({preventScroll:true});
       return;
     }
-    if (act === 'toggle-stay') {
-      state.ui.stay = state.ui.stay !== true;
+    if (act === 'toggle-rp-focus' || act === 'toggle-stay') {
+      state.ui.rpFocus = state.ui.rpFocus !== true;
+      state.ui.stay = false;
       renderScene();
       refocus(button);
       return;

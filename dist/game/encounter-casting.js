@@ -64,6 +64,7 @@ function stableRank(seed) {
 }
 
 export function canAppearHere(state,name) {
+  if (state?.ui?.rpFocus === true) return Boolean(name) && name !== state.player?.name;
   const route=routes[state.place];
   return name !== state.player.name && !!route && (route.includes(name) || route.includes(travelPartner(name,state.player.name)));
 }
@@ -111,6 +112,27 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
   const appeal=crowdAppeal.test(original) && !reportedAppeal.test(original);
   const narrative=original.replace(/“[^”]*”|「[^」]*」|"[^"]*"|‘[^’]*’|'[^']*'/gu,' ').trim();
   const text=appeal ? (narrative || original).replace(/[?？]/gu,'') : narrative;
+  if (state?.ui?.rpFocus === true) {
+    if (!player || !['act','move'].includes(player.sceneAction) ||
+        aftermath.some(line=>line.topic==='player.sheet' || line.topic==='cast.record' || line.topic==='floor.report')) return noCasting();
+    const roster=partyRoster(state);
+    const mentioned=mentionedPeople(original,state.player.name,{includeCompanion:true});
+    const incoming=[...text.matchAll(approachesPlayer)];
+    const direct=soughtNames(text,state,roster,mentioned,incoming);
+    const chosen=[...new Set([...direct,...mentioned.map(p=>p.name)])]
+      .filter(name=>name!==state.player.name && !roster.present.includes(name));
+    if (chosen.length) {
+      return {mode:'free',candidates:chosen.slice(0,4).map(name=>candidate(name,state.player.name)),allowLocal:true};
+    }
+    const localPool=(pool || []).filter(name=>name!==state.player.name && !roster.present.includes(name));
+    const seed=state.id+'|'+state.place+'|'+player.turn;
+    const known=new Set(roster.known);
+    const candidates=localPool
+      .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
+        stableRank(seed+'|'+left)-stableRank(seed+'|'+right))
+      .slice(0,2).map(name=>candidate(name,state.player.name));
+    return {mode:'free',candidates,allowLocal:true};
+  }
   const privacyText=/마주|맞닥|우연히.{0,20}만[나난]/u.test(text) ? text.replace(walkingAlone,'') : text;
   if (!pool || !player || !text || !['act','move'].includes(player.sceneAction) ||
       state.ui?.stay || privateMoment.test(privacyText) || questions.test(text) || thirdPartyAction.test(text) ||

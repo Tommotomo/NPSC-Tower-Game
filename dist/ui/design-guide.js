@@ -165,11 +165,11 @@ guide.addEventListener('click',event => {
     const same = [...byId('guide-kit').querySelectorAll('[data-act="field-action"]:enabled')].find(node => node.dataset.id === id);
     (same || byId('guide-field-kit-tab-'+kitTab)).focus({preventScroll:true});
     markChanged();
-  } else if (act === 'toggle-stay') {
-    scene.ui.stay = !scene.ui.stay;
+  } else if (act === 'toggle-rp-focus' || act === 'toggle-stay') {
+    scene.ui.rpFocus = !scene.ui.rpFocus;
     renderSceneControls();
     byId('guide-stay').querySelector('button').focus({preventScroll:true});
-    byId('guide-action-result').textContent = scene.ui.stay ? '이곳에 머무르기를 켰어.' : '이곳에 머무르기를 껐어.';
+    byId('guide-action-result').textContent = scene.ui.rpFocus ? '롤플레잉 집중 모드를 켰어.' : '롤플레잉 집중 모드를 껐어.';
     markChanged();
   } else if (act === 'choose') {
     const words = getComposerChoices(scene)[Number(id)];

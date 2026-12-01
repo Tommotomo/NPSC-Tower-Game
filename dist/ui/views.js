@@ -225,17 +225,19 @@ export function sceneWriter(state, pickerHTML='') {
   </form>`;
 }
 
-export function stayButton(state) {
-  const active = state.ui.stay === true;
-  const hereName = chartedPlace(state, placeById[state.place]).name;
-  const label = active ? `${hereName}에 머무는 중 — 다시 눌러 해제` : '이곳에 머물며 대화와 일상을 이어가기';
+export function rpFocusButton(state) {
+  const active = state.ui.rpFocus === true;
+  const label = active
+    ? '롤플레잉 집중 모드 작동 중 — 빠른 이동·캐릭터 등장·행동을 나레이션대로 허용 (다시 눌러 해제)'
+    : '롤플레잉 집중 모드 켜기 — 빠른 이동·캐릭터 등장·행동을 나레이션대로 허용';
   return renderButton({
-    action:'toggle-stay',
-    className:'tower-btn secondary linked-action-btn stay-toggle',
+    action:'toggle-rp-focus',
+    className:'tower-btn secondary linked-action-btn stay-toggle rp-focus-toggle'+(active ? ' is-active' : ''),
     attrs:`aria-pressed="${active}" aria-label="${h(label)}" title="${h(label)}"`,
-    contentHTML:`${icon('pin')}<span>${active ? '머무는 중' : '머무르기'}</span>`,
+    contentHTML:`${icon('chat')}<span>${active ? 'RP 집중 중' : 'RP 집중 모드'}</span>`,
   });
 }
+export { rpFocusButton as stayButton };
 
 export function townShopButton(state) {
   return hasTownShops(state.place)
@@ -338,7 +340,7 @@ function sceneLinkedActions(state) {
     attrs:`data-turn="${state.turn}" aria-haspopup="dialog" title="모닥불에서 시간 보내기 · 다음 날까지 쉬기"${disabled}`,
     contentHTML:`${icon('flame')}<span>모닥불</span>`,
   });
-  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townShopButton(state)}${campfireBtn}${stayButton(state)}</div>`;
+  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townShopButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
 }
 
 export function sceneArtwork(state,{controls=true}={}) {

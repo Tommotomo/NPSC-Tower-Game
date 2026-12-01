@@ -18,7 +18,7 @@ import {getJobView} from './game/job-system.js';
 import {canEnterFloor} from './game/tower-db.js';
 import {seasonalFloorForZone} from './game/expedition.js';
 import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
-import {PLACES, createGame, editLogEntry, isEditableLogEntry, updatePlayerProfile} from './game/engine.js';
+import {PLACES, createGame, editLogEntry, isEditableLogEntry, isRpFocusMode, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
 import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
@@ -121,7 +121,8 @@ const journalSearch = bindJournalSearch(
   () => playing() ? state : null,
   () => editingLog?.surface === 'journal' ? editingLog.id : null,
 );
-const canMove = id => canAct() && (travelExits(state).includes(id) || visitedTravelRoute(state,id).length>2)
+const canMove = id => canAct() && id !== state.place && Object.hasOwn(places,id)
+  && (isRpFocusMode(state) || travelExits(state).includes(id) || visitedTravelRoute(state,id).length>2)
   && (!Number.isInteger(places[id].towerFloor) || canEnterFloor(state,places[id].towerFloor).ok);
 const panelHost = () => dialog.open ? peek : $('play-tool');
 const requestHistory = createModelRequestHistory({storage:tabStorage, onChange() {
@@ -536,7 +537,7 @@ function header() {
       ? `<span class="top-sup-badge dossier-mono">${String(supBadgeCount).padStart(2, '0')}</span>`
       : '';
 
-    const activeObjective = state.ui.stay === true ? `${here.name}에 머무는 중` : objective(state);
+    const activeObjective = isRpFocusMode(state) ? `롤플레잉 집중 · ${here.name}` : objective(state);
     targetBar = `
       <button type="button" class="top-objective-bar" data-act="focus-objective" title="지도에서 목표 지점 포커스">
         <span class="diamond top-obj-diamond" aria-hidden="true"></span>
@@ -1079,7 +1080,7 @@ async function adjustMap(trigger) {
 
 async function chooseScene(kind, destination, renderedTurn) {
   if (!canAct() || renderedTurn !== state.turn || (kind === 'move' && !canMove(destination))) return;
-  const route = kind === 'act' && !state.ui.stay ? travelFromDeclaration(state,destination) : kind === 'move' ? destination : null;
+  const route = kind === 'act' && (!state.ui.stay || isRpFocusMode(state)) ? travelFromDeclaration(state,destination) : kind === 'move' ? destination : null;
   const enteringCampaign = kind === 'start-campaign' || (route === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate');
   if (enteringCampaign) {
     sfx.play('click');
@@ -1379,6 +1380,7 @@ function setGame(next) {
   toolBeforeSettings = 'map';
   if (state) {
     state.ui.screen = 'scene';
+    if (state.ui.stay) state.ui.stay = false;
     try {
       const draft=JSON.parse(tabStorage()?.getItem(draftKey(state.id)));
       if (draft?.stamp===draftStamp(state) && typeof draft.text==='string' && draft.text!==state.ui.draft) {
@@ -1695,17 +1697,21 @@ document.addEventListener('click',async event => {
     $('topbar').querySelector('[data-act="toggle-notebook"]')?.focus({preventScroll:true});
     return;
   }
-  if (action === 'toggle-stay') {
+  if (action === 'toggle-rp-focus' || action === 'toggle-stay') {
     rememberDraft($('draft'));
-    if (await update(next => {next.ui.stay = next.ui.stay !== true;})) {
+    if (await update(next => {
+      next.ui.rpFocus = next.ui.rpFocus !== true;
+      if (next.ui.stay) next.ui.stay = false;
+    })) {
       sfx.play('click');
-      header();
-      showPlay();
-      paintReplyControls();
-      content.querySelector('[data-act="toggle-stay"]')?.focus({preventScroll:true});
-      const msg = state.ui.stay ? '이곳에서 대화와 일상을 이어가. 이동은 장소 이름을 눌러 줘.' : '머무르기를 해제했어.';
+      show();
+      content.querySelector('[data-act="toggle-rp-focus"]')?.focus({preventScroll:true});
+      const active = isRpFocusMode(state);
+      const msg = active
+        ? '롤플레잉 집중 모드: 빠른 이동과 캐릭터의 등장·행동을 나레이션대로 허용합니다.'
+        : '롤플레잉 집중 모드를 해제하고 기본 탐사 규칙으로 돌아갑니다.';
       announce(msg);
-      showToast(state.ui.stay ? 'STAY ON' : 'STAY OFF', msg);
+      showToast(active ? 'RP FOCUS ON' : 'RP FOCUS OFF', msg);
     }
     return;
   }

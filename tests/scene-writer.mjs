@@ -69,15 +69,15 @@ test('the journal finds an old exchange and shows the full committed transcript,
   assert.deepEqual(state,before);
 });
 
-test('staying in a city keeps writing, optional local encounters and explicit travel available', () => {
+test('RP focus mode button in a city keeps writing, optional local encounters and explicit travel available', () => {
   const state = createTrainingGame({name:'여울'});
   advanceScene(state,{kind:'move',place:'bellgate',partyStart:{firstMeeting:null,travelTogether:false},expectedTurn:state.turn},false);
-  state.ui.stay = true;
+  state.ui.rpFocus = true;
   state.ui.draft = '여기 조금 더 있을까?';
   const before = structuredClone(state);
   const html = render(sceneView,state);
-  assert.match(html,/data-act="toggle-stay"[^>]+aria-pressed="true"/);
-  assert.match(html,/종문성에 머무는 중/);
+  assert.match(html,/data-act="toggle-rp-focus"[^>]+aria-pressed="true"/);
+  assert.match(html,/RP 집중 중/);
   assert.match(html,/탑 바깥 · 맷돌골/);
   assert.match(html,/data-act="discover-city"[^>]+data-id="share-bread"/);
   assert.match(html,/data-act="move"[^>]+data-id="redforge"/);

@@ -30,6 +30,7 @@ const scenes = new Set(['explore', 'scene', 'character', 'journal']);
 const roles = new Set(['gm', 'player', 'companion', 'roll', 'system']);
 const editableLogRoles = new Set(['companion', 'gm', 'player']);
 export const LOG_EDIT_MAX_LENGTH = 4000;
+export const isRpFocusMode = state => state?.ui?.rpFocus === true;
 const hasPlace = id => typeof id === 'string' && Object.hasOwn(placeById, id);
 const isText = value => typeof value === 'string';
 const whole = value => Number.isSafeInteger(value) && value >= 0;
@@ -158,6 +159,7 @@ function isValidState(s) {
     && typeof s.practice.prepared === 'boolean' && whole(s.practice.attempts)
     && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn) && (l.edited === undefined || typeof l.edited === 'boolean'))
     && s.ui && scenes.has(s.ui.screen) && isText(s.ui.draft)
+    && (s.ui.rpFocus === undefined || typeof s.ui.rpFocus === 'boolean')
     && [s.ui.target, s.ui.explorePick, s.ui.mapPick].every(hasPlace) && ['map','list'].includes(s.ui.mapView);
 }
 
@@ -436,9 +438,12 @@ export function moveTo(state, placeId) {
   const via = (state.place === 'tower0' && placeId === 'tower1') ||
     (state.place === 'tower1' && placeId === 'tower0') ? 'forestEntrance' : null;
   const visitedRoute=!via && !exits.includes(placeId) && hasPlace(placeId) ? visitedTravelRoute(state,placeId) : [];
-  if (!hasPlace(placeId) || (!via && !exits.includes(placeId) && !visitedRoute.length)) {
+  const rpFast = isRpFocusMode(state) && hasPlace(placeId) && placeId !== state.place
+    && (placeById[placeId].towerFloor == null || canEnterFloor(state, placeById[placeId].towerFloor).ok);
+  if (!hasPlace(placeId) || (!via && !exits.includes(placeId) && !visitedRoute.length && !rpFast)) {
     throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }
+  const directFast = rpFast && !via && !exits.includes(placeId) && !visitedRoute.length;
   const departurePeople = localPeopleAtDeparture(state);
   const arrival = arrivalNarration({...state,encounter:null}, placeId);
   const firstVisits = [via,placeId].filter(id=>id && !state.visited.includes(id));
@@ -455,7 +460,8 @@ export function moveTo(state, placeId) {
     [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
   const ascent = placeById[placeId].towerFloor > 0 &&
     (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
-  addLine(state, 'system', route.join(' → '), {departurePeople,...(visitedRoute.length
+  addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : ''), {departurePeople,...(directFast
+    ? {rpFastTravel:true} : visitedRoute.length
     ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {})});
   if (firstVisits.length) {
     recordFirstVisits(state,firstVisits);

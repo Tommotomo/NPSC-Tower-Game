@@ -24,7 +24,7 @@ const interrupted = /(?:지만|려다가|려다|기전에|지도모|는대신|�
 // Match a named destination next to a travel predicate. Consecutive adverbs
 // are consumed individually, so a long submitted paragraph stays cheap.
 const caseOrBoundary = /^(?:(?:의)?(?:쪽|방향|안쪽|안|내부|문턱|입구|바닥|쪽문|문앞|아치아래))?(?:쪽을향해|을향해|를향해|으로|로|까지|에|을|를)?/u;
-const manner = /^(?:걸음을재촉해|발걸음을재촉해|일행과함께|동행과함께|걸음을옮겨|조심스럽게|잰걸음으로|서둘러서|뒤를따라|뒤따라|곧바로|천천히|서둘러|무사히|마침내|나란히|거침없이|한걸음씩|걸어서|곧장|다시|결국|직접|함께|같이|향하여|향해|먼저|일단|이미|막)/u;
+const manner = /^(?:걸음을재촉해|발걸음을재촉해|일행과함께|동행과함께|걸음을옮겨|조심스럽게|잰걸음으로|서둘러서|뒤를따라|뒤따라|곧바로|천천히|서둘러|빠르게|무사히|마침내|나란히|거침없이|한걸음씩|걸어서|곧장|바로|당장|지금|다시|결국|직접|함께|같이|향하여|향해|먼저|일단|이미|막)/u;
 // In GM prose an intention ("향한다") does not establish arrival. Only an
 // actual crossing/arrival or a completed trip can confirm the location.
 const recordedEnd = /^(?:$|[.!…。！,，~])/u;
@@ -198,6 +198,67 @@ export function possibleArrival(state,words) {
 
 export function narratedArrival(state,gm) {
   return singleDestination(state,gm,true);
+}
+
+const rpRelocate = pattern([
+  '(?:자리를|발길을|거처를)옮(?:겼다|긴다|겼습니다|깁니다|겼어|겨)',
+  '(?:도착|진입|입장|복귀|귀환|이동)(?:'+completed+'|'+active+')',
+  '(?:걸어|뛰어)?들어(?:간다|갑니다|갔다|갔습니다|갔어|가서|가니|가자마자)',
+  '(?:걸어|걸어서|발을들여)?(?:들어섰습니다|들어섰어요|들어섰다|들어섰어|들어선다|들어섭니다|들어서요)',
+  '도달했다|다다랐다|다다른다|닿았다|닿는다|이르렀다',
+  '발을?(?:들였다|들인다|디뎠다|디딘다)',
+  walkPrefix+'(?:왔습니다|왔어요|왔어|왔다|왔고|갔습니다|갔어요|갔어|갔다|갔고|갑니다|간다|가요)',
+  '향했습니다|향했어요|향했다|향한다|향합니다',
+]);
+
+export function narratedFastArrival(state,gm) {
+  const strict = narratedArrival(state,gm);
+  if (strict) return strict;
+  if (typeof gm !== 'string' || !gm.trim()) return null;
+  const here = placeById[state.place];
+  const destinations = [...names];
+  if (Number.isInteger(here.towerFloor) || here.id === 'forestEntrance') {
+    for (const {offset, pattern: pat} of relativeFloors) {
+      const floor = here.id === 'forestEntrance' ? (offset > 0 ? 1 : 0) : here.towerFloor + offset;
+      const id = 'tower'+floor;
+      if (placeById[id]) destinations.push({id, pattern: pat});
+    }
+  }
+  const players = playerSubjects(state,true);
+  const targets = [];
+  for (const line of sentences(gm)) {
+    const normalized = compact(line);
+    if (withdrew(state,line,true)) { targets.length = 0; continue; }
+    if (uncertain.test(normalized) || interrupted.test(normalized) || conditionalClause.test(line)) continue;
+    const mentionsPlayer = [...players].some(name =>
+      new RegExp('(?:^|[\\s,，])'+name+'(?:은|는|이|가|와|과|랑|이랑|하고)(?=[\\s,，]|$)','u').test(line),
+    );
+    for (const {id, pattern: pat} of destinations) {
+      for (const mention of line.matchAll(pat)) {
+        const prefix = line.slice(0, mention.index);
+        if (!mentionsPlayer) {
+          const explicitSubject = subjectOf(state, prefix, true);
+          if (explicitSubject === 'other') continue;
+        }
+        const compactTail = compact(line.slice(mention.index + mention[0].length));
+        if (/^(?:의)?(?:쪽을바라|방향을바라|소식|소문|이야기)/u.test(compactTail)) continue;
+        let consumed = caseOrBoundary.exec(compactTail)[0].length;
+        while (consumed < compactTail.length) {
+          const next = manner.exec(compactTail.slice(consumed, consumed + 16));
+          if (!next) break;
+          consumed += next[0].length;
+        }
+        const tail = compactTail.slice(consumed);
+        const word = rpRelocate.exec(tail)?.[0];
+        if (!word) continue;
+        const after = tail.slice(word.length);
+        if (recordedEnd.test(after) || (connective.test(word) && !uncertain.test(after) && !interrupted.test(after))) {
+          targets.push(id);
+        }
+      }
+    }
+  }
+  return targets.length ? targets.at(-1) : null;
 }
 
 export function confirmsArrival(state,gm,place) {

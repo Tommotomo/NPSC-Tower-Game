@@ -129,18 +129,19 @@ export function checkVisitorArrivals(state,gm,absent) {
   if (!mentioned.length) return {meetings};
   const lines = sentences(gm);
   const actors = [...mentioned,...partyRoster(state).present,state.player.name];
+  const rpFocus = state?.ui?.rpFocus === true;
   const onstage = [];
   for (const name of mentioned) {
     const first = lines.find(({narrator}) => positive(narrator) && identifiesPerson(narrator,name) && happensHere(state,narrator) &&
       !staysBehind.test(compact(narrator)) && confirmsPresenceInSentence(name,narrator,actors));
     if (!first) continue;
     onstage.push(name);
-    if (!followAlong.test(compact(first.narrator)) && confirmsActor('meet',name,first.narrator,actors,newMeeting)) {
+    if (rpFocus || (!followAlong.test(compact(first.narrator)) && confirmsActor('meet',name,first.narrator,actors,newMeeting))) {
       meetings.set(name,first.raw);
     }
   }
   const arrived=withTravelPartners([...meetings.keys()],state.player.name);
-  return {unexpected:onstage.find(name=>!arrived.includes(name)),meetings};
+  return {unexpected: rpFocus ? undefined : onstage.find(name=>!arrived.includes(name)),meetings};
 }
 
 function evidenceFor(state,action,person,lines,excerpt,gm,others) {
@@ -310,6 +311,7 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
   const roster=partyRoster(state);
   const present = new Set(roster.present);
   const accepted=[];
+  const rpFocus = state?.ui?.rpFocus === true;
   const lookupOnly = isNonSceneLookup(player);
   const modelEvents = Array.isArray(partyEvents) && partyEvents.length>0
     ? partyEvents.slice(0,16).filter(ev=>ev && actions.includes(ev.action) && typeof ev.person==='string' &&
@@ -319,9 +321,9 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
   const scannedNames=new Set([...present,...candidates,...residents]);
   if (!lookupOnly) {
     for (const {name} of castCanon) {
-      if (canAppearHere(state,name) && gm.includes(name)) scannedNames.add(name);
+      if ((rpFocus ? aliases(name).some(alias => gm.includes(alias)) : gm.includes(name)) && canAppearHere(state,name)) scannedNames.add(name);
     }
-    if (casting.allowLocal) for (const {narrator} of lines) {
+    if (casting.allowLocal || rpFocus) for (const {narrator} of lines) {
       for (const match of narrator.matchAll(roleThenName)) if (!nameless.test(match[1])) scannedNames.add(match[1]);
     }
   }
@@ -338,19 +340,27 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
       const person=proposal.person;
       const key=action+'\n'+person;
       if (person===state.player.name || nameless.test(person) || confirmedKeys.has(key)) continue;
-      if (action==='meet' && (present.has(person) || absent.includes(person) && !meetings.has(person)) || action!=='meet' && !present.has(person)) continue;
-      const proof=evidenceFor(state,action,person,lines,proposal.evidence,gm,actors);
+      if (action==='meet' && (present.has(person) || (!rpFocus && absent.includes(person) && !meetings.has(person))) || action!=='meet' && !present.has(person)) continue;
+      const proof=evidenceFor(state,action,person,lines,proposal.evidence,gm,actors)
+        || (rpFocus && action==='meet'
+          ? lines.find(({raw,narrator}) => (proposal.evidence===undefined || raw.includes(proposal.evidence.trim()) || proposal.evidence.trim().includes(raw)) &&
+            positive(narrator) && identifiesPerson(narrator,person) && happensHere(state,narrator) && confirmsPresenceInSentence(person,narrator,actors))
+          : null);
       if (!proof) continue;
       if (action==='meet') {
-        const areaVisitor = !lookupOnly && castPerson(person) && canAppearHere(state,person);
-        const local = areaVisitor || (casting.allowLocal && (castPerson(person) ? canAppearHere(state,person) :
-          identifiedHere(person,proof.narrator) || casting.mode==='sought' && named(player.text,person)));
-        if (privateBeat.test(player.text) || !(meetings.has(person) || candidates.has(person) || residents.has(person) || local)) continue;
+        if (!rpFocus) {
+          const areaVisitor = !lookupOnly && castPerson(person) && canAppearHere(state,person);
+          const local = areaVisitor || (casting.allowLocal && (castPerson(person) ? canAppearHere(state,person) :
+            identifiedHere(person,proof.narrator) || casting.mode==='sought' && named(player.text,person)));
+          if (privateBeat.test(player.text) || !(meetings.has(person) || candidates.has(person) || residents.has(person) || local)) continue;
+        }
       } else {
         // A local job can reach its already-agreed end in this scene. This never
         // enrolls anyone or ends their independent travelling relationship.
         const finished = action==='end-cooperation' && partyRoster(state).helpers.includes(person);
-        if (!finished && !consented(state,player,action,person,[...present])) continue;
+        if (rpFocus) {
+          if (noPlayerConsent.test(ownWords(player.text,person))) continue;
+        } else if (!finished && !consented(state,player,action,person,[...present])) continue;
       }
       const start=state.log.length;
       if (!applyScenePartyAction(state,action,person,{source,evidence:proof.raw,replyTo:player.id})) continue;

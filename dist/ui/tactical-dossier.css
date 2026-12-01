@@ -3470,21 +3470,24 @@ html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.is-primary 
 html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.campfire-open .scene-icon {
   color: var(--point-text);
 }
-html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.stay-toggle[aria-pressed="true"] {
-  background: var(--sub-soft);
-  border-color: var(--sub-border);
-  border-left: 3px solid var(--sub);
-  color: var(--sub);
+html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.stay-toggle[aria-pressed="true"],
+html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.rp-focus-toggle[aria-pressed="true"] {
+  background: var(--point-soft);
+  border-color: var(--point-border);
+  border-left: 3px solid var(--point);
+  color: var(--point-text);
+  font-weight: 800;
 }
 html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn:enabled:hover {
   border-color: var(--point-border);
   background: var(--point-soft);
   color: var(--point-text);
 }
-html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.stay-toggle:enabled:hover {
-  border-color: var(--sub-border);
-  background: var(--sub-soft);
-  color: var(--sub);
+html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.stay-toggle:enabled:hover,
+html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.rp-focus-toggle:enabled:hover {
+  border-color: var(--point-border);
+  background: var(--point-soft);
+  color: var(--point-text);
 }
 html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn:disabled {
   opacity: 0.48;

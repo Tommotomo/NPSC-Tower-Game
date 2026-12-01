@@ -58,7 +58,7 @@ function currentStamp(state,index) {
 export function captureStagedScene(state,id) {
   const index=state.log.findLastIndex(line=>line.role==='player' && line.id===id);
   if (index<0 || hasRecordedTurnAnswer(state,id)) return null;
-  return {id,index,log:structuredClone(state.log.slice(index)),before:structuredClone(domain(state)),stay:state.ui.stay===true};
+  return {id,index,log:structuredClone(state.log.slice(index)),before:structuredClone(domain(state)),stay:state.ui.stay===true,rpFocus:state.ui.rpFocus===true};
 }
 
 export function rememberCompletedScene(state,stage) {
@@ -67,7 +67,7 @@ export function rememberCompletedScene(state,stage) {
   reverseChanges(stage.before,domain(state),[],undo);
   const body=state.log.slice(stage.index+1).filter(line=>narrative(line) && !line.bondId).map(line=>line.id);
   state.completedScene={id:stage.id,turn:state.turn,generation:crypto.randomUUID(),stamp:currentStamp(state,stage.index),
-    log:stage.log,undo,stay:stage.stay,body};
+    log:stage.log,undo,stay:stage.stay,rpFocus:stage.rpFocus===true,body};
 }
 
 const stale=()=>Error('장면이나 등반 기록이 바뀌었어. 현재 장면에서 다시 요청해 줘.');
@@ -118,6 +118,7 @@ function prepare(state,target) {
     const record=state.completedScene;
     restoreChanges(next,record.undo);
     next.ui.stay=record.stay;
+    if (Object.hasOwn(record,'rpFocus')) next.ui.rpFocus=record.rpFocus===true;
     next.log=state.log.slice(0,index).concat(structuredClone(record.log));
   } else {
     // Old slots have the answer and its settled receipts but no pre-reply values.
