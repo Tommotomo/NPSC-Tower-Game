@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>게임 창 조작 회귀 검사</title>
+<h1>게임 창 조작 회귀 검사</h1>
+<output>검사 중…</output>
+<iframe title="게임 창 테스트 화면" style="display:block;border:0"></iframe>
+<script type="module">
+const frame = document.querySelector('iframe');
+const output = document.querySelector('output');
+const windows = ['journal','field','character','companion'];
+const pause = () => new Promise(resolve => setTimeout(resolve,20));
+
+async function inspect(width,height) {
+  frame.style.width = width+'px';
+  frame.style.height = height+'px';
+  const previous = frame.contentDocument;
+  // The design preview runs the production game UI with an isolated in-memory save.
+  frame.src = '../dist/?preview=design';
+  const doc = () => frame.contentDocument;
+  const find = selector => doc().querySelector(selector);
+  const action = (name,id) => '[data-act="'+name+'"]'+(id ? '[data-id="'+id+'"]' : '');
+  const launch = id => '#topbar '+action('open-panel',id);
+  const folded = id => '#window-dock '+action('restore-panel',id);
+  const check = (ok,why) => { if (!ok) throw Error(width+'px · '+why); };
+  async function wait(test,why) {
+    for (let i=0;i<250;i++) {
+      if (test()) return;
+      await pause();
+    }
+    check(false,why);
+  }
+  function reachable(selector) {
+    const el = find(selector);
+    check(el && !el.disabled,selector+' 조작 가능');
+    el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    const r = el.getBoundingClientRect();
+    const target = doc().elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    check(r.width>0 && r.height>0 && target && el.contains(target),selector+' 가시 영역');
+    return el;
+  }
+  function click(selector) {
+    const el = reachable(selector);
+    el.focus({preventScroll:true});
+    el.click();
+  }
+  const dialog = () => find('#map-dialog');
+  const count = () => doc().querySelectorAll('#window-dock '+action('restore-panel')).length;
+  async function open(selector,id) {
+    click(selector);
+    await wait(() => dialog().matches(':modal') && dialog().dataset.panel===id,id+' 모달 열기');
+    const rect = dialog().getBoundingClientRect();
+    check(Math.abs(rect.x+rect.width/2-width/2)<14 && Math.abs(rect.y+rect.height/2-height/2)<14,id+' 창 중앙 정렬');
+    check(rect.left>=0 && rect.right<=width+1 && rect.top>=0 && rect.bottom<=height+1,id+' 창이 화면에 들어감');
+    check(dialog().contains(doc().activeElement),id+' 열린 창으로 초점 이동');
+    find('#draft').focus({preventScroll:true});
+    check(dialog().contains(doc().activeElement),id+' 열린 창에서 키보드 초점 유지');
+  }
+  async function fold(id) {
+    click('#map-dialog '+action('minimize-panel'));
+    await wait(() => !dialog().open && doc().activeElement.matches(folded(id)),id+' 창 접기와 복원 버튼으로 초점 이동');
+  }
+  async function closeExpanded(id) {
+    click('#map-dialog '+action('close-panel'));
+    await wait(() => !dialog().open,id+' 창 닫기');
+    check(!find(folded(id)),id+' 닫힌 창 제거');
+    check(doc().activeElement!==doc().body && !dialog().contains(doc().activeElement),id+' 게임으로 초점 복귀');
+  }
+  await wait(() => doc()!==previous && find('#draft'),'테스트 장면 불러오기');
+  await doc().fonts.ready;
+
+  for (const id of windows) {
+    await open(launch(id),id);
+    if (id==='journal') {
+      const input = reachable('[data-journal-search]');
+      input.value = '종문성';
+      input.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+    }
+    if (id==='field') click('#map-dialog '+action('field-tab','bag'));
+    await fold(id);
+    check(count()===windows.indexOf(id)+1,id+' 독립적으로 접힘');
+  }
+  for (const id of windows) reachable(folded(id));
+  check(doc().documentElement.scrollWidth<=width+1,'접힌 창 목록의 페이지 가로 넘침');
+
+  function writeAction(text) {
+    const draft = reachable('#draft');
+    draft.focus();
+    draft.value = text;
+    draft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+    check(doc().activeElement===draft && !draft.disabled,'접힌 창을 둔 채 게임 입력');
+  }
+  const declaration = '종문성의 창틀에 남은 먼지를 살핀다.';
+  const nextTurn = Number(find('#action-form').dataset.turn)+1;
+  writeAction(declaration);
+  click('#scene-send');
+  await wait(() => Number(find('#action-form').dataset.turn)===nextTurn,'접힌 창을 둔 채 한 턴 진행');
+  check(!dialog().open && count()===windows.length,'턴 진행 후에도 창이 모두 접혀 있음');
+  const draft = '다음 행동을 준비한다.';
+  writeAction(draft);
+
+  await open(folded('journal'),'journal');
+  check(find('[data-journal-search]').value==='종문성','복원한 일지의 검색어 유지');
+  check(find('[data-journal-results]').textContent.includes(declaration),'복원한 일지에 새로 진행한 턴 반영');
+  await closeExpanded('journal');
+  await open(launch('field'),'field');
+  check(find('#map-dialog '+action('field-tab','bag')).getAttribute('aria-selected')==='true','메뉴에서 복원한 보급 창의 가방 탭 유지');
+  await fold('field');
+  check(count()===3,'보급 창 중복 방지');
+  click('#window-dock '+action('close-folded-panel','field'));
+  await wait(() => !find(folded('field')),'접힌 보급 창에서 닫기');
+  check(count()===2 && find(folded('character')) && find(folded('companion')),'다른 접힌 창 유지');
+  await open(folded('companion'),'companion');
+  // Native Escape raises cancel on the topmost dialog.
+  dialog().dispatchEvent(new frame.contentWindow.Event('cancel',{cancelable:true}));
+  await wait(() => !dialog().open,'Escape로 동행 창 닫기');
+  await open(folded('character'),'character');
+  await closeExpanded('character');
+  check(count()===0 && find('#draft').value===draft,'마지막 창 닫기와 게임 입력 유지');
+}
+try {
+  for (const [width,height] of [[1440,900],[390,844],[320,740]]) await inspect(width,height);
+  output.textContent = 'PASS · 데스크톱과 모바일의 게임 창 열기, 접기, 복원, 닫기';
+} catch (error) {
+  output.textContent = 'FAIL · '+error.message;
+  throw error;
+}
+</script>
+</html>

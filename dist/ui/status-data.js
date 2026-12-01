@@ -6,11 +6,14 @@ import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-openin
 import { fieldView } from '../game/field-kit.js';
 import {getJobView} from '../game/job-system.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
-import {partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
+import {castPerson} from '../game/cast-library.js';
+import {towerNpcs} from '../game/tower-npc-data.js';
+import {localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
 import {extractScenePresence, isNonSceneLookup} from '../game/party-events.js';
 import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
 
 const questStatuses = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
+const towerNpcRoles = new Map(towerNpcs.map(npc => [npc.name,npc.role]));
 
 function currentMission(state, here, floor) {
   if (isCampaignOpening(state)) {
@@ -92,10 +95,13 @@ function peopleRecord(state,field,log) {
   const here = placeById[state.place].name;
   const currentCityPeople = new Set(), currentSpeakers = new Set(), departed = new Set();
   const travelled = new Set(), helped = new Set(), introductions = new Map();
+  const recordedNpcs = new Set([...roster.helpers,...localShopkeepers(state.place),state.encounter]);
   const narratedHere = currentStayNarratedPeople(state);
   const presentNames = [...new Set([state.encounter, ...roster.present, ...narratedHere, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
   for (const entry of log) {
     const {turn,place,label,text,person,rpChange,cityPeople=[]} = entry;
+    if (entry.partyAction) recordedNpcs.add(person);
+    for (const name of cityPeople) recordedNpcs.add(name);
     if (entry.partyAction==='meet') introductions.set(person,entry.partySource);
     if (entry.partyAction==='join' || entry.partyAction==='leave') travelled.add(person);
     if (entry.partyAction==='cooperate' || entry.partyAction==='end-cooperation') helped.add(person);
@@ -122,13 +128,16 @@ function peopleRecord(state,field,log) {
   }
   function present(name,role) {
     if (!name || name === state.player.name || nearby.has(name)) return;
-    nearby.set(name,{name,role,affection:null,thought:null,speech:speech.get(name) ?? null});
+    // Dialogue alone establishes presence. The cast lists and encounter records establish an NPC's identity.
+    const knownNpc = recordedNpcs.has(name) || towerNpcRoles.has(name) || castPerson(name);
+    const kind = roster.travellers.includes(name) ? 'party' : knownNpc ? 'npc' : 'extra';
+    nearby.set(name,{name,kind,role:towerNpcRoles.get(name) ?? role,affection:null,thought:null,speech:speech.get(name) ?? null});
   }
   for (const name of new Set([state.encounter,...roster.present])) {
     if (!name) continue;
     const profile = partyPerson(name);
     const role = ['ai','local'].includes(introductions.get(name)) ? '장면에서 만난 인물' :
-      !profile.canon && currentCityPeople.has(name) ? '이 장면에서 만남' : profile.role;
+      !profile.canon && !introductions.has(name) ? '이 장면에서 만남' : profile.role;
     present(name,role);
   }
   if (field.atShop && state.place === 'prep') present(field.merchant,'보급 상인');

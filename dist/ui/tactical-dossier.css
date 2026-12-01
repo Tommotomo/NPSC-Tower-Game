@@ -3100,13 +3100,23 @@ html[data-skin="field"] .tower-app .dest-move-btn {
   font-weight: 700;
 }
 .presence-card {
+  --presence-ink: var(--ink-secondary);
+  --presence-line: color-mix(in srgb, var(--presence-ink) 60%, var(--bg-elevated));
   padding: 9px 10px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-hair);
-  border-left: 3px solid var(--sub);
+  border-left: 3px solid var(--presence-line);
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.presence-card[data-kind="party"] {
+  --presence-ink: var(--sub);
+  --presence-line: var(--sub);
+}
+.presence-card[data-kind="extra"] {
+  --presence-ink: color-mix(in srgb, var(--ink-muted) 65%, var(--ink-secondary));
+  border-left-style: dotted;
 }
 .presence-card-top {
   display: flex;
@@ -3162,19 +3172,27 @@ html[data-skin="field"] .tower-app .dest-move-btn {
 }
 .presence-status {
   flex: none;
-  padding: 2px 5px;
-  background: var(--sub-soft);
-  color: var(--sub);
-  font-size: 9.5px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  color: var(--presence-ink);
+  font-size: 11px;
+  line-height: 1.4;
   font-weight: 700;
+  white-space: nowrap;
+}
+.presence-card[data-kind="party"] .presence-status {
+  background: var(--sub);
+  color: var(--sub-ink);
+  border-color: transparent;
+}
+.presence-card[data-kind="extra"] .presence-status {
+  border-color: transparent;
 }
 .presence-role {
   margin-top: 2px;
-  font-size: 10px;
-  color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
 }
 .presence-bond {
   margin-top: 6px;
@@ -3191,9 +3209,9 @@ html[data-skin="field"] .tower-app .dest-move-btn {
 }
 .presence-bond-fill {
   height: 100%;
-  background: var(--sub);
+  background: var(--presence-line);
 }
-.presence-bond-v { font-size: 10px; font-weight: 700; color: var(--sub); }
+.presence-bond-v { font-size: 10px; font-weight: 700; color: var(--presence-ink); }
 .presence-quote {
   margin: 0;
   padding: 6px 8px;
@@ -3277,7 +3295,7 @@ html[data-skin="field"] .tower-app .dest-move-btn {
 }
 
 /* ----------------------------------------------------------------------------
-   8. RIGHT SLIDE-OVER UTILITY DRAWER (#map-dialog — 440px)
+   8. UTILITY DRAWER AND GAME WINDOWS
    ---------------------------------------------------------------------------- */
 html[data-skin="field"] #map-dialog,
 html[data-skin="field"] #map-dialog[data-panel="map"] {
@@ -3368,6 +3386,98 @@ html[data-skin="field"] #peek .field-kit .kit-bag-slot:hover {
 }
 html[data-skin="field"] #peek .field-kit .kit-bag-dock.is-open {
   background: var(--bg-elevated);
+}
+
+html[data-skin="field"] #map-dialog:is([data-panel="character"], [data-panel="journal"], [data-panel="field"], [data-panel="companion"]) {
+  --window-inset: clamp(10px, 3vmin, 28px);
+  inset: 0;
+  margin: auto;
+  width: min(48rem, calc(100% - 2 * var(--window-inset)));
+  max-width: none;
+  height: min(44rem, calc(100dvh - 2 * var(--window-inset)));
+  max-height: none;
+  border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--point);
+  box-shadow: 0 18px 64px rgb(0 0 0 / 42%);
+}
+html[data-skin="field"] #peek .drawer-top:has(.window-actions) {
+  gap: 10px;
+  padding: 6px 8px 6px clamp(12px, 2vw, 20px);
+}
+html[data-skin="field"] #peek .drawer-top:has(.window-actions) h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.window-actions, .folded-window {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.window-actions { gap: 4px; }
+.window-control, .window-restore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--ink-secondary);
+}
+.window-control { min-width: 34px; }
+.window-actions .window-control {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+}
+.window-actions .window-control:hover, .folded-window button:hover {
+  background: var(--sub-soft);
+  color: var(--ink-primary);
+}
+.window-actions .window-control:last-child:hover, .folded-window .window-control:hover {
+  background: var(--point-soft);
+  color: var(--point-text);
+}
+html[data-skin="field"] #peek .drawer-top .window-control .scene-icon,
+.folded-window .scene-icon {
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+html[data-skin="field"] :is(.window-actions, .folded-window) button:focus-visible {
+  outline: 2px solid var(--sub);
+  outline-offset: -2px;
+}
+#window-dock:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  width: 100%;
+  max-width: var(--layout-max-width, none);
+  margin-inline: auto;
+  padding: 4px 10px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border-strong);
+}
+.folded-window {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-inline-start: 2px solid var(--sub);
+}
+.window-restore {
+  gap: 7px;
+  padding-inline: 10px;
+  font: 650 13px/1.4 var(--dossier-font);
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+.folded-window .window-control { border-inline-start: 1px solid var(--border-hair); }
+@media (pointer: coarse) {
+  .window-control, .window-restore { min-height: 44px; }
+  .window-control { min-width: 44px; }
 }
 
 /* ----------------------------------------------------------------------------
@@ -3586,6 +3696,25 @@ html[data-skin="field"] .kit-preview .preview-scene .scene-writer {
   html[data-skin="field"] .vx-create .vx-entry-art {
     border-right: 0;
     border-bottom: 1px solid var(--border-strong);
+  }
+}
+
+/* Give the five game launchers a full row on narrow screens. */
+@media (max-width: 560px) {
+  html[data-skin="field"] .dossier-topinner:has(.notebook-toggle) .top-left {
+    margin-inline-end: auto;
+  }
+  html[data-skin="field"] .top-actions:has(.notebook-toggle) {
+    display: contents;
+  }
+  html[data-skin="field"] .topinner .dossier-top-nav:has([data-id="companion"]) {
+    order: 1;
+    flex: 0 0 100%;
+    display: flex;
+  }
+  html[data-skin="field"] .tower-app .dossier-top-nav:has([data-id="companion"]) .topbutton.top-drawer-btn {
+    flex: 1 1 auto;
+    padding-inline: 4px;
   }
 }
 

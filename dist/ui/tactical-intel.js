@@ -2,10 +2,11 @@ import {placeById, PRACTICE} from '../game/data.js';
 import {fieldView} from '../game/field-kit.js';
 import {floorSceneContext} from '../game/floor-world.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
-import {partyRoster, scenePerson} from '../game/party.js';
 import {npcPortraitUrl} from '../game/portraits.js';
 import {statusData} from './status-data.js';
 import {actionButton, escapeHTML as h} from './shared.js';
+
+const presenceLabels = {party:'파티원', npc:'현장 NPC', extra:'엑스트라'};
 
 export function showToast(badge, text) {
   const container = document.getElementById('toast-container');
@@ -202,8 +203,6 @@ export function collectFieldClues(state) {
 
 export function renderPresenceIntelPanel(state) {
   const model = statusData(state);
-  const roster = partyRoster(state);
-  const focus = scenePerson(state);
   const nearby = model.nearby || [];
   const relationMap = new Map((model.reportedRelationships || []).map(row => [row.name, row.value]));
   const activeCount = nearby.length;
@@ -222,25 +221,23 @@ export function renderPresenceIntelPanel(state) {
       </div>
     `;
   } else {
-    peopleHTML = nearby.map((person, index) => {
-      const isTraveller = roster.travellers.includes(person.name);
-      const isHelper = roster.helpers.includes(person.name);
-      const isFocus = focus?.name === person.name;
-      const statusLabel = isTraveller ? '동행 중' : isHelper ? '현장 협력' : isFocus ? '대화 중' : '현장 조우';
+    peopleHTML = nearby.map(person => {
+      const isTraveller = person.kind === 'party';
+      const isHelper = model.helpers.includes(person.name);
+      const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role].filter(Boolean).join(' · ');
       const relLabel = relationMap.get(person.name);
       const bondPct = relLabel ? 78 : isTraveller ? 68 : isHelper ? 60 : 45;
       const bondText = relLabel || (isTraveller ? '동행' : isHelper ? '협력' : '조우');
-      const code = `NPC-${String(index + 1).padStart(2, '0')}`;
       return `
-        <article class="presence-card">
+        <article class="presence-card" data-kind="${person.kind}">
           <div class="presence-card-top">
             <div class="presence-avatar">${npcPortrait(person.name)}</div>
             <div class="presence-meta">
               <div class="presence-name-row">
                 <strong class="presence-name">[ ${h(person.name)} ]</strong>
-                <span class="dossier-mono presence-status">${h(statusLabel)}</span>
+                <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
               </div>
-              <div class="dossier-mono presence-role">${code} // ${h(person.role || '현장 인물')}</div>
+              <div class="dossier-mono presence-role">${h(description)}</div>
               <div class="presence-bond">
                 <span class="dossier-mono presence-bond-k">REL</span>
                 <div class="presence-bond-track"><div class="presence-bond-fill" style="width:${bondPct}%"></div></div>

@@ -6,6 +6,7 @@ import {createModelClient} from '../dist/game/model-client.js';
 import {castCanon} from '../dist/game/cast-canon-data.js';
 import {npcPortraitUrl} from '../dist/game/portraits.js';
 import {addressedPartyName} from '../dist/game/party-story.js';
+import {changeParty, includeScenePeople} from '../dist/game/party.js';
 import {playerEdits} from '../dist/game/player-profile.js';
 import {fieldView, performFieldAction} from '../dist/game/field-kit.js';
 import {readPlayerForm} from '../dist/ui/player-editor.js';
@@ -150,6 +151,37 @@ test('all 27 canon NPCs map to worldbuilding portraits and render in the left sl
   assert.ok(panel.includes(npcPortraitUrl('남라온')));
   const detail = companionView({state, places: PLACES});
   assert.ok(detail.includes(npcPortraitUrl('남라온')));
+});
+
+test('presence cards distinguish party members, recorded NPCs and dialogue-only extras', () => {
+  const state = createGame({name:'단비'}, {firstMeeting:'남라온',travelTogether:true});
+  advanceScene(state, {kind:'act',text:'화덕 앞에서 잠깐 기다린다.',expectedTurn:state.turn}, true);
+  finishScene(state, state.pendingReply.id, {provider:'test',model:'test',text:JSON.stringify({
+    gm:'빵이 구워지는 동안 줄이 조금씩 줄어든다.',
+    dialogue:[{speaker:'화덕 당번',text:'다음 빵은 곧 나와요.'}],
+  })});
+  includeScenePeople(state, ['모세','울바']);
+  changeParty(state, 'meet', '수린');
+  changeParty(state, 'meet', '남라온');
+
+  function checkCards(expected) {
+    const people = new Map(statusData(state).nearby.map(person => [person.name,person]));
+    const cards = renderPresenceIntelPanel(state).match(/<article\b[^>]*>[\s\S]*?<\/article>/g) || [];
+    for (const [name,kind,label,detail] of expected) {
+      assert.equal(people.get(name)?.kind, kind, name);
+      const card = cards.find(html => html.includes(`[ ${name} ]`));
+      assert.ok(card?.includes(`data-kind="${kind}"`), name);
+      assert.ok(card.includes(`>${label}<`), name);
+      if (detail) assert.ok(card.includes(detail), name);
+    }
+  }
+  checkCards([
+    ['남라온','party','파티원'], ['모세','npc','현장 NPC'], ['울바','npc','현장 NPC','임시 대피소지기'],
+    ['수린','npc','현장 NPC'], ['화덕 당번','extra','엑스트라','다음 빵은 곧 나와요.'],
+  ]);
+  changeParty(state, 'cooperate', '수린');
+  changeParty(state, 'join', '화덕 당번');
+  checkCards([['수린','npc','현장 NPC','현장 협력'], ['화덕 당번','party','파티원']]);
 });
 
 test('roleplaying quest completion marks active quests ready and exposes completion buttons in field kit and HUD', () => {

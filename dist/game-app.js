@@ -31,11 +31,13 @@ import {fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {bindPlayMotion} from './ui/play-motion.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown} from './ui/shared.js';
+import {captureWindowView, foldedWindow, restoreWindowView, windowActions} from './ui/play-windows.js';
 
 const $ = id => document.getElementById(id);
 const content = $('content');
 const dialog = $('map-dialog');
 const peek = $('peek');
+const windowDock = $('window-dock');
 const fontPreview = document.documentElement.dataset.preview === 'fonts';
 const designPreview = document.documentElement.dataset.preview === 'design' || fontPreview;
 const tabStorage = () => designPreview ? null : window.sessionStorage;
@@ -48,7 +50,8 @@ const panels = {
   field:['의뢰 · 보급','stack','SUPPLY'],
   map:['탐색 지도','git-branch','PATHWAY'],
 };
-const panelKeys = Object.keys(panels);
+const foldablePanels = new Set(['journal','companion','character','field']);
+const foldedWindows = new Map();
 panels.settings = ['게임 설정',GAME_SETTINGS_ICON,'SYSTEM'];
 const creationKey = 'npsc:tower:character-creation';
 const preview = {mapPick:'bellgate', mapView:'map', peekZoom:1};
@@ -473,8 +476,8 @@ function header() {
         <button type="button" class="topbutton top-drawer-btn mobile-only-nav" data-act="open-panel" data-id="map" aria-haspopup="dialog" aria-controls="map-dialog">
           <span class="dossier-mono top-btn-code">MAP</span><span>지도</span>
         </button>
-        <button type="button" class="topbutton top-drawer-btn mobile-only-nav" data-act="open-panel" data-id="companion" aria-haspopup="dialog" aria-controls="map-dialog">
-          <span class="dossier-mono top-btn-code">NPC</span><span>대면</span>
+        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="companion" aria-haspopup="dialog" aria-controls="map-dialog">
+          <span class="dossier-mono top-btn-code">NPC</span><span>동반자</span>
         </button>
       </nav>`;
   } else {
@@ -523,7 +526,7 @@ function header() {
 }
 
 function syncHeaderHeight() {
-  const height = $('topbar').offsetHeight + ($('design-options')?.offsetHeight || 0);
+  const height = $('topbar').offsetHeight + windowDock.offsetHeight + ($('design-options')?.offsetHeight || 0);
   document.documentElement.style.setProperty('--game-header-height',height + 'px');
 }
 
@@ -603,6 +606,7 @@ function showPlay() {
 }
 
 function show() {
+  windowDock.hidden = !playing() || !foldedWindows.size;
   header();
   if (!playing()) motion.sync();
   if (fault) {
@@ -727,9 +731,9 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
     default: return;
   }
   const [label, , code = 'DOSSIER'] = panels[activePanel];
-  const titleText = activePanel === 'character' && state ? state.player.name : label;
-  const close = drawerCloseButton(label);
-  const heading = `<header class="drawer-top hatch-strip"><h2 id="panel-title" class="dossier-mono">[ ↘ ${h(code)} // ${h(titleText)} ]</h2>${close}</header>`;
+  const controls = foldablePanels.has(activePanel) ? windowActions(label) : drawerCloseButton(label);
+  const title = foldablePanels.has(activePanel) ? `<span aria-hidden="true">${h(code)} // </span>${h(label)}` : `[ ↘ ${h(code)} // ${h(label)} ]`;
+  const heading = `<header class="drawer-top hatch-strip"><h2 id="panel-title" class="dossier-mono">${title}</h2>${controls}</header>`;
   const page = activePanel === 'field' ? fieldTab : activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editGuide ? 'edit' : '';
   const view = activePanel + '/' + page;
   const previous = host.firstElementChild && toolRender.get(host);
@@ -831,6 +835,33 @@ function panelFromHistory(entry) {
   return Object.hasOwn(panels,id) && (id === 'map' || id === 'settings' || playing()) ? id : null;
 }
 
+function renderWindowDock() {
+  windowDock.innerHTML = [...foldedWindows.keys()].map(id => foldedWindow(id,panels[id])).join('');
+  windowDock.hidden = !playing() || !foldedWindows.size;
+  syncHeaderHeight();
+}
+
+function minimizePanel() {
+  if (!dialog.open || closing || !foldablePanels.has(activePanel)) return;
+  const id = activePanel;
+  const view = captureWindowView(peek);
+  view.fieldTab = fieldTab;
+  sfx.play('paper');
+  closePanel(() => {
+    foldedWindows.set(id,view);
+    renderWindowDock();
+    windowDock.querySelector(`[data-act="restore-panel"][data-id="${id}"]`).focus();
+  });
+}
+
+function closeFoldedPanel(id) {
+  if (!foldedWindows.delete(id)) return;
+  sfx.play('panelClose');
+  renderWindowDock();
+  const next = windowDock.querySelector('.window-restore') || $('topbar').querySelector(`[data-act="open-panel"][data-id="${id}"]`);
+  next?.focus();
+}
+
 function openPanel(id,trigger=null,fromHistory=false) {
   if (closing || !Object.hasOwn(panels,id) || (id !== 'map' && id !== 'settings' && !playing())) return;
   if (activePanel === 'map') readPan();
@@ -844,28 +875,34 @@ function openPanel(id,trigger=null,fromHistory=false) {
     return;
   }
   activePanel = id;
-  if (dialog.open) {
-    sfx.play('paper');
-    renderPanel(peek);
-    if (!fromHistory && history.state?.trainingPanel !== id) {
-      try { history.replaceState({...history.state,trainingPanel:id},''); } catch { /* The native close button remains available. */ }
-    }
-    peek.querySelector('[data-act="close-panel"]')?.focus({preventScroll:true});
-    return;
+  const wasOpen = dialog.open;
+  if (!wasOpen) {
+    returnFocus = editingBeforePanel?.isConnected ? editingBeforePanel : trigger || document.activeElement;
   }
-  sfx.play('panelOpen');
-  returnFocus = editingBeforePanel?.isConnected ? editingBeforePanel : trigger || document.activeElement;
   editingBeforePanel = null;
+  sfx.play(wasOpen ? 'paper' : 'panelOpen');
   $('modal-error').hidden = true;
   renderPanel(peek);
-  dialog.showModal();
-  motion.reveal(peek.querySelector('.tool-body'));
-  dialog.scrollTop = 0;
-  peek.scrollTop = 0;
-  document.documentElement.style.overflow = 'hidden';
+  if (!wasOpen) {
+    dialog.showModal();
+    motion.reveal(peek.querySelector('.tool-body'));
+    dialog.scrollTop = 0;
+    peek.scrollTop = 0;
+    document.documentElement.style.overflow = 'hidden';
+  }
+  const view = foldedWindows.get(id);
+  if (view) {
+    foldedWindows.delete(id);
+    renderWindowDock();
+    if (id !== 'field' || view.fieldTab === fieldTab) restoreWindowView(peek,view);
+  }
   peek.querySelector('[data-act="close-panel"]').focus({preventScroll:true});
   if (!fromHistory) {
-    try { history.pushState({...history.state,trainingPanel:id},''); } catch { /* The native modal still supports Escape. */ }
+    const entry = {...history.state,trainingPanel:id};
+    try {
+      if (!wasOpen) history.pushState(entry,'');
+      else if (history.state?.trainingPanel !== id) history.replaceState(entry,'');
+    } catch { /* The native modal still supports Escape. */ }
   }
 }
 
@@ -1109,6 +1146,8 @@ function setGame(next) {
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null;
   statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null;
   journalSearch.reset();
+  foldedWindows.clear();
+  renderWindowDock();
   state = next; creating = false; expanded = false; activePanel = 'map'; replyError = '';
   campaignPrompt = state && !designPreview && !state.ui.keptOpening && needsOpeningChoice(state)
     ? {id:state.id,turn:state.turn,legacy:true} : null;
@@ -1190,7 +1229,7 @@ const builder = bindPlayerBuilder(document,{
 document.addEventListener('pointerdown',event => {
   sfx.unlock();
   const focused = document.activeElement;
-  editingBeforePanel = event.target.closest('[data-act="open-panel"]') && focused?.matches('#create-form input, #create-form textarea, #draft') ? focused : null;
+  editingBeforePanel = event.target.closest('[data-act="open-panel"],[data-act="restore-panel"]') && focused?.matches('#create-form input, #create-form textarea, #draft') ? focused : null;
 },true);
 document.addEventListener('click',async event => {
   const summary = event.target.closest('summary');
@@ -1216,13 +1255,16 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'dismiss') {sfx.play('click'); button.closest('[role="alert"]').hidden = true; return;}
+  if (action === 'minimize-panel') return minimizePanel();
+  if (action === 'restore-panel' && foldedWindows.has(id)) return openPanel(id,button);
+  if (action === 'close-folded-panel') return closeFoldedPanel(id);
   if (action === 'open-panel') {
     if (switching && !playing()) return;
     if (id === 'settings' && store) {
       try { await store.refresh(); } catch (error) { notice(error.message); }
     }
     if (id === 'field') {
-      fieldFeedback = '';
+      if (!foldedWindows.has(id) || button.dataset.fieldTab) fieldFeedback = '';
       if (fieldTabs.has(button.dataset.fieldTab)) fieldTab = button.dataset.fieldTab;
       if (button.dataset.fieldTab === 'bag') fieldBagItem = bagItem;
     }
@@ -1636,6 +1678,7 @@ window.addEventListener('pagehide',() => {
 });
 const headerObserver = new ResizeObserver(syncHeaderHeight);
 headerObserver.observe($('topbar'));
+headerObserver.observe(windowDock);
 if (designPreview) {
   const options = document.createElement('section');
   options.id = 'design-options';
