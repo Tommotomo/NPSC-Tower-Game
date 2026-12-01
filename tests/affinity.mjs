@@ -4,6 +4,7 @@ import {characterAffinities} from '../dist/game/affinity.js';
 import {createGame,restoreRecord} from '../dist/game/engine.js';
 import {changeParty} from '../dist/game/party.js';
 import {advanceScene,beginReplyTurn,finishScene} from '../dist/game/reply-turn.js';
+import {deleteTurnAnswer,turnAnswerTarget} from '../dist/game/turn-answer.js';
 
 const first='남라온', second='원새벽';
 const slot=()=>createGame({name:'단비'},{firstMeeting:first});
@@ -56,6 +57,32 @@ test('only committed conversations with that speaker count, including waiting le
   line(reloaded,'companion',{speaker:second});
   assert.equal(row(reloaded).score,3);
   assert.equal(row(reloaded,second).score,0);
+});
+
+test('erasing a reply keeps the conversation award, daily cap and declaration history after reloading',()=>{
+  const s=slot();
+  const greeting=i=>'라온아, 태엽새 이야기 '+i+'를 들려줄래?';
+  for (let i=0;i<9;i++) act(s,greeting(i));
+  s.turn++;
+  const thanks='라온아, 곁을 지켜 줘서 정말 고마워.';
+  const action=line(s,'player',{sceneAction:'act',text:thanks});
+  line(s,'system',{cityEvent:'workshop',people:[first]});
+  line(s,'companion',{speaker:first,replyTo:action.id,text:'여기서만 보이는 답변.'});
+  assert.equal(row(s).score,10);
+  const latest=s.turn;
+  deleteTurnAnswer(s,turnAnswerTarget(s,1));
+  deleteTurnAnswer(s,turnAnswerTarget(s,latest));
+  const reloaded=restoreRecord(structuredClone(s));
+  assert.equal(row(reloaded).score,10);
+  assert.ok(!JSON.stringify(reloaded).includes('여기서만 보이는 답변.'));
+  sleep(reloaded);
+  act(reloaded,greeting(0));
+  assert.equal(row(reloaded).score,10);
+  // The event used the last available point before the reply, so this thank-you can still earn two.
+  act(reloaded,thanks);
+  assert.equal(row(reloaded).score,12);
+  deleteTurnAnswer(reloaded,turnAnswerTarget(reloaded,reloaded.turn));
+  assert.equal(row(restoreRecord(structuredClone(reloaded))).score,12);
 });
 
 test('only named event participants and accepted cooperation earn points on shared journeys',()=>{

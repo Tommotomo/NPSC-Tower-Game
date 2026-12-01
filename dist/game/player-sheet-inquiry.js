@@ -22,11 +22,66 @@ const aliases = {
   notes:/메모|비고|기타\s*설정|기록해\s*둔\s*사항/u,
 };
 const statWords = {STR:/근력/u,DEX:/민첩/u,INT:/지능|지력/u,VIT:/체력/u,WIS:/지혜|정신력/u,LUK:/행운/u};
-const firstPerson = /(?:^|[\s“"'‘(,，])(?:내(?:가|게|게는)?|제(?:가)?|나의|저의|나는|저는|난|전|주인공(?:의)?|플레이어\s*캐릭터의|PC의|PC\s*시트)(?=\s|[를을은는?？,.]|$)/iu;
-const sheetTerms = /인물\s*시트|캐릭터\s*시트|등반자\s*시트|프로필|캐릭터\s*설정|인물\s*설정|PC\s*(?:시트|설정)/iu;
-const asking = /[?？]|알려|말해\s*줘|보여\s*줘|읽어\s*줘|물어|묻는|궁금|확인(?:한|하|해)|얼마|몇\s*(?:점|이|야)|뭐(?:야|였|지)|어떻|어때|뭐라고\s*적|기억(?:해|나)/u;
+const sheetTerms = /(?:(?:인물|캐릭터|등반자|PC)\s*)?(?:시트|프로필)|(?:캐릭터|인물|PC)\s*설정/iu;
 const statList = /스탯|스텟|스테이터스|능력치|기본\s*수치/u;
 const parameter = /판정|보정|주사위|굴림/u;
+const xp = /경험치|\bXP\b|개척기\s*숙련/iu;
+const points = /(?:능력치|스탯|스텟|스테이터스|투자|성장|남은|잔여)\s*포인트/u;
+const damage = /공격력|(?:공격|근접|정밀|마력)\s*(?:공격\s*)?(?:피해|데미지|대미지)|데미지|대미지/u;
+
+// Match the entire object of a lookup. Words like '직업' or '약점' inside
+// dialogue about a different subject must not turn that dialogue into a record.
+const fieldNames = [
+  ...PROFILE_FIELDS.map(f=>f.label), ...SHEET_FIELDS.map(f=>f.label), ...STAT_FIELDS.map(f=>f.key),
+  ...Object.values(profileTerms).map(r=>r.source), ...Object.values(aliases).map(r=>r.source),
+  ...Object.values(statWords).map(r=>r.source), statList.source, xp.source, points.source, damage.source,
+  'HP|MP|마나|생명력|마력량|마력\\s*수치',
+].join('|');
+const field = '(?:(?:현재|지금|최대|남은|기타|원정|기본|전체)\\s*)*(?:'+fieldNames+')(?:\\s*(?:수치|점수|목록|정보|전체|상태))?';
+const fieldList = new RegExp('^'+field+'(?:\\s*(?:와|과|하고|이랑|랑|및|그리고|[,，·/])\\s*'+field+')*$', 'iu');
+const sheetPrefix = new RegExp('^(?:'+sheetTerms.source+')(?:에\\s*(?:적힌|기록된)|에서|에는|에|의|상의)?\\s*','iu');
+const recordReading = /(?:어떻게|뭐라고|무엇으로)?\s*(?:적혀|기록되어|기록돼|등록되어|등록돼)\s*(?:있(?:어|어요|나요|지|나|니|습니까|는지)|있을까)?$/u;
+const readRequest = /(?:(?:좀|다시|한\s*번)\s*)?(?:(?:알려|보여|읽어|말해|열어|확인해)\s*(?:줘요?|주세요|주라|줄래요?|주실래요?)?|(?:조회|열람|확인)(?:한다|하다|해|할래)?)$/u;
+const valueQuestion = new RegExp('(?:'+[
+  /(?:얼마(?:나)?|몇\s*(?:점|렙|레벨)?|어느\s*정도)(?:\s*(?:남았|되|돼|인지|이|인|일|인가|인데|이지))?(?:어|야|지|니|나|가|예요|에요|나요|죠|까요|까|요)?/,
+  /(?:뭐|무엇)(?:야|지|였지|였어|인지|인가요?|예요|에요|이야)?/,
+  /어떻게\s*(?:돼요?|되나요|되는지|되지)|어떤지/,
+].map(r=>r.source).join('|')+')$','u');
+const statRule = /(?:문지방\s*)?(?:판정|주사위|굴림)(?:에\s*어떻게\s*(?:쓰여|적용돼)|\s*보정(?:은|이)?)$/u;
+
+function lookupSubject(words,player,listener) {
+  let request=words.trim().replace(/[.!?。！？]+$/u,'').trim();
+  const vocative=/^([가-힣]{1,12})(?:아|야|씨|님)\s*[,，]?\s+/u.exec(request);
+  const addressed=vocative && listener?.endsWith(vocative[1]);
+  if (addressed) request=request.slice(vocative[0].length);
+  request=request.replace(/^(?:GM|진행자(?:님)?)\s*[,，]\s*/iu,'').replace(/^(?:혹시|지금|현재)\s+/u,'');
+  const personalTopic=/^(?:내가|제가|나는|저는|난|전)\s+/u.exec(request);
+  let subject=personalTopic ? request.slice(personalTopic[0].length) :
+    request.replace(/^(?:내|제|나의|저의|주인공(?:의)?|플레이어\s*캐릭터의|PC의)\s*/iu,'');
+  if (request.startsWith(player.name+'의')) subject=request.slice(player.name.length+1).trim();
+  else if (request.startsWith(player.name+' ') && sheetPrefix.test(request.slice(player.name.length).trim())) {
+    subject=request.slice(player.name.length).trim();
+  }
+  if (subject===request && !sheetPrefix.test(subject)) return null;
+
+  const query=subject.replace(readRequest,'').trim();
+  if (personalTopic && !addressed && /^(?:(?:지금|현재)\s*)?몇\s*(?:레벨|렙)(?:이야|이니|인지|이지|이죠|일까|인가요?|이에요)?$/u.test(query)) return '레벨';
+  const recorded=recordReading.test(query);
+  const readout=query.replace(recorded ? recordReading : valueQuestion,'').trim();
+  const mechanical=statRule.test(readout);
+  let object=readout.replace(statRule,'').trim();
+  if (mechanical) object=object.replace(/의$/u,'').trim();
+  if (requestedStats(object).length) object=object.replace(/(?:높|낮)(?:아|나요|은가요?)$/u,'').trim();
+  object=object.replace(/[은는이가을를]$/u,'').trim();
+  const sheet=sheetPrefix.exec(object);
+  if (addressed && !sheet && !recorded && !mechanical) return null;
+  const fields=sheet ? object.slice(sheet[0].length) : object;
+  if (sheet && /^(?:전체|전부|내용)?$/u.test(fields)) return subject;
+  if (personalTopic && !sheet && !recorded && !mechanical &&
+      !(requestedStats(fields).length || requestedResources(fields).length || statList.test(fields) ||
+        aliases.level.test(fields) || xp.test(fields) || points.test(fields) || damage.test(fields))) return null;
+  return fieldList.test(fields) ? subject : null;
+}
 
 function requestedStats(words) {
   // Korean particles may directly follow the code (e.g. “WIS는”).
@@ -55,36 +110,21 @@ function shown(value) {
 export function playerSheetInquiry(words,player,otherName,careerState) {
   const affinity = playerAffinityInquiry(words,careerState,otherName);
   if (affinity) return affinity;
-  const match = firstPerson.exec(words);
-  const escapedName = player.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-  const named = new RegExp('(?<![가-힣A-Za-z0-9])'+escapedName+'(?:의| 시트| 프로필)','u').exec(words);
-  if (!match && !named) return null;
-  const subject = words.slice(match?.index ?? named.index);
-  if (match && !named && /(?:내가|제가)$/u.test(match[0])) {
-    const owner = subject.match(/([가-힣]+)의\s*성별/u)?.[1];
-    if (owner && !['나','저'].includes(owner)) return null;
-  }
-  if (/^(?:내|제|나의|저의)\s*(?:친구|동료|일행|가족|스승|누나|형|아버지|어머니)(?:의|가|는|은|이)/u.test(subject.trim()) || /^(?:내가|제가)\s*(?:만난|만났던|봤던|본|아는)\s/u.test(subject.trim())) return null;
-  const direct = asking.test(words) || /(?:시트|스탯|능력치|프로필|설정|성별|직업|레벨|랭크|등급|칭호|이명|말투|외모|성격|근력|민첩|지능|체력|지혜|행운)(?:은|는)?[.! ]*$/.test(subject);
-  if (!direct) return null;
-
-  // A proposed action or request for someone else's opinion is not a request to read the sheet.
-  if (/수정해|바꿔|올려\s*줘|설정해|변경해|추측|예상해|짐작|(?:으로|로)\s*.{0,45}(?:할\s*수|해도|시도|해\s*볼|이길|들어\s*올)|(?:라온|상대|동료)(?:이|가|은|는).{0,24}(?:생각|알고\s*있)/u.test(words)) return null;
-  if (otherName && words.includes(otherName) && /생각|알고\s*있|추측|짐작/u.test(words)) return null;
+  const subject=lookupSubject(words,player,otherName);
+  if (!subject) return null;
   const sheet = player.sheet || {};
   const resources = requestedResources(subject);
   let stats = requestedStats(subject);
   if (resources.some(({key})=>key.toLowerCase().endsWith('hp')) && !/VIT/iu.test(subject)) stats = stats.filter(stat=>stat.key !== 'VIT');
   const mechanics = parameter.test(subject) && (stats.length || statList.test(subject) || /문지방/.test(subject));
-  const asksXp=/(?:경험치|\bXP\b|개척기\s*숙련)/iu.test(subject);
-  const asksPoints=/(?:능력치|스탯|스텟|스테이터스|투자|성장|남은|잔여)\s*포인트/u.test(subject);
-  const asksDamage=/공격력|(?:공격|근접|정밀|마력)\s*(?:공격\s*)?(?:피해|데미지|대미지)|(?:내|제|나의)\s*(?:데미지|대미지)/u.test(subject);
+  const asksXp=xp.test(subject);
+  const asksPoints=points.test(subject);
+  const asksDamage=damage.test(subject);
   const sheetFields = SHEET_FIELDS.filter(({key,label})=>subject.includes(label) || aliases[key]?.test(subject));
   const profileFields = PROFILE_FIELDS.filter(field=>profileTerms[field.key]?.test(subject));
   const overview = sheetTerms.test(subject) && !sheetFields.length && !profileFields.length && !stats.length && !resources.length && !statList.test(subject) && !asksPoints && !asksDamage;
-  // "내 이름 기억해?" already has an in-character answer using the real slot name.
   if (!overview && !asksXp && !asksPoints && !asksDamage && !sheetFields.length && !stats.length && !statList.test(subject) && !mechanics && !resources.length &&
-      (!profileFields.length || (profileFields.every(field=>field.key==='name') && /내\s*이름.{0,8}기억/u.test(subject)))) return null;
+      !profileFields.length) return null;
 
   const rows = [];
   const career = careerState && (asksXp || overview || sheetFields.some(f=>['level','job','skills'].includes(f.key))) ? getJobView(careerState) : null;

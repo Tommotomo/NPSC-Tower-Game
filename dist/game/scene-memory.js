@@ -111,7 +111,7 @@ export function recallScenes(state, query='', {
       entries:lines.map(({line,speaker,center})=>{
         const text=excerpt(line.text,snippetLength,center);
         return {id:line.id,role:line.role,speaker,text,excerpted:text!==line.text,
-          ...(line.topic==='player.sheet' || group.privateSheet && line.role==='player' ? {audience:'player'} : {})};
+          ...(line.audience==='player' || line.topic==='player.sheet' || group.privateSheet && line.role==='player' ? {audience:'player'} : {})};
       })};
   });
 }

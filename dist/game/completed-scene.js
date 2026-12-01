@@ -95,7 +95,7 @@ export function completedSceneTarget(state) {
   if (!state || state.pendingReply || !state.turn) return null;
   const index=state.log.findLastIndex(line=>line.role==='player');
   const action=state.log[index];
-  if (action?.turn!==state.turn || action.place!==state.place) return null;
+  if (action?.turn!==state.turn || action.answerDeleted || action.place!==state.place) return null;
   const after=state.log.slice(index+1);
   if (!responseIds(after,action.id,state.completedScene).size || after.some(line=>line.turn!==state.turn || unavailable(line)) ||
       after.some(line=>line.topic==='cast.record') && /도시록|설정집|인물\s*기록|원래\s*세계|원작/u.test(action.text)) return null;

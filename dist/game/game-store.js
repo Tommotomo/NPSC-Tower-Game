@@ -51,18 +51,21 @@ async function readRecord(db,id) {
     return restoreRecord({...record.state,log});
   });
 }
-function writePages(tx,state,record,revision,updatedAt) {
+function writePages(tx,state,record,revision,updatedAt,changedLogIndex) {
   const {log,...rest}=state;
-  const first=record?.sealed || 0;
-  if (first && log[first*PAGE_SIZE-1]?.id!==record.anchor) throw damaged();
+  const sealedPages=record?.sealed || 0;
+  if (changedLogIndex!==undefined && (!Number.isSafeInteger(changedLogIndex) || changedLogIndex<0 ||
+      changedLogIndex>log.length || (record && changedLogIndex>record.count))) throw damaged();
+  // Ordinary saves append to the unsealed tail. A historical edit or deletion
+  // rewrites from the first affected page, including any entries shifted left.
+  const first=changedLogIndex===undefined ? sealedPages : Math.min(sealedPages,Math.floor(changedLogIndex/PAGE_SIZE));
+  if (first && first===sealedPages && log[first*PAGE_SIZE-1]?.id!==record.anchor) throw damaged();
   const pages=tx.objectStore('pages');
   const count=log.length;
   const pageCount=Math.ceil(count/PAGE_SIZE);
   for (let i=first;i<pageCount;i++) {
     pages.put({slot:state.id,index:i,entries:log.slice(i*PAGE_SIZE,(i+1)*PAGE_SIZE)});
   }
-  // Older already-counted AI replies may replace the final authored lines.
-  // Earlier completed pages stay immutable, including items and dialogue.
   if (record && Math.ceil(record.count/PAGE_SIZE)>pageCount) {
     pages.delete(IDBKeyRange.bound([state.id,pageCount],[state.id,Number.MAX_SAFE_INTEGER]));
   }
@@ -161,13 +164,13 @@ function makeStore(db) {
         }
       });
     },
-    async save(state) {
+    async save(state,{changedLogIndex}={}) {
       validateRecord(state);
       const updatedAt=new Date().toISOString(), revision=state.revision+1;
       await transaction(db,['slots','pages','prefs'],'readwrite',async tx=>{
         const old=await request(tx.objectStore('slots').get(state.id));
         if (old ? old.state.revision!==state.revision : state.revision!==0) throw conflict();
-        writePages(tx,state,old,revision,updatedAt);
+        writePages(tx,state,old,revision,updatedAt,changedLogIndex);
         if (!old) tx.objectStore('prefs').put(state.id,'active');
       });
       state.revision=revision;

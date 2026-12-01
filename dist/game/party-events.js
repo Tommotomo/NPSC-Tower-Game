@@ -12,7 +12,9 @@ const actions = ['meet','join','cooperate','end-cooperation','leave','dismiss'];
 
 // Verify the whole sentence around an excerpt, including any denial after it.
 const uncertain = /만약|어쩌면|언젠가|예전에|지난번|어제|소문|풍문|전해듣|전해들|회상|상상|꿈속|기억속|떠올(?:린|렸|리)|(?:다면|라면|으면)|(?:하|오|가|주|보|되|찾으|끝나)면|(?:겠|지도모르|지도몰|듯싶|예정|계획)|(?:다|자|라)(?:고|는)(?:들|전|물|적|기록|말|소식|이야기|내용|설명)|(?:다|었|왔|났)던(?:인물|사람|이야기|기억|모습|일)|(?:인지|건지|는지)(?:물|묻|궁금|알)|(?:하지|가지|오지|주지|나지|지지|지|기)(?:는|도)?(?:않|못|싫|말)|(?:계획|소식|편지|초상화|그림|소설|사진|표지판|이름표)(?:에서|속|에는?)|(?:골목|도시|마을)건너편에있다고|다른(?:도시|층|곳|방)|자리에없|여기(?:는|엔)?없|떠나고없|이미떠났|부재|거절|무산|취소|아니라|(?:건|것은|것이)아니|않았|못했|없었다/u;
-const reportedPlayer = /(?:^|\s)(?:그|그녀|그들|상인|행인|주민|누군가)(?:는|은|이|가)\s|(?:라|자|다)고\s*(?:했|말했|전했|들었|하더라)|(?:라고|라는|다고|자는)\s*(?:말|소리|이야기|문장)|던\s*(?:기억|생각)|프로필|시트|기록을\s*(?:본|읽|열)|누구|어떤\s*(?:사람|인물)|설정상/u;
+const reportedPlayer = /(?:^|\s)(?:그|그녀|그들|상인|행인|주민|누군가)(?:는|은|이|가)\s|(?:라|자|다)고\s*(?:했|말했|전했|들었|하더라)|(?:라고|라는|다고|자는)\s*(?:말|소리|이야기|문장)|던\s*(?:기억|생각)|설정상/u;
+const recordReference = /프로필|시트|기록을\s*(?:본|읽|열)|누구|어떤\s*(?:사람|인물)/u;
+const recordRead = /(?:프로필|시트|인물\s*기록)(?:[은는]?\s*[?？.]*)$|(?:시트|프로필|기록)[을를]?\s*(?:본다|펼친다|열어\s*본다|읽는다|확인한다|(?:읽어|열어|보여|확인해)\s*(?:줘|주세요))\s*[.?!？]*$/u;
 const noPlayerConsent = /(?:안|못)\s*(?:가|간|갈|해|하|한|도와|돕|도울|함께|같이|합류|협력|동행)|혼자(?:서)?\s*(?:갈|가겠|갈래|하고|할래)|\bOOC\b/u;
 const privateBeat = /혼자(?:서)?\s*(?:있|쉴|쉬|남|걷)|아무도\s*(?:만나지|보고\s*싶지)|말없이\s*(?:쉬|쉰)|인물을?\s*(?:조회|검색)/u;
 const localRoles = '짐꾼|수레꾼|사공|뱃사공|도선사|항해사|행상|상인|장인|직공|수습공|제분공|종지기|돛지기|경비병?|문지기|안내인|배달부|전령|의무병|치유사|약사|서기|등반자|순례자|여행자|주민|길잡이|채집꾼|재봉사|도공|목수|대장장이|정비공|선원|수리공|탐험가|기록원|학생|점원';
@@ -155,7 +157,7 @@ function identifiedHere(person,line) {
 }
 
 function ownWords(text,person) {
-  if (reportedPlayer.test(text)) return '';
+  if (reportedPlayer.test(text) || recordReference.test(text)) return '';
   const masked = maskSpeech(text).trim();
   // A completely quoted user utterance is their own speech. Indirect speech and
   // quotations attributed to another speaker cannot consent on the player's behalf.
@@ -228,7 +230,8 @@ function consented(state,player,action,person,present) {
 
 export function isNonSceneLookup(player) {
   const text = typeof player === 'string' ? player : player?.text || '';
-  return Boolean(text && (privateBeat.test(text) || reportedPlayer.test(text)));
+  const narrative = maskSpeech(text).trim();
+  return privateBeat.test(narrative) || reportedPlayer.test(narrative) || recordRead.test(narrative);
 }
 
 function confirmsPresenceInSentence(person, narrator, others) {

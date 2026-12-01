@@ -2,6 +2,7 @@ import {bindModelPicker, modelPicker} from './reply-controls.js';
 import {focusAfterEquipmentAction} from './equipment.js';
 import './scene/vendor/components/select.js';
 import {createGame, createTrainingGame, updatePlayerProfile} from '../game/engine.js';
+import {deleteTurnAnswer} from '../game/turn-answer.js';
 import {placeById, PLACES} from '../game/data.js';
 import {getComposerChoices} from '../game/choices.js';
 import {advanceScene, campaignEntry, finishScene, sceneAction} from '../game/reply-turn.js';
@@ -18,7 +19,7 @@ import {createDemoModelClient, mountModelSettings, unmountModelSettings} from '.
 import {createView, characterView, companionView, journalView, stayButton, townShopButton, cityDiscoveryControls,
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
-import {bindJournalSearch, refreshOpenJournal} from './scene-archive.js';
+import {bindJournalSearch, confirmTurnAnswerDeletion, refreshOpenJournal} from './scene-archive.js';
 import {bindMapPanning, chartedPlace, mapPlaces, mapTravelPlan, routeButtonLabel, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './map.js';
 import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {chooseCampfireTime} from './campfire.js';
@@ -370,9 +371,19 @@ async function onClick(event) {
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
+  if (!['toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer'].includes(act)) return;
   errorBox.hidden = true;
   try {
+    if (act==='delete-turn-answer') {
+      const target=confirmTurnAnswerDeletion(state,button.dataset);
+      if (!target) return;
+      deleteTurnAnswer(state,target);
+      announcement.textContent=target.turn+'턴의 답변을 삭제했어.';
+      renderScene();
+      renderKit();
+      renderNotebook();
+      return;
+    }
     if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(act)) {
       const result = act==='stat-invest' ? applyStatInvestment(state,button.dataset) : applyNotebookJobAction(state, button.dataset);
       state = result.state;

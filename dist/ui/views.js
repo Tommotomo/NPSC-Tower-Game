@@ -17,7 +17,7 @@ import { hasTownShops } from '../game/city-markets.js';
 import { floorActions, floorSceneContext } from '../game/floor-world.js';
 import { canEnterFloor, floorByNumber } from '../game/tower-db.js';
 import { magoAtFloor } from '../game/tower-npc.js';
-import { journalArchive } from './scene-archive.js';
+import { deletedAnswerNote, journalArchive, turnAnswerDeleteButton } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
 import { companionProfilePicker, partyControls, partySizeText } from './party-controls.js';
@@ -114,7 +114,7 @@ function paragraphs(text, {decorateClues = false} = {}) {
 function displayLine(entry, state, {editingLogId = null} = {}) {
   const busy = Boolean(state.pendingReply);
   if (entry.role === 'player') {
-    if (entry.sceneAction === 'move' || entry.sceneAction === 'inspect') return '';
+    if (!entry.answerDeleted && (entry.sceneAction === 'move' || entry.sceneAction === 'inspect')) return '';
     const turnTag = entry.turn ? 'T-' + String(entry.turn).padStart(2, '0') : 'PRL';
     const speaker = sceneSpeaker(entry, state);
     const editable = isEditableLogEntry(entry);
@@ -123,7 +123,7 @@ function displayLine(entry, state, {editingLogId = null} = {}) {
       ? `<span class="log-entry-tools">${logEditedBadge(entry.edited)}${logEditTrigger(entry, {busy, label: speaker, surface: 'scene'})}</span>`
       : '';
     const body = editing ? logEditForm(entry, {label: speaker, surface: 'scene', busy}) : paragraphs(entry.text);
-    return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${tools}</span></div>${body}</div>`;
+    return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${entry.answerDeleted ? deletedAnswerNote : ''}${tools}</span></div>${body}</div>`;
   }
   if (entry.role === 'gm') {
     const editable = isEditableLogEntry(entry);
@@ -188,7 +188,8 @@ export function sceneReading(state, options = {}) {
   const pending = state.pendingReply;
   const waiting = pending && (pending.scene?.log || state.log).find(entry => entry.id === pending.id && entry.role === 'player');
   const latest = current ? current.entries.map(entry => displayLine(entry,state,options)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
-  return history + latest + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
+  const deleteButton=current ? turnAnswerDeleteButton(state,current.turn) : '';
+  return history + latest + deleteButton + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
 }
 
 function choiceCategory(text) {

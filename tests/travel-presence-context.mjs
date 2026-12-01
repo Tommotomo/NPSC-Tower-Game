@@ -4,6 +4,7 @@ import {createGame,restoreRecord} from '../dist/game/engine.js';
 import {changeParty,partyRoster} from '../dist/game/party.js';
 import {extractScenePresence} from '../dist/game/party-events.js';
 import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
+import {deleteTurnAnswer,turnAnswerTarget} from '../dist/game/turn-answer.js';
 
 function depart() {
   const state=createGame({name:'단비'},{firstMeeting:'수린'});
@@ -52,6 +53,9 @@ test('an independent reunion reestablishes the visitor only at this site and sur
   const saved=restoreRecord(structuredClone(s));
   const oldFormat=structuredClone(s);
   for (const line of oldFormat.log) { delete line.arrivalMeeting; delete line.departurePeople; }
+  assert.ok(restoreRecord(oldFormat).scenePeople.includes('수린'));
+  deleteTurnAnswer(oldFormat,turnAnswerTarget(oldFormat,oldFormat.turn));
+  assert.ok(oldFormat.log.some(line=>line.partyAction==='meet' && line.arrivalMeeting && !line.evidence));
   assert.ok(restoreRecord(oldFormat).scenePeople.includes('수린'));
   act(saved,'수린에게 시장의 소식을 물어본다.');
   const scene=JSON.parse(buildSceneRequest(saved,saved.pendingReply.id).prompt);

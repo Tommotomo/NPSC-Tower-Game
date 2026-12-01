@@ -46,7 +46,7 @@ function campaignResponse(aftermath) {
 function activeTurn(state, id) {
   const index = state.log.findLastIndex(entry => entry.role === 'player' && entry.id === id);
   const player = state.log[index];
-  if (!player || player.turn !== state.turn || player.place !== state.place) return null;
+  if (!player || player.answerDeleted || player.turn !== state.turn || player.place !== state.place) return null;
   const aftermath = state.log.slice(index + 1);
   const isStale = aftermath.some(entry =>
     entry.turn !== player.turn || entry.role === 'player' || entry.source === 'ai' && entry.replyTo === id
@@ -86,7 +86,7 @@ function recentHistory(state, end) {
     const speaker = entry.role === 'player' || entry.role === 'companion' ? sceneSpeaker(entry,state) : entry.speaker;
     group.entries.unshift({ role: entry.role, ...(speaker ? {speaker} : {}), text,
       ...(text!==entry.text ? {excerpted:true} : {}),
-      ...(entry.topic==='player.sheet' || privateSheetTurn && entry.role==='player' ? {audience:'player'} : {}) });
+      ...(entry.audience==='player' || entry.topic==='player.sheet' || privateSheetTurn && entry.role==='player' ? {audience:'player'} : {}) });
     // The selected campaign opening starts a new conversation. Older
     // training dialogue can still be recalled by a later player question.
     if (entry.role==='player' && entry.sceneAction==='start-campaign' && entry.partyStart) break;

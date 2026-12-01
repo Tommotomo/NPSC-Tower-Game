@@ -1,8 +1,10 @@
 import {recallScenes} from '../game/scene-memory.js';
+import {turnAnswerTarget} from '../game/turn-answer.js';
 import {escapeHTML as h, actionButton, renderDisclosure} from './shared.js';
 import {isEditableLogEntry, logEditedBadge, logEditForm, logEditTrigger} from './log-edit.js';
 
 const pageSize = 10;
+export const deletedAnswerNote = '<small class="log-edited-badge dossier-mono">답변 삭제됨</small>';
 export function sourceSceneLink(label,turn,place='') {
   if (!Number.isSafeInteger(turn) && !place) return '';
   const query = Number.isSafeInteger(turn) ? turn+'턴' : place;
@@ -11,7 +13,20 @@ export function sourceSceneLink(label,turn,place='') {
 }
 const clean = text => text.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g,'');
 
-function exchange(scene, query, {byId = null, editingLogId = null, busy = false} = {}) {
+export function turnAnswerDeleteButton(state,turn) {
+  const target=turnAnswerTarget(state,turn);
+  if (!target) return '';
+  return actionButton('답변 삭제','delete-turn-answer','','link-btn',
+    `data-slot="${h(state.id)}" data-turn="${h(turn)}" data-id="${h(target.id)}" data-answer-token="${h(target.token)}" aria-label="${h(turn)}턴 답변 삭제"`);
+}
+
+export function confirmTurnAnswerDeletion(state,dataset,confirm = message => window.confirm(message)) {
+  const target=turnAnswerTarget(state,Number(dataset.turn));
+  if (dataset.slot!==state.id || !target || target.id!==dataset.id || target.token!==dataset.answerToken) return null;
+  return confirm(target.turn+'턴의 답변을 삭제할까요?\n장면 서술과 인물 대사가 일지와 이후 대화의 기억에서 지워집니다. 내가 입력한 내용과 확정된 게임 결과는 유지됩니다. 삭제 후에는 복구할 수 없습니다.') ? target : null;
+}
+
+function exchange(scene, query, {byId = null, editingLogId = null, busy = false, deleteButton = ''} = {}) {
   const term = clean(query);
   const line = (term && scene.entries.find(entry => clean(entry.text).includes(term))) ||
     scene.entries.find(entry => entry.role === 'player') || scene.entries[0];
@@ -20,21 +35,22 @@ function exchange(scene, query, {byId = null, editingLogId = null, busy = false}
   const people = scene.people?.length ? '<p class="journal-cast" data-side-type="helper">등장인물 · '+scene.people.map(name => h(name)).join(', ')+'</p>' : '';
   const transcript = scene.entries.map(entry => {
     const raw = byId?.get(entry.id) || entry;
+    const heading = h(entry.speaker) + (raw.role === 'player' && raw.answerDeleted ? ' '+deletedAnswerNote : '');
     const editable = isEditableLogEntry(raw);
     const editing = editable && editingLogId === entry.id;
     if (editing) {
-      return '<div class="journal-line is-editable is-editing" data-log-id="'+h(entry.id)+'"><strong>'+h(entry.speaker)+'</strong>'+
+      return '<div class="journal-line is-editable is-editing" data-log-id="'+h(entry.id)+'"><strong>'+heading+'</strong>'+
         logEditForm(raw,{label:entry.speaker,surface:'journal',busy})+'</div>';
     }
     const tools = editable
       ? '<div class="log-entry-tools is-journal-tools">'+logEditedBadge(raw.edited)+logEditTrigger(raw,{busy,label:entry.speaker,surface:'journal'})+'</div>'
       : '';
-    return '<div class="journal-line'+(editable ? ' is-editable' : '')+'" data-log-id="'+h(entry.id)+'"><strong>'+h(entry.speaker)+'</strong><p>'+h(entry.text)+'</p>'+tools+'</div>';
+    return '<div class="journal-line'+(editable ? ' is-editable' : '')+'" data-log-id="'+h(entry.id)+'"><strong>'+heading+'</strong><p>'+h(entry.text)+'</p>'+tools+'</div>';
   }).join('');
   return renderDisclosure({className:'journal-exchange',attrs:`data-exchange="${h(scene.turn)}"`,
     summaryHTML:'<strong>'+h(title)+' · '+h(scene.placeName)+'</strong>'+
       (excerpt ? '<span>'+h(excerpt.length > 75 ? excerpt.slice(0,75)+'…' : excerpt)+'</span>' : ''),
-    bodyHTML:'<div class="archive-prose">'+people+transcript+'</div>'});
+    bodyHTML:'<div class="archive-prose">'+people+transcript+deleteButton+'</div>'});
 }
 
 function results(state, query, visible, {editingLogId = null} = {}) {
@@ -44,7 +60,8 @@ function results(state, query, visible, {editingLogId = null} = {}) {
   const count = scenes.length;
   const label = query.trim() ? '검색 결과 ' : '전체 ';
   return '<p class="journal-count" role="status" data-side-type="helper">'+label+count+'장면</p>'+
-    (count ? scenes.slice(0,visible).map(scene => exchange(scene,query,{byId,editingLogId,busy})).join('') :
+    (count ? scenes.slice(0,visible).map(scene => exchange(scene,query,{byId,editingLogId,busy,
+      deleteButton:turnAnswerDeleteButton(state,scene.turn)})).join('') :
       '<p class="vx-empty">다른 단어나 장소 이름으로 찾아봐.</p>')+
     (visible < count ? actionButton('장면 더 보기','journal-more','','tower-btn secondary') : '');
 }

@@ -143,7 +143,7 @@ export function editLogEntry(state, id, text) {
   if (nextText === entry.text) return { entry, changed: false };
   const updated = { ...entry, text: nextText, edited: true };
   state.log[index] = updated;
-  return { entry: updated, changed: true };
+  return { entry: updated, changed: true, changedLogIndex: index };
 }
 
 function isValidState(s) {

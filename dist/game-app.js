@@ -3,6 +3,7 @@ import {chooseCampfireTime} from './ui/campfire.js';
 import {formatWorldClock} from './game/world-clock.js';
 import './ui/scene/vendor/components/select.js';
 import {createAnswerCache} from './game/answer-cache.js';
+import {deleteTurnAnswer} from './game/turn-answer.js';
 import {createCharacterStart} from './game/character-start.js';
 import {openGameStore} from './game/game-store.js';
 import {createModelClient} from './game/model-client.js';
@@ -28,7 +29,7 @@ import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {applyStatInvestment,focusInvestedStat} from './ui/stat-allocation.js';
-import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
+import {bindJournalSearch,confirmTurnAnswerDeletion,refreshOpenJournal} from './ui/scene-archive.js';
 import {bindMapPanning, chartedPlace, mapTravelPlan, routeButtonLabel, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
@@ -206,12 +207,12 @@ function update(change, onError=notice) {
     if (!slot || state?.id !== slot) return false;
     const version = draftVersion;
     try {
-      // Past entries are immutable. Game commands append to their own array or
-      // replace only the final response, so long dialogues need no deep copy.
+      // Commands that change past entries replace their objects and report the
+      // first changed index so the store can rewrite the affected pages.
       const {log,...rest} = state;
       const next = {...structuredClone(rest),log:log.slice()};
-      change(next);
-      await store.save(next);
+      const outcome = change(next);
+      await store.save(next, Number.isInteger(outcome?.changedLogIndex) ? {changedLogIndex:outcome.changedLogIndex} : undefined);
       if (state?.id !== slot) return false;
       if (draftVersion !== version) next.ui.draft = state.ui.draft;
       state = next;
@@ -359,6 +360,9 @@ function paintReplyControls() {
     regenerate.setAttribute('aria-busy',String(activeReplyKind === 'regenerate'));
   }
   for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
+  for (const button of document.querySelectorAll('[data-act="delete-turn-answer"]')) {
+    button.disabled = !canAct() || Boolean(editingLog);
+  }
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"]')) {
     button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct();
@@ -1260,6 +1264,32 @@ async function saveProfile(form) {
   }
 }
 
+async function removeTurnAnswer(button) {
+  if (!canAct() || editingLog) return;
+  const slot=state.id;
+  const target=confirmTurnAnswerDeletion(state,button.dataset);
+  if (!target) return;
+  const fromJournal=Boolean(button.closest('.scene-archive'));
+  sending=true;
+  let saved;
+  try {
+    paintReplyControls();
+    saved=await update(next=>deleteTurnAnswer(next,target));
+  } finally {
+    sending=false;
+    paintReplyControls();
+  }
+  if (!saved || state?.id!==slot) return;
+  answerCache.clear(slot);
+  replyError='';
+  show();
+  announce(target.turn+'턴의 답변을 삭제했어.');
+  if (fromJournal) {
+    const journal=$('window-journal');
+    (journal?.querySelector(`[data-exchange="${target.turn}"] summary`) || journal?.querySelector('[data-journal-search]'))?.focus({preventScroll:true});
+  } else $('scene-reading-scroll')?.focus({preventScroll:true});
+}
+
 function logEditRoot(surface) {
   return surface === 'journal' ? $('window-journal') || document : content;
 }
@@ -1307,6 +1337,7 @@ async function saveLogEdit(form) {
   let outcome = null;
   const ok = await update(next => {
     outcome = editLogEntry(next, id, nextText);
+    return outcome;
   }, message => {
     notice(message);
     sfx.play('fail');
@@ -1783,6 +1814,7 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'edit-log') return startLogEdit(id, button.dataset.surface);
+  if (action === 'delete-turn-answer') return removeTurnAnswer(button);
   if (action === 'cancel-log-edit') return cancelLogEdit();
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
   if (action === 'regenerate-scene' || action === 'retry-ai') {

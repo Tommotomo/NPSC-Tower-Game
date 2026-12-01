@@ -92,6 +92,25 @@ function dialoguePartner(state,action,lines) {
   return reply ? {name,reply,points:personal ? 2 : 1} : null;
 }
 
+function turnDialogue(state,action,lines) {
+  if (!action || action.sceneAction && action.sceneAction!=='act' || isNonSceneLookup(action) ||
+      lines.some(line=>line.audience==='player' || ['player.sheet','cast.record','floor.report'].includes(line.topic))) return null;
+  if (!action.answerDeleted) return dialoguePartner(state,action,lines);
+  const credit=action.dialogueAffinity;
+  if (!credit || !validPartyName(credit.person) || ![1,2].includes(credit.points)) return null;
+  const reply=lines.find(line=>line.id===credit.after);
+  return reply ? {name:credit.person,points:credit.points,reply} : null;
+}
+
+export function retainedDialogueAffinity(state,action,deleted) {
+  const lines=state.log.filter(line=>line.turn===action.turn);
+  const talk=turnDialogue(state,action,lines);
+  if (!talk || !validPartyName(talk.name)) return null;
+  // Keep the award at its original position relative to other receipts and daily caps.
+  const anchor=lines.slice(0,lines.indexOf(talk.reply)+1).findLast(line=>!deleted.has(line));
+  return anchor ? {person:talk.name,points:talk.points,after:anchor.id} : null;
+}
+
 function conflict(record) {
   // Repair can restore what the conflict cost, even when someone started out a friend.
   record.repairLimit ??= record.score;
@@ -190,11 +209,8 @@ export function characterAffinities(state) {
     previousTurn=turn;
     previousPlace=action?.place ?? lines[0].place;
     const day = elapsedWorldDays(elapsedMinutes);
-    const spoken = action && (!action.sceneAction || action.sceneAction==='act') &&
-      !isNonSceneLookup(action) && !lines.some(line=>line.audience==='player' ||
-        ['player.sheet','cast.record','floor.report'].includes(line.topic));
     const words = action?.text ? declarationKey(action.text) : '';
-    const respondent = spoken && words ? dialoguePartner(state,action,lines) : null;
+    const respondent = words ? turnDialogue(state,action,lines) : null;
     // A repair or an insult gets its own effect, not an extra conversation bonus.
     const interactions = new Map();
     for (const line of lines) {
@@ -211,25 +227,26 @@ export function characterAffinities(state) {
         }
       }
       if (line.role==='companion') person(sceneSpeaker(line,state));
-      if (line===respondent?.reply && !interactions.has(respondent.name)) {
-        awardOnce(person(respondent.name),'talk:'+words,respondent.points,day,true);
-      }
-      if (line.role!=='system') continue;
-      if (Array.isArray(line.ascentParty)) line.ascentParty.forEach(person);
-      if (line.cityEvent && Array.isArray(line.people)) {
-        for (const name of line.people) awardOnce(person(name),'event:'+line.cityEvent,2,day);
-      }
-      if (line.rpChange?.field==='relationship') {
-        const record = person(line.rpChange.person);
-        const key = 'fact:'+(line.rpUpdateOf || line.id);
-        if (record && !record.seen.has(key)) {
-          record.seen.add(key);
-          confirm(record,line.rpChange.value,day);
+      if (line.role==='system') {
+        if (Array.isArray(line.ascentParty)) line.ascentParty.forEach(person);
+        if (line.cityEvent && Array.isArray(line.people)) {
+          for (const name of line.people) awardOnce(person(name),'event:'+line.cityEvent,2,day);
+        }
+        if (line.rpChange?.field==='relationship') {
+          const record = person(line.rpChange.person);
+          const key = 'fact:'+(line.rpUpdateOf || line.id);
+          if (record && !record.seen.has(key)) {
+            record.seen.add(key);
+            confirm(record,line.rpChange.value,day);
+          }
+        }
+        if (interactions.get(line.person)===line) {
+          const record = person(line.person);
+          if (record) settleInteraction(record,line.affinityEvent,line.affinityEvent+':'+words,day);
         }
       }
-      if (interactions.get(line.person)===line) {
-        const record = person(line.person);
-        if (record) settleInteraction(record,line.affinityEvent,line.affinityEvent+':'+words,day);
+      if (line===respondent?.reply && !interactions.has(respondent.name)) {
+        awardOnce(person(respondent.name),'talk:'+words,respondent.points,day,true);
       }
     }
     if (turn===state.affinityCheckpoint?.throughTurn) {

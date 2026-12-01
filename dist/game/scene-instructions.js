@@ -60,7 +60,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
     return rules.join('\n');
   }
   rules.push(prose,choices,'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·재화·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다.');
-  if (turn.action==='act') rules.push('이번 선언과 직전 응답에서 이어 쓴다. sceneNotes가 있으면 그 답이나 단서를 발전시킨다. 질문·침묵·거절은 이동이나 수락이 아니다.');
+  if (turn.action==='act') rules.push('이번 선언과 직전 응답에서 이어 쓴다. 대화 중 PC 시트는 참고 자료로만 쓰고 현장 인물의 말이나 행동으로 답한다. sceneNotes가 있으면 그 답이나 단서를 발전시킨다. 질문·침묵·거절은 이동이나 수락이 아니다.');
   else rules.push('선택한 이동·조사·만남의 sceneNotes와 확정 사건에 맞춰 무엇이 달라졌는지 보여 준다.');
   if (scene.stay) rules.push('머무르기 중이다. 현재 자리에서 선택한 대화나 일을 이어 간다.');
   if (scene.journey?.selectedMove || turn.action==='move' || /입탑|연습층|문지방.{0,5}통과/u.test(words)) rules.push('종문성은 탑 바깥, 노을쇠는 하층이다. 중앙 홀 연습은 선택 사항이다. journey의 실제 이동과 이전 방문을 확인해 초행과 귀환을 구분한다.');

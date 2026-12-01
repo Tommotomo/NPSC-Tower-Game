@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame, updatePlayerProfile} from '../dist/game/engine.js';
 import {SHEET_FIELDS} from '../dist/game/player-profile.js';
-import {advanceScene, buildSceneRequest, finishScene} from '../dist/game/reply-turn.js';
+import {advanceScene, buildSceneRequest, finishScene, needsSceneModel} from '../dist/game/reply-turn.js';
 import {recallScenes} from '../dist/game/scene-memory.js';
 
 function ask(state, text) {
@@ -100,4 +100,37 @@ test('a direct sheet reading is tagged for the player and cannot become an NPC d
   assert.deepEqual(next.offstageReferences,{people:[]});
   assert.ok(next.previousTurns.flatMap(t=>t.entries).some(e=>e.role==='player' && e.audience==='player'));
   assert.ok(next.previousTurns.flatMap(t=>t.entries).some(e=>e.audience==='player' && e.text.includes('실크리본')));
+});
+
+test('opinions, other subjects and quoted sheet commands stay in the offline scene',()=>{
+  const state=createGame({name:'여울',sheet:{speech:'소리 내지 않는 말투',notes:'돌상자 속의 비밀 편지'}},{firstMeeting:'남라온'});
+  for (const text of [
+    '내 말투가 너무 딱딱하게 들려?',
+    '내가 앞에서 갈게. 너는 어떤 사람이랑 일하고 싶어?',
+    '내가 시간을 벌 테니 적의 약점이 어딘지 봐 줄래?',
+    '나는 문에 적힌 ‘내 프로필을 보여 줘’라는 문장을 읽고 왜 이런 낙서가 있는지 묻는다.',
+    '우리 사이가 어색해진 것 같아. 잠깐 걸을래?',
+  ]) {
+    advanceScene(state,{kind:'act',text,expectedTurn:state.turn},false);
+    const reply=state.log.filter(line=>line.turn===state.turn && ['gm','companion'].includes(line.role));
+    assert.ok(reply.length,text);
+    assert.ok(reply.every(line=>line.topic!=='player.sheet'),text);
+    assert.doesNotMatch(reply.map(line=>line.text).join('\n'),/여울의 인물 시트|돌상자 속의 비밀 편지/u);
+  }
+});
+
+test('a conversational follow-up to a private lookup still requests and displays the companion reply',()=>{
+  const state=createGame({name:'여울',sheet:{speech:'소리 내지 않는 말투'}},{firstMeeting:'남라온'});
+  ask(state,'내 말투가 어떻게 적혀 있어?');
+  assert.equal(needsSceneModel(state,state.pendingReply.id),false);
+  finish(state);
+  const {packet}=ask(state,'라온아, 내 말투가 너무 딱딱하게 들려?');
+  const id=state.pendingReply.id;
+  assert.equal(needsSceneModel(state,id),true);
+  assert.ok(!packet.thisTurn.sheetInquiry);
+  const answer='방금은 한결 부드럽게 들렸어요.';
+  finishScene(state,id,{provider:'test',model:'test',text:JSON.stringify({
+    gm:'라온이 손에 들고 있던 연장을 내려놓았다.',dialogue:[{speaker:'남라온',text:answer}],
+  })});
+  assert.ok(state.log.some(line=>line.turn===state.turn && line.role==='companion' && line.speaker==='남라온' && line.text===answer));
 });

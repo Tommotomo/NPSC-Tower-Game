@@ -11,9 +11,10 @@ import {
 } from '../dist/game/engine.js';
 import {advanceScene, buildSceneRequest, completedSceneTarget, finishScene} from '../dist/game/reply-turn.js';
 import {recallScenes} from '../dist/game/scene-memory.js';
+import {deleteTurnAnswer, turnAnswerTarget} from '../dist/game/turn-answer.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {journalView, sceneReading, sceneView} from '../dist/ui/views.js';
-import {journalArchive} from '../dist/ui/scene-archive.js';
+import {confirmTurnAnswerDeletion, journalArchive} from '../dist/ui/scene-archive.js';
 
 function appendTurn(state, {playerText, gmText, companionSpeaker = '남라온', companionText}) {
   advanceScene(state, {kind: 'act', text: playerText, expectedTurn: state.turn}, true);
@@ -37,12 +38,13 @@ test('editLogEntry updates companion, gm, and player entries immutably and rejec
   assert.ok(isEditableLogEntry(companionEntry));
 
   const beforeRef = companionEntry;
-  const {entry: updatedCompanion, changed} = editLogEntry(
+  const {entry: updatedCompanion, changed, changedLogIndex} = editLogEntry(
     state,
     companionEntry.id,
     '  들었어? 처음 건 내 새고, 두 번째 건 아니야!  \r\n귀부터 대 볼까?  ',
   );
   assert.equal(changed, true);
+  assert.equal(changedLogIndex,state.log.indexOf(updatedCompanion));
   assert.equal(updatedCompanion.edited, true);
   assert.equal(updatedCompanion.text, '들었어? 처음 건 내 새고, 두 번째 건 아니야!  \n귀부터 대 볼까?');
   assert.notEqual(state.log.find(l => l.id === companionEntry.id), beforeRef, 'must replace log object immutably');
@@ -186,4 +188,45 @@ test('sceneReading, sceneView, and journalArchive render edit triggers, inline f
   advanceScene(state, {kind: 'act', text: '잠시 기다린다.', expectedTurn: state.turn}, true);
   const busyReading = sceneReading(state);
   assert.match(busyReading, new RegExp(`data-act="edit-log" data-id="${currentCompanion.id}"[^>]*disabled`));
+});
+
+test('turn answer controls select a single visible reply and require a current confirmation', () => {
+  const state = createTrainingGame({name:'단비'});
+  for (const item of ['태엽새','은방울']) {
+    appendTurn(state,{playerText:item+'에 대해 묻는다.',gmText:'라온이 '+item+'을 들어 올린다.',companionText:'내가 고쳐볼게.'});
+  }
+  const buttons = html => [...html.matchAll(/<button\b[^>]*data-act="delete-turn-answer"[^>]*>/gu)].map(([tag])=>({
+    slot:tag.match(/data-slot="([^"]+)"/u)[1],
+    turn:tag.match(/data-turn="([^"]+)"/u)[1],
+    id:tag.match(/data-id="([^"]+)"/u)[1],
+    answerToken:tag.match(/data-answer-token="([^"]+)"/u)[1],
+  }));
+  const [latest,old] = buttons(journalArchive(state));
+  assert.deepEqual(buttons(sceneReading(state)),[latest]);
+  assert.deepEqual(buttons(journalArchive(state,{visible:1})),[latest]);
+  assert.deepEqual(buttons(journalArchive(state,{query:'태엽새에 대해 묻는다'})),[old]);
+  assert.deepEqual([latest.turn,old.turn],['2','1']);
+  const neverConfirm = () => assert.fail('stale controls cannot delete a replacement');
+  assert.equal(confirmTurnAnswerDeletion(state,{...old,slot:crypto.randomUUID()},neverConfirm),null);
+  assert.equal(confirmTurnAnswerDeletion(state,old,()=>false),null);
+  const line=state.log.find(entry=>entry.role==='companion' && entry.turn===1);
+  editLogEntry(state,line.id,'다른 방법으로 고쳐볼게.');
+  assert.equal(confirmTurnAnswerDeletion(state,old,neverConfirm),null);
+
+  const [updated] = buttons(journalArchive(state,{query:'태엽새에 대해 묻는다'}));
+  const confirmed = confirmTurnAnswerDeletion(state,updated,message=>{
+    assert.match(message,/1턴/);
+    assert.match(message,/이후 대화/);
+    assert.match(message,/입력한 내용과 확정된 게임 결과/);
+    return true;
+  });
+  assert.deepEqual(confirmed,turnAnswerTarget(state,1));
+  deleteTurnAnswer(state,confirmed);
+  assert.deepEqual(buttons(journalArchive(state)),[latest]);
+  assert.match(journalArchive(state,{query:'태엽새에 대해 묻는다'}),/답변 삭제됨/u);
+  assert.match(sceneReading(state),/답변 삭제됨/u);
+  assert.equal(confirmTurnAnswerDeletion(state,updated,neverConfirm),null);
+  advanceScene(state,{kind:'act',text:'다음 방을 바라본다.',expectedTurn:state.turn},true);
+  assert.deepEqual(buttons(sceneReading(state)),[]);
+  assert.deepEqual(buttons(journalArchive(state)),[]);
 });
