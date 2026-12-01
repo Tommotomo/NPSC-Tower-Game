@@ -3,7 +3,7 @@ import test from 'node:test';
 import {createGame,createTrainingGame,restoreRecord} from '../dist/game/engine.js';
 import {cityActions} from '../dist/game/city-exploration.js';
 import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
-import {floorActions,floorSceneContext} from '../dist/game/floor-world.js';
+import {activeEncounterDetails,floorActions,floorSceneContext} from '../dist/game/floor-world.js';
 
 const move=(s,place)=>advanceScene(s,{kind:'move',expectedTurn:s.turn,place},false);
 const discover=(s,discovery,ai=false)=>advanceScene(s,{kind:'discover',expectedTurn:s.turn,discovery},ai);
@@ -16,6 +16,7 @@ test('only the current inhabited floor exposes a sign, then its sighting and vol
   for (const [place,name] of floors) {
     move(s,place);
     const signs=floorSceneContext(s);
+    assert.deepEqual(activeEncounterDetails(s),[]);
     assert.equal(signs.boss.stage,'signs');
     assert.equal(signs.boss.name,null);
     for (const [,hiddenName] of floors) assert.ok(!JSON.stringify(signs).includes(hiddenName));
@@ -32,6 +33,7 @@ test('only the current inhabited floor exposes a sign, then its sighting and vol
     finishScene(pending,pending.pendingReply.id);
     s=pending;
     const identified=floorSceneContext(s);
+    assert.deepEqual(activeEncounterDetails(s).map(({name,hp})=>[name,hp]),[[name,null]]);
     assert.equal(identified.boss.stage,'sighted');
     assert.equal(identified.boss.name,name);
     assert.notEqual(identified.situation,signs.situation);
@@ -42,6 +44,7 @@ test('only the current inhabited floor exposes a sign, then its sighting and vol
     assert.deepEqual(floorActions(s).map(a=>a.id),[place+'-response']);
     discover(s,place+'-response');
     const handled=floorSceneContext(s);
+    assert.deepEqual(activeEncounterDetails(s),[]);
     assert.equal(handled.boss.stage,'responded');
     assert.equal(handled.boss.name,name);
     assert.notEqual(handled.situation,identified.situation);

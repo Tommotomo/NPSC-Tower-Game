@@ -217,6 +217,37 @@ function sideSceneContext(state) {
     evidence:stage === 'signs' ? entry.side.sign : stage === 'sighted' ? entry.side.finding : entry.side.result}};
 }
 
+const firstSentence = text => text.split(/(?<=\.)\s+/u,1)[0];
+
+// Use committed observations so an unconfirmed turn cannot reveal an opponent or a hit.
+export function activeExpeditionDetails(state) {
+  const tower=state.tower;
+  const n=tower?.activeFloor;
+  if (!Number.isInteger(n) || state.place!=='tower'+n || !isFloorRecorded(state,n) || !tower.exploredFloors.includes(n)) return [];
+  const floor=floorByNumber(n);
+  const details=[];
+  if (floor?.boss && tower.observedFloors.includes(n) && !tower.clearedFloors.includes(n)) {
+    const combat=activeCombatTarget(state);
+    const forest=floorsByPlace.get(state.place)?.data;
+    const observation=n===1 ? '한쪽 뿔을 바닥 가까이 낮춘 채 앞발로 흙을 긁는다.' : forest?.finding;
+    details.push({
+      name:floor.boss, kind:floor.isZoneBoss ? '구역 보스' : '층 보스',
+      appearance:observation ? firstSentence(observation) : floor.environment,
+      appearanceLabel:observation ? '외관' : '현장 특징',
+      clue:forest?.respond ?? floor.clueAndAction, hp:combat?.hp ?? null, maxHp:combat?.maxHp ?? null,
+    });
+  }
+  const side=sideByPlace.get(state.place);
+  if (side && sideStage(state,side)==='sighted') {
+    const observation=forestSideScenes[n]?.finding ?? side.monster.behaviorAndCounter;
+    details.push({
+      name:side.monster.name, kind:'일반 몬스터', appearance:firstSentence(observation),
+      clue:side.response.label, hp:null, maxHp:null,
+    });
+  }
+  return details;
+}
+
 export function recordExpeditionEncounter(state, encounter) {
   const hit=encounter.combatHit;
   if (hit) {

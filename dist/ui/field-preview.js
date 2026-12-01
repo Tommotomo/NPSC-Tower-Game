@@ -24,6 +24,7 @@ import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {chooseCampfireTime} from './campfire.js';
 import {formatWorldClock} from '../game/world-clock.js';
 import {themeButton} from './theme.js';
+import {sceneEncounterBars} from './encounter-bar.js';
 import {objectiveTargetRoom, showToast} from './tactical-intel.js';
 import {bindPlayerEditor, onPlayerResourceInput, readPlayerForm} from './player-editor.js';
 
@@ -144,7 +145,7 @@ function renderScene() {
   controls.push(sceneExitButtons(state,'preview-move'));
   if (!routeMap) controls.push(actionButton('탐색 지도','open-panel','git-branch','tower-btn secondary','data-id="map"'));
   const reading = training ? '' : '<article class="stage-reading"><header class="stage-reading-head"><h2>'+
-    h(sceneReadingTitle(state))+'</h2></header><div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover')+'</div></article>'+sceneWriter(state);
+    h(sceneReadingTitle(state))+'</h2></header>'+sceneEncounterBars(state)+'<div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover')+'</div></article>'+sceneWriter(state);
   scene.innerHTML = sceneArtwork(state,{controls:false})+
     '<div class="preview-field-controls">'+(training ? '<p>'+h(here.description)+'</p>' : '')+'<nav aria-label="현장 행동">'+controls.join('')+'</nav>'+(training ? cityDiscoveryControls(state,'preview-discover') : '')+
     (sceneNote ? '<p class="preview-scene-note">'+h(sceneNote)+'</p>' : '')+'</div>' + reading +

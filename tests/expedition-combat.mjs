@@ -5,6 +5,8 @@ import {cityActions,matchCityAction,stageCityEncounter} from '../dist/game/city-
 import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
 import {activeCombatTarget,combatDamageProfile} from '../dist/game/expedition-combat.js';
 import {expeditionScene} from '../dist/game/expedition.js';
+import {activeEncounterDetails} from '../dist/game/floor-world.js';
+import {floorByNumber} from '../dist/game/tower-db.js';
 import {advanceJob,getJobView,useJobSkill} from '../dist/game/job-system.js';
 import {investStat} from '../dist/game/stat-growth.js';
 import {getSceneChoices} from '../dist/game/choices.js';
@@ -17,6 +19,18 @@ function entered(profile={}) {
   moveTo(s,'tower1');
   return s;
 }
+
+test('zone boss health and upper floor observations use the recorded encounter data',()=>{
+  const state=entered();
+  const inspect=floor=>activeEncounterDetails({...state,place:'tower'+floor,tower:{
+    ...state.tower,activeFloor:floor,exploredFloors:[floor],observedFloors:[floor],
+  }})[0];
+  const boss=inspect(10), upper=inspect(11);
+  assert.deepEqual([boss.kind,boss.hp,boss.maxHp],['구역 보스',54,54]);
+  assert.match(boss.appearance,/종열매/);
+  assert.equal(upper.appearanceLabel,'현장 특징');
+  assert.equal(upper.appearance,floorByNumber(11).environment);
+});
 
 test('three basic attacks use all six effective stats and the investment preview matches the real attack',()=>{
   const s=entered({sheet:{stats:{STR:3,DEX:5,INT:7,VIT:2,LUK:6,WIS:9}}});

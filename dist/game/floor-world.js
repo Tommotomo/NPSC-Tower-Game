@@ -3,12 +3,13 @@
 // port and garden. None of these side passages gates travel between the cities.
 import {placeById} from './data.js';
 import {floorNpcScene,magoAtFloor} from './tower-npc.js';
-import {expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
+import {activeExpeditionDetails, expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
 import {fieldApproaches} from './field-approaches.js';
 
 const outskirts = {
   redforge: {
     zone:'하층 · 노을쇠', name:'청동 자동인형', people:['종루의 종지기'],
+    appearance:'긴 방패를 옆으로 눕혀 계단참의 홈에 맞춘 청동 인형이다.',
     signs:{
       situation:'엇박자로 울리는 옛 종루',
       beat:'광차가 멎었는데도 옛 계단에서 쇠 부딪는 소리가 돌아온다. 종지기가 수레를 뒤로 물리고 계단참을 가리킨다.',
@@ -39,6 +40,7 @@ const outskirts = {
   },
   sailport: {
     zone:'중층 · 돛나루', name:'흰돛가오리', people:['바깥 잔교의 돛지기'],
+    appearance:'흰 날개 한쪽을 펴면 돛대 둘 사이가 가려진다.',
     signs:{
       situation:'거꾸로 부푸는 돛',
       beat:'항구 안쪽 깃발은 축 늘어졌는데 바깥 잔교의 돛 한 장만 팽팽해진다. 돛지기가 밧줄을 풀다 말고 손바닥을 들어 보인다.',
@@ -69,6 +71,7 @@ const outskirts = {
   },
   floodgarden: {
     zone:'상층 · 물버들뜰', name:'수문등거북', people:['바깥 수문의 뱃사공'],
+    appearance:'진흙 묻은 등딱지에 버드나무 가지가 끼어 있다.',
     signs:{
       situation:'눈금보다 먼저 차오른 물',
       beat:'수위 말뚝은 한 뼘 비어 있는데 거룻배 뒤로만 물이 솟는다. 사공이 닻줄을 놓고 수문 바깥쪽 가지를 노 끝으로 짚는다.',
@@ -127,6 +130,14 @@ export function floorEncounters(state) {
 
 export function floorActions(state) {
   return floorEncounters(state).map(({id,label})=>({id,label}));
+}
+
+export function activeEncounterDetails(state) {
+  const local=progress(state);
+  if (!local) return activeExpeditionDetails(state);
+  if (local.stage!=='sighted') return [];
+  const {name,appearance,response}=local.floor;
+  return [{name,kind:'외곽 조우',appearance,clue:response.label,hp:null,maxHp:null}];
 }
 
 export function floorSceneContext(state) {

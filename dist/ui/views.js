@@ -31,6 +31,7 @@ import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-openin
 import { gameNumber } from './play-motion.js';
 import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-intel.js';
 import { sceneFontSelectHTML } from './display-prefs.js';
+import { sceneEncounterBars } from './encounter-bar.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -350,6 +351,7 @@ export function sceneView({state, companion, statusTab = 'status', notebookOpen 
             </div>
           </div>
         </header>
+        ${sceneEncounterBars(state)}
         <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion)}</div>
       </article>
       <div id="reply-telemetry" class="reply-telemetry" aria-live="polite" hidden></div>

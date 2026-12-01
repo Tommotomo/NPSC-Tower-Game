@@ -1,0 +1,82 @@
+.stage-encounters {
+  --encounter-accent: #ed5135;
+  flex: 0 1 auto;
+  max-height: 45%;
+  min-height: 0;
+  overflow-y: auto;
+  container-type: inline-size;
+  color: var(--ink-primary);
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-strong);
+}
+/* Let short viewports scroll to the composer while leaving usable space for the scene. */
+html[data-skin="field"] .play-desk.is-reading-layout .play-stage.vx-scene:has(.stage-encounters) {
+  overflow-y: auto;
+}
+html[data-skin="field"] .play-desk.is-reading-layout .stage-reading:has(.stage-encounters) {
+  min-height: min(205px, 55dvh);
+}
+.encounter-bar {
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--encounter-accent);
+}
+.encounter-bar + .encounter-bar { border-top: 1px solid var(--border-hair); }
+.encounter-bar-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+}
+.encounter-bar-head h3 {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 16px;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.encounter-kind, .encounter-state, .encounter-hp {
+  color: var(--ink-secondary);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.encounter-hp { font-variant-numeric: tabular-nums; }
+.encounter-hp small { font-size: 10px; }
+.encounter-hp strong { color: var(--ink-primary); font-size: 15px; }
+.encounter-health {
+  position: relative;
+  height: 5px;
+  margin-top: 5px;
+  background: var(--border-strong);
+  transform: skewX(-12deg);
+  overflow: hidden;
+}
+.encounter-health i {
+  display: block;
+  height: 100%;
+  background: var(--encounter-accent);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--encounter-accent) 78%, black), var(--encounter-accent) 70%, color-mix(in srgb, var(--encounter-accent) 84%, white));
+}
+.encounter-health::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 1px), var(--bg-elevated) calc(20% - 1px) 20%);
+}
+.encounter-facts {
+  display: flex;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  color: var(--ink-primary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.encounter-facts div { flex: 1 1 0; min-width: 0; }
+.encounter-facts dt { display: inline; color: var(--ink-secondary); font-weight: 650; }
+.encounter-facts dd { display: inline; margin: 0 0 0 5px; overflow-wrap: anywhere; }
+@container (max-width: 520px) {
+  .encounter-bar { padding: 6px 9px; }
+  .encounter-bar-head { gap: 6px; }
+  .encounter-facts { flex-direction: column; gap: 2px; }
+}
