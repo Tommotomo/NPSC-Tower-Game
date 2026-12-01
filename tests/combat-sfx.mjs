@@ -49,10 +49,11 @@ function enterFloor(floor, sheet = {}) {
   return s;
 }
 
-test('all 10 combat SFX voices synthesize cleanly with variants and render in settings previews', () => {
+test('all 12 combat and progression SFX voices synthesize cleanly with variants and render in settings previews', () => {
   const combatIds = [
     'combatEncounter', 'hitMelee', 'hitPrecision', 'hitArcane',
     'playerHit', 'enemyAmbush', 'enemyDefeat', 'combatGuard', 'combatHeal', 'combatSkill',
+    'levelUp', 'jobAdvance',
   ];
   const catalogIds = new Set(SFX_CATALOG.map(entry => entry.id));
   for (const id of combatIds) assert.ok(catalogIds.has(id), `missing ${id} in SFX_CATALOG`);
@@ -64,11 +65,15 @@ test('all 10 combat SFX voices synthesize cleanly with variants and render in se
   assert.equal(engine.play('combatGuard', {swap: true}), true);
   assert.equal(engine.play('combatSkill', {mode: 'ability', awakening: true}), true);
   assert.equal(engine.play('combatSkill', {mode: 'trait'}), true);
+  assert.equal(engine.play('levelUp', {milestone: true}), true);
+  assert.equal(engine.play('jobAdvance', {stage: 1}), true);
+  assert.equal(engine.play('jobAdvance', {stage: 3}), true);
+  assert.equal(engine.play('jobAdvance', {stage: 6}), true);
   assert.equal(engine.playSequence([{id: 'hitMelee', delay: 0}]), true);
 
   const {oscCount, noiseCount} = audioCtx.stats();
-  assert.ok(oscCount >= 40, `expected rich oscillator count, got ${oscCount}`);
-  assert.ok(noiseCount >= 12, `expected impact/whoosh noise bursts, got ${noiseCount}`);
+  assert.ok(oscCount >= 80, `expected rich oscillator count, got ${oscCount}`);
+  assert.ok(noiseCount >= 16, `expected impact/whoosh/fanfare noise bursts, got ${noiseCount}`);
 
   const settingsHtml = gameSettingsView({state: createGame({name: '백영원'})});
   assert.match(settingsHtml, /전투 미리듣기/);
@@ -121,17 +126,30 @@ test('combatSfxForTurn maps observation, attacks, counterattacks, ambushes, defe
   const zoneSteps = combatSfxForTurn(f10.log.slice(len10), {beforeEncounters: [], afterEncounters: activeEncounterDetails(f10), phase: 'local'});
   assert.deepEqual(zoneSteps.map(step => step.id), ['combatEncounter']);
   assert.equal(zoneSteps[0].options?.boss, true);
+
+  // 6) Level-up appends levelUp after enemyDefeat and marks 5-level milestones.
+  const lvNormal = combatSfxForTurn([{cityEvent: 'tower1-response'}], {beforeLevel: 1, afterLevel: 2, phase: 'local'});
+  assert.deepEqual(lvNormal.map(step => step.id), ['enemyDefeat', 'levelUp']);
+  assert.equal(lvNormal[1].options?.milestone, false);
+  assert.ok(lvNormal[1].delay > lvNormal[0].delay);
+
+  const lvMilestone = combatSfxForTurn([], {beforeLevel: 4, afterLevel: 5, phase: 'resolve'});
+  assert.deepEqual(lvMilestone, [{id: 'levelUp', delay: 0, options: {milestone: true}}]);
 });
 
-test('combatSfxForJob maps guard, heal, awakening skill, weapon swap, and advancement sounds', () => {
+test('combatSfxForJob maps guard, heal, awakening skill, weapon swap, level-up, and stage-aware advancement sounds', () => {
   assert.deepEqual(combatSfxForJob('job-rest').map(s => s.id), ['combatHeal']);
   assert.deepEqual(combatSfxForJob('job-equip'), [{id: 'combatGuard', delay: 0, options: {swap: true}}]);
-  assert.deepEqual(combatSfxForJob('job-advance').map(s => s.id), ['enemyDefeat']);
+  assert.deepEqual(combatSfxForJob('job-advance', {stage: 1}), [{id: 'jobAdvance', delay: 0, options: {stage: 1}}]);
+  assert.deepEqual(combatSfxForJob('job-advance', {stage: 5}), [{id: 'jobAdvance', delay: 0, options: {stage: 5}}]);
   assert.deepEqual(combatSfxForJob('job-use', {skill: {effect: 'guard', kind: '기본기'}}).map(s => s.id), ['combatGuard']);
   assert.deepEqual(combatSfxForJob('job-use', {skill: {effect: 'recover', kind: '고유기'}}).map(s => s.id), ['combatHeal']);
-  const awake = combatSfxForJob('job-use', {skill: {effect: 'focus', kind: '각성기'}, mode: 'ability', resolvedEvent: 'tower1-response'});
-  assert.deepEqual(awake.map(s => s.id), ['combatSkill', 'enemyDefeat']);
+  const awake = combatSfxForJob('job-use', {
+    skill: {effect: 'focus', kind: '각성기'}, mode: 'ability', resolvedEvent: 'tower1-response', beforeLevel: 14, afterLevel: 15,
+  });
+  assert.deepEqual(awake.map(s => s.id), ['combatSkill', 'enemyDefeat', 'levelUp']);
   assert.deepEqual(awake[0].options, {mode: 'ability', awakening: true});
+  assert.equal(awake[2].options?.milestone, true);
 });
 
 test('Encounter Option A and Expedition Action Option A render tier hierarchy, lethal tags, and role-coded routes', () => {

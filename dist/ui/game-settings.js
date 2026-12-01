@@ -27,6 +27,8 @@ const combatSfxPreviews = [
   ['combatGuard', '방호', ''],
   ['combatHeal', '치유', ''],
   ['combatSkill', '기술 시전', ''],
+  ['levelUp', '레벨업', 'data-milestone="true"'],
+  ['jobAdvance', '전직 · 각성', 'data-stage="3"'],
 ];
 
 function sfxSettingsSection(audio) {

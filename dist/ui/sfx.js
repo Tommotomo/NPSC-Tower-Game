@@ -29,6 +29,8 @@ export const SFX_CATALOG = [
   {id: 'combatGuard', label: '방호 · 무기 교체'},
   {id: 'combatHeal', label: '치유 · 정비'},
   {id: 'combatSkill', label: '전투 기술 · 각성기'},
+  {id: 'levelUp', label: '레벨업'},
+  {id: 'jobAdvance', label: '전직 · 각성 상승'},
 ];
 
 const SFX_SET = new Set(SFX_CATALOG.map(item => item.id));
@@ -469,6 +471,50 @@ function synthesize(ctx, dest, noiseBuffer, id, options = {}) {
       }
       return;
     }
+    case 'levelUp': {
+      // Bright ascending celesta/bell arpeggio with subtle air shimmer; richer bloom on 5-level milestones.
+      const milestone = Boolean(options.milestone);
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.18, gain: 0.095, attack: 0.03, freq: 1100, endFreq: 3200, q: 1.5});
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+      notes.forEach((freq, idx) => {
+        const start = idx * 0.062;
+        const last = idx === notes.length - 1;
+        tone(ctx, dest, {type: 'sine', start, duration: last ? 0.54 : 0.28, freq, gain: last ? 0.2 : 0.14, attack: 0.004});
+        tone(ctx, dest, {type: 'triangle', start, duration: last ? 0.38 : 0.18, freq: freq * 2, gain: last ? 0.055 : 0.035, attack: 0.004});
+      });
+      if (milestone) {
+        tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.42, freq: 261.63, gain: 0.16, attack: 0.012, filterFreq: 760});
+        tone(ctx, dest, {type: 'sine', start: 0.25, duration: 0.58, freq: 1567.98, gain: 0.11, attack: 0.01});
+      }
+      return;
+    }
+    case 'jobAdvance': {
+      // Ceremonial rank-up / awakening fanfare with grounded drum resonance and rising harmonic brass/bell chord.
+      const stage = Math.max(1, Number(options.stage) || 1);
+      const grand = stage >= 3;
+      const apex = stage >= 6;
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.24, freq: grand ? 96 : 112, endFreq: 44, gain: grand ? 0.36 : 0.28, attack: 0.003, filterFreq: 340});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.06, gain: 0.18, attack: 0.003, freq: 1950, endFreq: 900, q: 1.8});
+      if (grand) {
+        tone(ctx, dest, {type: 'sawtooth', start: 0.04, duration: 0.68, freq: 146.83, gain: 0.11, attack: 0.03, filterFreq: 520, q: 1.1});
+      }
+      const progression = [293.66, 440, 587.33, 739.99, 880, 1174.66];
+      progression.forEach((freq, idx) => {
+        const start = 0.04 + idx * 0.072;
+        const last = idx === progression.length - 1;
+        tone(ctx, dest, {type: 'sine', start, duration: last ? 0.72 : 0.34, freq, gain: last ? 0.2 : 0.13, attack: 0.008});
+        if (idx >= 2) {
+          tone(ctx, dest, {type: 'sawtooth', start, duration: last ? 0.62 : 0.26, freq, gain: last ? 0.065 : 0.045, attack: 0.012, filterFreq: 1400, q: 1.0});
+        }
+      });
+      if (grand) {
+        tone(ctx, dest, {type: 'sine', start: 0.42, duration: 0.74, freq: 1479.98, gain: apex ? 0.13 : 0.095, attack: 0.014});
+      }
+      if (apex) {
+        tone(ctx, dest, {type: 'triangle', start: 0.48, duration: 0.8, freq: 1760, gain: 0.08, attack: 0.016});
+      }
+      return;
+    }
   }
 }
 
@@ -638,11 +684,23 @@ const ATTACK_SFX = {
   arcane: 'hitArcane',
 };
 
+function levelUpStep(beforeLevel, afterLevel, delay = 0) {
+  if (!Number.isFinite(beforeLevel) || !Number.isFinite(afterLevel) || afterLevel <= beforeLevel) return null;
+  const milestone = Math.floor(afterLevel / 5) > Math.floor(beforeLevel / 5);
+  return {id: 'levelUp', delay, options: {milestone}};
+}
+
 /**
- * Resolve combat & encounter sound sequence for a committed or staged turn.
+ * Resolve combat, encounter & progression sound sequence for a committed or staged turn.
  * phase: 'dispatch' (immediately on player click) | 'resolve' (after AI reply commits) | 'local' (non-AI instant resolve)
  */
-export function combatSfxForTurn(entries = [], {beforeEncounters = [], afterEncounters = [], phase = 'local'} = {}) {
+export function combatSfxForTurn(entries = [], {
+  beforeEncounters = [],
+  afterEncounters = [],
+  beforeLevel = null,
+  afterLevel = null,
+  phase = 'local',
+} = {}) {
   const list = Array.isArray(entries) ? entries : [];
   const hit = list.find(entry => entry?.combatHit)?.combatHit || null;
   const strike = list.find(entry => entry?.enemyStrike)?.enemyStrike || null;
@@ -651,6 +709,12 @@ export function combatSfxForTurn(entries = [], {beforeEncounters = [], afterEnco
   const beforeNames = new Set((beforeEncounters || []).map(e => e?.name).filter(Boolean));
   const newEncounters = (afterEncounters || []).filter(e => e?.name && !beforeNames.has(e.name));
   const newBoss = newEncounters.some(e => e?.kind === '구역 보스');
+  const appendLevelUp = steps => {
+    const lastDelay = steps.length ? steps.at(-1).delay : 0;
+    const lv = levelUpStep(beforeLevel, afterLevel, steps.length ? lastDelay + 320 : 0);
+    if (lv) steps.push(lv);
+    return steps;
+  };
 
   const steps = [];
 
@@ -680,16 +744,16 @@ export function combatSfxForTurn(entries = [], {beforeEncounters = [], afterEnco
     }
     if (hit?.hp === 0) {
       steps.push({id: 'enemyDefeat', delay: strike ? 240 : 0});
-      return steps;
+      return appendLevelUp(steps);
     }
     if (!hit && (cityEvent.endsWith('-response') || cityEvent.endsWith('-monster-response') || cityEvent.endsWith('-rush'))) {
       steps.push({id: 'enemyDefeat', delay: strike ? 220 : 0});
-      return steps;
+      return appendLevelUp(steps);
     }
     if (!strike && newEncounters.length) {
       steps.push({id: 'combatEncounter', delay: 0, options: {boss: newBoss}});
     }
-    return steps;
+    return appendLevelUp(steps);
   }
 
   // phase === 'local': play complete choreography in one smooth sequence.
@@ -697,36 +761,43 @@ export function combatSfxForTurn(entries = [], {beforeEncounters = [], afterEnco
     steps.push({id: ATTACK_SFX[hit.attack] || 'hitMelee', delay: 0});
     if (strike) steps.push({id: 'playerHit', delay: 220});
     if (hit.hp === 0) steps.push({id: 'enemyDefeat', delay: strike ? 450 : 250});
-    return steps;
+    return appendLevelUp(steps);
   }
   if (strike?.kind === 'opening') {
     steps.push({id: 'enemyAmbush', delay: 0});
     steps.push({id: 'playerHit', delay: 145});
-    return steps;
+    return appendLevelUp(steps);
   }
   if (cityEvent.endsWith('-rush')) {
     steps.push({id: 'playerHit', delay: 0});
     steps.push({id: 'enemyDefeat', delay: 230});
-    return steps;
+    return appendLevelUp(steps);
   }
   if (cityEvent.endsWith('-response') || cityEvent.endsWith('-monster-response')) {
     steps.push({id: 'enemyDefeat', delay: 0});
-    return steps;
+    return appendLevelUp(steps);
   }
   if (cityEvent.endsWith('-safe-rest') || (cityEvent.includes('-support-') && /HP \+/.test(eventEntry?.text || ''))) {
     steps.push({id: 'combatHeal', delay: 0});
-    return steps;
+    return appendLevelUp(steps);
   }
   if (newEncounters.length) {
     steps.push({id: 'combatEncounter', delay: 0, options: {boss: newBoss}});
   }
-  return steps;
+  return appendLevelUp(steps);
 }
 
-export function combatSfxForJob(action, {skill = null, mode = 'standard', resolvedEvent = ''} = {}) {
+export function combatSfxForJob(action, {
+  skill = null,
+  mode = 'standard',
+  resolvedEvent = '',
+  stage = 1,
+  beforeLevel = null,
+  afterLevel = null,
+} = {}) {
   if (action === 'job-rest') return [{id: 'combatHeal', delay: 0}];
   if (action === 'job-equip') return [{id: 'combatGuard', delay: 0, options: {swap: true}}];
-  if (action === 'job-advance') return [{id: 'enemyDefeat', delay: 0}];
+  if (action === 'job-advance') return [{id: 'jobAdvance', delay: 0, options: {stage: Math.max(1, Number(stage) || 1)}}];
   if (action === 'job-use') {
     const effect = skill?.effect || '';
     const awakening = skill?.kind === '각성기';
@@ -736,6 +807,8 @@ export function combatSfxForJob(action, {skill = null, mode = 'standard', resolv
     else steps.push({id: 'combatSkill', delay: 0, options: {mode, awakening}});
     if (resolvedEvent.endsWith('-response')) steps.push({id: 'enemyDefeat', delay: 220});
     else if (resolvedEvent.endsWith('-trace')) steps.push({id: 'combatEncounter', delay: 200});
+    const lv = levelUpStep(beforeLevel, afterLevel, steps.at(-1).delay + 300);
+    if (lv) steps.push(lv);
     return steps;
   }
   return [{id: 'success', delay: 0}];

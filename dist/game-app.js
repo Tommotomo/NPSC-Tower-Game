@@ -429,6 +429,7 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
   const beforePlace = state.place;
   const beforeLogLen = state.log.length;
   const beforeEncounters = activeEncounterDetails(state);
+  const beforeLevel = getJobView(state).level;
   const cached = !basic && answerCache.read(slot,id);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   if (basic) sending = true;
@@ -485,6 +486,8 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
         const combatSteps = combatSfxForTurn(turnAdded, {
           beforeEncounters,
           afterEncounters: activeEncounterDetails(state),
+          beforeLevel,
+          afterLevel: getJobView(state).level,
           phase: 'resolve',
         });
         if (combatSteps.length) {
@@ -896,6 +899,7 @@ async function transactField(button) {
   const magoTrade = type.startsWith('mago-');
   const townTrade = type === 'town-buy' || type === 'town-sell';
   const host = button.closest('.play-window');
+  const beforeLevel = getJobView(state).level;
   let receipt;
   if (!await update(next => { receipt = performFieldAction(next,command); })) {
     if ((magoTrade || townTrade) && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
@@ -913,6 +917,12 @@ async function transactField(button) {
   else if (type === 'claim') sfx.play('questClaim');
   else if (type === 'buy' || magoTrade || townTrade) sfx.play('buy');
   else if (type === 'use') sfx.play('use', {itemId: id});
+  else if (type === 'equip' || type === 'unequip') sfx.play('combatGuard', {swap: true});
+  const afterLevel = getJobView(state).level;
+  if (afterLevel > beforeLevel) {
+    const milestone = Math.floor(afterLevel / 5) > Math.floor(beforeLevel / 5);
+    sfx.playSequence([{id: 'levelUp', delay: 260, options: {milestone}}]);
+  }
   const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
@@ -1068,6 +1078,7 @@ async function chooseScene(kind, destination, renderedTurn) {
   const prevPlace = state.place;
   const prevLogLen = state.log.length;
   const beforeEncounters = activeEncounterDetails(state);
+  const beforeLevel = getJobView(state).level;
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   sending = true;
   let committed;
@@ -1088,6 +1099,8 @@ async function chooseScene(kind, destination, renderedTurn) {
   const combatSteps = combatSfxForTurn(added, {
     beforeEncounters,
     afterEncounters: resolvedHere ? activeEncounterDetails(state) : beforeEncounters,
+    beforeLevel,
+    afterLevel: resolvedHere ? getJobView(state).level : beforeLevel,
     phase: resolvedHere ? 'local' : 'dispatch',
   });
   if (combatSteps.length) {
@@ -1328,7 +1341,15 @@ document.addEventListener('click',async event => {
   if (button.disabled) return;
   const {act:action,id} = button.dataset;
   if (action === 'toggle-sfx') {toggleSfx(button); return;}
-  if (action === 'test-sfx') {sfx.play(id, {itemId: button.dataset.itemId, boss: button.dataset.boss === 'true'}); return;}
+  if (action === 'test-sfx') {
+    sfx.play(id, {
+      itemId: button.dataset.itemId,
+      boss: button.dataset.boss === 'true',
+      milestone: button.dataset.milestone === 'true',
+      stage: button.dataset.stage ? Number(button.dataset.stage) : undefined,
+    });
+    return;
+  }
   if (action === 'settings-tab') {
     if (id && id !== settingsTab) {
       settingsTab = id;
@@ -1448,7 +1469,8 @@ document.addEventListener('click',async event => {
   if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(action)) {
     if (!canAct()) return;
     rememberDraft($('draft'));
-    const usedSkill = action === 'job-use' ? getJobView(state).skills.find(s => s.id === id) : null;
+    const beforeJob = getJobView(state);
+    const usedSkill = action === 'job-use' ? beforeJob.skills.find(s => s.id === id) : null;
     sending = true;
     let receipt, committed;
     try {
@@ -1467,8 +1489,16 @@ document.addEventListener('click',async event => {
       const label = {'job-use':'직업 기술 사용', 'job-equip':'직업 무기 교체', 'job-advance':'원정 직업 갱신','job-rest':'호흡 정비','stat-invest':'능력치 투자'}[action];
       announce(receipt || label);
       showToast(label, receipt || label);
+      const afterJob = getJobView(state);
       const resolvedEvent = state.log.at(-1)?.cityEvent || '';
-      sfx.playSequence(combatSfxForJob(action, {skill: usedSkill, mode: button.dataset.mode, resolvedEvent}));
+      sfx.playSequence(combatSfxForJob(action, {
+        skill: usedSkill,
+        mode: button.dataset.mode,
+        resolvedEvent,
+        stage: afterJob.stage,
+        beforeLevel: beforeJob.level,
+        afterLevel: afterJob.level,
+      }));
       const rail = $('play-status-rail');
       if (action==='stat-invest') {focusInvestedStat(rail,id);return;}
       const same = [...rail.querySelectorAll('[data-act="job-use"]:enabled')].find(node =>
