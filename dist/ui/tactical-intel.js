@@ -239,7 +239,7 @@ export function renderPresenceIntelPanel(state) {
             <div class="presence-avatar">${npcPortrait(person.name,state)}</div>
             <div class="presence-meta">
               <div class="presence-name-row">
-                <strong class="presence-name">[ ${h(person.name)} ]</strong>
+                <strong class="presence-name">${h(person.name)}</strong>
                 <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
               </div>
               <div class="dossier-mono presence-role">${h(description)}</div>

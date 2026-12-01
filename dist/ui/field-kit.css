@@ -42,6 +42,16 @@
 .field-kit .kit-cover-copy { min-width: 0; }
 .field-kit .kit-cover h3 { color: #fff9f3; font: 700 var(--ui-type-title)/1.4 var(--field-pixel); letter-spacing: 0; overflow-wrap: anywhere; }
 .field-kit .kit-cover p { color: #e2d4cc; margin: 4px 0 0; font: 500 var(--ui-type-meta)/1.5 var(--field-type); }
+html[data-theme="day"] .field-kit .kit-cover {
+  border-color: var(--border-strong, #c5cfd8);
+  background: var(--bg-elevated, #edf1f5);
+  color: var(--ink-primary, #1b222c);
+}
+html[data-theme="day"] .field-kit .kit-cover::before {
+  background-image: linear-gradient(95deg, rgba(237, 241, 245, 0.94) 0%, rgba(237, 241, 245, 0.86) 58%, rgba(237, 241, 245, 0.68) 100%), url('../assets/prep.webp');
+}
+html[data-theme="day"] .field-kit .kit-cover h3 { color: var(--ink-primary, #1b222c); }
+html[data-theme="day"] .field-kit .kit-cover p { color: var(--ink-secondary, #475363); }
 .field-kit .kit-cover-art { position: relative; display: grid; flex: none; place-items: center; width: 96px; height: 48px; }
 .field-kit .kit-cover-book { width: 96px; height: 48px; }
 .field-kit .kit-cover-coin, .field-kit .kit-cover-slot { width: 48px; height: 48px; }

@@ -3,6 +3,13 @@ import {syncPartyPicker} from './party-controls.js';
 
 const inset = 8, minWidth = 240, minHeight = 144;
 const corners = ['nw','ne','sw','se'];
+const defaultSizes = {
+  field: [560, 600],
+  journal: [580, 600],
+  character: [560, 580],
+  companion: [480, 540],
+  atlas: [560, 580],
+};
 
 export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
   const windows = new Map(), layouts = new Map();
@@ -125,10 +132,13 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
     if (win.body.hidden) updateFold(win,false);
     render(id,win.el);
     if (!existing) {
-      const cascade = (windows.size-1)*28;
+      const cascade = (windows.size-1)*32;
       const saved = readLayout(id);
-      if (Number.isFinite(saved?.width) && saved.width > 0 && Number.isFinite(saved.height) && saved.height > 0) {
+      if (Number.isFinite(saved?.width) && saved.width > 0 && Number.isFinite(saved?.height) && saved.height > 0) {
         setSize(win,Math.max(minWidth,saved.width),Math.max(minHeight,saved.height));
+      } else if (defaultSizes[id] && root.clientWidth >= 960) {
+        const [dw, dh] = defaultSizes[id];
+        setSize(win, Math.min(dw, root.clientWidth - inset * 2), Math.min(dh, root.clientHeight - inset * 2));
       }
       win.layout.x = saved?.x ?? (root.clientWidth-win.el.offsetWidth)/2+cascade;
       win.layout.y = saved?.y ?? (root.clientHeight-win.el.offsetHeight)/2+cascade;

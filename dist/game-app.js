@@ -1,4 +1,4 @@
-import {atlasPanel,bindAtlas} from './ui/discovery-atlas.js';
+import {atlasWindowView,bindAtlas} from './ui/discovery-atlas.js';
 import {chooseCampfireTime} from './ui/campfire.js';
 import {formatWorldClock} from './game/world-clock.js';
 import './ui/scene/vendor/components/select.js';
@@ -56,6 +56,7 @@ const infoPanels = {
   companion:['만남 · 동행','users','PRESENCE'],
   character:['등반자 정보','room','OPERATOR FILE'],
   field:['의뢰 · 보급','stack','SUPPLY'],
+  atlas:['자료 · 발견 도감','book','ATLAS'],
 };
 const panels = {...infoPanels,map:['탐색 지도','git-branch','PATHWAY'],settings:['게임 설정',GAME_SETTINGS_ICON,'SYSTEM']};
 const playWindows = createPlayWindows(windowLayer,{
@@ -71,7 +72,7 @@ let state, fault = '', creating = false;
 let creationDraft = {};
 let editDraft = null, editStart = null, savingProfile = false;
 let changingParty = false, campaignPrompt = null;
-let toolBeforeSettings = 'map', modelOpen = false;
+let toolBeforeSettings = 'map', modelOpen = false, settingsTab = 'general';
 let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null;
 let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
@@ -182,7 +183,7 @@ function syncDisplayPrefsUI() {
     btnNode.classList.toggle('secondary', !selected);
   }
   for (const selectNode of document.querySelectorAll('[data-scene-font-size]')) {
-    if (selectNode.value !== String(sceneFontSize)) selectNode.value = String(sceneFontSize);
+    if (String(selectNode.value) !== String(sceneFontSize)) selectNode.value = String(sceneFontSize);
   }
   syncHeaderHeight();
 }
@@ -447,33 +448,16 @@ async function fetchPendingScene({basic=false} = {}) {
 
 function header() {
   const inPlay = playing();
-  let telemetry = '';
   let targetBar = '';
   let navButtons = '';
 
   if (inPlay) {
     const here = chartedPlace(state,places[state.place]);
-    const floorLabel = (here.region || '연습층').split('·')[0].trim();
-    const turnTag = state.turn > 0 ? 'T-' + String(state.turn).padStart(2, '0') : 'PRL';
-    const floorCtx = floorSceneContext(state);
     const kit = fieldView(state);
     const supBadgeCount = kit.quests.filter(q => q.status === 'offered' || q.status === 'ready').length;
     const supBadge = supBadgeCount > 0
       ? `<span class="top-sup-badge dossier-mono">${String(supBadgeCount).padStart(2, '0')}</span>`
       : '';
-
-    telemetry = `
-      <div class="top-divider" aria-hidden="true"></div>
-      <div class="top-telemetry">
-        <div class="split-tag point">
-          <span class="split-tag-k dossier-mono" id="top-turn">${h(turnTag)}</span>
-          <span class="split-tag-v" id="top-location">${h(floorLabel)} · ${h(here.name)}</span>
-        </div>
-        <div class="split-tag top-env-tag">
-          <span class="split-tag-k dossier-mono">ENV</span>
-          <span class="split-tag-v">${h(floorCtx.situation)}</span>
-        </div>
-      </div>`;
 
     const activeObjective = state.ui.stay === true ? `${here.name}에 머무는 중` : objective(state);
     targetBar = `
@@ -528,16 +512,17 @@ function header() {
           <div class="dossier-brand-sub dossier-mono">TACTICAL DOSSIER HUD</div>
         </div>
       </div>
-      ${telemetry}
     </div>
     ${targetBar}
     <div class="top-actions">
       ${navButtons}
       ${notebookToggle}
       <div class="top-divider top-divider-sm" aria-hidden="true"></div>
-      ${sfxHeaderButton()}
-      ${settings}
-      ${themeButton()}
+      <div class="top-util-group">
+        ${settings}
+        ${sfxHeaderButton()}
+        ${themeButton()}
+      </div>
     </div>
   </div>`;
   syncHeaderHeight();
@@ -686,6 +671,10 @@ function mapContent() {
   const restored = restoredRouteNote(record,place);
   const nextStep = plan.next;
   const nextLabel = adjacent ? exitLabel(current,place.id,record) : nextStep ? routeButtonLabel(record,plan) : '';
+  const atlasBtn = playing()
+    ? btn('자료·도감 ↗','open-panel','','dest-atlas-btn dossier-mono',
+      'data-id="atlas" aria-haspopup="dialog" aria-controls="window-atlas" title="발견 도감 · 도면 · 스케치 열기"')
+    : '';
   const move = playing()
     ? here
       ? '<span class="dest-current-pill dossier-mono">CURRENT</span>'
@@ -701,10 +690,7 @@ function mapContent() {
       ${restored ? '<p class="transition-note">'+h(restored)+'</p>' : ''}
       ${lockReason ? '<p class="transition-note">'+h(lockReason)+'</p>' : ''}
       ${route.length && !(place.id === 'forestEntrance' && ['prep','hall','gate','bellgate','tower0'].includes(current)) ? '<p class="transition-note">이동 경로 · '+route.map(id => h(byId.get(id).name)).join(' → ')+'</p>' : ''}
-    </div>${move}</div>
-    ${record?.practice.prepared ? '<details class="discovery-atlas map-document"><summary>준비실에서 펼친 연습층 도면</summary><img loading="lazy" src="./assets/map-floor.svg" alt="준비실과 중앙 홀, 통로 입구를 잇는 연습층 평면도"></details>' : ''}
-    ${record?.log.some(line=>line.place==='hall' && line.sceneAction==='inspect') ? '<details class="discovery-atlas map-document"><summary>중앙 홀 조사 스케치</summary><img loading="lazy" src="./assets/hall.svg" alt="중앙 홀을 가로지르는 빛과 석조 회랑의 투시도"></details>' : ''}
-    ${atlasPanel(record)}</section>`;
+    </div><div class="dest-side-actions">${move}${atlasBtn}</div></div></section>`;
 }
 
 function renderRightHud() {
@@ -738,6 +724,7 @@ function renderInfoWindow(id,host) {
       break;
     case 'companion': body = companionView(ctx); break;
     case 'character': body = characterView(ctx) + campaignEntryButton(); break;
+    case 'atlas': body = atlasWindowView(state); break;
     default: return;
   }
   const previous = toolRender.get(host);
@@ -767,7 +754,7 @@ function renderPanel(host = dialog.open ? peek : $('play-tool')) {
         if (submit) submit.disabled = !canEditPlayer();
         return;
       }
-      body = gameSettingsView({state,records:store?.list() || [],requestHistory:requestHistory.list(),modelOpen,editDraft,preview:designPreview,busy:switching || generating || sending || savingProfile || changingParty});
+      body = gameSettingsView({state,records:store?.list() || [],requestHistory:requestHistory.list(),modelOpen,editDraft,activeTab:settingsTab,preview:designPreview,busy:switching || generating || sending || savingProfile || changingParty});
       break;
     }
     default: return;
@@ -1247,6 +1234,19 @@ document.addEventListener('click',async event => {
   const {act:action,id} = button.dataset;
   if (action === 'toggle-sfx') {toggleSfx(button); return;}
   if (action === 'test-sfx') {sfx.play(id, {itemId: button.dataset.itemId}); return;}
+  if (action === 'settings-tab') {
+    if (id && id !== settingsTab) {
+      settingsTab = id;
+      sfx.play('click');
+      setActiveTab(peek.querySelector('.settings-tabs'), id);
+      for (const panel of peek.querySelectorAll('[data-settings-panel]')) {
+        panel.hidden = panel.dataset.settingsPanel !== id;
+      }
+      const bodyEl = peek.querySelector('.tool-body');
+      if (bodyEl) bodyEl.scrollTop = 0;
+    }
+    return;
+  }
   if (action === 'set-layout-width') {
     const prefs = displayPrefs.setLayoutWidth(id);
     const info = layoutWidthInfo(prefs.layoutWidth);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import {createGame,createTrainingGame,loadGame,restoreRecord,saveGame,updatePlayerProfile} from '../dist/game/engine.js';
 import {advanceScene,beginReplyTurn,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
 import {advanceJob,restJobMana,useJobSkill} from '../dist/game/job-system.js';
-import {formatWorldClock,initialWorldClock,restPlan,validWorldClock,worldTime} from '../dist/game/world-clock.js';
+import {formatWorldClock,initialWorldClock,restPlan,validWorldClock,worldTime,worldWeather,worldWeekday} from '../dist/game/world-clock.js';
 
 const step=(state,command,wait=false)=>advanceScene(state,{...command,expectedTurn:state.turn},wait);
 const move=(state,place)=>step(state,{kind:'move',place});
@@ -216,4 +216,21 @@ test('invalid choices and pending scenes leave the slot untouched and a failed s
   assert.equal(minutes(restored),240);
   assert.equal(restored.turn,1);
   assert.equal(restored.log.filter(line=>line.sceneAction==='camp-wait').length,1);
+});
+
+test('weekday and weather derive deterministically from calendar date, time-of-day and place',()=>{
+  const mon={place:'tower0',clock:{startDate:'2026-11-30',elapsedMinutes:13*60+35}};
+  assert.equal(formatWorldClock(mon),'11월 30일 · 21:35');
+  assert.equal(worldWeekday(mon),'월');
+  assert.equal(worldTime(mon).weekday,'월');
+  const tue={place:'tower0',clock:{startDate:'2026-11-30',elapsedMinutes:16*60}};
+  assert.equal(worldWeekday(tue),'화');
+  const w1=worldWeather(mon), w2=worldWeather(mon);
+  assert.deepEqual(w1,w2);
+  assert.equal(w1.indoor,false);
+  assert.ok(w1.label && w1.icon);
+  const indoorDay=worldWeather({place:'prep',clock:{startDate:'2026-11-30',elapsedMinutes:0}});
+  assert.deepEqual(indoorDay,{id:'indoor-calm',label:'실내 · 고요함',icon:'sun',indoor:true});
+  const indoorNight=worldWeather({place:'hall',clock:{startDate:'2026-11-30',elapsedMinutes:14*60}});
+  assert.deepEqual(indoorNight,{id:'indoor-night',label:'실내 · 등불',icon:'flame',indoor:true});
 });

@@ -170,7 +170,7 @@ test('presence cards distinguish party members, recorded NPCs and dialogue-only 
     assert.deepEqual(kinds, ['party','npc','extra'].flatMap(kind => kinds.filter(value => value === kind)));
     for (const [name,kind,label,detail] of expected) {
       assert.equal(people.get(name)?.kind, kind, name);
-      const card = cards.find(html => html.includes(`[ ${name} ]`));
+      const card = cards.find(html => html.includes(`class="presence-name">${name}</strong>`));
       assert.ok(card?.includes(`data-kind="${kind}"`), name);
       assert.ok(card.includes(`>${label}<`), name);
       if (detail) assert.ok(card.includes(detail), name);
@@ -600,9 +600,9 @@ test('in-scene NPCs described in the same space always appear in the right prese
   assert.equal(statusData(state).nearby.find(p => p.name === '편도아')?.speech, '바람이 불기 전에 줄을 먼저 매 두어야 합니다.');
 
   const panel = renderPresenceIntelPanel(state);
-  assert.ok(panel.includes('[ 정원 사공 ]'));
-  assert.ok(panel.includes('[ 편도아 ]'));
-  assert.ok(panel.includes('[ 단우주 ]'));
+  assert.ok(panel.includes('class="presence-name">정원 사공</strong>'));
+  assert.ok(panel.includes('class="presence-name">편도아</strong>'));
+  assert.ok(panel.includes('class="presence-name">단우주</strong>'));
   assert.ok(panel.includes(npcPortraitUrl('편도아')));
 
   // Adding a 4th person in the same space is NOT truncated by slice(0, 3).
@@ -616,12 +616,12 @@ test('in-scene NPCs described in the same space always appear in the right prese
     }),
   });
   const panel4 = renderPresenceIntelPanel(state);
-  assert.ok(panel4.includes('[ 정원 사공 ]'));
-  assert.ok(panel4.includes('[ 편도아 ]'));
-  assert.ok(panel4.includes('[ 단우주 ]'));
-  assert.ok(panel4.includes('[ 모세 ]'));
+  assert.ok(panel4.includes('class="presence-name">정원 사공</strong>'));
+  assert.ok(panel4.includes('class="presence-name">편도아</strong>'));
+  assert.ok(panel4.includes('class="presence-name">단우주</strong>'));
+  assert.ok(panel4.includes('class="presence-name">모세</strong>'));
   // Scenery word "하늘이 맑게 개어" must NOT falsely pull the canon NPC "하늘" into the list.
-  assert.ok(!panel4.includes('[ 하늘 ]'));
+  assert.ok(!panel4.includes('class="presence-name">하늘</strong>'));
 
   // Legacy/already-saved log where 편도아 was in GM prose before this fix (missing from scenePeople)
   // still shows 편도아 immediately in statusData().nearby.

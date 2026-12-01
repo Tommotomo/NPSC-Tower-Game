@@ -1,4 +1,4 @@
-import {escapeHTML as h} from './shared.js';
+import {escapeHTML as h, icon} from './shared.js';
 
 export const LAYOUT_WIDTH_KEY = 'npsc:tower:layout-width:v1';
 export const SCENE_FONT_SIZE_KEY = 'npsc:tower:scene-font-size:v1';
@@ -91,11 +91,16 @@ export const displayPrefs = createDisplayPrefs();
 
 export function sceneFontSelectHTML(currentSize = displayPrefs.get().sceneFontSize, {compact = false, id = ''} = {}) {
   const active = normalizeSceneFontSize(currentSize);
+  const idAttr = id ? ` id="${h(id)}"` : '';
+  if (compact) {
+    const waOptions = SCENE_FONT_SIZES.map(size =>
+      `<wa-option value="${size}"${size === active ? ' selected' : ''}>${size}px</wa-option>`
+    ).join('');
+    return `<wa-select${idAttr} class="scene-wa-select stage-font-select dossier-mono" name="sceneFontSize" data-scene-font-size label="현재 장면 글자 크기" aria-label="현재 장면 글자 크기" title="현재 장면 글자 크기" value="${active}" placement="bottom-end">${waOptions}<span class="scene-wa-expand" slot="expand-icon">${icon('chevron-down')}</span></wa-select>`;
+  }
   const options = SCENE_FONT_SIZES.map(size => {
-    const label = compact ? `${size}px` : (size === DEFAULT_SCENE_FONT_SIZE ? `${size}px (기본)` : `${size}px`);
+    const label = size === DEFAULT_SCENE_FONT_SIZE ? `${size}px (기본)` : `${size}px`;
     return `<option value="${size}"${size === active ? ' selected' : ''}>${h(label)}</option>`;
   }).join('');
-  const cls = compact ? 'stage-font-select dossier-mono' : 'settings-font-select';
-  const idAttr = id ? ` id="${h(id)}"` : '';
-  return `<select${idAttr} class="${cls}" name="sceneFontSize" data-scene-font-size aria-label="현재 장면 글자 크기" title="현재 장면 글자 크기">${options}</select>`;
+  return `<select${idAttr} class="settings-font-select" name="sceneFontSize" data-scene-font-size aria-label="현재 장면 글자 크기" title="현재 장면 글자 크기">${options}</select>`;
 }

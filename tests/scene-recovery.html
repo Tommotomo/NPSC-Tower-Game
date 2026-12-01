@@ -79,7 +79,7 @@ try {
   check(JSON.stringify(failed.pendingReply)===JSON.stringify(restored.pendingReply) && calls.length===1,'새로고침 때 같은 판정과 선언 보존');
   valid=true;
   button('retry-ai').click();
-  await wait(()=>find('.stage-turn-pill')?.textContent==='T-01','AI 재시도로 1턴 완료');
+  await wait(()=>find('.vx-turn-count')?.textContent?.trim()==='1턴','AI 재시도로 1턴 완료');
   const finished=await frame.contentWindow.readSlot();
   check(!finished.pendingReply && finished.log.filter(l=>l.id===failed.pendingReply.id).length===1 && calls.length===2,'AI 재시도에서 한 번만 행동 확정');
   valid=false;
@@ -93,7 +93,7 @@ try {
   });
   const fallback=button('finish-practice'), retry=button('retry-ai');
   fallback.click();retry.click();fallback.click();
-  await wait(()=>find('.stage-turn-pill')?.textContent==='T-02','기본 서술 2턴 완료');
+  await wait(()=>find('.vx-turn-count')?.textContent?.trim()==='2턴','기본 서술 2턴 완료');
   const basic=await frame.contentWindow.readSlot();
   check(!basic.pendingReply && basic.log.filter(l=>l.id===pending.id).length===1 && calls.length===3,'기본 서술 연속 클릭 시 추가 모델 요청과 중복 선언 없음');
   output.textContent='PASS · 형식 오류, 예약 복원, 같은 턴 AI 재시도, 다른 탭 잠금, 기본 서술 단일 확정';

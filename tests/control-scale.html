@@ -81,7 +81,7 @@ async function measure(width,page) {
     const arrived=clock().textContent, beforeLoad=doc();
     frame.srcdoc=page;
     await wait(()=>doc()!==beforeLoad && visible('[data-scene-art="hall"]') && clock()?.textContent===arrived,'새로고침 후 도착 시각 복원 '+width);
-    const turn=()=>visible('.stage-turn-pill')?.textContent;
+    const turn=()=>visible('.vx-turn-count')?.textContent?.trim();
     const fire=act('campfire-open'), dialog='dialog.campfire-dialog[open]';
     const fireButton=visible(fire);
     check(fireButton && !fireButton.disabled,'모닥불 진입 버튼 '+width);
@@ -106,7 +106,7 @@ async function measure(width,page) {
     };
     const confirm=dialog+' '+act('campfire-confirm'), cancel=dialog+' '+act('campfire-cancel');
     const atHall=(stamp,expectedTurn)=>clock()?.textContent.endsWith(stamp) && turn()===expectedTurn && visible('[data-scene-art="hall"]');
-    check(atHall('12월 31일 · 09:00','T-02'),'모닥불 사용 전 현재 시각·장소·턴 '+width);
+    check(atHall('12월 31일 · 09:00','2턴'),'모닥불 사용 전 현재 시각·장소·턴 '+width);
     await openFire();
     await selectTime('camp-wait',1,'12월 31일 · 10:00');
     await selectTime('camp-wait',4,'12월 31일 · 13:00');
@@ -122,20 +122,20 @@ async function measure(width,page) {
       check(menuControls.slice(index+1).every(other=>separated(box,bounds(other))),'모닥불 선택지 겹침 '+width);
     }
     await click(cancel);
-    await wait(()=>!find('.campfire-dialog') && atHall('12월 31일 · 09:00','T-02'),'모닥불 취소 시 시각·턴 유지 '+width);
+    await wait(()=>!find('.campfire-dialog') && atHall('12월 31일 · 09:00','2턴'),'모닥불 취소 시 시각·턴 유지 '+width);
     await openFire();
     await selectTime('camp-wait',2,'12월 31일 · 11:00');
     await click(confirm);
-    await wait(()=>!find(dialog) && atHall('12월 31일 · 11:00','T-03'),'2시간 보내기 한 턴 적용 '+width);
+    await wait(()=>!find(dialog) && atHall('12월 31일 · 11:00','3턴'),'2시간 보내기 한 턴 적용 '+width);
     await openFire();
     await selectTime('rest-until-morning',6,'1월 1일 · 06:00');
     const sleep=visible(confirm);
     sleep.click();
     sleep.click();
-    await wait(()=>!find(dialog) && atHall('1월 1일 · 06:00','T-04'),'다음 날 선택 시각에 같은 장소에서 기상 '+width);
+    await wait(()=>!find(dialog) && atHall('1월 1일 · 06:00','4턴'),'다음 날 선택 시각에 같은 장소에서 기상 '+width);
     const beforeWakeReload=doc();
     frame.srcdoc=page;
-    await wait(()=>doc()!==beforeWakeReload && atHall('1월 1일 · 06:00','T-04'),'새로고침 후 기상 시각·장소·턴 복원 '+width);
+    await wait(()=>doc()!==beforeWakeReload && atHall('1월 1일 · 06:00','4턴'),'새로고침 후 기상 시각·장소·턴 복원 '+width);
     check(doc().documentElement.scrollWidth<=width+1,'기상 후 가로 넘침 '+width);
     return;
   }

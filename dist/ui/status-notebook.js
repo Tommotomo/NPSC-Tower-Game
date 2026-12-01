@@ -13,10 +13,10 @@ import {statAllocation} from './stat-allocation.js';
 import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
 
 const tabs = [
-  ['status', '01 능력'],
-  ['quest', '02 임무'],
-  ['bag', '03 가방'],
-  ['gear', '04 전직·장비'],
+  ['status', '능력'],
+  ['quest', '임무'],
+  ['bag', '가방'],
+  ['gear', '전직·장비'],
 ];
 
 const tabAliases = {
@@ -131,12 +131,13 @@ function renderStatRadar(attributes) {
 }
 
 function cover(state, model) {
-  const {identity, place} = model;
+  const {identity} = model;
   const fieldMap = new Map(identity.fields.map(([id, , val]) => [id, val]));
   const bio = fieldMap.get('bio');
   const ability = fieldMap.get('ability');
   const rank = fieldMap.get('rank') || 'NPSC';
   const lvLabel = 'LV.' + String(model.career.level).padStart(2, '0');
+  const hasRealBio = Boolean(bio && bio !== '미정');
 
   return `
     <div class="dossier-panel-head hatch-strip">
@@ -151,19 +152,14 @@ function cover(state, model) {
         </div>
         <div class="sb-unit-info">
           <div class="sb-id-head">
-            <h2 ${emphasis}>[ ${h(identity.name)} ]</h2>
+            <h2 ${emphasis}>${h(identity.name)}</h2>
             ${actionButton('INFO ›', 'open-panel', '', 'sb-profile-link dossier-mono', 'data-id="character" aria-label="등반자 상세 보기"')}
           </div>
           <div class="sb-trait-tags">
-            <span class="split-tag${bio ? ' point' : ''}"><span class="split-tag-k">형질</span><span class="split-tag-v">${bio ? h(bio) : '미기록'}</span></span>
+            <span class="split-tag${hasRealBio ? ' point' : ''}"><span class="split-tag-k">형질</span><span class="split-tag-v">${bio ? h(bio) : '미기록'}</span></span>
             <span class="split-tag"><span class="split-tag-k">이능</span><span class="split-tag-v">${ability ? h(ability) : '미기록'}</span></span>
           </div>
         </div>
-      </div>
-
-      <div class="sb-location">
-        <div class="sb-where"><span class="dossier-mono" ${helper}>${h(place.floor)}</span><strong ${emphasis}>${h(place.location)}</strong></div>
-        <span class="dossier-mono" ${helper}>${model.turn ? gameNumber('turn', model.turn) + '턴' : '프롤로그'}</span>
       </div>
 
       <div class="sb-meters">
@@ -258,19 +254,31 @@ function questSheet(state, model) {
   const kindLabel = mission.status === 'opening' ? '등반 경로' : '조사 목표';
   const statusTag = done ? 'CLEAR ✓' : 'ACTIVE';
 
-  const primaryCard = `
-    <article class="sb-quest-card${done ? ' is-done' : ''}">
-      <div class="sb-quest-top">
-        <span class="sb-quest-kind dossier-mono">${h(kindLabel)}</span>
-        <span class="sb-quest-state dossier-mono">${h(statusTag)}</span>
-      </div>
-      <h4 class="sb-quest-title" ${emphasis}>${h(mission.name)}</h4>
-      <p class="sb-quest-desc">${h(mission.text)}</p>
-      <div class="sb-quest-foot">
-        <span class="sb-quest-reward" ${helper}>${mission.reward ? '보상: <b>' + h(mission.reward) + '</b>' : h(mission.statusLabel)}</span>
-        ${!done ? actionButton('MAP ↗', 'focus-objective', '', 'sb-map-link dossier-mono') : ''}
-      </div>
-    </article>`;
+  const primaryCard = done
+    ? `<details class="sb-quest-done" data-notebook-detail="quest-primary">
+        <summary class="sb-quest-done-row">
+          <span class="sb-quest-done-check dossier-mono" aria-hidden="true">✓</span>
+          <strong class="sb-quest-done-title">${h(mission.name)}</strong>
+          <span class="sb-quest-done-tag dossier-mono">완료</span>
+          <span class="sb-quest-done-chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="sb-quest-done-body">
+          <p class="sb-quest-desc">${h(mission.text)}</p>
+          ${mission.reward ? `<div class="sb-quest-done-meta" ${helper}>보상 · <b>${h(mission.reward)}</b></div>` : ''}
+        </div>
+      </details>`
+    : `<article class="sb-quest-card">
+        <div class="sb-quest-top">
+          <span class="sb-quest-kind dossier-mono">${h(kindLabel)}</span>
+          <span class="sb-quest-state dossier-mono">${h(statusTag)}</span>
+        </div>
+        <h4 class="sb-quest-title" ${emphasis}>${h(mission.name)}</h4>
+        <p class="sb-quest-desc">${h(mission.text)}</p>
+        <div class="sb-quest-foot">
+          <span class="sb-quest-reward" ${helper}>${mission.reward ? '보상: <b>' + h(mission.reward) + '</b>' : h(mission.statusLabel)}</span>
+          ${actionButton('MAP ↗', 'focus-objective', '', 'sb-map-link dossier-mono')}
+        </div>
+      </article>`;
 
   const bossStage = {signs: '징후', sighted: '목격', responded: '대응 기록'};
   const threatCard = [mission.boss, mission.sideEncounter].map((encounter,index) => {
@@ -284,10 +292,13 @@ function questSheet(state, model) {
     });
   }).join('');
 
-  const questCards = mission.quests.length
-    ? mission.quests.map(quest => {
+  const activeQuests = mission.quests.filter(q => q.status !== 'claimed');
+  const completedQuests = mission.quests.filter(q => q.status === 'claimed');
+
+  const activeQuestCards = activeQuests.length
+    ? activeQuests.map(quest => {
       const live = liveById.get(quest.id);
-      const qDone = quest.status === 'claimed' || quest.status === 'ready';
+      const qReady = quest.status === 'ready';
       const actionLabel = live?.actionLabel || {claim:'완료 처리', accept:'수락'}[live?.action];
       const actionBtn = live?.action && actionLabel
         ? `<button type="button" class="sb-quest-action-btn${live.action === 'claim' ? ' is-claim' : ''} dossier-mono" data-act="field-action" data-command="${h(live.action)}" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}"${live.blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${h(actionLabel)}</button>`
@@ -296,7 +307,7 @@ function questSheet(state, model) {
         ? `<button type="button" class="sb-quest-action-btn is-cancel dossier-mono" data-act="field-action" data-command="cancel" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}" aria-label="${h(quest.name + ' · 의뢰 중단')}"${live.cancelBlocked ? ` disabled title="${h(live.cancelBlocked)}"` : ''}>중단</button>`
         : '';
       const hint = (live?.action && live.blocked) || (!live?.action && live?.canCancel && live.cancelBlocked) || '';
-      return `<article class="sb-quest-card is-field${qDone ? ' is-done' : ''}">
+      return `<article class="sb-quest-card is-field${qReady ? ' is-ready' : ''}">
         <div class="sb-quest-top">
           <span class="sb-quest-kind dossier-mono">${live?.followup ? '후속 인연 의뢰' : live?.bond ? '인연 의뢰' : live?.dynamic ? 'RP 의뢰' : '현장 의뢰'}</span>
           <span class="sb-quest-state dossier-mono">${h(quest.statusLabel)}</span>
@@ -314,20 +325,44 @@ function questSheet(state, model) {
         ${hint ? `<p class="sb-quest-hint" ${helper}>${h(hint)}</p>` : ''}
       </article>`;
     }).join('')
-    : `<div class="sb-empty-box">현재 구역에 수락할 현장 의뢰가 없습니다.</div>`;
+    : (!completedQuests.length ? `<div class="sb-empty-box">현재 구역에 수락할 현장 의뢰가 없습니다.</div>` : '');
+
+  const completedSection = completedQuests.length
+    ? `<div class="sb-block-label dossier-mono">COMPLETED · ${completedQuests.length}</div>
+       <div class="sb-quest-done-list">${completedQuests.map(quest => {
+         const live = liveById.get(quest.id);
+         const kind = live?.followup ? '후속 인연 의뢰' : live?.bond ? '인연 의뢰' : live?.dynamic ? 'RP 의뢰' : '현장 의뢰';
+         return `<details class="sb-quest-done" data-notebook-detail="quest-${h(quest.id)}">
+           <summary class="sb-quest-done-row">
+             <span class="sb-quest-done-check dossier-mono" aria-hidden="true">✓</span>
+             <strong class="sb-quest-done-title">${h(quest.name)}</strong>
+             <span class="sb-quest-done-tag dossier-mono">완료</span>
+             <span class="sb-quest-done-chev" aria-hidden="true">›</span>
+           </summary>
+           <div class="sb-quest-done-body">
+             <div class="sb-quest-done-kind dossier-mono">${h(kind)} · ${h(quest.location)}</div>
+             <p ${helper}>${h(quest.description)}</p>
+             <p class="sb-quest-obj">${h(quest.objective)}</p>
+             ${facts([['진행 상황', quest.progress], ['보상', quest.rewardLabel]])}
+             ${sourceSceneLink('제안받은 장면',quest.createdTurn)}
+           </div>
+         </details>`;
+       }).join('')}</div>`
+    : '';
 
   const recentLogs = model.log.slice(0, 5);
+  const turnText = model.turn ? gameNumber('turn', model.turn) + '턴 · ' : '';
   const logBlock = renderDisclosure({
     className: 'sb-detail',
     attrs: 'data-notebook-detail="dossier-recent-log"',
-    summaryHTML: `<strong ${emphasis}>최근 기록</strong><span class="dossier-mono" ${helper}>${model.log.length}</span>`,
+    summaryHTML: `<strong ${emphasis}>최근 기록</strong><span class="dossier-mono" ${helper}>${turnText}${model.log.length}건</span>`,
     bodyHTML: (recentLogs.length
       ? `<ol class="sb-entries">${recentLogs.map(entry => `<li><span class="dossier-mono" ${helper}>${entry.turn ? 'T-' + String(entry.turn).padStart(2, '0') : 'PRL'} · ${h(entry.place)} · ${h(entry.label)}</span><p>${h(entry.text)}</p></li>`).join('')}</ol>`
       : `<p ${helper}>아직 기록된 장면이 없어.</p>`)
       + actionButton('등반 일지 열기 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="journal"'),
   });
 
-  return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">FIELD COMMISSIONS</div>${questCards}${logBlock}`;
+  return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">FIELD COMMISSIONS</div>${activeQuestCards}${completedSection}${logBlock}`;
 }
 
 function bagSlot(item, bagById, selectedItemId) {
@@ -404,6 +439,7 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
           <span>전체</span><b class="dossier-mono">${model.inventory.length}</b>
         </button>
         ${categories.map(cat => `<button type="button" class="sb-bag-chip" data-act="bag-category" data-id="${h(cat.id)}" data-cat-tone="${h(cat.tone)}" aria-pressed="${selectedCat === cat.id}" title="${h(cat.summary)}">
+          ${cat.icon ? `<img class="sb-bag-cat-ico" src="${h(cat.icon)}" width="13" height="13" alt="" draggable="false">` : ''}
           <span>${h(cat.label)}</span><b class="dossier-mono">${cat.count}</b>
         </button>`).join('')}
       </div>`
@@ -417,6 +453,7 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
     itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}"><div class="sb-bag-groups">${groups.map(group => `
       <section class="sb-bag-group" data-cat-id="${h(group.id)}" data-cat-tone="${h(group.tone)}">
         <header class="sb-bag-group-head dossier-mono">
+          ${group.icon ? `<img class="sb-bag-cat-ico" src="${h(group.icon)}" width="13" height="13" alt="" draggable="false">` : ''}
           <span class="sb-bag-group-code">${h(group.code)}</span>
           <span class="sb-bag-group-label">${h(group.label)}</span>
           <span class="sb-bag-group-count">${group.items.length}종</span>
@@ -426,7 +463,7 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
   } else {
     const activeMeta = categories.find(cat => cat.id === selectedCat);
     const banner = activeMeta
-      ? `<div class="sb-bag-cat-banner" data-cat-tone="${h(activeMeta.tone)}"><span class="dossier-mono">${h(activeMeta.code)} // ${h(activeMeta.label)}</span><p>${h(activeMeta.summary)}</p></div>`
+      ? `<div class="sb-bag-cat-banner" data-cat-tone="${h(activeMeta.tone)}"><div class="sb-bag-cat-banner-head">${activeMeta.icon ? `<img class="sb-bag-cat-ico" src="${h(activeMeta.icon)}" width="14" height="14" alt="" draggable="false">` : ''}<span class="dossier-mono">${h(activeMeta.code)} // ${h(activeMeta.label)}</span></div><p>${h(activeMeta.summary)}</p></div>`
       : '';
     itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}">${banner}<div class="sb-bag-grid" role="group" aria-label="${h(activeMeta?.label || '가방')} 슬롯">${visible.map(item => bagSlot(item, bagById, activeItemId)).join('')}</div></div>${bagDetailDock(activeItem, kit, bagById)}`;
   }

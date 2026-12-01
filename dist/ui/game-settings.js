@@ -1,6 +1,6 @@
 import {placeById} from '../game/data.js';
 import {getJobView} from '../game/job-system.js';
-import {actionButton, actionLink, escapeHTML as h} from './shared.js';
+import {actionButton, actionLink, escapeHTML as h, renderTabs} from './shared.js';
 import {playerEditor} from './player-editor.js';
 import {modelSettingsPanel} from './model-settings.js';
 import {requestHistorySection} from './request-history.js';
@@ -76,37 +76,53 @@ function displaySettingsSection(display) {
   </section>`;
 }
 
-export function gameSettingsView({state,records=[],requestHistory=[],editDraft=null,preview=false,busy=false,modelOpen=false,sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
+const settingsTabs = [
+  ['general', '일반 · 화면'],
+  ['ai', '모델 · AI'],
+  ['saves', '기록 관리'],
+];
+
+export function gameSettingsView({state,records=[],requestHistory=[],editDraft=null,preview=false,busy=false,modelOpen=false,activeTab='general',sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
   if (modelOpen) return modelSettingsPanel(preview);
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
     return `<section class="vx-sheet vx-character"><h3 class="vx-person-name">등반자 편집</h3>
       ${playerEditor({player:editDraft,mode:'edit',currentLevel:getJobView(state).level})}${guideLink}</section>`;
   }
+  const selected = settingsTabs.some(([id]) => id === activeTab) ? activeTab : 'general';
+  const tabsHtml = renderTabs({id:'settings-drawer', label:'게임 설정 분류', items:settingsTabs, value:selected, action:'settings-tab', className:'settings-tabs'});
   let current = '';
   if (state) {
     const disabled = state.pendingReply || busy ? ' disabled title="현재 작업을 마친 뒤 편집할 수 있어."' : '';
-    current = `<section><h3>현재 등반 기록</h3>
+    current = `<section class="settings-card"><h3>현재 등반 기록</h3>
       <p class="settings-current"><strong>${h(state.player.name)}</strong><span>${h(slotLocation(state))}</span></p>
       <div class="settings-actions">${actionButton('프로필 편집','edit-player','adjustments','tower-btn secondary',disabled)}</div>
     </section>`;
   }
   return `<div class="vx-sheet game-settings">
-    ${current}
-    ${requestHistorySection(requestHistory)}
-    ${displaySettingsSection(displaySettings)}
-    ${sfxSettingsSection(sfxSettings)}
-    <section><h3>모델 연결과 롤플레이 지침</h3>
-      <div class="settings-actions">${actionButton('모델·API 키 설정','model-settings','adjustments','tower-btn secondary')}</div>
-    </section>
-    <section><h3>새 등반 기록</h3>
-      ${state ? '<p>새 기록은 별도 슬롯에 저장돼. 지금 기록은 언제든 이어 할 수 있어.</p>' : ''}
-      <div class="settings-actions">
-        ${actionButton('새 캐릭터 생성','new','plus','tower-btn',busy ? ' disabled' : '')}
-        ${state ? actionButton('현재 등반자로 새로 시작','restart-profile','book','tower-btn secondary',busy ? ' disabled' : '') : ''}
-      </div>
-    </section>
-    <section><h3>저장한 기록 이어 하기</h3>${recordList(records.filter(record => record.id !== state?.id),busy)}</section>
-    ${guideLink}
+    ${tabsHtml}
+    <div role="tabpanel" class="settings-panel" id="settings-drawer-panel-general" aria-labelledby="settings-drawer-tab-general" data-settings-panel="general"${selected === 'general' ? '' : ' hidden'}>
+      <div class="settings-card">${displaySettingsSection(displaySettings)}</div>
+      <div class="settings-card">${sfxSettingsSection(sfxSettings)}</div>
+      ${guideLink}
+    </div>
+    <div role="tabpanel" class="settings-panel" id="settings-drawer-panel-ai" aria-labelledby="settings-drawer-tab-ai" data-settings-panel="ai"${selected === 'ai' ? '' : ' hidden'}>
+      <section class="settings-card"><h3>모델 연결과 롤플레이 지침</h3>
+        <p>제공자 API 키와 등록 모델, 롤플레이 지침을 관리할 수 있어.</p>
+        <div class="settings-actions">${actionButton('모델·API 키 설정','model-settings','adjustments','tower-btn secondary')}</div>
+      </section>
+      <div class="settings-card">${requestHistorySection(requestHistory)}</div>
+    </div>
+    <div role="tabpanel" class="settings-panel" id="settings-drawer-panel-saves" aria-labelledby="settings-drawer-tab-saves" data-settings-panel="saves"${selected === 'saves' ? '' : ' hidden'}>
+      ${current}
+      <section class="settings-card"><h3>새 등반 기록</h3>
+        ${state ? '<p>새 기록은 별도 슬롯에 저장돼. 지금 기록은 언제든 이어 할 수 있어.</p>' : ''}
+        <div class="settings-actions">
+          ${actionButton('새 캐릭터 생성','new','plus','tower-btn',busy ? ' disabled' : '')}
+          ${state ? actionButton('현재 등반자로 새로 시작','restart-profile','book','tower-btn secondary',busy ? ' disabled' : '') : ''}
+        </div>
+      </section>
+      <section class="settings-card"><h3>저장한 기록 이어 하기</h3>${recordList(records.filter(record => record.id !== state?.id),busy)}</section>
+    </div>
   </div>`;
 }

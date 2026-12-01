@@ -75,7 +75,7 @@ html[data-skin="field"] .tower-app {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  & :is(.party-actions, .settings-actions, .player-editor-actions):has(> :nth-child(2)) {
+  & :is(.party-actions, .settings-actions, .player-editor-actions):not(.sfx-preview-row .settings-actions):has(> :nth-child(2)) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
     grid-auto-rows: 1fr;

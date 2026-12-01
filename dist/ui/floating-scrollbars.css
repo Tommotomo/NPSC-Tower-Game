@@ -1,26 +1,86 @@
-/* Floating windows keep native scrollbars within their own stacking order. */
+/* Zero-gutter overlay scrollbars everywhere EXCEPT .stage-prose (current scene roleplay view).
+ * Non-scene panels reserve 0px scrollbar space and stay invisible until hovered, scrolled, or dragged. */
 .scene-floating-scrollbars,
-.scene-floating-scrollbars :where(:not(#play-windows, #play-windows *)) {
+.scene-floating-scrollbars :where(:not(.stage-prose)) {
   scrollbar-width: none !important;
   scrollbar-gutter: auto !important;
 }
 .scene-floating-scrollbars::-webkit-scrollbar,
-.scene-floating-scrollbars :where(:not(#play-windows, #play-windows *))::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+.scene-floating-scrollbars :where(:not(.stage-prose))::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 .floating-scroll-layer {
-  position: fixed; inset: 0; z-index: 110; margin: 0; padding: 0; border: 0;
-  background: transparent; pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 118; /* Above #play-windows (115), below toasts (120). */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
 }
 .floating-scroll-track {
-  position: fixed; pointer-events: auto; touch-action: none; user-select: none; outline: none;
+  position: fixed;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
 }
-.floating-scroll-track[hidden] { display: none; }
-.floating-scroll-layer.is-measuring .floating-scroll-track { pointer-events: none; }
-.floating-scroll-thumb { position: absolute; border-radius: 999px; background: var(--ui-scroll-thumb); }
-.floating-scroll-track.is-y .floating-scroll-thumb { top: 0; left: 3px; width: 4px; }
-.floating-scroll-track.is-x .floating-scroll-thumb { left: 0; top: 3px; height: 4px; }
-.floating-scroll-track:is(:hover,:focus-visible,.is-dragging) .floating-scroll-thumb { background: var(--console-secondary); }
-.floating-scroll-track:focus-visible { outline: 1px solid var(--console-secondary); border-radius: 6px; }
+.floating-scroll-track[hidden] {
+  display: none;
+}
+.floating-scroll-track.is-revealed {
+  opacity: 0.34;
+}
+.floating-scroll-track:is(:hover, :focus-visible, .is-dragging) {
+  opacity: 0.78;
+}
+.floating-scroll-layer.is-measuring .floating-scroll-track {
+  pointer-events: none;
+}
+.floating-scroll-thumb {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--ui-scroll-thumb, var(--border-strong));
+  transition: background-color 140ms ease;
+}
+.floating-scroll-track.is-y .floating-scroll-thumb {
+  top: 0;
+  left: 3px;
+  width: 4px;
+}
+.floating-scroll-track.is-x .floating-scroll-thumb {
+  left: 0;
+  top: 3px;
+  height: 4px;
+}
+.floating-scroll-track:is(:hover, :focus-visible, .is-dragging) .floating-scroll-thumb {
+  background: var(--console-secondary, var(--ink-secondary));
+}
+.floating-scroll-track:focus-visible {
+  outline: 1px solid var(--console-secondary, var(--sub));
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-scroll-track,
+  .floating-scroll-thumb {
+    transition: none;
+  }
+}
 @media (forced-colors: active) {
-  .floating-scroll-thumb { forced-color-adjust: none; background: ButtonText; }
-  .floating-scroll-track:is(:hover,:focus-visible,.is-dragging) .floating-scroll-thumb { background: Highlight; }
+  .floating-scroll-track {
+    opacity: 0.85;
+  }
+  .floating-scroll-thumb {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  .floating-scroll-track:is(:hover, :focus-visible, .is-dragging) .floating-scroll-thumb {
+    background: Highlight;
+  }
 }

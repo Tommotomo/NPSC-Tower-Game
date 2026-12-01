@@ -1,6 +1,8 @@
 const DAY_MINUTES = 24 * 60;
 const START_MINUTE = 8 * 60;
 const DAY_MS = DAY_MINUTES * 60_000;
+const WEEKDAYS = Object.freeze(['일','월','화','수','목','금','토']);
+const INDOOR_PLACES = new Set(['prep','hall','gate']);
 const seoulDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 
 export const WORLD_MINUTES = Object.freeze({action:5, investigation:15, combat:10, travel:30, skill:5, rest:30});
@@ -36,8 +38,38 @@ export function worldTime(state) {
   const hour = Math.floor(minutes / 60), minute = minutes % 60;
   const time = String(hour).padStart(2,'0') + ':' + String(minute).padStart(2,'0');
   const period = hour < 5 || hour >= 21 ? '밤' : hour < 9 ? '아침' : hour < 17 ? '낮' : '저녁';
+  const weekday = WEEKDAYS[date.getUTCDay()];
   return {elapsedMinutes:clock.elapsedMinutes,day:calendarDay(clock)+1,year:date.getUTCFullYear(),
-    month:date.getUTCMonth()+1,dayOfMonth:date.getUTCDate(),hour,minute,time,period};
+    month:date.getUTCMonth()+1,dayOfMonth:date.getUTCDate(),weekday,hour,minute,time,period};
+}
+
+export function worldWeekday(state) {
+  return worldTime(state).weekday;
+}
+
+export function worldWeather(state) {
+  const t = worldTime(state);
+  const place = typeof state?.place === 'string' ? state.place : '';
+  if (INDOOR_PLACES.has(place)) {
+    return t.period === '밤'
+      ? {id:'indoor-night', label:'실내 · 등불', icon:'flame', indoor:true}
+      : {id:'indoor-calm', label:'실내 · 고요함', icon:'sun', indoor:true};
+  }
+  const waterZone = place === 'floodgarden' || place === 'sailport';
+  const block = Math.floor(t.hour / 4);
+  const bias = waterZone ? 19 : place === 'redforge' ? 7 : 0;
+  const seed = ((t.year * 372 + t.month * 31 + t.dayOfMonth) * 7 + block * 13 + bias) >>> 0;
+  const roll = (Math.imul(seed ^ (seed >>> 15), 2246822519) >>> 0) % 100;
+  if (roll < 45) {
+    return t.period === '밤'
+      ? {id:'clear-night', label:'맑은 밤', icon:'moon', indoor:false}
+      : {id:'clear', label:'맑음', icon:'sun', indoor:false};
+  }
+  if (roll < 65) return {id:'partly-cloudy', label:'구름 조금', icon:'cloud', indoor:false};
+  if (roll < 77) return {id:'overcast', label:'흐림', icon:'cloud', indoor:false};
+  if (roll < 86) return {id:'windy', label:'바람', icon:'wind', indoor:false};
+  if (roll < 94) return {id:'mist', label:waterZone ? '물안개' : '안개', icon:'mist', indoor:false};
+  return {id:'rain', label:'가랑비', icon:'cloud-rain', indoor:false};
 }
 
 export function formatWorldClock(state) {

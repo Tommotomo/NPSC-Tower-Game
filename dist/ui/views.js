@@ -4,7 +4,7 @@ import {travelExits} from '../game/travel-exits.js';
 import { sceneAction } from '../game/reply-turn.js';
 import { getSceneChoices } from '../game/choices.js';
 import { formatMoney } from '../game/currency.js';
-import { formatWorldClock } from '../game/world-clock.js';
+import { formatWorldClock, worldWeather, worldWeekday } from '../game/world-clock.js';
 import { renderMoney } from './money.js';
 import { fieldView } from '../game/field-kit.js';
 import { getJobView } from '../game/job-system.js';
@@ -110,7 +110,7 @@ function displayLine(entry, state) {
   if (entry.role === 'player') {
     if (entry.sceneAction === 'move' || entry.sceneAction === 'inspect') return '';
     const turnTag = entry.turn ? 'T-' + String(entry.turn).padStart(2, '0') : 'PRL';
-    return `<div class="stage-player-line"><div class="stage-player-head dossier-mono"><strong>[ ${h(sceneSpeaker(entry,state))} // ACTION ]</strong><span>${turnTag}</span></div>${paragraphs(entry.text)}</div>`;
+    return `<div class="stage-player-line"><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(entry,state))}</strong><span>${turnTag}</span></div>${paragraphs(entry.text)}</div>`;
   }
   if (entry.role === 'gm') return `<div class="stage-gm-block">${paragraphs(entry.text, {decorateClues:true})}</div>`;
   if (entry.role === 'companion') {
@@ -197,11 +197,13 @@ export function sceneWriter(state, pickerHTML='') {
 
 export function stayButton(state) {
   const active = state.ui.stay === true;
+  const hereName = chartedPlace(state, placeById[state.place]).name;
+  const label = active ? `${hereName}에 머무는 중 — 다시 눌러 해제` : '이곳에 머물며 대화와 일상을 이어가기';
   return renderButton({
     action:'toggle-stay',
-    className:'tower-btn stage-inspect stay-toggle scene-quick-btn',
-    attrs:`aria-pressed="${active}" title="이곳에 머물며 대화와 일상을 이어가기"`,
-    contentHTML:`<span class="diamond quick-diamond is-sub" aria-hidden="true"></span><span>${active ? '머무는 중' : '머무르기'}</span>`,
+    className:'tower-btn secondary linked-action-btn stay-toggle',
+    attrs:`aria-pressed="${active}" aria-label="${h(label)}" title="${h(label)}"`,
+    contentHTML:`${icon('pin')}<span>${active ? '머무는 중' : '머무르기'}</span>`,
   });
 }
 
@@ -275,21 +277,32 @@ function sceneRouteNav(state) {
   return `<nav class="vx-scene-exits" aria-label="인접 장소로 이동"><span class="dossier-mono linked-k">LINKED //</span><div class="linked-list">${sceneExitButtons(state)}</div></nav>`;
 }
 
-export function sceneArtwork(state,{controls=true}={}) {
-  const here = chartedPlace(state,placeById[state.place]);
-  const heading = controls ? 'h1' : 'h2';
-  const floorCtx = floorSceneContext(state);
-  const floorBadge = here.region || '연습층';
+function sceneLinkedActions(state) {
   const disabled = state.pendingReply ? ' disabled' : '';
-  const inspect = controls ? sceneAction(state) : null;
+  const inspect = sceneAction(state);
   const inspectBtn = inspect
     ? renderButton({
       action:'inspect',
-      className:'tower-btn stage-inspect scene-quick-btn is-primary',
+      className:'tower-btn linked-action-btn is-primary',
       attrs:`data-turn="${state.turn}"${disabled}`,
-      contentHTML:`<span class="diamond quick-diamond is-point" aria-hidden="true"></span><span>${h(inspect.label)}</span>`,
+      contentHTML:`${icon('search')}<span>${h(inspect.label)}</span>`,
     })
     : '';
+  const campfireBtn = renderButton({
+    action:'campfire-open',
+    className:'tower-btn secondary linked-action-btn campfire-open',
+    attrs:`data-turn="${state.turn}" aria-haspopup="dialog" title="모닥불에서 시간 보내기 · 다음 날까지 쉬기"${disabled}`,
+    contentHTML:`${icon('flame')}<span>모닥불</span>`,
+  });
+  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${campfireBtn}${stayButton(state)}</div>`;
+}
+
+export function sceneArtwork(state,{controls=true}={}) {
+  const here = chartedPlace(state,placeById[state.place]);
+  const heading = controls ? 'h1' : 'h2';
+  const floorBadge = here.region || '연습층';
+  const weekday = worldWeekday(state);
+  const weather = worldWeather(state);
   return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
     ${here.art ? `<img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">` : ''}
     <div class="scene-banner-scrim" aria-hidden="true"></div>
@@ -298,12 +311,14 @@ export function sceneArtwork(state,{controls=true}={}) {
       <div class="scene-banner-top">
         <div class="scene-banner-pills">
           <span class="scene-floor-pill dossier-mono">${h(floorBadge)}</span>
-          <span class="scene-mood-pill dossier-mono">${h(floorCtx.situation)}</span>
-          <span class="vx-turn-count dossier-mono">${turnCaption(state)}</span>
         </div>
-        <div class="scene-clock-controls">
-          <span class="scene-world-clock dossier-mono"><span class="sr-only">게임 내 날짜와 시간 </span>${h(formatWorldClock(state))}</span>
-          <button type="button" class="campfire-open" data-act="campfire-open" data-turn="${state.turn}" aria-haspopup="dialog"${disabled}>모닥불</button>
+        <div class="scene-banner-telemetry dossier-mono">
+          <span class="vx-turn-count">${turnCaption(state)}</span>
+          <span class="scene-tele-sep" aria-hidden="true">·</span>
+          <span class="scene-world-clock"><span class="sr-only">게임 내 날짜와 시간 </span>${h(formatWorldClock(state))}</span>
+          <span class="scene-world-weekday" aria-label="${h(weekday)}요일">(${h(weekday)})</span>
+          <span class="scene-tele-sep" aria-hidden="true">·</span>
+          <span class="scene-world-weather" data-weather="${h(weather.id)}" title="현재 날씨 · ${h(weather.label)}">${icon(weather.icon)}<span>${h(weather.label)}</span></span>
         </div>
       </div>
       <div class="scene-banner-bottom">
@@ -312,33 +327,29 @@ export function sceneArtwork(state,{controls=true}={}) {
           <${heading}>${h(here.name)}</${heading}>
           <p class="scene-banner-desc">${h(here.description)}</p>
         </div>
-        ${controls ? `<div class="scene-quick-actions">${inspectBtn}${stayButton(state)}</div>` : ''}
       </div>
     </div>
   </header>`;
 }
 
 export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null}) {
-  const here = chartedPlace(state,placeById[state.place]);
-  const objText = state.ui.stay === true ? here.name + '에 머무는 중' : objective(state);
   return `<div class="play-desk is-reading-layout${notebookOpen ? ' notebook-open' : ''}">
     ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem})}
     <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
       ${sceneArtwork(state)}
       <div class="vx-scene-meta">
         ${sceneRouteNav(state)}
-        <div class="vx-objective${state.ui.stay === true ? ' is-stay' : ''}">${icon('bookmark')}<span>${h(objText)}</span></div>
+        ${sceneLinkedActions(state)}
       </div>
       <article class="stage-reading" aria-labelledby="stage-reading-title">
         <header class="stage-reading-head hatch-strip">
           <h2 id="stage-reading-title" class="dossier-mono">[ ↘ NARRATIVE // ${h(sceneReadingTitle(state))} ]</h2>
           <div class="stage-reading-tools">
             <span id="stage-receiving-badge" class="stage-receiving-badge dossier-mono" hidden><i class="stage-receiving-dot" aria-hidden="true"></i><span data-receiving-label>RECEIVING</span></span>
-            <label class="stage-font-picker" title="현재 장면 글자 크기">
+            <div class="stage-font-picker" title="현재 장면 글자 크기">
               <span class="dossier-mono stage-font-k">FONT</span>
               ${sceneFontSelectHTML(undefined, {compact: true})}
-            </label>
-            <span class="dossier-mono stage-turn-pill">${state.turn ? 'T-' + String(state.turn).padStart(2, '0') : 'PRL'}</span>
+            </div>
           </div>
         </header>
         <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion)}</div>

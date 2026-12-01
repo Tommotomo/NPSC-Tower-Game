@@ -7,7 +7,7 @@ import {companionView} from '../dist/ui/views.js';
 
 function checkPortraits(state, name, expectedText, expectedLabel) {
   const card = renderPresenceIntelPanel(state).match(/<article class="presence-card"[\s\S]*?<\/article>/g)
-    .find(html=>html.includes('[ '+name+' ]'));
+    .find(html=>html.includes('class="presence-name">'+name+'</strong>'));
   const profile = companionView({state,places:PLACES});
   assert.ok(card, name+' must have a presence card');
   assert.ok(profile.includes('class="vx-person-name">'+name+'</h3>'));

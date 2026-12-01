@@ -1,14 +1,65 @@
-.game-settings,
-.game-settings > section,
+.game-settings {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.settings-tabs[role="tablist"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border: 1px solid var(--border-strong, var(--field-line));
+  background: var(--bg-elevated, var(--console-well));
+}
+.settings-tabs > button[role="tab"] {
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-muted, var(--console-secondary));
+  font: 700 12.5px/1.25 var(--dossier-font, var(--field-type));
+  cursor: pointer;
+}
+.settings-tabs > button[role="tab"] + button[role="tab"] {
+  border-left: 1px solid var(--border-hair, var(--field-line));
+}
+.settings-tabs > button[role="tab"]:hover {
+  color: var(--ink-primary, var(--field-ink));
+  background: var(--bg-panel, var(--field-faint));
+}
+.settings-tabs > button[role="tab"][aria-selected="true"] {
+  color: var(--ink-primary, var(--field-ink));
+  background: var(--bg-panel, var(--console-selected));
+  border-bottom-color: var(--point, var(--field-accent));
+}
+.settings-panel {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.settings-panel[hidden] {
+  display: none !important;
+}
+.settings-card,
+.settings-card > section,
 .settings-records {
   display: grid;
   gap: 9px;
   align-content: start;
   min-width: 0;
 }
-.game-settings > section + section {
-  border-top: 1px solid var(--field-line);
-  padding-block-start: 14px;
+.settings-card {
+  padding: 12px;
+  background: var(--bg-elevated, var(--console-well));
+  border: 1px solid var(--border-hair, var(--field-line));
+}
+.settings-card h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-primary, var(--field-ink));
 }
 .game-settings p, .game-settings ul { margin: 0; }
 .game-settings p, .settings-records small { color: var(--console-secondary); }
@@ -150,12 +201,17 @@ html[data-skin="field"] .top-actions .settings-toggle {
 }
 .sfx-preview-row {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.sfx-preview-row .settings-actions {
+  display: flex !important;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  gap: 6px;
 }
 .sfx-preview-row small { color: var(--field-muted); font-size: .78rem; }
-.sfx-preview-btn { min-height: 30px; padding: 4px 9px; font-size: .78rem; }
+.sfx-preview-btn { min-height: 28px !important; padding: 3px 10px !important; font-size: 12px !important; flex: none; }
 
 .display-setting-group { display: grid; gap: 6px; min-width: 0; }
 .display-setting-label { font-size: .82rem; font-weight: 650; color: var(--console-secondary); }
