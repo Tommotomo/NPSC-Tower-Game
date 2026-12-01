@@ -1,5 +1,6 @@
 import { castPerson, castProgression, castProgressionLabel, cleanSpeechSample, mentionedPeople } from './cast-library.js';
 import { castContext } from './cast-canon-data.js';
+import {expeditionBonds} from './bond-records.js';
 
 // A named subject and an explicit request are both needed. Merely mentioning
 // someone's face, voice or past as part of an action keeps the normal scene.
@@ -34,7 +35,7 @@ function record(person, section) {
   return lines.join('\n\n');
 }
 
-function relationships(people) {
+function relationships(people, state) {
   const names = people.map(person => person.name);
   const entries = [];
   for (const [index, person] of people.entries()) {
@@ -44,10 +45,16 @@ function relationships(people) {
       entries.push('도시록에서 ' + person.name + ' · ' + relation.name + '의 인연을 읽는다.\n\n' + paragraphs.join('\n\n'));
     }
   }
+  if (state && entries.length) {
+    for (const bond of expeditionBonds(state)) {
+      const relevant = names.length === 1 ? bond.people.includes(names[0]) : bond.people.every(name=>names.includes(name));
+      if (relevant) entries.push('이번 원정에서 ' + bond.people.join(' · ') + '의 기록\n' + bond.note);
+    }
+  }
   return entries.join('\n\n') || names.join(' · ') + ' — 사전 관계 기록 없음.';
 }
 
-export function castInquiry(words, actorName, interlocutor) {
+export function castInquiry(words, actorName, interlocutor, state) {
   if (mimic.test(words)) return null;
   const options = {includeCompanion:true};
   const subjectWords = words.replace(/[가-힣]+(?:에게|한테)\s*|[가-힣]+(?:아|야)[,，]\s*/gu, ' ');
@@ -84,7 +91,7 @@ export function castInquiry(words, actorName, interlocutor) {
   const passages = [];
   for (const section of selected) {
     if (section.key === 'relationships') {
-      passages.push(relationships(subjects));
+      passages.push(relationships(subjects, state));
       continue;
     }
     for (const person of subjects) {

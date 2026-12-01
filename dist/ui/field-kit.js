@@ -88,7 +88,7 @@ function questCard(quest, revision) {
       ? '<strong>' + h(quest.rewardItem) + ' ×1</strong>'
       : '<strong>' + h(quest.rewardLabel) + '</strong>';
   const cardAttrs = quest.bond ? ' data-quest-id="' + h(quest.id) + '" tabindex="-1"' : '';
-  const source = quest.bond ? '인연 의뢰 · ' : quest.dynamic ? 'RP 의뢰 · ' : '';
+  const source = quest.followup ? '후속 인연 의뢰 · ' : quest.bond ? '인연 의뢰 · ' : quest.dynamic ? 'RP 의뢰 · ' : '';
   return '<article class="kit-quest" data-status="' + h(status) + '"' + cardAttrs + '><header class="kit-card-head">' +
     pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check')) +
     '<div><span class="kit-card-meta">' + source + h(quest.location) + '</span><h4>' + h(quest.name) + '</h4></div>' +

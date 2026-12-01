@@ -290,7 +290,7 @@ function questSheet(state, model) {
       const hint = (live?.action && live.blocked) || (!live?.action && live?.canCancel && live.cancelBlocked) || '';
       return `<article class="sb-quest-card is-field${qDone ? ' is-done' : ''}">
         <div class="sb-quest-top">
-          <span class="sb-quest-kind dossier-mono">${live?.bond ? '인연 의뢰' : live?.dynamic ? 'RP 의뢰' : '현장 의뢰'}</span>
+          <span class="sb-quest-kind dossier-mono">${live?.followup ? '후속 인연 의뢰' : live?.bond ? '인연 의뢰' : live?.dynamic ? 'RP 의뢰' : '현장 의뢰'}</span>
           <span class="sb-quest-state dossier-mono">${h(quest.statusLabel)}</span>
         </div>
         ${renderDisclosure({

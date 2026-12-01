@@ -11,6 +11,8 @@ import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
 import {npcServiceItems,npcItemUse,useNpcItem,reservedNpcItem} from './tower-npc-services.js';
 import {bossCraftItems,bossItemUse,useBossItem} from './boss-relics.js';
 import {BOND_STORIES} from './bond-stories.js';
+import {BOND_CHAPTERS} from './bond-chapters.js';
+import {bondQuestId} from './bond-progress.js';
 import {
   isValidStoredCategory,
   isValidSubcategory,
@@ -92,7 +94,8 @@ function cityRecords(s) {
   const magoJournal=[];
   for (const entry of s.log) {
     if (entry.role!=='system') continue;
-    if (entry.bondOffer) bondOffers.set(entry.bondOffer,entry.place);
+    if (entry.bondEvent === 'offer' && entry.bondId && questById.get(entry.bondOffer)?.bondId === entry.bondId &&
+        Object.hasOwn(placeById,entry.place)) bondOffers.set(entry.bondOffer,entry.place);
     if (entry.fieldAction==='bond-task') bondTasks.add(entry.fieldId);
     if (entry.magoTrade || entry.magoReservation) magoJournal.push(entry);
     if (entry.cityEvent) events.add(entry.cityEvent);
@@ -125,12 +128,15 @@ for (const [place,{visit,supply,items:stock}] of Object.entries(cityMarkets)) {
   );
 }
 
-for (const {id, people, quest} of BOND_STORIES) {
-  if (quest) quests.push({
-    id:'bond.'+id, name:quest.title, description:quest.offer, objective:quest.objective,
-    issuer:people.join(' · '), place:quest.place, returnTo:quest.place, coins:8,
-    bond:true, taskLabel:quest.action, result:quest.complete, steps:[[quest.action]],
-  });
+for (const story of BOND_STORIES) {
+  for (const [followup,quest] of [[false,story.quest],[true,BOND_CHAPTERS[story.id]?.quest]]) {
+    if (!quest) continue;
+    quests.push({
+      id:bondQuestId(story.id,followup), name:quest.title, description:quest.offer, objective:quest.objective,
+      issuer:story.people.join(' · '), place:quest.place, returnTo:quest.place, coins:8,
+      bondId:story.id, bond:true, followup, taskLabel:quest.action, result:quest.complete, steps:[[quest.action]],
+    });
+  }
 }
 const questById = new Map(quests.map(q=>[q.id,q]));
 const whole = n => Number.isSafeInteger(n) && n>=0;
@@ -484,7 +490,7 @@ function questView(s,q,records) {
   return {
     id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,canCancel,
     dynamic:Boolean(q.dynamic), issuer:q.issuer || '',
-    ...(q.bond ? {bond:true} : {}),
+    ...(q.bond ? {bond:true,followup:q.followup} : {}),
     ...(action==='bond-task' ? {actionLabel:q.taskLabel} : {}),
     cancelBlocked:canCancel && s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '',
     rewardAmount:q.coins, rewardItem:item?.name,

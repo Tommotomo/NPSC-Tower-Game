@@ -1,4 +1,5 @@
 import {narratedArrival} from './scene-travel.js';
+import {expeditionBonds} from './bond-records.js';
 import { extendLocalScene } from './local-prose.js';
 import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
 import { includeScenePeople, localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
@@ -226,6 +227,13 @@ function sceneRoster(state, current, roster, chosenOpening) {
     }
   }
   const otherVoices = relevant(present,8).map(name=>partyPerson(name));
+  if (priorTies.length) {
+    const bonds = expeditionBonds(state);
+    for (const tie of priorTies) {
+      const record = bonds.find(bond=>tie.people.every(name=>bond.people.includes(name)));
+      if (record) tie.expedition = record.note;
+    }
+  }
   const voices = otherVoices.flatMap(person=>{
     if (!person.canon) {
       const introduction = storyIntroduction(state,person.name)?.evidence;
@@ -397,6 +405,9 @@ export function buildTurnRequest(state, playerEntryId) {
       : ' 기존 등반자가 선택한 종문성 본편 진입이다. 동행·현재 인연·도시의 약속과 이미 이행한 일을 유지하고, 이 장면에 저장된 장면 메모에서 시작한다.';
   }
   if (current.player.sceneAction==='start-campaign') instruction += ' 확정된 등반 동기·배경·숙련·제약 중 관련된 한두 가지에 맞게 종문성에서 처음 맞닥뜨릴 구체적인 사건과 행동 선택을 다르게 써라. 인물 소개를 반복하거나 등반자의 결정을 대신 서술하지 마라.';
+  if (scene.roster.priorTies.some(tie=>tie.expedition)) {
+    instruction += ' 인연의 expedition은 이번 원정에서 두 사람이 실제로 겪은 일이다. 같은 부탁을 되풀이하지 말고, 두 사람이 말을 건네거나 일을 맡기는 방식에 그 경험을 반영한다.';
+  }
   const openingAction = chosenOpening || scene.journey.opening?.title ||
     (current.player.sceneAction==='act' && state.log[current.index-1]?.openingChoice);
   // The Atlas scene-variety example uses the training companion's clockwork bird.

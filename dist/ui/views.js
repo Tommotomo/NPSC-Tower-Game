@@ -21,6 +21,7 @@ import { partyControls } from './party-controls.js';
 import { partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
 import { castProgressionLabel, cleanSpeechSample } from '../game/cast-library.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
+import { expeditionBonds } from '../game/bond-records.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { gameNumber } from './play-motion.js';
 import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-intel.js';
@@ -361,6 +362,12 @@ function archiveDisclosure(label, body) {
   return renderDisclosure({summary:label,bodyHTML:'<div class="archive-prose">'+body+'</div>'});
 }
 
+function bondArchive(records) {
+  if (!records.length) return '';
+  const rows = records.map(({people,note}) => statRow(people.join(' · '),note)).join('');
+  return archiveDisclosure('이번 원정에서 쌓은 인연', '<dl class="vx-facts">'+rows+'</dl>');
+}
+
 export function companionView({state, places}) {
   const person = scenePerson(state);
   const controls = partyControls(state);
@@ -374,6 +381,8 @@ export function companionView({state, places}) {
   const details = introduced ? [] : [
     ['인물 배경', person.craft], ['외견', person.appearance], ['행동 양식', person.manner],
   ].filter(([,text]) => text).map(([label,text]) => archiveDisclosure(label, paragraphs(text)));
+  const bonds = expeditionBonds(state).filter(record=>record.people.includes(person.name));
+  if (bonds.length) details.unshift(bondArchive(bonds));
   if (person.progression) details.unshift(archiveDisclosure('도시록 · 원정에서 맡는 일', paragraphs(person.progression.note)));
   if (!introduced && person.speech.length) details.push(archiveDisclosure('말투 샘플', person.speech.map(line => `<blockquote>${h(cleanSpeechSample(line))}</blockquote>`).join('')));
   for (const relation of introduced ? [] : person.relationships) {
@@ -417,6 +426,7 @@ export function journalView({ state, places, search }) {
   const route = places.filter(p => visited.has(p.id)).map(p => `<li>${h(chartedPlace(state,p).name)}${p.id === state.place ? '<small>현재 위치</small>' : ''}</li>`).join('');
   return `<section class="vx-sheet vx-journal">
     ${journalArchive(state,search)}
+    ${bondArchive(expeditionBonds(state))}
     <div data-journal-facts><div class="vx-sheet-columns"><section><h3>조사 기록</h3><dl class="vx-facts">${statRow('목표', objective(state))}${statRow('동행',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력',helpers.join(', ')) : ''}${statRow('준비실 도면', state.practice?.prepared ? '확인함' : '미확인')}</dl><h3 class="vx-sub-heading">방문한 지점</h3><ul class="vx-visited">${route}</ul></section>
     <section><h3>판정과 사건</h3>${records ? `<ol class="vx-records">${records}</ol>` : '<p class="vx-empty">조사 결과와 획득한 보상이 여기에 기록돼.</p>'}</section></div>
     <nav class="field-journal-links" aria-label="일지 바로가기">

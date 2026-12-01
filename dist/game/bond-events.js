@@ -1,9 +1,29 @@
 import {BOND_STORIES} from './bond-stories.js';
+import {BOND_CHAPTERS} from './bond-chapters.js';
+import {BOND_ASCENT_FLOORS, BOND_TRUST_FLOORS, bondProgress, bondQuestId} from './bond-progress.js';
 import {partyRoster} from './party.js';
 import {isNonSceneLookup} from './party-events.js';
 import {floorSceneContext} from './floor-world.js';
 
 const quietTurns = 3;
+
+function nextEvent(story, pair) {
+  const {id, quest} = story, chapter = BOND_CHAPTERS[id];
+  if (!pair.heard.has('dialogue')) return {kind:'dialogue', lines:story.lines};
+  if (quest && !pair.offers.has(bondQuestId(id))) return {kind:'offer', quest, questId:bondQuestId(id)};
+  if (!pair.heard.has('ascent') && pair.floors.size >= BOND_ASCENT_FLOORS) {
+    return {kind:'ascent', ...chapter.ascent};
+  }
+  const trust = quest ? pair.firstQuestDone : pair.heard.has('ascent') && pair.floors.size >= BOND_TRUST_FLOORS;
+  if (!pair.heard.has('trust') && trust) return {kind:'trust', ...chapter.trust};
+  if (chapter.quest && pair.firstQuestDone && pair.heard.has('trust') && !pair.offers.has(bondQuestId(id,true))) {
+    return {kind:'offer', quest:chapter.quest, questId:bondQuestId(id,true)};
+  }
+  if (chapter.epilogue && pair.completedQuests.has(bondQuestId(id,true)) && !pair.heard.has('epilogue')) {
+    return {kind:'epilogue', ...chapter.epilogue};
+  }
+  return null;
+}
 
 // Called after movement, departures, and any model-reported introductions have settled.
 // Existing journal entries are also the persisted receipts for older and newer slots.
@@ -15,34 +35,41 @@ export function settleBondEvent(state, actionId) {
   if (present.size < 2) return;
   const floor = floorSceneContext(state);
   if (floor?.boss?.stage === 'sighted' || floor?.sideEncounter?.stage === 'sighted') return;
-  const heard = new Set(), offered = new Set(), speakers = new Set();
-  for (const line of state.log) {
+  const speakers = new Set();
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const line = state.log[i];
+    if (state.turn - line.turn >= quietTurns) break;
     if (line.turn === state.turn) {
       if (line.role === 'roll' || line.audience === 'player' || line.topic === 'cast.record' ||
           line.topic === 'player.sheet' || line.firstAscent) return;
       if (line.role === 'companion' && line.speaker) speakers.add(line.speaker);
       if (speakers.size > 1) return;
     }
-    if (!line.bondId) continue;
-    if (state.turn - line.turn < quietTurns) return;
-    if (line.bondEvent === 'dialogue') heard.add(line.bondId);
-    if (line.bondOffer) offered.add(line.bondId);
+    if (line.bondId) return;
   }
-  const together = BOND_STORIES.filter(story => story.people.every(name => present.has(name) && name !== state.player.name));
-  const invitation = together.find(story => story.quest && heard.has(story.id) && !offered.has(story.id));
-  const story = invitation || together.find(story => !heard.has(story.id));
-  if (!story) return;
+  const progress = bondProgress(state);
+  let selected;
+  for (const story of BOND_STORIES) {
+    if (!story.people.every(name => present.has(name) && name !== state.player.name)) continue;
+    const pair = progress.get(story.id);
+    if (selected && selected.lastTurn <= pair.lastTurn) continue;
+    const event = nextEvent(story, pair);
+    if (event) selected = {story, event, lastTurn:pair.lastTurn};
+  }
+  if (!selected) return;
 
-  const common = {turn:state.turn, place:state.place, bondId:story.id, bondEvent:invitation ? 'offer' : 'dialogue'};
+  const {story,event} = selected;
+  const common = {turn:state.turn, place:state.place, bondId:story.id, bondEvent:event.kind,
+    ...(event.label ? {bondLabel:event.label} : {})};
   function say(speaker, text) {
     state.log.push({...common, id:crypto.randomUUID(), role:'companion', speaker, text});
   }
-  if (invitation) {
-    say(story.people[1], story.quest.offer);
-    state.log.push({...common, id:crypto.randomUUID(), role:'system', bondOffer:'bond.' + story.id,
-      text:'인연 의뢰 제안 · ' + story.quest.title + ' · ' + story.people.join(' · ')});
+  if (event.quest) {
+    say(story.people[1], event.quest.offer);
+    state.log.push({...common, id:crypto.randomUUID(), role:'system', bondOffer:event.questId,
+      text:'인연 의뢰 제안 · ' + event.quest.title + ' · ' + story.people.join(' · ')});
     state.field.revision++;
   } else {
-    story.people.forEach((name, index) => say(name, story.lines[index]));
+    story.people.forEach((name, index) => say(name, event.lines[index]));
   }
 }

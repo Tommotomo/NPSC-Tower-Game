@@ -333,7 +333,9 @@ export function moveTo(state, placeId) {
   state.turn += 1;
   state.field.revision += 1;
   const route = [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
-  addLine(state, 'system', route.join(' → '));
+  const ascent = placeById[placeId].towerFloor > 0 &&
+    (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
+  addLine(state, 'system', route.join(' → '), ascent ? {ascentParty:[...state.partyMembers]} : {});
   const cart = floorNpcScene(state,true);
   addLine(state, 'gm', cart ? arrival+'\n\n'+cart.situation : arrival);
 }
