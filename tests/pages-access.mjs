@@ -6,6 +6,7 @@ import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
+import {runInNewContext} from 'node:vm';
 
 const run = promisify(execFile);
 const builder = fileURLToPath(new URL('../scripts/build-pages.mjs',import.meta.url));
@@ -33,6 +34,49 @@ async function decryptManifest(config,password) {
   },material,{name:'AES-GCM',length:256},false,['decrypt']);
   const raw = await crypto.subtle.decrypt({name:'AES-GCM',iv:Buffer.from(config.iv,'base64')},key,Buffer.from(config.sealed,'base64'));
   return JSON.parse(new TextDecoder().decode(raw));
+}
+
+async function loadWorker(published, sessions) {
+  const scope = 'https://pages.example'+project;
+  const listeners = new Map();
+  const self = {registration:{scope},addEventListener:(type,listener)=>listeners.set(type,listener)};
+  // Drive the worker's events with in-memory IndexedDB transactions and the published files.
+  const store = {
+    get(key) {return {result:sessions.get(key)};},
+    put(value,key) {sessions.set(key,structuredClone(value)); return {result:key};},
+  };
+  const db = {transaction() {
+    const tx = {objectStore:()=>store};
+    queueMicrotask(()=>tx.oncomplete());
+    return tx;
+  }};
+  const indexedDB = {open() {
+    const request = {result:db};
+    queueMicrotask(()=>request.onsuccess());
+    return request;
+  }};
+  async function fetch(url) {
+    assert.ok(url.href.startsWith(scope));
+    const name = decodeURIComponent(url.pathname.slice(project.length));
+    return new Response(await readFile(join(published,name)));
+  }
+  const script = await readFile(join(published,'access-worker.js'),'utf8');
+  runInNewContext(script,{self,fetch,indexedDB,URL,Response,TextEncoder,TextDecoder,crypto,atob});
+  return {
+    async message(data) {
+      let reply, complete;
+      const port = {postMessage(value){reply = structuredClone(value);}};
+      listeners.get('message')({data,source:{url:scope},ports:[port],waitUntil(value){complete=value;}});
+      await complete;
+      return reply;
+    },
+    request(path,mode='cors',method='GET') {
+      let response;
+      const request = {url:new URL(path,scope).href,mode,method};
+      listeners.get('fetch')({request,respondWith(value){response=value;}});
+      return response;
+    },
+  };
 }
 
 test('Pages publishes only a gate and encrypted assets while preserving source bytes, nested paths and deep links',async t=>{
@@ -83,4 +127,29 @@ test('Pages publishes only a gate and encrypted assets while preserving source b
   for(const name of Object.keys(sample).filter(name=>name!=='index.html')) {
     await assert.rejects(readFile(join(published,name)),{code:'ENOENT'});
   }
+
+  await t.test('the published worker locks direct assets, authenticates the PIN, and restores the session after restart',async()=>{
+    const sessions=new Map();
+    const worker=await loadWorker(published,sessions);
+    assert.deepEqual(await worker.message({type:'status'}),{ok:true,unlocked:false});
+    assert.equal((await worker.request('ui/start.js')).status,401);
+    assert.equal(await (await worker.request('nested/guide.html','navigate')).text(),gate);
+    assert.deepEqual(await worker.message({type:'unlock',pin:'018247'}),{ok:false,error:'invalid'});
+    assert.equal(sessions.size,0);
+    assert.deepEqual(await worker.message({type:'unlock',pin}),{ok:true});
+
+    const reloaded=await loadWorker(published,sessions);
+    assert.deepEqual(await reloaded.message({type:'status'}),{ok:true,unlocked:true});
+    for(const [name,bytes] of Object.entries(sample)) {
+      const response=await reloaded.request(name+'?q=1');
+      assert.equal(response.status,200);
+      assert.match(response.headers.get('cache-control'),/no-store/);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+    }
+    assert.equal(await (await reloaded.request('nested/guide?direct=1','navigate')).text(),sample['nested/guide.html'].toString());
+    assert.equal((await reloaded.request('missing-file.txt')).status,404);
+    const head=await reloaded.request('assets/scene.png','cors','HEAD');
+    assert.equal(head.body,null);
+    assert.equal(Number(head.headers.get('content-length')),sample['assets/scene.png'].length);
+  });
 });
