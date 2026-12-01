@@ -1,5 +1,7 @@
-import {TOWER_FLOORS, canCompleteFloor, floorByNumber, floorsInZone, lootInZone, monstersInZone, towerItemSpec} from './tower-db.js';
+import {TOWER_FLOORS, TOWER_LOOT, TOWER_MONSTERS, canCompleteFloor, floorByNumber, floorsInZone, isFloorRecorded, lootInZone, monstersInZone, towerItemSpec} from './tower-db.js';
 import {forestScenes, forestSideScenes} from './forest-encounters.js';
+import {gatheringSites, monsterSites} from './region-encounters.js';
+import {recordNpcFloorPassage} from './tower-npc-services.js';
 
 const plaza = floorByNumber(0);
 const trail = floorByNumber(1);
@@ -19,6 +21,9 @@ const routeRewards = new Map(forestRewards);
 for (const floor of TOWER_FLOORS.filter(floor=>floor.floor > 10)) {
   const item = towerItemSpec(floor.reward);
   routeRewards.set(item.id, item);
+}
+for (const loot of TOWER_LOOT.filter(entry=>entry.acquisitionType === '지역 재료')) {
+  routeRewards.set(loot.id,towerItemSpec(loot.name));
 }
 export const expeditionItems = [rope, chalk, ...routeRewards.values()];
 const normalize = value => value.normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
@@ -64,6 +69,23 @@ const lure = {
 
 const floorsByPlace = new Map();
 const sideByPlace = new Map();
+const harvestByPlace = new Map();
+const seasonalByPlace = new Map();
+
+export function seasonalFloorForZone(zoneId) {
+  if (zoneId === 'Z01') return 7;
+  return gatheringSites['loot.'+zoneId+'.1']?.floor ?? null;
+}
+
+function addSideEncounter(place, monster, side, reward) {
+  sideByPlace.set(place, {monster,side,
+    trace:{id:place+'-monster-trace', label:side.observe, invitation:side.sign, people:[], prose:side.finding,
+      aliases:['샛길의 흔적을 살핀다'], receipt:'일반종 관찰 · '+monster.name+' · '+monster.behaviorAndCounter},
+    response:{id:place+'-monster-response', label:side.respond, invitation:monster.behaviorAndCounter, people:[],
+      prose:side.result, receipt:'일반종 대응 · '+side.result, ...(reward ? {rewards:[reward]} : {})},
+  });
+}
+
 for (const floor of forestFloors) {
   const place = 'tower'+floor.floor;
   const data = forestScenes[floor.floor];
@@ -81,12 +103,40 @@ for (const floor of forestFloors) {
   if (side) {
     const monster = forestMonsters.find(item=>item.id === side.monsterId);
     const reward = forestRewards.get(side.lootId);
-    sideByPlace.set(place, {monster,side,
-      trace:{id:place+'-monster-trace', label:side.observe, invitation:side.sign, people:[], prose:side.finding,
-        receipt:'일반종 관찰 · '+monster.name+' · '+monster.behaviorAndCounter},
-      response:{id:place+'-monster-response', label:side.respond, invitation:monster.behaviorAndCounter, people:[],
-        prose:side.result, receipt:'일반종 대응 · '+side.result, ...(reward ? {rewards:[reward]} : {})},
-    });
+    addSideEncounter(place,monster,side,reward);
+  }
+}
+
+for (const monster of TOWER_MONSTERS) {
+  const site = monsterSites[monster.id];
+  if (!site) continue;
+  const floor = floorByNumber(site.floor);
+  addSideEncounter('tower'+floor.floor, monster, {...site,
+    observe:floor.dungeonName+' 곁의 샛길에서 흔적을 살핀다',
+    finding:monster.name+'의 움직임이 드러난다. '+monster.behaviorAndCounter,
+  });
+}
+for (const material of TOWER_LOOT.filter(entry=>entry.acquisitionType === '지역 재료')) {
+  const site = gatheringSites[material.id];
+  if (site) {
+    const place = 'tower'+site.floor;
+    harvestByPlace.set(place, {afterMonster:site.afterMonster, action:{
+      id:place+'-gather-'+material.ordinal, label:site.action, people:[], rewards:[routeRewards.get(material.id)],
+      invitation:'이곳에 남은 채집 기록 · '+material.source, prose:site.action+'. '+material.name+' 1개를 갈무리한다.',
+      receipt:'지역 재료 채집 · '+material.source+' · '+material.name+' 1개 획득.',
+    }});
+  }
+  if (material.ordinal === 1) {
+    const floor = seasonalFloorForZone(material.zoneId);
+    const place = 'tower'+floor;
+    const rewards = lootInZone(material.zoneId).filter(item=>item.acquisitionType === '지역 재료').map(item=>routeRewards.get(item.id));
+    const harvest = rewards.map(item=>item.name+' 1개').join(' · ');
+    seasonalByPlace.set(place, {zoneId:material.zoneId,action:{
+      id:place+'-seasonal-gather', label:'계절비가 연 '+material.zoneName+' 특산 채집지를 수확한다', people:[], rewards,
+      invitation:'첫비를 돌려 준 구역의 물길이 차오르고 계절 채집지가 열렸다.',
+      prose:'정상에서 돌려보낸 비가 '+material.zoneName+'의 흙을 적셨다. 새로 열린 채집지에서 두 재료를 거둔다. '+harvest+'.',
+      receipt:'계절 채집지 수확 · '+material.zoneName+' · '+harvest,
+    }});
   }
 }
 
@@ -117,7 +167,7 @@ export function expeditionEncounter(state) {
 
 function upperFloor(state) {
   const n = state.tower?.activeFloor;
-  return n > 10 && state.place === 'tower'+n ? floorByNumber(n) : null;
+  return n > 10 && state.place === 'tower'+n && state.tower.exploredFloors.includes(n) && isFloorRecorded(state,n) ? floorByNumber(n) : null;
 }
 
 function sideStage(state,entry) {
@@ -129,10 +179,30 @@ function sideStage(state,entry) {
 
 export function sideExpeditionEncounter(state) {
   const entry = sideByPlace.get(state.place);
-  if (!entry || state.pendingReply || state.place !== 'tower'+state.tower?.activeFloor) return null;
+  const floor = state.tower?.activeFloor;
+  if (!entry || state.pendingReply || state.place !== 'tower'+floor || !state.tower.exploredFloors.includes(floor) || !isFloorRecorded(state,floor)) return null;
   const stage = sideStage(state,entry);
   if (stage === 'responded') return null;
   return stage === 'signs' ? entry.trace : entry.response;
+}
+
+export function gatheringEncounters(state) {
+  const floor = state.tower?.activeFloor;
+  if (state.pendingReply || state.place !== 'tower'+floor || !state.tower.exploredFloors.includes(floor) || !isFloorRecorded(state,floor)) return [];
+  const available = [];
+  const site = harvestByPlace.get(state.place);
+  if (site && (!site.afterMonster || sideStage(state,sideByPlace.get(state.place)) === 'responded')) available.push(site.action);
+  const seasonal = seasonalByPlace.get(state.place);
+  if (seasonal && state.tower.firstRainZone === seasonal.zoneId && state.tower.clearedFloors.includes(200)) available.push(seasonal.action);
+  return available.filter(action=>!state.log.some(entry=>entry.place === state.place && entry.role === 'system' && entry.cityEvent === action.id));
+}
+
+function sideSceneContext(state) {
+  const entry = sideByPlace.get(state.place);
+  if (!entry) return {};
+  const stage = sideStage(state,entry);
+  return {sideEncounter:{stage,name:stage === 'signs' ? null : entry.monster.name,
+    evidence:stage === 'signs' ? entry.side.sign : stage === 'sighted' ? entry.side.finding : entry.side.result}};
 }
 
 export function recordExpeditionEncounter(state, encounter) {
@@ -144,6 +214,7 @@ export function recordExpeditionEncounter(state, encounter) {
     const completion = canCompleteFloor(state, encounter.completeFloor);
     if (!completion.ok) throw Error(completion.reason);
     state.tower.clearedFloors.push(encounter.completeFloor);
+    if (encounter.completeFloor > 0) recordNpcFloorPassage(state,encounter.completeFloor);
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
   }
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
@@ -154,7 +225,7 @@ export function expeditionScene(state) {
   if (upper) {
     const stage = state.tower.clearedFloors.includes(upper.floor) ? 'responded' : state.tower.observedFloors.includes(upper.floor) ? 'sighted' : 'signs';
     const beat = stage === 'signs' ? upper.environment : stage === 'responded' ? upper.dungeonName+' 조우를 해결하고 '+upper.reward+' 획득을 기록했다.' : upper.clueAndAction;
-    return {zone:upper.zoneName+' · '+upper.dungeonName,situation:upper.dungeonName+' · '+({signs:'현장 조사',sighted:'조우 대응',responded:'공략 완료'})[stage],beat,
+    return {zone:upper.zoneName+' · '+upper.dungeonName,situation:upper.dungeonName+' · '+({signs:'현장 조사',sighted:'조우 대응',responded:'공략 완료'})[stage],beat,...sideSceneContext(state),
       boss:{stage,name:stage === 'signs' ? null : upper.boss,evidence:beat}};
   }
   if (state.place === 'tower0') {
@@ -172,13 +243,7 @@ export function expeditionScene(state) {
     const scene = {zone:floor.zoneName+' · '+floor.dungeonName,
       situation:stage === 'responded' ? floor.dungeonName+' 조우 완료' : seen ? floor.boss+' 목격' : data.sign,
       beat, boss:{stage,name:seen ? floor.boss : null,evidence:beat}};
-    const side = sideByPlace.get(state.place);
-    if (side) {
-      const stage = sideStage(state,side);
-      scene.sideEncounter = {stage,name:stage === 'signs' ? null : side.monster.name,
-        evidence:stage === 'signs' ? side.side.sign : stage === 'sighted' ? side.side.finding : side.side.result};
-    }
-    return scene;
+    return {...scene,...sideSceneContext(state)};
   }
   if (state.place !== 'tower1') return null;
   const zone = trail.zoneName+' · '+trail.dungeonName;

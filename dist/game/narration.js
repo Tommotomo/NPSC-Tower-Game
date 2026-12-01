@@ -11,6 +11,7 @@ import { applyItemUpdates } from './item-updates.js';
 import { denominations, moneyParts } from './currency.js';
 import { fieldView } from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
+import {travelExits} from './travel-exits.js';
 import {permitsMagoPresence} from './tower-npc.js';
 import {allowsSceneInitiative, sceneInvitation} from './scene-initiative.js';
 import { readChoicePair } from './choices.js';
@@ -216,6 +217,14 @@ function sceneRoster(state, current, roster, chosenOpening) {
     return [...new Set([...mentioned,...names.slice(-limit)])].slice(0,limit);
   };
   const present = relevant(roster.present,28);
+  const remaining = new Set(present);
+  const priorTies = [];
+  for (const name of present) {
+    remaining.delete(name);
+    for (const tie of castPerson(name)?.relationships || []) {
+      if (remaining.has(tie.name)) priorTies.push({people:[name, tie.name], note:tie.note});
+    }
+  }
   const otherVoices = relevant(present,8).map(name=>partyPerson(name));
   const voices = otherVoices.flatMap(person=>{
     if (!person.canon) {
@@ -227,7 +236,7 @@ function sceneRoster(state, current, roster, chosenOpening) {
     return [{name:person.name,role:person.role,progression:person.progression,behavior:clip(person.manner,140),...(speech.length ? {speech} : {})}];
   });
   return {present,travellers:relevant(roster.travellers,28),helpers:relevant(roster.helpers,20),
-    known:chosenOpening ? [] : relevant(roster.known,12),voices};
+    known:chosenOpening ? [] : relevant(roster.known,12),voices,priorTies};
 }
 
 function activeVoiceGuide({companion, fellowTraveller, roster, casting, addressed}) {
@@ -324,12 +333,13 @@ export function buildTurnRequest(state, playerEntryId) {
     roster:sceneRoster(state,current,roster,chosenOpening),
     casting,
     companion: scenePerson(state),
-    location: { name: here.name, region:here.region || '선택 연습 · 연습층', description: here.description, adjacent: here.exits.map(id => placeById[id].name) },
+    location: { name: here.name, region:here.region || '선택 연습 · 연습층', description: here.description, adjacent: travelExits(state).map(id => placeById[id].name) },
     ...(!sheetInquiry ? {floor:floorSceneContext(state)} : {}),
     knownPlaces: PLACES.filter(place => state.discovered.includes(place.id)).map(place => ({ name: place.name, visited: state.visited.includes(place.id) })),
     progress: expedition ? {activeFloor:here.towerFloor, observedFloors:state.tower.observedFloors, clearedFloors:state.tower.clearedFloors}
       : city ? {trainingThresholdCompleted:state.completed} : { objective: PRACTICE.objective, documentRead: state.practice.prepared, previousOrCurrentAttempts: state.practice.attempts, completed: state.completed, potionCount: state.items[PRACTICE.rewardId] },
     fieldKit: { coins: field.coins, wallet:Object.fromEntries(moneyParts(field.coins,true).map(unit=>[unit.label,unit.amount])),
+      equipped:field.equipment.map(slot=>({slot:slot.label,item:slot.item?.name || null})),
       items: field.bag.map(item=>({name:item.name,quantity:item.quantity,category:item.category,subcategory:item.subcategory})), effects: field.effects,
       quests: field.quests.filter(q=>q.status==='active' || q.status==='ready').map(q=>({
         id:q.id, name:q.name, status:q.status, objective:q.objective, progress:q.progress,
@@ -417,7 +427,7 @@ export function buildTurnRequest(state, playerEntryId) {
   }
   // Keep the latest exchange, active speaker voices, and full current input.
   // Trim supplementary evidence farthest from the player's immediate subject first.
-  for (const optional of [scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.confirmedRelationships,scene.roster.voices]) {
+  for (const optional of [scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.roster.priorTies,scene.confirmedRelationships,scene.roster.voices]) {
     while (optional.length && tooLong()) {
       optional.pop();
       prompt = JSON.stringify(scene);

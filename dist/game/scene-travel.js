@@ -1,4 +1,5 @@
 import {PLACES, placeById} from './data.js';
+import {travelExits} from './travel-exits.js';
 
 const compact = text => text.replace(/\s+/gu,'');
 const names = PLACES.map(({id,name,aliases = []}) => {
@@ -164,7 +165,7 @@ export function possibleArrival(state,words) {
     if (!uncertain.test(text) && !conditionalClause.test(line) && !interrupted.test(text) && departed.test(text.replace(namedExit,'출구를'))) leave.push(line);
   }
   if (!leave.length) return null;
-  const exits=placeById[state.place].exits;
+  const exits=travelExits(state);
   const mentioned=names.filter(({id,pattern})=>id!==state.place && leave.some(line=>[...line.matchAll(pattern)].length));
   if (mentioned.length===1 && exits.includes(mentioned[0].id)) return mentioned[0].id;
   if (leave.some(line => unnumberedFloor.test(line) ||

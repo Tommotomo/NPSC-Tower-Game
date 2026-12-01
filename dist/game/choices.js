@@ -149,7 +149,7 @@ function localChoices(state,current) {
     const pair = partyChoices(state);
     if (state.ui.stay) return pair;
     const actions = cityActions(state);
-    const encounter = actions.find(action => !action.id.includes('-monster-') && !action.id.endsWith('-meet-mago'));
+    const encounter = actions.find(action => ['-trace','-response','-register'].some(suffix=>action.id === here.id+suffix));
     const optional = actions.find(action => action.id.includes('-monster-'));
     const destination = placeById[here.ascentTo || here.exits[0]];
     const move = here.ascentTo ? destination.name+'에 들어간다.' : destination.towerFloor+'층으로 내려간다.';

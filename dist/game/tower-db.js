@@ -6,7 +6,9 @@ import {
   TOWER_LOOT,
 } from './tower-db-data.js';
 import {normalizeItemCategory} from './item-categories.js';
-import {createNpcPlacements,validNpcPlacements} from './tower-npc.js';
+import {validNpcTrail} from './tower-npc-services.js';
+import {gatheringSites, monsterSites} from './region-encounters.js';
+import {createNpcPlacements,validNpcPlacements,createRegionalNpcStops,validRegionalNpcStops} from './tower-npc.js';
 
 export {
   TOWER_DB_META,
@@ -165,6 +167,7 @@ export function initialTower(slotId) {
     observedFloors: [],
     clearedFloors: [],
     npcPlacements: createNpcPlacements(slotId),
+    regionalNpcStops: createRegionalNpcStops(slotId),
     hornObserved: false,
     gate100Opened: false,
     firstRainZone: null,
@@ -186,6 +189,7 @@ export function restoreTower(state, slotId = state?.id, priorPlacements) {
   if (!Object.hasOwn(t, 'npcPlacements')) {
     t.npcPlacements = priorPlacements ? structuredClone(priorPlacements) : createNpcPlacements(slotId);
   }
+  if (!Object.hasOwn(t,'regionalNpcStops')) t.regionalNpcStops = createRegionalNpcStops(slotId);
   // Earlier slots persisted only the first trail's observation, including in pending turns.
   if (!Object.hasOwn(t, 'observedFloors')) t.observedFloors = t.hornObserved === true ? [1] : [];
   if (!Object.hasOwn(t, 'hornObserved')) t.hornObserved = Array.isArray(t.observedFloors) && t.observedFloors.includes(1);
@@ -205,6 +209,8 @@ export function validTower(state) {
   if (new Set(t.clearedFloors).size !== t.clearedFloors.length) return false;
   const exploredSet = new Set(t.exploredFloors);
   if (!validNpcPlacements(t.npcPlacements,exploredSet)) return false;
+  if (!validRegionalNpcStops(t.regionalNpcStops,exploredSet)) return false;
+  if (!validNpcTrail(t.npcTrail)) return false;
   if (!Array.isArray(t.observedFloors) || !t.observedFloors.every(f => f > 0 && exploredSet.has(f))) return false;
   const observedSet = new Set(t.observedFloors);
   if (observedSet.size !== t.observedFloors.length || t.hornObserved !== observedSet.has(1)) return false;
@@ -567,6 +573,8 @@ export function searchTowerAtlas({tab = 'zones', query = '', zoneId = 'all', spe
       if (species !== 'all' && m.species !== species) return false;
       const z = zoneById(m.zoneId);
       if (!visibleZone(z)) return false;
+      const site = monsterSites[m.id];
+      if (site && !plannerPreview && !isFloorRecorded(state,site.floor)) return false;
       return matches(m.zoneId, m.zoneName, m.name, m.species, m.combatType, m.behaviorAndCounter);
     });
   }
@@ -576,13 +584,15 @@ export function searchTowerAtlas({tab = 'zones', query = '', zoneId = 'all', spe
       if (zoneId !== 'all' && l.zoneId !== zoneId) return false;
       const z = zoneById(l.zoneId);
       if (!visibleZone(z)) return false;
+      const site = gatheringSites[l.id];
+      if (site && !plannerPreview && !isFloorRecorded(state,site.floor)) return false;
       return matches(l.zoneId, l.zoneName, l.acquisitionType, l.name, l.source, l.usage);
     }).map(l => ({
       id: l.id,
       scope: 'zone',
       zoneId: l.zoneId,
       zoneName: l.zoneName,
-      floor: l.acquisitionType === '구역 보스 보상' ? zoneById(l.zoneId)?.endFloor ?? null : l.zoneId === 'Z00' ? 0 : null,
+      floor: gatheringSites[l.id]?.floor ?? (l.acquisitionType === '구역 보스 보상' ? zoneById(l.zoneId)?.endFloor ?? null : l.zoneId === 'Z00' ? 0 : null),
       acquisitionType: l.acquisitionType,
       name: l.name,
       source: l.source,

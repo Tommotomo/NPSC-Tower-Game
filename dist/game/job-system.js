@@ -11,6 +11,15 @@ for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
 }
 export const JOB_WEAPONS = [...arms.values()];
 
+function currentWeapon(state, defaultWeapon) {
+  const worn = state.field?.equipped;
+  if (!worn || !Object.hasOwn(worn,'weapon')) return state.items?.[defaultWeapon.id] > 0 ? defaultWeapon : null;
+  const id = worn.weapon;
+  if (!id) return null;
+  return JOB_WEAPONS.find(item=>item.id === id && state.items?.[id] > 0)
+    || state.field.dynamicItems?.find(item=>item.id === id && item.quantity > 0) || null;
+}
+
 // Permanent receipts survive revisions, interrupted scenes and pre-career saves.
 // Reopening a notebook or replaying a resolved encounter never awards XP again.
 function earnedXp(state) {
@@ -104,11 +113,16 @@ export function getJobView(state) {
   const branch = job?.branches.find(b=>b.id===c.branchId) || null;
   const active = branch || job;
   const title = c.stage>=3 ? branch.titles[Math.min(2,c.stage-3)] : active?.name || '견습';
+  const weapon = active?.weapon || '단검', sidearm = active?.sidearm || '곤봉';
+  const primary = arms.get(weapon), secondary = arms.get(sidearm);
+  const equipped = currentWeapon(state,c.weaponSlot==='main' ? primary : secondary);
+  const activeWeaponSlot = equipped?.id === primary.id ? 'main' : equipped?.id === secondary.id ? 'side' : null;
   const available = affinities(state.player);
   const skills = acquired(job,branch,c.stage).map(skill=>{
     const remaining = Math.max(0,(c.readyAt[skill.id] || 0)-state.turn);
     const hp = state.player.sheet.resources;
     let reason = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 주세요.' : remaining ? remaining+'턴 뒤에 다시 쓸 수 있습니다.' : '';
+    if (!reason && !equipped) reason='캐릭터 인포에서 무기를 장착해 주세요.';
     if (!reason && skill.effect==='recover') {
       if (!Number.isInteger(hp.hp) || !Number.isInteger(hp.maxHp)) reason='현재 HP와 최대 HP를 시트에 기록한 뒤 회복할 수 있습니다.';
       else if (hp.hp>=hp.maxHp) reason='이미 HP가 가득 찼습니다.';
@@ -127,10 +141,10 @@ export function getJobView(state) {
   else if (c.stage===6) options = [{id:c.masteredId,name:skills.find(s=>s.mastered).name,text:'개척기 전승 · 위력 추가 +1',weapon:active.weapon,sidearm:active.sidearm}];
   const nextLevel = levels[c.stage+1] || null;
   const reason = unavailable(state,level,nextLevel,c.stage);
-  const weapon = active?.weapon || '단검', sidearm = active?.sidearm || '곤봉';
-  const selectedWeapon=c.weaponSlot==='main' ? weapon : sidearm;
   return {level,xp:level===200 ? 0 : rawXp%100,nextXp:level===200 ? 0 : 100,stage:c.stage,job,branch,title,weapon,sidearm,
-    equippedWeapon:state.items?.[arms.get(selectedWeapon).id]>0 ? selectedWeapon : null,weaponSlot:c.weaponSlot,skills,options,nextLevel,canAdvance:!reason,reason,
+    equippedWeapon:equipped?.name || null,activeWeaponSlot,weaponSlot:c.weaponSlot,
+    canClaimWeapons:c.stage===0 && !state.items?.[primary.id] && !state.items?.[secondary.id],
+    skills,options,nextLevel,canAdvance:!reason,reason,
     affinities:available,lastUse:c.lastUse,prepared:c.prepared};
 }
 
@@ -152,6 +166,7 @@ export function advanceJob(state,id) {
   if (c.stage===2) c.branchId=id;
   if (c.stage<=2) {
     c.weaponSlot='main';
+    (next.field.equipped ??= {}).weapon = arms.get(option.weapon).id;
     for (const name of [option.weapon,option.sidearm]) {
       const key = arms.get(name).id;
       next.items[key] = Math.max(1,next.items[key] || 0);
@@ -168,12 +183,15 @@ export function advanceJob(state,id) {
 
 export function equipJobWeapon(state,slot) {
   const view=getJobView(state);
-  if (state.pendingReply || !['main','side'].includes(slot) || (view.equippedWeapon && view.weaponSlot===slot)) return rejected(state,'지금 교체할 수 있는 무기를 선택해 주세요.');
+  if (state.pendingReply || !['main','side'].includes(slot) || view.activeWeaponSlot === slot) return rejected(state,'지금 교체할 수 있는 무기를 선택해 주세요.');
   const next = structuredClone(state);
-  if (view.stage===0 && !view.equippedWeapon) {
+  const targetId = arms.get(slot === 'main' ? view.weapon : view.sidearm).id;
+  if (view.stage===0 && !next.items[targetId]) {
     for (const name of [view.weapon,view.sidearm]) next.items[arms.get(name).id] = Math.max(1,next.items[arms.get(name).id] || 0);
   }
+  if (!(next.items[targetId] > 0)) return rejected(state,'가방에 해당 무기가 없습니다.');
   next.career.weaponSlot=slot;
+  (next.field.equipped ??= {}).weapon = targetId;
   next.field.revision++;
   return receipt(next,'직업 무기 장착 · '+getJobView(next).equippedWeapon,{jobEquipment:true});
 }

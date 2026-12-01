@@ -6,6 +6,7 @@ import {groupItemsByCategory, summarizeItemCategories} from '../game/item-catego
 import {gameNumber} from './play-motion.js';
 import {operatorPortrait} from './tactical-intel.js';
 import {renderJobNotebook} from './job-notebook.js';
+import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
 
 const tabs = [
   ['status', '01 능력'],
@@ -266,7 +267,7 @@ function questSheet(state, model) {
   const bossStage = {signs: '징후', sighted: '목격', responded: '대응 기록'};
   const threatCard = [mission.boss, mission.sideEncounter].map((encounter,index) => {
     if (!encounter) return '';
-    const title = index === 1 ? '선택 조우 · '+(encounter.name || '숲의 흔적') : (encounter.name || '현장의 징후');
+    const title = index === 1 ? '선택 조우 · '+(encounter.name || '샛길의 흔적') : (encounter.name || '현장의 징후');
     return renderDisclosure({
       className: 'sb-detail sb-threat-detail',
       attrs: 'data-notebook-detail="'+(index === 1 ? 'forest-monster' : 'floor-threat')+'"',
@@ -345,13 +346,13 @@ function bagDetailDock(item, kit, bagById) {
   const hasUseAction = Boolean(live?.action === 'use');
   const blocked = hasUseAction && Boolean(live?.blocked);
   const actionHTML = hasUseAction
-    ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${blocked ? '사용 불가' : 'USE · 사용'}</button>`
-    : `<span class="sb-dock-passive dossier-mono">${h(item.usageLabel)}</span>`;
+    ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${h(live.actionLabel || (blocked ? '사용 불가' : 'USE · 사용'))}</button>`
+    : '';
   const footNote = blocked
     ? live.blocked
     : hasUseAction
       ? item.usageLabel
-      : '장면에서 전달하거나 소지하는 물품';
+      : item.usageLabel;
   return `<section class="sb-bag-dock is-open" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-label="${h(item.name)} 상세 정보">
     <header class="sb-dock-head">
       <div class="sb-dock-icon"><img src="${h(item.icon)}" width="24" height="24" alt="" draggable="false"></div>
@@ -372,11 +373,13 @@ function bagDetailDock(item, kit, bagById) {
       <span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>
       ${actionHTML}
     </footer>
+    ${bagEquipmentControl(live,kit)}${itemChoiceControls(live,kit.revision)}
   </section>`;
 }
 
 function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
   const kit = fieldView(state);
+  kit.busy = Boolean(state.pendingReply);
   const bagById = new Map(kit.bag.map(item => [item.id, item]));
   const totalQty = model.inventory.reduce((sum, item) => sum + item.quantity, 0);
   const categories = summarizeItemCategories(model.inventory);
@@ -439,14 +442,6 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
 
 function gearSheet(state, model) {
   const {career} = model;
-  const tools = model.inventory.filter(item => item.categoryId === 'tool' || item.category === '도구' || item.category === '핵심 도구');
-  const weapons = model.inventory.filter(item => item.categoryId === 'equipment' && item.subcategory === '무기');
-  const artifacts = model.inventory.filter(item => item.categoryId === 'equipment' && item.subcategory !== '무기');
-  const utilityName = tools[0]?.name || '현장 기록 수첩';
-  const handsName = tools[1]?.name || null;
-  const equipLines = model.equipment ? String(model.equipment).split(/\n+/).map(s => s.trim()).filter(Boolean) : [];
-  const weaponName = (career.stage > 0 && career.equippedWeapon) || equipLines[0] || weapons[0]?.name || null;
-  const artifactName = equipLines[1] || artifacts[0]?.name || null;
 
   const skillLines = model.skills
     ? String(model.skills).split(/\n+/).map(s => s.trim()).filter(Boolean)
@@ -465,26 +460,8 @@ function gearSheet(state, model) {
     : '';
 
   return `
+    ${equipmentPanel(model.equipment,model.fieldRevision,state.pendingReply)}
     ${renderJobNotebook(state, career)}
-    <div class="sb-block-label dossier-mono">EQUIPMENT SLOTS</div>
-    <div class="sb-gear-grid">
-      <div class="sb-gear-slot">
-        <span class="sb-gear-k dossier-mono">WEAPON</span>
-        <strong class="sb-gear-v${weaponName ? ' is-equipped' : ''}">${weaponName ? h(weaponName) : '— EMPTY'}</strong>
-      </div>
-      <div class="sb-gear-slot">
-        <span class="sb-gear-k dossier-mono">HANDS</span>
-        <strong class="sb-gear-v${handsName ? ' is-equipped' : ''}">${handsName ? h(handsName) : '— EMPTY'}</strong>
-      </div>
-      <div class="sb-gear-slot">
-        <span class="sb-gear-k dossier-mono">UTILITY</span>
-        <strong class="sb-gear-v is-equipped">${h(utilityName)}</strong>
-      </div>
-      <div class="sb-gear-slot">
-        <span class="sb-gear-k dossier-mono">ARTIFACT</span>
-        <strong class="sb-gear-v${artifactName ? ' is-equipped' : ''}">${artifactName ? h(artifactName) : 'LOCKED'}</strong>
-      </div>
-    </div>
     <div class="sb-block-label dossier-mono">SKILLS // PROFICIENCY</div>
     ${skillsHTML}
     ${abilityHTML}`;

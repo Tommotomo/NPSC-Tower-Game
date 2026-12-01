@@ -1,4 +1,19 @@
 import { actionButton, escapeHTML as escape, renderButton, renderTabs } from './shared.js';
+import {floorByNumber, isFloorRecorded} from '../game/tower-db.js';
+
+export function chartedPlace(state, place) {
+  if (!(place?.towerFloor > 100) || !isFloorRecorded(state,place.towerFloor)) return place;
+  const floor = floorByNumber(place.towerFloor);
+  return {...place,name:floor.floor+'층 '+floor.dungeonName,region:'탑 원정로 · '+floor.zoneName,description:floor.environment};
+}
+
+export function restoredRouteNote(state, place) {
+  if (!(place?.towerFloor > 100)) return '';
+  const receipt = state?.log.find(line => line.role === 'system' && line.place === place.id && line.npcService?.npcId === 'NPC09'
+    && ['route-home','route-forage'].includes(line.npcService.kind));
+  if (!receipt) return '';
+  return receipt.npcService.kind === 'route-home' ? '도레가 복원한 귀환 지름길 · 문턱도시행' : '도레가 복원한 선택 채집터';
+}
 
 // Coordinate systems for architectural blueprint rendering (770x440 virtual grid).
 const artSize = { width: 770, height: 440 };
@@ -23,7 +38,7 @@ const expeditionPoints = {
 };
 const lens = [1, 1.5, 2];
 
-// The forest trail continues above the city map. Add one row for each
+// The expedition route continues above the city map. Add one row for each
 // discovered pair of floors, with the path turning back at each row end.
 function expeditionLayout(places) {
   const points = {...expeditionPoints};
@@ -82,13 +97,12 @@ function mapPins(places, current, visited, selected, target, readonly, points, t
   }).join('');
 }
 
-function floorGuides(places, points, top) {
+function floorGuides(places, points) {
   const hasUpper = places.some(p => p.id === 'sailport' || p.id === 'floodgarden');
   const hasOuter = places.some(p => p.id === 'bellgate' || p.id === 'redforge');
   const hasPractice = places.some(p => p.id === 'prep' || p.id === 'hall' || p.id === 'gate');
   if (points.tower0) {
     return `<g fill="rgba(180,196,208,.84)" font-size="22" font-weight="800">
-      ${top < 0 ? '<text x="32" y="'+(top+32)+'">녹종의 숲</text>' : ''}
       <text x="32" y="40">탑 원정로</text>
       <text x="322" y="40">도시 생활권</text>
       ${hasPractice ? '<text x="32" y="316">연습층</text>' : ''}
@@ -163,7 +177,8 @@ function mapControls(zoom) {
     '<span>' + Math.round(zoom * 100) + '%</span>' + change(1, '지도 확대', '+') + '</div>';
 }
 
-export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1 }) {
+export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1, state }) {
+  if (state) places = places.map(place=>chartedPlace(state,place));
   const base = readonly ? 'floor-peek' : 'floor-explore';
   const inList = view === 'list';
   const scale = lens.includes(Number(zoom)) ? Number(zoom) : 1;
@@ -172,6 +187,9 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const {points, top} = expedition ? expeditionLayout(places) : {points:regional ? towerPoints : trainingPoints,top:0};
   const height = artSize.height - top;
   const mapName = regional ? '탑 안팎 경로도' : '연습층 경로도';
+  const at = places.find(place=>place.id === current);
+  const currentZone = at?.towerFloor === 0 ? at.name.replace(/^0층 /,'')
+    : Number.isInteger(at?.towerFloor) ? at.region.split(' · ').at(-1) : at?.region || '연습층';
   const tabs = renderTabs({
     id: base, label: mapName + ' 표시 방식', items: [['map', '지도'], ['list', '목록']],
     value: inList ? 'list' : 'map', action: 'map-view', className: 'floor-map__tabs'
@@ -182,14 +200,14 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const graphic = '<div class="floor-map__viewport" tabindex="0" aria-label="' + mapName + '. 노드를 클릭해 선택할 수 있어.">' +
     '<div class="floor-map__world" style="--map-zoom:' + scale + ';height:'+(scale * height / artSize.height * 100)+'%"><div class="floor-map__art">' +
     '<svg class="floor-map__routes" viewBox="0 '+top+' '+artSize.width+' '+height+'" preserveAspectRatio="none" aria-hidden="true">' +
-    floorGuides(places, points, top) + routes(places, current, visited, selected, points) + '</svg>' +
+    floorGuides(places, points) + routes(places, current, visited, selected, points) + '</svg>' +
     mapPins(places, current, visited, selected, target, readonly, points, top) +
     '</div></div></div><div class="floor-map__bottom"><div class="floor-map__key dossier-mono" aria-label="지도 기호">' +
     '<span><i class="diamond key-dot is-here"></i>현재</span><span><i class="diamond key-dot is-target"></i>목표</span>' +
     '<span><i class="diamond key-dot is-visited"></i>방문</span></div>' + mapControls(scale) + '</div>';
 
   return '<section class="floor-map' + (regional ? ' floor-map--tower' : '') + '" aria-label="' + mapName + '">' +
-    '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub">[ ↘ PATHWAY // MAP ]</strong>' + tabs + '</header>' +
+    '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub" data-map-zone><span class="sr-only">현재 구역 </span>'+escape(currentZone)+'</strong>' + tabs + '</header>' +
     section('map', inList ? '' : graphic, !inList) +
     section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional) : '', inList) +
     '</section>';

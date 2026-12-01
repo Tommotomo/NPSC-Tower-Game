@@ -78,10 +78,9 @@ export function renderJobNotebook(state, view) {
   ).join('');
   const schedule = renderDisclosure({className:'sb-detail', summary:'레벨별 전직 조건',
     attrs:'data-notebook-detail="job-milestones"', bodyHTML:`<ol class="sb-job-roadmap">${roadmap}</ol>`});
-  const otherSlot = view.weaponSlot === 'side' ? 'main' : 'side';
-  const swap = view.equippedWeapon
-    ? command((otherSlot === 'side' ? '보조 무기' : '주무기') + '로 교체', 'job-equip', otherSlot, state, view, false)
-    : command('견습 무기 받기', 'job-equip', 'main', state, view, false);
+  const swap = view.canClaimWeapons ? command('견습 무기 받기','job-equip','main',state,view,false)
+    : [['main','주무기'],['side','보조 무기']].filter(([slot])=>slot!==view.activeWeaponSlot)
+        .map(([slot,label])=>command(label+'로 교체','job-equip',slot,state,view,false)).join('');
   const lastUse = view.lastUse;
   const modeNames = {standard:'기본', ability:'이능 응용', trait:'형질 응용'};
   return `<section class="sb-job" aria-label="원정 직업과 기술">

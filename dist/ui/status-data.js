@@ -1,4 +1,5 @@
 import { PLACES, PRACTICE, placeById } from '../game/data.js';
+import {chartedPlace} from './map.js';
 import { floorSceneContext } from '../game/floor-world.js';
 import { floorByNumber } from '../game/tower-db.js';
 import { cityObjective } from '../game/city-exploration.js';
@@ -164,14 +165,14 @@ function peopleRecord(state,field,log) {
 export function statusData(state) {
   const field = fieldView(state);
   const career = getJobView(state);
-  const here = placeById[state.place];
+  const here = chartedPlace(state,placeById[state.place]);
   const player = state.player;
   const sheet = player.sheet ?? {};
   const extraFields = keys => SHEET_FIELDS.filter(({key}) => keys.includes(key) && sheet[key])
     .map(({key,label}) => [key,label,sheet[key]]);
   const log = notebookLog(state);
   const visits = PLACES.filter(place => state.discovered.includes(place.id)).map(place => ({
-    id:place.id, name:place.name, visited:state.visited.includes(place.id), here:place.id===here.id,
+    id:place.id, name:chartedPlace(state,place).name, visited:state.visited.includes(place.id), here:place.id===here.id,
   }));
   const floor = floorSceneContext(state);
   const mission = currentMission(state,here,floor);
@@ -204,7 +205,8 @@ export function statusData(state) {
         progress:quest.progress, location:quest.location, rewardLabel:quest.rewardLabel,
       })),
     },
-    ...peopleRecord(state,field,log), relationships:sheet.relationships || null, equipment:null, skills:sheet.skills || null,
+    ...peopleRecord(state,field,log), relationships:sheet.relationships || null,
+    equipment:field.equipment, fieldRevision:field.revision, skills:sheet.skills || null,
     abilityDetails:extraFields(['abilityDetail','limits']),
     inventory:field.bag.map(item => ({
       id:item.id, name:item.name, category:item.category, categoryId:item.categoryId,

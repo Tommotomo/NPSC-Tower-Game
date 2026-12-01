@@ -90,7 +90,7 @@ export function playerSheetInquiry(words,player,otherName,careerState) {
   if (mechanics) rows.push(THRESHOLD_WISDOM_HELP);
   if (careerState && (overview || sheetFields.some(f=>['level','job','skills'].includes(f.key)))) {
     const view=getJobView(careerState);
-    rows.push('원정 직업 · Lv.'+view.level+' '+view.title+' · 장착 무기 '+view.equippedWeapon);
+    rows.push('원정 직업 · Lv.'+view.level+' '+view.title+' · 장착 무기 '+(view.equippedWeapon || '없음'));
     if (overview || sheetFields.some(f=>f.key==='skills')) rows.push('직업 기술 · '+view.skills.map(s=>s.name).join(', '));
   }
   return {role:'gm',topic:'player.sheet',text:player.name+'의 인물 시트\n'+rows.join('\n')};

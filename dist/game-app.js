@@ -9,6 +9,8 @@ import {getSceneChoices} from './game/choices.js';
 import {fieldView, performFieldAction} from './game/field-kit.js';
 import {floorSceneContext} from './game/floor-world.js';
 import {canEnterFloor} from './game/tower-db.js';
+import {seasonalFloorForZone} from './game/expedition.js';
+import {travelExits} from './game/travel-exits.js';
 import {PRESETS, PLACES, createGame, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
@@ -20,9 +22,10 @@ import {createCharacterGuide} from './game/character-guide.js';
 import {requestCharacterGuide} from './game/character-guide-model.js';
 import {requestDemoCharacterGuide} from './ui/character-guide-demo.js';
 import {selectStatusTab} from './ui/status-notebook.js';
+import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
-import {knownRoute, renderMap, revealMapSelection} from './ui/map.js';
+import {chartedPlace, knownRoute, renderMap, restoredRouteNote, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
@@ -95,10 +98,11 @@ const mapSelections = new WeakMap();
 let shownPlace = null;
 const sidebarMode = () => playing() && !compact.matches;
 const mapUI = () => playing() ? state.ui : preview;
+const placeName = id => chartedPlace(state,places[id]).name;
 const canEditPlayer = () => Boolean(state && !fault && !switching && !changingParty && !savingProfile && !sending && !changingModel && !state.pendingReply && !generating);
 const canAct = () => playing() && canEditPlayer();
 const journalSearch = bindJournalSearch(document,() => playing() ? state : null);
-const canMove = id => canAct() && places[state.place].exits.includes(id)
+const canMove = id => canAct() && travelExits(state).includes(id)
   && (!Number.isInteger(places[id].towerFloor) || canEnterFloor(state,places[id].towerFloor).ok);
 const panelHost = () => dialog.open ? peek : $('play-tool');
 const modelClient = designPreview ? createDemoModelClient() : createModelClient({onChange:paintReplyControls, localFallback:true});
@@ -430,7 +434,7 @@ function header() {
   let navButtons = '';
 
   if (inPlay) {
-    const here = places[state.place];
+    const here = chartedPlace(state,places[state.place]);
     const floorLabel = (here.region || '연습층').split('·')[0].trim();
     const turnTag = state.turn > 0 ? 'T-' + String(state.turn).padStart(2, '0') : 'PRL';
     const floorCtx = floorSceneContext(state);
@@ -653,28 +657,36 @@ function mapContent() {
   const current = playing() ? state.place : 'bellgate';
   const visited = playing() ? state.visited : [];
   const known = new Set([current,...(playing() ? state.discovered : []),...visited,...places[current].exits]);
-  const place = known.has(ui.mapPick) ? places[ui.mapPick] : places[current];
-  const knownPlaces = PLACES.filter(p => known.has(p.id));
+  const record = playing() ? state : null;
+  const knownPlaces = PLACES.filter(p => known.has(p.id)).map(p=>chartedPlace(record,p));
+  const byId = new Map(knownPlaces.map(p=>[p.id,p]));
+  const place = byId.get(ui.mapPick) || byId.get(current);
   const target = playing() ? objectiveTargetRoom(state) : 'redforge';
   const map = renderMap({places:knownPlaces,current,visited,selected:place.id,target,
     view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1});
   const here = place.id === current;
-  const adjacent = places[current].exits.includes(place.id);
-  const floorLabel = (place.region || '연습층').split('·')[0].trim();
+  const adjacent = (playing() ? travelExits(state) : places[current].exits).includes(place.id);
+  const floorLabel = Number.isInteger(place.towerFloor) ? place.region.split(' · ').at(-1) : (place.region || '연습층').split('·')[0].trim();
   const route = !here && !adjacent && playing() ? knownRoute(knownPlaces,current,place.id) : [];
   const lockReason = !here && playing() && Number.isInteger(place.towerFloor) ? canEnterFloor(state,place.towerFloor).reason : '';
+  const marked = playing() && Number.isInteger(place.towerFloor) && state.log.some(line=>line.role === 'system' && line.mapMarker === place.towerFloor);
+  const rainSite = playing() && state.tower.firstRainZone && place.zoneId === state.tower.firstRainZone ? seasonalFloorForZone(place.zoneId) : null;
+  const restored = restoredRouteNote(record,place);
   const move = playing()
     ? here
       ? '<span class="dest-current-pill dossier-mono">CURRENT</span>'
       : '<div class="dest-actions">' + btn(adjacent ? 'MOVE ↗' : '이동','move','','tower-btn dest-move-btn dossier-mono',
-        `data-id="${h(place.id)}" data-turn="${state.turn}" aria-label="${h(exitLabel(current,place.id))}"${canMove(place.id) ? '' : ' disabled'}`) + '</div>'
+        `data-id="${h(place.id)}" data-turn="${state.turn}" aria-label="${h(exitLabel(current,place.id,record))}"${canMove(place.id) ? '' : ' disabled'}`) + '</div>'
     : '';
   return `<section class="explore-board">${map}<div class="explore-dest" data-place="${h(place.id)}">
     <div class="loc-detail">
       <div class="loc-detail-head"><h3>${h(place.name)}</h3><span class="dossier-mono loc-floor-tag">${h(floorLabel)}</span></div>
       <p>${h(place.description)}</p>
+      ${marked ? '<p class="transition-note">직접 남긴 귀환 표식</p>' : ''}
+      ${rainSite ? '<p class="transition-note">첫비의 계절 채집지 · '+h(rainSite)+'층</p>' : ''}
+      ${restored ? '<p class="transition-note">'+h(restored)+'</p>' : ''}
       ${lockReason ? '<p class="transition-note">'+h(lockReason)+'</p>' : ''}
-      ${route.length ? '<p class="transition-note dossier-mono">ROUTE // '+route.slice(1).map(id => h(places[id].name)).join(' → ')+'</p>' : ''}
+      ${route.length ? '<p class="transition-note dossier-mono">ROUTE // '+route.slice(1).map(id => h(byId.get(id).name)).join(' → ')+'</p>' : ''}
     </div>${move}</div></section>`;
 }
 
@@ -796,7 +808,7 @@ function selectFieldBagItem(id) {
 async function transactField(button) {
   if (!canAct()) return;
   const {command:type, id, revision, tradeDay} = button.dataset;
-  const magoTrade = type === 'mago-buy' || type === 'mago-barter';
+  const magoTrade = type.startsWith('mago-');
   const fromModal = dialog.open && peek.contains(button);
   const scroll = fromModal ? peek.querySelector('.tool-body')?.scrollTop ?? 0 : 0;
   const gridScroll = fromModal ? peek.querySelector('.kit-bag-grid-scroll')?.scrollTop ?? 0 : 0;
@@ -819,15 +831,17 @@ async function transactField(button) {
   else if (type === 'use') sfx.play('use', {itemId: id});
   fieldFeedback = receipt;
   show();
-  showToast(magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST', receipt);
+  const gearLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개'}[type];
+  showToast(gearLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (fromModal) {
     const body = peek.querySelector('.tool-body');
     if (body) body.scrollTop = scroll;
     const nextGrid = peek.querySelector('.kit-bag-grid-scroll');
     if (nextGrid) nextGrid.scrollTop = gridScroll;
+    if (focusAfterEquipmentAction(peek,button)) return;
     const next = [...peek.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && (!magoTrade || node.dataset.command === type));
     (next || peek.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || peek.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
-  }
+  } else focusAfterEquipmentAction($('play-status-rail'),button);
 }
 
 function panelFromHistory(entry) {
@@ -1009,9 +1023,9 @@ async function chooseScene(kind, destination, renderedTurn) {
     show();
     if (kind !== 'act') content.focus({preventScroll:true});
     if (!useAI) {
-      announce(state.turn + '턴 · ' + places[state.place].name);
-      if (kind === 'move') showToast(`MOVE // T-${String(state.turn).padStart(2, '0')}`, `${places[state.place].name} 구역으로 이동했습니다.`);
-      else if (kind === 'inspect') showToast(`INSPECT // T-${String(state.turn).padStart(2, '0')}`, `${places[state.place].name} 현장 조사를 진행했습니다.`);
+      announce(state.turn + '턴 · ' + placeName(state.place));
+      if (kind === 'move') showToast(`MOVE // T-${String(state.turn).padStart(2, '0')}`, `${placeName(state.place)} 구역으로 이동했습니다.`);
+      else if (kind === 'inspect') showToast(`INSPECT // T-${String(state.turn).padStart(2, '0')}`, `${placeName(state.place)} 현장 조사를 진행했습니다.`);
       const latestPlayer = state.log.findLast(entry => entry.role === 'player' && entry.turn === state.turn);
       notifyTurnFieldChanges(readyBefore, latestPlayer?.id);
     }
@@ -1456,7 +1470,7 @@ document.addEventListener('click',async event => {
       if (expanded) { expanded = false; show(); }
       else if (sidebarMode()) renderRightHud();
       else openPanel('map', button);
-      showToast('TARGET', `지도에서 [${places[target].name}] 지점을 포커스했습니다.`);
+      showToast('TARGET', `지도에서 [${placeName(target)}] 지점을 포커스했습니다.`);
     }
     return;
   }
@@ -1503,7 +1517,7 @@ document.addEventListener('click',async event => {
         const focusMap = () => {
           if (expanded) { expanded = false; show(); }
           else renderRightHud();
-          showToast('MAP', `지도에서 [${places[id].name}] 구역을 선택했습니다.`);
+          showToast('MAP', `지도에서 [${placeName(id)}] 구역을 선택했습니다.`);
         };
         if (dialog.open) closePanel(focusMap);
         else focusMap();
@@ -1626,7 +1640,7 @@ document.addEventListener('submit',async event => {
     clearCreation();
     setGame(next);
     show(); window.scrollTo(0,0); content.focus({preventScroll:true});
-    announce(places[state.place].name + '에 도착했어.');
+    announce(placeName(state.place) + '에 도착했어.');
   } catch (error) {
     if (error.code === 'opening_needs_model') openModelSettings(event.target.querySelector('[type="submit"]'));
     notice(error.message);

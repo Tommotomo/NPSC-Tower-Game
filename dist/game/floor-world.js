@@ -2,8 +2,8 @@
 // design's old bell stairs. The other two creatures live outside the inhabited
 // port and garden. None of these side passages gates travel between the cities.
 import {placeById} from './data.js';
-import {magoScene} from './tower-npc.js';
-import {expeditionEncounter, expeditionScene, sideExpeditionEncounter} from './expedition.js';
+import {floorNpcScene,magoAtFloor} from './tower-npc.js';
+import {expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
 
 const outskirts = {
   redforge: {
@@ -120,7 +120,7 @@ export function floorEncounter(state) {
 }
 
 export function floorEncounters(state) {
-  return [floorEncounter(state), sideExpeditionEncounter(state)].filter(Boolean);
+  return [floorEncounter(state), sideExpeditionEncounter(state), ...gatheringEncounters(state)].filter(Boolean);
 }
 
 export function floorActions(state) {
@@ -130,8 +130,8 @@ export function floorActions(state) {
 export function floorSceneContext(state) {
   const expedition = expeditionScene(state);
   if (expedition) {
-    const roadsideCart = magoScene(state);
-    return roadsideCart ? {...expedition,roadsideCart} : expedition;
+    const npc = floorNpcScene(state);
+    return npc ? {...expedition,[magoAtFloor(state) ? 'roadsideCart' : 'roadsideNpc']:npc} : expedition;
   }
   const local = progress(state);
   if (local) {

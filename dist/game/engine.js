@@ -7,7 +7,9 @@ import {recoverSavedTravel} from './recover-travel.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
 import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-db.js';
-import {magoScene, metMagoHere, validStagedNpcPlacements} from './tower-npc.js';
+import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} from './tower-npc.js';
+import {expireNpcLining} from './tower-npc-services.js';
+import {travelExits} from './travel-exits.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
 export { PRESETS, PLACES, COMPANION, PRACTICE };
 
@@ -277,19 +279,22 @@ export function saveGame(state) {
 }
 
 // Apply the location to all world and map fields without spending a turn.
-export function setLocation(state, placeId) {
+export function setLocation(state, placeId, {arriving=false}={}) {
   const floor = placeById[placeId].towerFloor ?? null;
   if (floor !== null) {
     const access = canEnterFloor(state, floor);
     if (!access.ok) throw new Error(access.reason);
+    if (!state.tower.exploredFloors.includes(floor)) resolvePriorityNpc(state,floor);
     if (!state.tower.exploredFloors.includes(floor)) state.tower.exploredFloors.push(floor);
     state.tower.highestFloor = Math.max(state.tower.highestFloor, floor);
   }
+  expireNpcLining(state,floor);
   state.tower.activeFloor = floor;
   state.place = placeId;
   state.encounter = null;
   state.scenePeople = [];
-  if (metMagoHere(state)) includeScenePeople(state,['마고']);
+  const npc = floorNpc(state,floor,arriving);
+  if (npc?.met) includeScenePeople(state,[npc.name]);
   state.collaborators = [];
   state.discovered = [...new Set([...state.discovered, placeId, ...placeById[placeId].exits])];
   if (!state.visited.includes(placeId)) state.visited.push(placeId);
@@ -298,15 +303,16 @@ export function setLocation(state, placeId) {
 
 export function moveTo(state, placeId) {
   const place = placeById[state.place];
-  if (!hasPlace(placeId) || !place.exits.includes(placeId)) {
-    throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+place.exits.map(id=>placeById[id].name).join(', ')+'이야.');
+  const exits = travelExits(state);
+  if (!hasPlace(placeId) || !exits.includes(placeId)) {
+    throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }
   const arrival = arrivalNarration({...state,encounter:null}, placeId);
-  setLocation(state,placeId);
+  setLocation(state,placeId,{arriving:true});
   state.turn += 1;
   state.field.revision += 1;
   addLine(state, 'system', place.name + ' → ' + placeById[placeId].name);
-  const cart = magoScene(state);
+  const cart = floorNpcScene(state,true);
   addLine(state, 'gm', cart ? arrival+'\n\n'+cart.situation : arrival);
 }
 

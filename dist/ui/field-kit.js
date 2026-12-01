@@ -5,6 +5,7 @@ import {placeById} from '../game/data.js';
 import {gameNumber} from './play-motion.js';
 import {denominations} from '../game/currency.js';
 import {renderMoney} from './money.js';
+import {bagEquipmentControl, itemChoiceControls} from './equipment.js';
 
 const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방']];
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
@@ -32,7 +33,7 @@ function operation(entry, revision, accessibleName) {
   if (!entry.action) return '';
   const attrs = 'data-command="' + h(entry.action) + '" data-id="' + h(entry.id) + '" data-revision="' + h(revision) +
     '" aria-label="' + h(accessibleName) + '"' + (entry.blocked ? ' disabled' : '');
-  return actionButton(commandNames[entry.action], 'field-action', '', 'tower-btn kit-action', attrs);
+  return actionButton(entry.actionLabel || commandNames[entry.action], 'field-action', '', 'tower-btn kit-action', attrs);
 }
 
 function kitHeader(state, model, tab) {
@@ -150,23 +151,32 @@ function magoOffer(model, item) {
     '<h4>'+h(item.name)+'</h4></div><span class="kit-quantity">재고 <b>'+h(item.stock)+'</b>개 · 보유 '+h(item.owned)+'개</span></header>'+
     '<p class="kit-description">'+h(item.description)+'</p><div class="mago-methods">'+
     payment('mago-buy','동화로 구매',renderMoney(item.price),item.buyBlocked)+
-    payment('mago-barter','재료로 교환',cost,item.barterBlocked)+'</div></article>';
+    payment('mago-barter','재료로 교환',cost,item.barterBlocked)+
+    (item.reservable ? payment('mago-reserve','다음 만남에 받을 재료 예약','수령할 때 '+renderMoney(item.price),item.reserveBlocked) : '')+'</div></article>';
 }
 
 function magoStock(model) {
-  const {day,requested,offers} = model.mago;
+  const {day,requested,offers,reservation,zoneName} = model.mago;
+  let reserved = '';
+  if (reservation) {
+    const attrs = `data-command="mago-collect" data-id="${h(reservation.itemId)}" data-revision="${h(model.revision)}" data-trade-day="${h(day)}"${reservation.blocked ? ' disabled' : ''}`;
+    reserved = '<article class="kit-item"><h4>따로 싸 둔 '+h(reservation.itemName)+'</h4><p>'+h(reservation.floor)+'층에서 예약 · '+renderMoney(reservation.price)+'</p>'+
+      actionButton('예약 재료 수령','field-action','','tower-btn kit-action',attrs)+(reservation.blocked ? '<p>'+h(reservation.blocked)+'</p>' : '')+'</article>';
+  }
   return '<section class="mago-request" aria-label="오늘의 교환 재료"><div><h4>오늘 마고가 찾는 재료</h4>'+
-    '<span>'+h(day)+' · 한국 시간</span></div><p><strong>'+h(requested.name)+'</strong> · 보유 '+h(requested.owned)+'개</p></section>'+
+    '<span>'+h(zoneName)+' · '+h(day)+' · 한국 시간</span></div><p><strong>'+h(requested.name)+'</strong> · 보유 '+h(requested.owned)+'개</p></section>'+reserved+
     '<div class="kit-item-list" aria-label="마고의 거래 물품">'+offers.map(item => magoOffer(model,item)).join('')+'</div>';
 }
 
 function magoHistory(entries = []) {
   if (!entries.length) return '';
   const rows = entries.map(receipt => {
-    const bought = receipt.mode === 'buy';
-    const paid = bought ? '동화 '+receipt.coinsPaid+'닢' : receipt.materialName+' ×'+receipt.materialQuantity;
+    const detail = receipt.mode === 'reserve' ? '다음 만남에 수령 · 수령가 동화 '+receipt.price+'닢'
+      : receipt.mode === 'collect' ? '예약 수령 · 동화 '+receipt.coinsPaid+'닢 지급'
+      : receipt.mode === 'buy' ? '구매 · 동화 '+receipt.coinsPaid+'닢 지급'
+      : '교환 · '+receipt.materialName+' ×'+receipt.materialQuantity+' 지급';
     return '<li data-mago-receipt="'+h(receipt.id)+'"><span>'+h(receipt.day)+' · '+h(receipt.floor)+'층 · '+h(receipt.turn)+'턴</span>'+
-      '<strong>'+h(receipt.itemName)+' ×'+h(receipt.quantity)+'</strong><p>'+ (bought ? '구매' : '교환')+' · '+h(paid)+' 지급</p></li>';
+      '<strong>'+h(receipt.itemName)+' ×'+h(receipt.quantity)+'</strong><p>'+h(detail)+'</p></li>';
   }).join('');
   return renderDisclosure({className:'kit-finished mago-history',summary:'마고 거래 기록 · '+entries.length+'건',
     bodyHTML:'<ol>'+rows+'</ol>'});
@@ -194,11 +204,11 @@ function bagDetailDock(model, item) {
   }
   const hasUseAction = item.action === 'use';
   const button = hasUseAction
-    ? operation(item, model.revision, item.name + ' · ' + (commandNames[item.action] || ''))
-    : '<span class="kit-dock-passive dossier-mono">' + h(item.usageLabel) + '</span>';
+    ? operation(item, model.revision, item.name + ' · ' + (item.actionLabel || commandNames[item.action]))
+    : '';
   const statusText = hasUseAction
     ? (item.blocked || item.usageLabel)
-    : '장면에서 전달하거나 소지하는 물품';
+    : '';
   const categoryBadge = '<div class="kit-cat-row">' +
     '<span class="item-cat-tag" data-cat-id="' + h(item.categoryId) + '" data-cat-tone="' + h(item.categoryTone) +
     '" title="' + h(item.categorySummary || item.categoryLabel) + '">' +
@@ -220,10 +230,10 @@ function bagDetailDock(model, item) {
       '</div>' +
     '</div>' +
     '<p class="kit-description" data-pixel-type>' + h(item.description) + '</p>' +
-    '<div class="kit-settle">' +
+    (hasUseAction ? '<div class="kit-settle">' +
       '<span class="kit-dock-status' + (item.blocked ? ' is-blocked' : '') + '">' + h(statusText) + '</span>' +
       button +
-    '</div>' +
+    '</div>' : '') + bagEquipmentControl(item,model) + itemChoiceControls(item,model.revision) +
     '</article>';
 }
 
@@ -319,6 +329,7 @@ function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null) {
 export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field-kit', category = 'all', selectedItem = null} = {}) {
   const current = tabs.some(([key]) => key === tab) ? tab : 'quests';
   const model = fieldView(state);
+  model.busy = Boolean(state.pendingReply);
   const nav = renderTabs({id, label:'현장 수첩', items:tabs, value:current, action:'field-tab', className:'kit-tabs'});
   const pane = current === 'quests' ? questList(model,state.place)
     : current === 'shop' && model.mago ? magoStock(model) : itemsPane(model,current,category,current === 'bag' ? selectedItem : null);

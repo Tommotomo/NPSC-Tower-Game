@@ -27,7 +27,7 @@ test('the status notebook reads only disclosed locations, actual party, and avai
   assert.deepEqual(book.vitals.map(v=>v.current),[null,null]);
   assert.equal(book.progress.current,0);
   assert.ok(book.attributes.every(a=>a[2]===null));
-  assert.equal(book.equipment,null);
+  assert.deepEqual(book.equipment.map(({id,item}) => [id,item]),[['weapon',null],['accessory',null],['armor',null]]);
   assert.equal(book.skills,null);
   assert.deepEqual(book.inventory,[]);
   assert.deepEqual(book.currency,{label:'동화',amount:8,transactions:[]});
@@ -71,7 +71,7 @@ test('the sheet projects entered text, real zeroes and partial resource pairs in
   assert.deepEqual(book.attributes.map(([key,,n])=>[key,n]),[['STR',0],['DEX',20],['INT',null],['VIT',null],['WIS',null],['LUK',null]]);
   const fields=Object.fromEntries(book.identity.fields.map(([key,,text])=>[key,text]));
   for (const key of ['job','appearance','personality','speech','background','notes']) assert.equal(fields[key],state.player.sheet[key]);
-  assert.deepEqual([fields.level,fields.rank,fields.title,book.progress.current,book.progress.max,book.equipment],[null,null,null,0,100,null]);
+  assert.deepEqual([fields.level,fields.rank,fields.title,book.progress.current,book.progress.max],[null,null,null,0,100]);
   assert.equal(book.relationships,'옛 친구 <윤>');
   assert.equal(book.skills,'매듭 묶기\n간단한 수선');
   assert.deepEqual(book.abilityDetails.map(([key,,text])=>[key,text]),[['abilityDetail','물결 읽기'],['limits','밤에만']]);

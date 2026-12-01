@@ -1,10 +1,13 @@
 import { icon, escapeHTML, actionButton, actionLink, renderButton, renderDisclosure } from './shared.js';
 import { placeById } from '../game/data.js';
+import {travelExits} from '../game/travel-exits.js';
 import { sceneAction } from '../game/reply-turn.js';
 import { getSceneChoices } from '../game/choices.js';
 import { formatMoney } from '../game/currency.js';
 import { renderMoney } from './money.js';
 import { fieldView } from '../game/field-kit.js';
+import { equipmentPanel } from './equipment.js';
+import { chartedPlace } from './map.js';
 import { renderStatusNotebook } from './status-notebook.js';
 import { cityActions, cityObjective } from '../game/city-exploration.js';
 import { floorActions, floorSceneContext } from '../game/floor-world.js';
@@ -61,8 +64,7 @@ export function createView({presets,form,guide,preview=false}) {
   </div>`;
 }
 
-function bagSummary(state) {
-  const {coins, bag} = fieldView(state);
+function bagSummary({coins, bag}) {
   const quantity = bag.reduce((sum,item) => sum + item.quantity,0);
   return renderButton({action:'open-panel',className:'field-bag-summary',
     attrs:`data-id="field" data-field-tab="bag" aria-label="가방 열기, 소지품 ${h(quantity)}개, 보유금 ${h(formatMoney(coins))}"`,
@@ -223,8 +225,8 @@ export function sceneReadingTitle(state) {
   return isCampaignOpening(state) ? '프롤로그 · '+campaignOpeningTitle(state) : '현재 장면';
 }
 
-export function exitLabel(from,to) {
-  const name = placeById[to].name;
+export function exitLabel(from,to,state) {
+  const name = chartedPlace(state,placeById[to]).name;
   if (from === 'bellgate' && to === 'redforge') return '탑 진입 · '+name;
   if (from === 'bellgate' && to === 'hall') return '연습층 · '+name;
   if (from === 'bellgate' && to === 'tower0') return '원정로 · '+name;
@@ -235,11 +237,12 @@ export function exitLabel(from,to) {
 export function sceneExitButtons(state,action='move') {
   const here = placeById[state.place];
   const target = objectiveTargetRoom(state);
-  return here.exits.map(to => {
-    const label = exitLabel(here.id,to);
+  return travelExits(state).map(to => {
+    const destination = chartedPlace(state,placeById[to]);
+    const label = to === 'tower0' && !here.exits.includes(to) ? '귀환 지름길 · 문턱도시' : exitLabel(here.id,to,state);
     const entry = here.id === 'bellgate' && to === 'redforge';
     const isTarget = to === target && target !== here.id;
-    const accessible = label === placeById[to].name ? label+' 이동' : label;
+    const accessible = label === destination.name ? label+' 이동' : label;
     const floor = placeById[to].towerFloor;
     const locked = Number.isInteger(floor) ? canEnterFloor(state,floor).reason : '';
     return renderButton({
@@ -260,7 +263,7 @@ function sceneRouteNav(state) {
 }
 
 export function sceneArtwork(state,{expanded=false,controls=true}={}) {
-  const here = placeById[state.place];
+  const here = chartedPlace(state,placeById[state.place]);
   const heading = controls ? 'h1' : 'h2';
   const floorCtx = floorSceneContext(state);
   const floorBadge = here.region || '연습층';
@@ -309,7 +312,7 @@ export function sceneArtwork(state,{expanded=false,controls=true}={}) {
 }
 
 export function sceneView({state, companion, expanded = false, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null}) {
-  const here = placeById[state.place];
+  const here = chartedPlace(state,placeById[state.place]);
   const objText = state.ui.stay === true ? here.name + '에 머무는 중' : objective(state);
   return `<div class="play-desk is-reading-layout${expanded ? ' is-expanded' : ''}${notebookOpen ? ' notebook-open' : ''}">
     ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem})}
@@ -382,13 +385,15 @@ export function companionView({state, places}) {
 
 export function characterView({state}) {
   const player = state.player;
+  const field = fieldView(state);
   const {travellers,helpers} = partyRoster(state);
   return `<section class="vx-sheet vx-character">
     <header class="player-profile-head"><div class="vx-person-head"><div class="vx-person-avatar">${operatorPortrait(player)}</div><h3 class="vx-person-name">${h(player.name)}</h3></div>
       ${actionButton('등반 기록 설정','open-panel',GAME_SETTINGS_ICON,'tower-btn secondary','data-id="settings"')}</header>
     <div class="vx-sheet-columns"><section aria-label="등반자 프로필">${playerAnswers(player)}
       <dl class="vx-facts player-answers">${statRow('동행 중인 인물',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl></section>
-      <section><h4>가방</h4>${bagSummary(state)}</section></div>
+      <div class="character-loadout">${equipmentPanel(field.equipment,field.revision,state.pendingReply)}
+        <section><h4>가방</h4>${bagSummary(field)}</section></div></div>
   </section>`;
 }
 
@@ -400,7 +405,7 @@ export function journalView({ state, places, search }) {
     const at = places.find(place => place.id === entry.place);
     return `<li${entry.itemId ? ` data-item-id="${h(entry.itemId)}"` : ''}><div><small>${h(at?.name || '연습층')} · ${h(entry.turn ?? 0)}턴</small><b>${entry.role === 'roll' ? '주사위 판정' : '등반 기록'}</b></div><p>${h(entry.text)}</p></li>`;
   }).join('');
-  const route = places.filter(p => visited.has(p.id)).map(p => `<li>${h(p.name)}${p.id === state.place ? '<small>현재 위치</small>' : ''}</li>`).join('');
+  const route = places.filter(p => visited.has(p.id)).map(p => `<li>${h(chartedPlace(state,p).name)}${p.id === state.place ? '<small>현재 위치</small>' : ''}</li>`).join('');
   return `<section class="vx-sheet vx-journal">
     ${journalArchive(state,search)}
     <div data-journal-facts><div class="vx-sheet-columns"><section><h3>조사 기록</h3><dl class="vx-facts">${statRow('목표', objective(state))}${statRow('동행',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력',helpers.join(', ')) : ''}${statRow('준비실 도면', state.practice?.prepared ? '확인함' : '미확인')}</dl><h3 class="vx-sub-heading">방문한 지점</h3><ul class="vx-visited">${route}</ul></section>

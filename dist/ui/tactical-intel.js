@@ -185,7 +185,7 @@ export function collectFieldClues(state) {
   }
   if (Number.isInteger(here.towerFloor)) {
     if (floor.sideEncounter) {
-      clues.push({id:'forest-monster',code:'CL-03',title:'선택 조우 · '+(floor.sideEncounter.name || '숲의 흔적'),
+      clues.push({id:'forest-monster',code:'CL-03',title:'선택 조우 · '+(floor.sideEncounter.name || '샛길의 흔적'),
         desc:floor.sideEncounter.evidence,unlocked:true});
     }
     return clues;

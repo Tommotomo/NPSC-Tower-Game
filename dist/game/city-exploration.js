@@ -1,6 +1,6 @@
 import {floorEncounters} from './floor-world.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
-import {magoEncounter,recordMagoMeeting} from './tower-npc.js';
+import {recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
 import {includeScenePeople,scenePerson} from './party.js';
 import {spendJobPreparation} from './job-system.js';
 
@@ -84,8 +84,7 @@ function options(state) {
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
     && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)));
   for (const local of floorEncounters(state)) available.push([local.id,local]);
-  const cart = magoEncounter(state);
-  if (cart) available.push([cart.id,cart]);
+  for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
   return available;
 }
 
@@ -127,7 +126,7 @@ export function cityObjective(state) {
 export function stageCityEncounter(state,id) {
   const encounter = options(state).find(([key]) => key === id)?.[1];
   if (!encounter) throw Error('현재 장소와 기록에서 선택할 수 없는 만남이야.');
-  if (encounter.npcId === 'NPC01') recordMagoMeeting(state);
+  recordTowerNpcAction(state,encounter);
   recordExpeditionEncounter(state, encounter);
   state.turn++;
   state.field.revision++;
@@ -153,6 +152,7 @@ export function stageCityEncounter(state,id) {
     {...base,id:crypto.randomUUID(),role:'gm',text:prose},
     ...spoken.map(({speaker,text}) => ({...base,id:crypto.randomUUID(),role:'companion',speaker,text})),
     {...base,id:crypto.randomUUID(),role:'system',text:receipt,cityEvent:id,people,
+      ...(encounter.npcService ? {npcService:encounter.npcService} : {}),
       ...(encounter.rewards ? {towerRewards:encounter.rewards.map(item=>({id:item.id,name:item.name,quantity:1}))} : {})},
   );
 }

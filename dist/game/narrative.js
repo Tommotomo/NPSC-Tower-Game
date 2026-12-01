@@ -1,6 +1,6 @@
 import {fieldView} from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
-import {magoScene} from './tower-npc.js';
+import {floorNpcScene,magoScene} from './tower-npc.js';
 import {campaignOpeningReply} from './campaign-opening.js';
 import { placeById } from './data.js';
 import { localShopkeepers, partyRoster, scenePerson } from './party.js';
@@ -376,6 +376,10 @@ function fieldInquiry(state,words) {
       return '마고가 오늘 받는 재료는 '+mago.requested.name+'이다.\n'+offers.join('\n');
     }
     return cart.situation;
+  }
+  if (placeById[state.place].towerFloor != null && local && /주민|누가|야영터|좌판|천막|길가의\s*사람/u.test(words)) {
+    const npc=floorNpcScene(state);
+    if (npc) return npc.situation;
   }
   if (placeById[state.place].towerFloor != null && /일반\s*몬스터|주변\s*(?:몬스터|생물)|다른\s*흔적|선택\s*조우/u.test(words)) {
     return floorSceneContext(state).sideEncounter?.evidence || '이곳의 원정 기록에는 따로 살필 생물의 흔적이 없다.';

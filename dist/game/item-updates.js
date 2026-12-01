@@ -1,6 +1,7 @@
 import {grantDynamicItem, takeDynamicItem} from './field-kit.js';
 import {isExpeditionGrant} from './expedition.js';
 import {isMagoBellAtCart} from './mago-trade.js';
+import {npcServiceItemEffect} from './tower-npc-services.js';
 
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
 const commonUncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|풍문|전해\s*들|상상|꿈속|회상|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:하|오|가|주|보|되|찾으|끝나)면|(?:겠|지도\s*모르|듯\s*싶|예정|계획)|(?:인가|일까|할까|될까|있을까|어떨까)/u;
@@ -63,6 +64,7 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
       const name = typeof update.name === 'string' ? update.name.trim() : '';
       const targetId = typeof update.id === 'string' ? update.id.trim() : '';
       if (!targetId && !validItemName(name)) continue;
+      if (npcServiceItemEffect(state,name) || npcServiceItemEffect(state,targetId)) continue;
 
       const qty = Number.isInteger(update.quantity)
         ? Math.max(1, Math.min(99, update.quantity))
@@ -131,7 +133,7 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
   // when the model didn't explicitly emit itemUpdates for them.
   const ownedDynamic = Array.isArray(state.field?.dynamicItems) ? [...state.field.dynamicItems] : [];
   for (const item of ownedDynamic) {
-    if (touched.has(item.id)) continue;
+    if (touched.has(item.id) || npcServiceItemEffect(state,item.id) || npcServiceItemEffect(state,item.name)) continue;
     const hit = removeLines.find(line => {
       const narrative = line.replace(quoted, ' ');
       return narrative.includes(item.name) && removeVerb.test(narrative);

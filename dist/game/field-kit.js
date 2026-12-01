@@ -3,8 +3,13 @@ import {formatMoney} from './currency.js';
 import {cityMarkets} from './city-markets.js';
 import {hasBorrowedBottle} from './city-exploration.js';
 import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
-import {JOB_WEAPONS} from './job-system.js';
+import {JOB_WEAPONS,getJobView} from './job-system.js';
+import {wearSlot,validEquipment,equippedSlots,changeEquipment} from './equipment.js';
+import {equipmentIcon} from './equipment-art.js';
+import {expeditionUse,useExpeditionItem,workshopItems,chooseFirstRain} from './expedition-tools.js';
 import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
+import {npcServiceItems,npcItemUse,useNpcItem,reservedNpcItem} from './tower-npc-services.js';
+import {bossCraftItems,bossItemUse,useBossItem} from './boss-relics.js';
 import {
   isValidStoredCategory,
   isValidSubcategory,
@@ -14,7 +19,8 @@ import {
 } from './item-categories.js';
 
 const prefix = 'item.field.';
-const towerBagItems = [...expeditionItems, magoBell,...JOB_WEAPONS];
+const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems];
+const towerItemsById = new Map(towerBagItems.map(item=>[item.id,item]));
 function decorateItem(item) {
   const meta = itemCategoryMeta(item);
   return {
@@ -84,7 +90,7 @@ function cityRecords(s) {
   const magoJournal=[];
   for (const entry of s.log) {
     if (entry.role!=='system') continue;
-    if (entry.magoTrade) magoJournal.push(entry);
+    if (entry.magoTrade || entry.magoReservation) magoJournal.push(entry);
     if (entry.cityEvent) events.add(entry.cityEvent);
     if (entry.fieldAction==='use') used.add(entry.fieldId);
     if ((entry.fieldAction==='accept' || entry.fieldAction==='claim') && entry.fieldId==='courier') {
@@ -124,6 +130,7 @@ const cleanText = (value, max) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max)
   : '';
 const normKey = value => cleanText(value, 80).replace(/\s+/gu, '').toLowerCase();
+const craftedRewardKeys = new Set([...workshopItems,...bossCraftItems].flatMap(item=>[normKey(item.id),normKey(item.name)]));
 
 export function dynamicItemIcon(category, subcategory = '') {
   return itemIconForCategory(category, subcategory);
@@ -201,7 +208,8 @@ function dynamicItemList(s) {
 }
 
 function reservedReward(raw) {
-  return isReservedExpeditionReward(typeof raw === 'string' ? raw : raw?.name) || isReservedExpeditionReward(raw?.id);
+  const keys = typeof raw === 'string' ? [raw] : [raw?.name,raw?.id];
+  return keys.some(key=>isReservedExpeditionReward(key) || reservedNpcItem(key) || craftedRewardKeys.has(normKey(key)));
 }
 
 function dynamicQuestAsDefinition(dq) {
@@ -306,6 +314,8 @@ export function grantDynamicItem(s, spec = {}) {
     if (spec.description && cleanText(spec.description, 240)) existing.description = cleanText(spec.description, 240);
     if (spec.subcategory && cleanText(spec.subcategory, 24)) existing.subcategory = cleanText(spec.subcategory, 24);
     const existingMeta = itemCategoryMeta(existing);
+    const changedSlot = Object.entries(s.field.equipped || {}).find(([,id]) => id === existing.id)?.[0];
+    if (changedSlot && wearSlot({...existing,...existingMeta}) !== changedSlot) s.field.equipped[changedSlot] = null;
     return {
       id: existing.id, name: existing.name, quantity: qty, total: nextQty, dynamic: true,
       category: existingMeta.category, subcategory: existingMeta.subcategory, categoryLabel: existingMeta.categoryLabel,
@@ -349,6 +359,9 @@ export function takeDynamicItem(s, nameOrId, qty = 1) {
     target.quantity = remaining;
   } else {
     s.field.dynamicItems = list.filter((_, i) => i !== index);
+    for (const [slot,id] of Object.entries(s.field.equipped || {})) {
+      if (id === target.id) s.field.equipped[slot] = null;
+    }
   }
   return {
     id: target.id, name: target.name, removed, remaining, dynamic: true,
@@ -381,6 +394,12 @@ export function validField(state) {
     }
   }
   const dynamicQuestIds = new Set(dynamicQuestList(state).map(dq => dq.id));
+  if (!validEquipment(state,id=>{
+    const owned = state.items?.[id] > 0 ? towerItemsById.get(id) || byId.get(id) : null;
+    if (owned) return owned;
+    const dynamic = dynamicItemList(state).find(item=>item.id === id && item.quantity > 0);
+    return dynamic && {...dynamic,...itemCategoryMeta(dynamic)};
+  })) return false;
   return record(f.quests) && Object.entries(f.quests).every(([id,status])=>(questById.has(id) || dynamicQuestIds.has(id))
       && (status==='active' || (status==='claimed' && id!=='courier')))
     && Array.isArray(f.discoveries) && new Set(f.discoveries).size===f.discoveries.length
@@ -470,7 +489,10 @@ export function fieldView(s) {
     ...item,quantity:quantity(s,item.key),action:'use',blocked:pending || useBlock(s,item,records),
   }));
   for (const item of towerBagItems) {
-    if (s.items[item.id] > 0) bag.push(decorateItem({...item,quantity:s.items[item.id],action:null,blocked:'',
+    if (!(s.items[item.id] > 0)) continue;
+    const use = expeditionUse(s,item) || npcItemUse(s,item) || bossItemUse(s,item);
+    bag.push(decorateItem({...item,quantity:s.items[item.id],action:use && !use.choices ? 'use' : null,
+      actionLabel:use?.label,choices:use?.choices,blocked:pending || use?.blocked || '',
       icon:itemIconForCategory(item.category,item.subcategory)}));
   }
   if (hasBorrowedBottle(s,records.events)) {
@@ -488,15 +510,30 @@ export function fieldView(s) {
     bag.push(decorated);
   }
   const allQuests = [...quests, ...dynamicQuestList(s).map(dynamicQuestAsDefinition)];
+  for (const item of bag) {
+    item.wearSlot = wearSlot(item);
+    if (item.wearSlot) {
+      item.icon = equipmentIcon(item) || item.icon;
+      const wear = s.tower?.npcTrail?.wear?.[item.id] || 0;
+      item.condition = ['상태 양호','가벼운 마모','마모됨','수리 필요'][wear];
+    }
+  }
+  const career = s.career && s.player?.sheet ? getJobView(s) : null;
+  const equipment = equippedSlots(s,bag,career?.equippedWeapon);
+  const trail = s.tower?.npcTrail;
   return {
     revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:mago?.name || market?.merchant || '준비실 보급 상인',
     mago,magoHistory,
     quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
     shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))
       : items.filter(item=>item.place===shopPlace).map(item=>({...item,owned:quantity(s,item.key),action:'buy',blocked:pending || buyBlock(s,item,records)})),
-    bag,
+    bag,equipment,busy:Boolean(s.pendingReply),
     effects:[...(found(s,'wick') ? ['통풍구 위치 기록'+(s.completed ? '' : ' · 문지방 판정 +1')] : []),
-      ...(s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : [])],
+      ...(s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : []),
+      ...(trail?.fatigue ? ['환경 피로 '+trail.fatigue] : []),
+      ...(trail?.wet ? ['젖음 '+trail.wet] : []),
+      ...(trail?.wind ? ['바람 피로 '+trail.wind] : []),
+      ...(trail?.lining ? [trail.lining.kind === 'wet' ? '방수 안감 · 젖음 축적 감소' : '방풍 안감 · 바람 피로 축적 감소'] : [])],
   };
 }
 
@@ -525,11 +562,27 @@ function useItem(s,item) {
 }
 
 export function performFieldAction(s,{type,id,expectedRevision,tradeDay}={}) {
-  if (type === 'mago-buy' || type === 'mago-barter') return performMagoTrade(s,{type,id,expectedRevision,tradeDay});
+  if (['mago-buy','mago-barter','mago-reserve','mago-collect'].includes(type)) return performMagoTrade(s,{type,id,expectedRevision,tradeDay});
   if (s.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (expectedRevision!==s.field.revision) throw Error('현장 상황이 바뀌었어. 다시 확인해 줘.');
-  let message;
-  if (type==='accept' || type==='claim' || type==='cancel') {
+  let message, extra = {};
+  if (type === 'equip' || type === 'unequip') {
+    const {equipment} = fieldView(s);
+    message = changeEquipment(s,equipment,type,id);
+    if (type === 'equip' && s.field.equipped.weapon === id && s.career) {
+      const career = getJobView(s);
+      if (career.activeWeaponSlot) s.career.weaponSlot = career.activeWeaponSlot;
+    }
+  } else if (type === 'rain-zone') {
+    message = chooseFirstRain(s,id);
+  } else if (type === 'use' && towerItemsById.has(id)) {
+    const item = towerItemsById.get(id);
+    if (!(s.items[id] > 0)) throw Error('가방에 없는 물품이야.');
+    const handler = npcItemUse(s,item) ? useNpcItem : bossItemUse(s,item) ? useBossItem : useExpeditionItem;
+    const {text,...details} = handler(s,item);
+    message = text;
+    extra = details;
+  } else if (type==='accept' || type==='claim' || type==='cancel') {
     const quest=findQuestDefinition(s,id);
     if (type==='cancel') {
       if (!quest || s.field.quests[id]!=='active') throw Error('진행 중인 의뢰만 취소할 수 있어.');
@@ -578,6 +631,6 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay}={}) {
     }
   } else throw Error('알 수 없는 현장 행동이야.');
   s.field.revision++;
-  s.log.push({id:crypto.randomUUID(),role:'system',text:message,place:s.place,turn:s.turn,fieldAction:type,fieldId:id});
+  s.log.push({id:crypto.randomUUID(),role:'system',text:message,place:s.place,turn:s.turn,fieldAction:type,fieldId:id,...extra});
   return message;
 }
