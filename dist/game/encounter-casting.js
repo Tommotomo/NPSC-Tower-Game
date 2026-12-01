@@ -1,4 +1,4 @@
-import {castPerson, characterSpeechSamples, mentionedPeople} from './cast-library.js';
+import {castPerson, castProgression, characterSpeechSamples, mentionedPeople} from './cast-library.js';
 import {partyRoster} from './party.js';
 
 // Streets, docks and workshops provide occasions to cross paths. These are
@@ -71,7 +71,10 @@ function candidate(name) {
   const person=castPerson(name);
   if (!person) return {name,role:'현장에서 만날 인물',cue:''};
   const speech=characterSpeechSamples(person);
-  return {name,role:person.role,cue:observable[name],...(speech.length ? {speech} : {})};
+  const progression = castProgression(person);
+  return {name, role:person.role, cue:observable[name],
+    ...(progression ? {progression:{level:progression.level,job:progression.job,branch:progression.branch}} : {}),
+    ...(speech.length ? {speech} : {})};
 }
 
 function soughtNames(text, state, roster, mentions, incoming) {

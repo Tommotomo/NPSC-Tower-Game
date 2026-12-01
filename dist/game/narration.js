@@ -224,7 +224,7 @@ function sceneRoster(state, current, roster, chosenOpening) {
     }
     if (person.name===state.encounter || person.name===state.companion) return [];
     const speech = characterSpeechSamples(person);
-    return [{name:person.name,role:person.role,behavior:clip(person.manner,140),...(speech.length ? {speech} : {})}];
+    return [{name:person.name,role:person.role,progression:person.progression,behavior:clip(person.manner,140),...(speech.length ? {speech} : {})}];
   });
   return {present,travellers:relevant(roster.travellers,28),helpers:relevant(roster.helpers,20),
     known:chosenOpening ? [] : relevant(roster.known,12),voices};

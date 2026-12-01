@@ -4,6 +4,7 @@ import {floorSceneContext} from '../game/floor-world.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
 import {npcPortraitUrl} from '../game/portraits.js';
 import {statusData} from './status-data.js';
+import {castProgressionLabel} from '../game/cast-library.js';
 import {actionButton, escapeHTML as h} from './shared.js';
 
 const presenceLabels = {party:'파티원', npc:'현장 NPC', extra:'엑스트라'};
@@ -224,7 +225,7 @@ export function renderPresenceIntelPanel(state) {
     peopleHTML = nearby.map(person => {
       const isTraveller = person.kind === 'party';
       const isHelper = model.helpers.includes(person.name);
-      const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role].filter(Boolean).join(' · ');
+      const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, castProgressionLabel(person.progression)].filter(Boolean).join(' · ');
       const relLabel = relationMap.get(person.name);
       const bondPct = relLabel ? 78 : isTraveller ? 68 : isHelper ? 60 : 45;
       const bondText = relLabel || (isTraveller ? '동행' : isHelper ? '협력' : '조우');

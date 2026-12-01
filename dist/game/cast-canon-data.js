@@ -3,6 +3,12 @@ export const castCanon = [
   {
     "name": "차무연",
     "role": "돛승강기 선장",
+    "progression": {
+      "level": 44,
+      "jobId": "scout",
+      "branchId": "windcaller",
+      "note": "승강로에서 돛이 먼저 펄럭이는 쪽을 짚고 뱃머리를 돌린다. 거센 바람을 만난 배에서도 승객이 난간을 잡을 시간을 벌어 준다."
+    },
     "group": "항로와 공방",
     "summary": "승강로의 상승풍을 손으로 읽고 돛을 펴는 선장. 그가 사람을 다 세기 전에는 배가 뜨지 않는다.",
     "details": [
@@ -40,6 +46,12 @@ export const castCanon = [
   {
     "name": "사현서",
     "role": "화염 호위검사",
+    "progression": {
+      "level": 76,
+      "jobId": "swordsman",
+      "branchId": "spellblade",
+      "note": "칼날에 입힌 플라즈마로 마물의 베인 자리를 봉한다. 재생이 멎은 틈에 현우와 승객들이 다리를 건넌다."
+    },
     "group": "항로와 공방",
     "summary": "칼날에 불을 입혀 승객을 호위한다. 상층 상단의 제안이 와도 동생이 가지 않는 길은 맡지 않는다.",
     "details": [
@@ -85,6 +97,12 @@ export const castCanon = [
   {
     "name": "사현우",
     "role": "얼음 교량공",
+    "progression": {
+      "level": 46,
+      "jobId": "mage",
+      "branchId": "frostmage",
+      "note": "수증기를 얼려 교각 사이에 첫 발판을 놓는다. 먼저 올라가 얼음이 하중을 견디는지 살핀 뒤 건너편에 신호한다."
+    },
     "group": "항로와 공방",
     "summary": "수증기를 얼려 끊긴 길 사이에 다리를 건다. 완성한 다리에 가장 먼저 오르는 사람도 현우다.",
     "details": [
@@ -122,6 +140,12 @@ export const castCanon = [
   {
     "name": "원새벽",
     "role": "층간 우편 길잡이",
+    "progression": {
+      "level": 26,
+      "jobId": "rogue",
+      "branchId": null,
+      "note": "배달을 나서면 돌아올 때 쓸 문손잡이부터 짚어 둔다. 길이 끊긴 날에도 봉인된 서신을 든 채 그 문으로 빠져나온다."
+    },
     "group": "항로와 공방",
     "summary": "계단과 승강로가 모두 끊겨도 편지를 건넬 수 있는 배달부. 한 번 본 문을 기억해 층 사이에 소환문을 연다.",
     "details": [
@@ -149,6 +173,12 @@ export const castCanon = [
   {
     "name": "사공묵",
     "role": "피난 행렬의 불사기사",
+    "progression": {
+      "level": 61,
+      "jobId": "knight",
+      "branchId": "paladin",
+      "note": "행렬 맨 뒤에서 걸음을 늦춘 사람의 등을 가린다. 상처가 아물 때까지 통증이 남아도 마지막 사람이 건널 때까지 그 자리를 지킨다."
+    },
     "group": "피난과 자치",
     "summary": "행렬의 앞사람들이 편히 걸을 수 있도록 맨 뒤에서 거꾸로 걷는다. 지켜야 할 사람이 남아 있으면 그가 후미다.",
     "details": [
@@ -186,6 +216,12 @@ export const castCanon = [
   {
     "name": "백해든",
     "role": "권양기 대장장이",
+    "progression": {
+      "level": 52,
+      "jobId": "mechanic",
+      "branchId": "smith",
+      "note": "쇠바퀴에 귀를 대고 걸린 자리를 찾아낸다. 손볼 곳을 다 고른 뒤에야 권양기에 전류를 흘려 승강기를 다시 띄운다."
+    },
     "group": "항로와 공방",
     "summary": "전류를 조절해 돛승강기의 권양기를 돌보고 고친다. 상층에서 편지가 와도 일할 때면 하층 작업장에서 그를 찾을 수 있다.",
     "details": [
@@ -223,6 +259,12 @@ export const castCanon = [
   {
     "name": "위재이",
     "role": "유물 운송 호위",
+    "progression": {
+      "level": 43,
+      "jobId": "scholar",
+      "branchId": "spellbreaker",
+      "note": "운송 중 유물이 깨어나면 맨손으로 넘치는 힘을 받는다. 지나간 일을 잊을 수 있어 짐에 손을 대기 전에 날짜를 적어 둔다."
+    },
     "group": "감정과 요양",
     "summary": "운반 도중 날뛰는 유물을 맨손으로 붙잡아 힘을 흡수한다. 위험한 짐과 함께 맡기는 것은 그가 잃을지도 모르는 기억의 값이다.",
     "details": [
@@ -250,6 +292,12 @@ export const castCanon = [
   {
     "name": "편도아",
     "role": "장터 결계 직공",
+    "progression": {
+      "level": 39,
+      "jobId": "mage",
+      "branchId": "warder",
+      "note": "바람을 막을 네 귀를 정한 뒤 피난민들 머리 위로 천막 결계를 짠다. 낙석이 멎은 자리에는 짐을 내려놓고 장을 펼 수 있다."
+    },
     "group": "피난과 자치",
     "summary": "피난민이 짐을 내려놓을 자리 한복판에 앉아 허공에 천막을 짠다. 바람과 낙석이 멎은 그 안에서 장이 선다.",
     "details": [
@@ -287,6 +335,12 @@ export const castCanon = [
   {
     "name": "단우주",
     "role": "골목 지도공",
+    "progression": {
+      "level": 21,
+      "jobId": "rogue",
+      "branchId": null,
+      "note": "한 번 걸은 골목은 그 모퉁이가 무너져도 기억한다. 돌아가는 길을 묻는 사람에게는 옛 지도의 어느 모퉁이부터 달라졌는지 짚어 준다."
+    },
     "group": "항로와 공방",
     "summary": "한 번 걸은 골목은 무너져 사라진 뒤에도 기억한다. 길이 수시로 끊기는 층에서는 어제 그린 지도와 그의 오늘 기억을 함께 확인한다.",
     "details": [
@@ -305,6 +359,12 @@ export const castCanon = [
   {
     "name": "하늘",
     "role": "예지의 조각을 읽는 순례자",
+    "progression": {
+      "level": 32,
+      "jobId": "spiritualist",
+      "branchId": "astrologer",
+      "note": "별을 보다가 짧은 징조를 읽으면 길에서 무엇을 보았는지 동행에게 묻는다. 두 사람의 단서가 맞물려야 어느 길의 일인지 드러난다."
+    },
     "group": "항로와 공방",
     "summary": "별을 보는 순례자. 짧은 징조의 뜻을 현장 단서와 맞춰 볼 동료를 찾는다.",
     "details": [],
@@ -320,6 +380,12 @@ export const castCanon = [
   {
     "name": "남라온",
     "role": "태엽새 정찰 장인",
+    "progression": {
+      "level": 34,
+      "jobId": "mechanic",
+      "branchId": "puppeteer",
+      "note": "폐허에는 직접 만든 태엽새를 먼저 들여보낸다. 돌아온 새의 눈에서 수정판을 꺼내 사람이 지나갈 틈을 찾는다."
+    },
     "group": "항로와 공방",
     "summary": "남보다 먼저 폐허로 보내는 것은 손수 깎은 쇠새다. 이능 없이 탑을 오르는 장인이자 연습층에서 등반자와 동행하는 인물이다.",
     "details": [
@@ -357,6 +423,12 @@ export const castCanon = [
   {
     "name": "채이레",
     "role": "독립 유물 감정인",
+    "progression": {
+      "level": 29,
+      "jobId": "scholar",
+      "branchId": null,
+      "note": "감정대에 놓인 유물은 손대기 전에 계열과 위험도를 읽는다. 위험 등급이면 감정료를 받지 않고 그 자리에서 유물을 봉한다."
+    },
     "group": "감정과 요양",
     "summary": "손대지 않고 유물의 계열과 등급을 읽어 낸다. 주민회와 운송 조합 모두 그녀의 감정을 구한다.",
     "details": [
@@ -384,6 +456,12 @@ export const castCanon = [
   {
     "name": "도의현",
     "role": "절벽 인양사",
+    "progression": {
+      "level": 23,
+      "jobId": null,
+      "branchId": null,
+      "note": "난간에 밧줄을 묶고 공백 아래로 손을 뻗는다. 사람과 짐을 끌어 올리는 그의 염동력은 절벽 인양 현장에서 쓰인다."
+    },
     "group": "감정과 요양",
     "summary": "난간 아래 공백으로 떨어진 곡물 자루와 수문 부품, 사람까지 염동력으로 끌어올린다. 높이가 무서워도 아침이면 밧줄을 매러 나온다.",
     "details": [
@@ -420,6 +498,12 @@ export const castCanon = [
   {
     "name": "위새봄",
     "role": "주민회 서기",
+    "progression": {
+      "level": 19,
+      "jobId": "scribe",
+      "branchId": null,
+      "note": "회의장에서 언성이 높아지면 먼저 낮은 목소리로 발언할 자리를 만든다. 위층으로 보낼 청원에는 그제야 들린 말까지 받아 적는다."
+    },
     "group": "피난과 자치",
     "summary": "층의 회의와 청원을 기록해 위층으로 전달한다. 말다툼이 커지는 회의장에서는 새봄의 낮은 목소리가 먼저 들린다.",
     "details": [
@@ -457,6 +541,12 @@ export const castCanon = [
   {
     "name": "해원결",
     "role": "시간을 되돌리는 요양소지기",
+    "progression": {
+      "level": 57,
+      "jobId": "priest",
+      "branchId": "chronomancer",
+      "note": "침상 곁으로 의자를 끌고 와 환자에게 손을 얹는다. 환자가 살아 있고 손이 닿는 동안에만 몸을 건강했던 시절로 되돌릴 수 있다."
+    },
     "group": "감정과 요양",
     "summary": "중간층의 창 많은 요양소에서 환자의 몸을 건강했던 때로 되돌린다. 직접 손이 닿아야 해서 늘 침상 가까이에 의자를 끌어다 둔다.",
     "details": [
@@ -484,6 +574,12 @@ export const castCanon = [
   {
     "name": "천태율",
     "role": "계단참의 떠돌이 의원",
+    "progression": {
+      "level": 38,
+      "jobId": "priest",
+      "branchId": "monk",
+      "note": "요양소까지 계단을 오르기 어려운 환자 곁에 앉아 상처를 자기 몸으로 나눠 받는다. 환자의 호흡이 고르게 돌아오면 그제야 벽에 등을 기댄다."
+    },
     "group": "감정과 요양",
     "summary": "환자가 요양소까지 닿기 어려운 중간층 계단참에서 일한다. 손끝으로 상처를 자기 몸에 옮겨 환자의 숨을 틔운다.",
     "details": [
@@ -521,6 +617,12 @@ export const castCanon = [
   {
     "name": "권파도",
     "role": "격리 병동 간수",
+    "progression": {
+      "level": 36,
+      "jobId": "knight",
+      "branchId": "darkknight",
+      "note": "격리실에서 소란이 일면 자기 피로 사슬을 만들어 복도를 막는다. 움직임이 잦아들면 문 곁에 머물러 안에 있는 사람의 이름을 부른다."
+    },
     "group": "감정과 요양",
     "summary": "요양소 가장 안쪽 복도에서 근무한다. 제 피를 굳혀 사슬과 방패를 만들고, 밤마다 방 하나씩 돌아 안에 있는 사람의 이름을 부른다.",
     "details": [
@@ -548,6 +650,12 @@ export const castCanon = [
   {
     "name": "연혜성",
     "role": "거짓을 듣는 중재인",
+    "progression": {
+      "level": 16,
+      "jobId": null,
+      "branchId": null,
+      "note": "진술에서 삼킨 말을 알아차려도 차부터 한 잔 더 따른다. 언제 어느 말을 되물을지 고르는 것이 중재석에서 익힌 솜씨다."
+    },
     "group": "기록과 분쟁",
     "summary": "분쟁 당사자가 내놓은 말과 마음속에 남긴 말을 함께 듣는다. 어느 쪽 진술이든 먼저 차를 한 잔씩 따라 주고 듣는다.",
     "details": [
@@ -585,6 +693,12 @@ export const castCanon = [
   {
     "name": "주연호",
     "role": "사건 기록 서사관",
+    "progression": {
+      "level": 22,
+      "jobId": "scribe",
+      "branchId": null,
+      "note": "붕괴 뒤에는 유족에게 보낼 편지와 상층에 올릴 보고서를 한 책상에 펼쳐 둔다. 어느 문서에 어떤 증언을 남길지 정하는 자리다."
+    },
     "group": "기록과 분쟁",
     "summary": "붕괴와 인명 피해가 누구에게 어떤 문장으로 전해질지 결정하는 서사관. 유가족에게 보낸 글과 상층 보고서를 함께 쓰는 자리다.",
     "details": [
@@ -622,6 +736,12 @@ export const castCanon = [
   {
     "name": "태사랑",
     "role": "사후 합의 거간꾼",
+    "progression": {
+      "level": 11,
+      "jobId": null,
+      "branchId": null,
+      "note": "사탕 한 봉지와 집안 사정을 적은 종이를 들고 유족을 찾아간다. 장부 여백에 적어 둔 시각을 보고 온 가족이 자리에 있을 때 문을 두드린다."
+    },
     "group": "기록과 분쟁",
     "summary": "사건의 기록이 남겨진 뒤 당사자의 집을 찾아간다. 어떤 말을 어디까지 받아들일지 묻는 자리에 주로 앉는다.",
     "details": [
@@ -659,6 +779,12 @@ export const castCanon = [
   {
     "name": "명이한",
     "role": "깊은 문의 문지기",
+    "progression": {
+      "level": 31,
+      "jobId": null,
+      "branchId": null,
+      "note": "누군가 번호 붙은 문을 짚으면 복도의 중력을 높여 그 자리에서 멈춰 세운다. 교대자가 와도 의자는 늘 같은 문 앞에 있다."
+    },
     "group": "감정과 요양",
     "summary": "격리 병동 아래, 이름 대신 번호가 붙은 문을 맡고 있다. 복도의 중력을 다루며 문에 누군가 손을 대는 순간을 알아챈다.",
     "details": [
@@ -682,6 +808,12 @@ export const castCanon = [
   {
     "name": "탁나비",
     "role": "채석장 조합원",
+    "progression": {
+      "level": 14,
+      "jobId": null,
+      "branchId": null,
+      "note": "이미 캐낸 돌부터 살펴 침식된 부분을 거둔다. 남은 석재를 어디에 쓰고 어느 굴의 작업을 멈출지는 채석장 사람들과 정한다."
+    },
     "group": "항로와 공방",
     "summary": "채석장의 돌이 받은 침식을 흡수한다. 급히 수리에 쓸 석재와 작업을 멈춰야 할 위험 구역이 한곳에 있을 때 현장 사람들의 판단을 모은다.",
     "details": [
@@ -699,6 +831,12 @@ export const castCanon = [
   {
     "name": "남궁헌",
     "role": "층간 계약 중재인",
+    "progression": {
+      "level": 40,
+      "jobId": "scribe",
+      "branchId": "sage",
+      "note": "두 층이 다투면 과거를 열람해 애초에 맺은 약속을 찾는다. 그 조항을 오늘도 지킬 수 있는지는 양편 주민을 불러 확인한다."
+    },
     "group": "기록과 분쟁",
     "summary": "과거를 열람해 서로 다른 층이 맺었던 약속을 확인한다. 옛 문서와 오늘의 생활이 어긋난 자리에서 주민들의 증언을 받는다.",
     "details": [
@@ -716,6 +854,12 @@ export const castCanon = [
   {
     "name": "강서하",
     "role": "하층 예인조의 노장",
+    "progression": {
+      "level": 28,
+      "jobId": "fighter",
+      "branchId": null,
+      "note": "몸을 강화해 견인줄에 걸리는 하중을 받는다. 뒤에서 함께 당기는 조원들의 손을 보고 힘을 더 실을지 줄을 놓을지 정한다."
+    },
     "group": "항로와 공방",
     "summary": "왕실을 떠나 하층에서 예인조를 이끈다. 몸을 극한으로 강화해 무거운 짐의 견인줄을 쥔다.",
     "details": [
@@ -733,6 +877,12 @@ export const castCanon = [
   {
     "name": "모세",
     "role": "이주 행렬의 설교자",
+    "progression": {
+      "level": 24,
+      "jobId": null,
+      "branchId": null,
+      "note": "계단이 꺾여 앞줄이 보이지 않아도 뒤에 남은 가족에게 마음으로 길을 일러 준다. 행렬을 다 돌고 나면 남겠다는 집의 사정도 듣는다."
+    },
     "group": "가나안",
     "summary": "가나안을 이끌며 상층 빈집에 들어갈 가족들과 길을 걷는다. 계단 뒤편까지 닿는 목소리로 행렬의 맨 끝에도 방향을 전한다.",
     "details": [
@@ -770,6 +920,12 @@ export const castCanon = [
   {
     "name": "미리암",
     "role": "독초 정원의 온실주",
+    "progression": {
+      "level": 25,
+      "jobId": "alchemist",
+      "branchId": null,
+      "note": "맹독이 든 잎을 가려 수확하고 하류의 물빛을 흰 잔에 받아 살핀다. 온실에서 나는 재료의 값이 이주민들의 겨울 땔감이 된다."
+    },
     "group": "가나안",
     "summary": "온실의 수확으로 이주민 첫겨울의 땔감을 마련한다. 작황을 묻는 날이면 어느 잎이 팔려 몇 집의 장작이 되었는지까지 답한다.",
     "details": [
@@ -815,6 +971,12 @@ export const castCanon = [
   {
     "name": "카인",
     "role": "폐갱의 개척자",
+    "progression": {
+      "level": 33,
+      "jobId": "fighter",
+      "branchId": "destroyer",
+      "note": "짐수레가 지날 폐갱에서 열어야 할 암벽을 고른다. 기폭을 준비하다가도 작업 중지 종이 울리면 갱도 밖으로 나와 허가를 기다린다."
+    },
     "group": "가나안",
     "summary": "가나안의 짐수레가 지날 수 있도록 기폭 이능으로 막힌 갱도를 연다. 새길 아래에는 누군가의 부엌 천장이 닿아 있을 수 있다.",
     "details": [

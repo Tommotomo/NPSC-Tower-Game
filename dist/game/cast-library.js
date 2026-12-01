@@ -1,13 +1,28 @@
 import {castCanon,castContext} from './cast-canon-data.js';
+import {JOB_CATALOG} from './job-catalog.js';
 
 const people = new Map(castCanon.map(person => [person.name,person]));
 const canaan = new Set(['모세','미리암','카인']);
 const ordinaryWords = new Set(['하늘','사랑','파도','새벽','나비','우주']);
-const humanContext = /^(?:\s*(?:씨|님|선생|이?라는\s*(?:사람|인물)|에\s*(?:대해|관해)|한테|에게)|(?:은|는|이|가|의|을|를)?\s*(?:누구|어떤 사람|어떤 분|말투|역할|직업|행동|인물|프로필|동료|설정|외모|생김새|외견|배경|과거|관계|인연|성격|사람))/u;
+const humanContext = /^(?:\s*(?:씨|님|선생|이?라는\s*(?:사람|인물)|에\s*(?:대해|관해)|한테|에게)|(?:은|는|이|가|의|을|를)?\s*(?:누구|어떤 사람|어떤 분|몇\s*(?:레벨|렙)|(?:어떤|무슨)\s*(?:직업|전문직|기본직)|말투|역할|직업|레벨|전직|전문직|기본직|행동|인물|프로필|동료|설정|외모|생김새|외견|배경|과거|관계|인연|성격|사람))/u;
 const continuesTopic = /그\s*(?:사람|분|둘|둘이|이야기|얘기|인물|선장|장인|수장|때|동안|친구)|(?:둘|두 사람)(?:의|이|은|은요|에게)|좀 더|더 (?:말해|들려)|그다음|그다음엔|그랬구나/u;
 
 export function castPerson(name) {
   return people.get(name);
+}
+
+export function castProgression(person) {
+  if (!person?.progression) return null;
+  const {level, jobId, branchId, note} = person.progression;
+  const job = JOB_CATALOG.find(entry => entry.id === jobId);
+  const branch = job?.branches.find(entry => entry.id === branchId);
+  return {level, job:job?.name ?? null, branch:branch?.name ?? null, note};
+}
+
+export function castProgressionLabel(progression) {
+  if (!progression) return '';
+  const career = progression.branch ? progression.job + ' → ' + progression.branch : progression.job || '전직 없음';
+  return 'Lv.' + progression.level + ' · ' + career;
 }
 
 export function cleanSpeechSample(line) {
@@ -60,7 +75,7 @@ export function speechRegister(person) {
 export function characterReference(person) {
   const {title,background,appearance,behavior,speech,brief} = person.profile;
   return {
-    name:person.name, title, background, appearance, behavior, speech, brief,
+    name:person.name, title, background, appearance, behavior, speech, brief, progression:castProgression(person),
     ...(brief && brief !== person.summary ? {summary:person.summary} : {}),
     ...(brief && person.details?.length ? {records:person.details} : {}),
     relationships:(person.relationships || []).map(({name,paragraphs,note})=>({name,paragraphs:paragraphs?.length ? paragraphs : [note]})),

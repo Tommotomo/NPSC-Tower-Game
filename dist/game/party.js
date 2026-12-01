@@ -60,7 +60,7 @@ export function partyPerson(name) {
   const person = castPerson(name);
   if (!person) return {name,role:customRole,canon:false,craft:'',appearance:'',manner:'',speech:[],relationships:[]};
   const ref = characterReference(person);
-  return {name,role:ref.title,canon:true,craft:ref.background.join('\n\n'),appearance:ref.appearance.join('\n\n'),
+  return {name,role:ref.title,canon:true,progression:ref.progression,craft:ref.background.join('\n\n'),appearance:ref.appearance.join('\n\n'),
     manner:ref.behavior.join('\n\n'),speech:ref.speech,relationships:ref.relationships,
     ...(ref.brief ? {brief:ref.brief} : {}),...(ref.summary ? {summary:ref.summary} : {}),
     ...(ref.records ? {records:ref.records} : {})};

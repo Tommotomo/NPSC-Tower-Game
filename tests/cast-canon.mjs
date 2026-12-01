@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {castCanon,castContext} from '../dist/game/cast-canon-data.js';
+import {JOB_CATALOG} from '../dist/game/job-catalog.js';
+import {partyPerson} from '../dist/game/party.js';
 import {castPerson,mentionedPeople,offstageReferences} from '../dist/game/cast-library.js';
 import {createGame,PRESETS,PLACES,COMPANION} from '../dist/game/engine.js';
 import {advanceScene,buildSceneRequest} from '../dist/game/reply-turn.js';
@@ -30,6 +32,23 @@ function assertComplete(ref,source) {
 }
 
 const raon = castPerson('남라온');
+test('named NPCs keep their civilian roles and link only to eligible expedition classes', () => {
+  for (const source of castCanon) {
+    const {level,jobId,branchId,note} = source.progression;
+    const job = JOB_CATALOG.find(record => record.id === jobId);
+    const branch = job?.branches.find(record => record.id === branchId);
+    assert.ok(Number.isInteger(level) && level >= 1 && level <= 200);
+    if (jobId !== null) assert.ok(job && level >= 15, source.name);
+    if (branchId !== null) assert.ok(branch && level >= 30, source.name);
+    const npc = partyPerson(source.name);
+    assert.equal(npc.role, source.profile.title);
+    assert.deepEqual(npc.progression, {level,job:job?.name ?? null,branch:branch?.name ?? null,note});
+  }
+  assert.equal(partyPerson('명이한').progression.job, null);
+  assert.equal(partyPerson('남라온').progression.branch, '인형사');
+  assert.equal(partyPerson('길에서 만난 상인').progression, undefined);
+});
+
 test('all 27 individually named NPCs reach the selected-model request with their full attributed text', () => {
   assert.equal(castCanon.length,27);
   assert.equal(castCanon.filter(p=>p.profile.brief).length,4);
@@ -40,6 +59,7 @@ test('all 27 individually named NPCs reach the selected-model request with their
     const scene = request('인물 ' + person.name + '에 대해 알려 줘.');
     assert.equal(scene.companion.name,raon.name);
     assert.equal(scene.companion.role,raon.profile.title);
+    assert.deepEqual(scene.companion.progression,partyPerson(raon.name).progression);
     assert.equal(scene.companion.craft,raon.profile.background.join('\n\n'));
     assert.equal(scene.companion.appearance,raon.profile.appearance.join('\n\n'));
     assert.equal(scene.companion.manner,raon.profile.behavior.join('\n\n'));
@@ -50,6 +70,7 @@ test('all 27 individually named NPCs reach the selected-model request with their
     } else {
       assert.deepEqual(scene.offstageReferences.people.map(p=>p.name),[person.name]);
       assertComplete(scene.offstageReferences.people[0],person);
+      assert.deepEqual(scene.offstageReferences.people[0].progression,partyPerson(person.name).progression);
     }
     const isCanaan = ['모세','미리암','카인'].includes(person.name);
     assert.deepEqual(scene.offstageReferences.groups,isCanaan ? castContext.groups : undefined);
@@ -97,6 +118,8 @@ test('the companion panel reads the same original text and distinguishes sample 
   const state = createGame({name:'초행자'},withRaon);
   const html = companionView({state,places:PLACES,companion:COMPANION});
   const profile = raon.profile;
+  assert.ok(html.includes('Lv.34') && html.includes('기계공 → 인형사'));
+  assert.ok(html.includes(escapeHTML(raon.progression.note)));
   for (const line of [...profile.background,...profile.appearance,...profile.behavior,...profile.speech,...raon.relationships.flatMap(r=>r.paragraphs)]) {
     assert.ok(html.includes(escapeHTML(line)),line);
   }

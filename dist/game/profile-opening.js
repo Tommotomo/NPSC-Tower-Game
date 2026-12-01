@@ -17,7 +17,7 @@ function requestFor(state) {
   const here = placeById.bellgate;
   const person = scenePerson(state);
   const speech = person?.canon ? characterSpeechSamples(person) : [];
-  const companion = person?.canon ? {name:person.name,role:person.role,appearance:person.appearance.slice(0,500),
+  const companion = person?.canon ? {name:person.name,role:person.role,progression:person.progression,appearance:person.appearance.slice(0,500),
     manner:person.manner.slice(0,500),speech} : null;
   const player = playerContext(state.player);
   const context = {location:{name:here.name,region:here.region,description:here.description},

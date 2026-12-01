@@ -29,6 +29,20 @@ test('offstage speech is an attributed quotation and the addressee is not the su
   assert.ok(castInquiry('모세는 어떻게 생겼어?', '이솔').text.includes(castPerson('모세').profile.appearance[0]));
 });
 
+test('a level or job inquiry reads the named NPC instead of changing the climber', () => {
+  const state = createGame({name:'이솔'});
+  const career = structuredClone(state.career);
+  advanceScene(state, {kind:'act',expectedTurn:state.turn,text:'남라온의 레벨과 직업은?'}, false);
+  const reply = state.log.at(-1);
+  assert.equal(reply.topic, 'cast.record');
+  for (const text of ['34','기계공','인형사']) assert.ok(reply.text.includes(text));
+  assert.deepEqual(state.career, career);
+  const keeper = castInquiry('명이한의 직업은?', '이솔');
+  assert.ok(keeper.text.includes('31') && keeper.text.includes('문지기'));
+  assert.ok(castInquiry('하늘은 무슨 직업이야?', '이솔').text.includes('점성술사'));
+  assert.equal(castInquiry('남라온의 레벨은?', '남라온'), null);
+});
+
 test('a question about two named people uses only their recorded connection, in either order', () => {
   const expected = castPerson('백해든').relationships.find(relation => relation.name === '남라온').paragraphs;
   for (const words of ['백해든과 남라온은 어떻게 알게 됐어?', '라온이랑 해든이의 첫 만남']) {
