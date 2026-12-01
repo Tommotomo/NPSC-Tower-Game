@@ -1,4 +1,4 @@
-import {canCompleteFloor, floorByNumber, floorsInZone, lootInZone, monstersInZone, towerItemSpec} from './tower-db.js';
+import {TOWER_FLOORS, canCompleteFloor, floorByNumber, floorsInZone, lootInZone, monstersInZone, towerItemSpec} from './tower-db.js';
 import {forestScenes, forestSideScenes} from './forest-encounters.js';
 
 const plaza = floorByNumber(0);
@@ -15,19 +15,24 @@ for (const name of [...forestFloors.map(floor=>floor.reward), ...forestLoot.map(
   const item = towerItemSpec(name);
   forestRewards.set(item.id, item);
 }
-export const expeditionItems = [rope, chalk, ...forestRewards.values()];
+const routeRewards = new Map(forestRewards);
+for (const floor of TOWER_FLOORS.filter(floor=>floor.floor > 10)) {
+  const item = towerItemSpec(floor.reward);
+  routeRewards.set(item.id, item);
+}
+export const expeditionItems = [rope, chalk, ...routeRewards.values()];
 const normalize = value => value.normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
-const reservedForestRewards = new Set([...forestRewards.values()].flatMap(item=>[normalize(item.id),normalize(item.name)]));
-for (const floor of forestFloors) reservedForestRewards.add('floor-reward.'+floor.floor);
+const reservedFloorRewards = new Set([...routeRewards.values()].flatMap(item=>[normalize(item.id),normalize(item.name)]));
+for (const floor of TOWER_FLOORS) reservedFloorRewards.add('floor-reward.'+floor.floor);
 
-export function isReservedForestReward(nameOrId) {
-  return typeof nameOrId === 'string' && reservedForestRewards.has(normalize(nameOrId));
+export function isReservedExpeditionReward(nameOrId) {
+  return typeof nameOrId === 'string' && reservedFloorRewards.has(normalize(nameOrId));
 }
 
 export function isExpeditionGrant(state, nameOrId) {
   if (typeof nameOrId !== 'string') return false;
   const key = normalize(nameOrId);
-  if (isReservedForestReward(key)) return true;
+  if (isReservedExpeditionReward(key)) return true;
   if (state.place !== 'tower0' && !forestFloors.some(floor=>state.place === 'tower'+floor.floor)) return false;
   return key === normalize(plaza.reward) || [rope,chalk].some(item=>key === item.id || key === item.name);
 }
@@ -93,7 +98,26 @@ export function expeditionEncounter(state) {
   if (entry && tower?.activeFloor === entry.floor.floor && !tower.clearedFloors.includes(tower.activeFloor)) {
     return tower.observedFloors.includes(tower.activeFloor) ? entry.response : entry.trace;
   }
+  const floor = upperFloor(state);
+  if (floor && !tower.clearedFloors.includes(floor.floor)) {
+    const seen = tower.observedFloors.includes(floor.floor);
+    const reward = towerItemSpec(floor.reward);
+    return seen ? {
+      id:state.place+'-response', label:floor.floor === 100 ? '귀환패를 빈 저울에 올려 성문을 연다' : floor.boss+' 조우를 기록한 단서대로 해결한다',
+      invitation:floor.clueAndAction, people:[], completeFloor:floor.floor, rewards:[reward],
+      prose:floor.clueAndAction+' 원정 일지에 해결 기록과 전리품을 남긴다.',
+      receipt:floor.floor+'층 조우 완료 · '+floor.boss+' · '+reward.name+' 1개 획득.',
+    } : {
+      id:state.place+'-trace', label:floor.dungeonName+'의 지형과 흔적을 조사한다', people:[], observeFloor:floor.floor,
+      invitation:floor.environment, prose:floor.environment+' '+floor.clueAndAction, receipt:floor.floor+'층 단서 발견 · '+floor.clueAndAction,
+    };
+  }
   return null;
+}
+
+function upperFloor(state) {
+  const n = state.tower?.activeFloor;
+  return n > 10 && state.place === 'tower'+n ? floorByNumber(n) : null;
 }
 
 function sideStage(state,entry) {
@@ -120,11 +144,19 @@ export function recordExpeditionEncounter(state, encounter) {
     const completion = canCompleteFloor(state, encounter.completeFloor);
     if (!completion.ok) throw Error(completion.reason);
     state.tower.clearedFloors.push(encounter.completeFloor);
+    if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
   }
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
 }
 
 export function expeditionScene(state) {
+  const upper = upperFloor(state);
+  if (upper) {
+    const stage = state.tower.clearedFloors.includes(upper.floor) ? 'responded' : state.tower.observedFloors.includes(upper.floor) ? 'sighted' : 'signs';
+    const beat = stage === 'signs' ? upper.environment : stage === 'responded' ? upper.dungeonName+' 조우를 해결하고 '+upper.reward+' 획득을 기록했다.' : upper.clueAndAction;
+    return {zone:upper.zoneName+' · '+upper.dungeonName,situation:upper.dungeonName+' · '+({signs:'현장 조사',sighted:'조우 대응',responded:'공략 완료'})[stage],beat,
+      boss:{stage,name:stage === 'signs' ? null : upper.boss,evidence:beat}};
+  }
   if (state.place === 'tower0') {
     const supplied = state.tower?.clearedFloors.includes(0);
     return {zone:plaza.zoneName+' · '+plaza.dungeonName, situation:supplied ? '첫 계단으로 이어진 분필 표식' : '초행자 길드 접수',

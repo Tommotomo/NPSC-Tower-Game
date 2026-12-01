@@ -2,6 +2,7 @@ import {floorEncounters} from './floor-world.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
 import {magoEncounter,recordMagoMeeting} from './tower-npc.js';
 import {includeScenePeople,scenePerson} from './party.js';
+import {spendJobPreparation} from './job-system.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -132,6 +133,8 @@ export function stageCityEncounter(state,id) {
   state.field.revision++;
   const base = {place:state.place, turn:state.turn};
   let {prose,receipt,people,dialogue=[]} = encounter;
+  const preparation = spendJobPreparation(state);
+  if (preparation) receipt += ' · '+preparation;
   const spoken = dialogue.map(entry => ({...entry}));
   const person = scenePerson(state);
   if (person && (id === 'old-door' || id === 'workshop')) {

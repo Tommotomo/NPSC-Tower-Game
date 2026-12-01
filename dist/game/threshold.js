@@ -10,13 +10,14 @@ export function thresholdModifiers(state) {
   const baseReason = state.practice.attempts ? '드러난 홈' : state.practice.prepared ? '준비실 도면' : '기본';
   const ventilation = state.field.discoveries.includes('wick');
   const focus = state.field.focused;
-  const sum = base + Number(ventilation) + Number(focus) + wisdomModifier;
+  const preparation = state.career?.prepared;
+  const sum = base + Number(ventilation) + Number(focus) + wisdomModifier + (preparation?.power || 0);
   const maxBonus = PRACTICE.retryBonus + 2; // Retry, discovered vent and a focused potion.
   const bonus = Math.min(maxBonus,sum);
   const adjustment = ['−1','0','+1'][wisdomModifier+1];
   const reason = [
     base ? baseReason+' +'+base : baseReason, ventilation && '통풍구 +1', focus && '물약 집중 +1',
-    '지혜 '+(wisdom ?? '미정')+' ('+adjustment+')', sum > maxBonus && '합계 상한 +'+maxBonus,
+    '지혜 '+(wisdom ?? '미정')+' ('+adjustment+')', preparation && preparation.name+' +'+preparation.power, sum > maxBonus && '합계 상한 +'+maxBonus,
   ].filter(Boolean).join(' · ');
   return {wisdom, wisdomModifier, bonus, reason};
 }

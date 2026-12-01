@@ -10,6 +10,7 @@ import {playerEdits} from '../game/player-profile.js';
 import {fieldView, performFieldAction} from '../game/field-kit.js';
 import {fieldKitPanel} from './field-kit.js';
 import {renderStatusNotebook, selectStatusTab} from './status-notebook.js';
+import {applyNotebookJobAction} from './job-notebook.js';
 import {gameSettingsView} from './game-settings.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './model-settings.js';
 import {createView, characterView, companionView, journalView, stayButton, cityDiscoveryControls,
@@ -336,9 +337,21 @@ function onClick(event) {
     showToast('TARGET', `지도에서 [${placeById[target].name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-stay','preview-discover','status-tab','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
+  if (!['toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
   errorBox.hidden = true;
   try {
+    if (act === 'job-advance' || act === 'job-use' || act === 'job-equip') {
+      const result = applyNotebookJobAction(state, button.dataset);
+      state = result.state;
+      records.set(state.id, state);
+      sceneNote = result.text;
+      announcement.textContent = result.text;
+      renderScene();
+      renderKit();
+      renderNotebook();
+      notebook.querySelector('[data-job-heading]')?.focus({preventScroll:true});
+      return;
+    }
     if (act === 'toggle-stay') {
       state.ui.stay = state.ui.stay !== true;
       renderScene();

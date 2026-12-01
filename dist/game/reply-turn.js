@@ -162,6 +162,7 @@ export function advanceScene(state, command, useAI) {
 
   const next = {
     ...state, log:state.log.slice(), ui:{...state.ui}, visited:[...state.visited], discovered:[...state.discovered],
+    career:structuredClone(state.career),
     items:{...state.items}, practice:{...state.practice}, field:structuredClone(state.field), tower:structuredClone(state.tower),
   };
   const start = next.log.length;
@@ -208,7 +209,8 @@ export function advanceScene(state, command, useAI) {
     scene:{
       place:next.place, encounter:next.encounter, companion:next.companion, visited:next.visited, discovered:next.discovered, completed:next.completed,
       partyMembers:next.partyMembers, scenePeople:next.scenePeople, collaborators:next.collaborators,
-      practice:next.practice, items:next.items, field:next.field, tower:next.tower, log:next.log.slice(start),
+      practice:next.practice, items:next.items, field:next.field, tower:next.tower, career:next.career,
+      ...(next.player !== state.player ? {player:next.player} : {}), log:next.log.slice(start),
     },
   };
   if (command.kind === 'act' && state.ui.draft.trim() === entry.text) {
@@ -256,6 +258,7 @@ export function finishScene(state, id, result) {
     state.practice = next.practice;
     state.field = next.field;
     state.tower = next.tower;
+    state.career = next.career;
     state.log = next.log;
     state.ui.target = state.ui.explorePick = state.ui.mapPick = next.place;
     state.ui.scrollTop = 0;

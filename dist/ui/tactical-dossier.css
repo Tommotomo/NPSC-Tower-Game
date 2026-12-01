@@ -1714,6 +1714,55 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
   border: 1px solid var(--border-hair);
 }
 
+.sb-job {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--ink-primary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sb-job :is(h3, h4, p, ol, ul) { margin: 0; }
+.sb-job h3 { font-size: 17px; }
+.sb-job h4 { margin-top: 5px; font-size: 13px; }
+.sb-job-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.sb-job :is(small, .sb-job-header span) { color: var(--ink-secondary); font-size: 11px; }
+.sb-job details > summary { cursor: pointer; }
+.sb-job-list, .sb-job-roadmap { list-style: none; padding: 0; }
+.sb-job-list { display: grid; gap: 5px; }
+.sb-job details .sb-job-list, .sb-job-roadmap { padding: 6px; }
+.sb-job-roadmap li { margin: 3px 0; }
+.sb-job-roadmap [aria-current] { color: var(--sub); }
+.sb-job-card {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border-hair);
+  background: var(--bg-elevated);
+}
+.sb-job-card p, .sb-job > p { line-height: 1.5; }
+.sb-job-branches { padding-inline-start: 15px; line-height: 1.5; }
+.sb-job-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.sb-job-button {
+  justify-self: start;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.sb-job-button:not(:disabled):hover { color: var(--sub); border-color: var(--sub); }
+.sb-job-button:disabled { opacity: .55; cursor: default; }
+
 /* Bottom Fixed Currency Strip */
 .sb-currency-bar {
   flex: none;

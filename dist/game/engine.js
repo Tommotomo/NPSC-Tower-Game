@@ -2,6 +2,7 @@ import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
 import { firstOpening } from './campaign-opening.js';
 import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster} from './party.js';
 import { thresholdModifiers } from './threshold.js';
+import {applyEditedLevel,initialCareer,spendJobPreparation,validCareer} from './job-system.js';
 import {recoverSavedTravel} from './recover-travel.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
@@ -44,7 +45,7 @@ function newSlot(profile, place, discovered, explorePick=place) {
   const id = uid();
   return {
     version: VERSION, id, revision: 0, createdAt: now, updatedAt: now,
-    player, place, visited: [place], discovered,
+    player, place, visited: [place], discovered, career:initialCareer({player}),
     encounter:null, companion:null, partyMembers:[], scenePeople:[], collaborators:[], items: { [PRACTICE.rewardId]: 0 }, turn: 0, completed: false,
     practice: { id: PRACTICE.id, prepared: false, attempts: 0 }, field: initialField(), tower: initialTower(id),
     log: [], ui: {
@@ -87,7 +88,9 @@ export function updatePlayerProfile(state,patch) {
   if (next.name !== state.player.name && (state.partyMembers.includes(next.name) || state.scenePeople.includes(next.name))) {
     throw Error('현재 만나거나 동행 중인 인물과 다른 등반자 이름을 적어 줘.');
   }
+  const priorSheet=state.player.sheet;
   state.player=next;
+  applyEditedLevel(state,priorSheet);
   return next;
 }
 
@@ -97,7 +100,7 @@ function isValidState(s) {
     && hasPlace(s.place) && Array.isArray(s.visited) && s.visited.every(hasPlace) && s.visited.includes(s.place)
     && Array.isArray(s.discovered) && s.discovered.every(hasPlace) && s.visited.every(id => s.discovered.includes(id))
     && validPartyName(s.companion) && validPartyName(s.encounter) && validPartyRoster(s) && whole(s.items?.[PRACTICE.rewardId])
-    && validField(s) && validTower(s) && s.tower.activeFloor === (placeById[s.place].towerFloor ?? null)
+    && validField(s) && validTower(s) && validCareer(s) && s.tower.activeFloor === (placeById[s.place].towerFloor ?? null)
     && PLACES.every(p => p.towerFloor == null || s.visited.includes(p.id) === s.tower.exploredFloors.includes(p.towerFloor))
     && whole(s.turn) && typeof s.completed === 'boolean' && s.practice?.id === PRACTICE.id
     && typeof s.practice.prepared === 'boolean' && whole(s.practice.attempts)
@@ -155,6 +158,7 @@ export function restoreRecord(state) {
     }
     if (!Object.hasOwn(state,'field')) state.field = initialField();
     restoreTower(state);
+    if (!Object.hasOwn(state,'career')) state.career = initialCareer(state);
     const scene = state.pendingReply?.scene;
     if (scene && typeof scene==='object') {
       restorePartyRoster(scene,state.player?.name,state.pendingReply.turn);
@@ -320,13 +324,14 @@ function resolveThreshold(state) {
   }
   const die = d6();
   const {wisdom, wisdomModifier, bonus, reason} = thresholdModifiers(state);
+  const preparation = spendJobPreparation(state);
   state.field.focused = false;
   const total = die + bonus;
   const success = total >= PRACTICE.difficulty;
   const adjustment = bonus < 0 ? ' − '+Math.abs(bonus) : ' + '+bonus;
   state.practice.attempts += 1;
   addLine(state, 'roll', '문지방 조사 · 1d6 ' + die + adjustment + ' (' + reason + ') = ' + total
-    + ' / 목표 ' + PRACTICE.difficulty + ' · ' + (success ? '성공' : '단서 발견'),
+    + ' / 목표 ' + PRACTICE.difficulty + ' · ' + (success ? '성공' : '단서 발견') + (preparation ? ' · '+preparation : ''),
     { die, bonus, total, difficulty: PRACTICE.difficulty, success, wisdom, wisdomModifier });
   if (!success) {
     addLine(state, 'gm', '먼지가 툭 떨어진다. 황동 표식이 돌아가지는 않았지만, 테두리 안쪽의 작은 홈 하나가 빛을 받는다.');

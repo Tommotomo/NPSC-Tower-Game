@@ -4,6 +4,7 @@ import { floorByNumber } from '../game/tower-db.js';
 import { cityObjective } from '../game/city-exploration.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { fieldView } from '../game/field-kit.js';
+import {getJobView} from '../game/job-system.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
 import {partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
 import {extractScenePresence, isNonSceneLookup} from '../game/party-events.js';
@@ -152,6 +153,7 @@ function peopleRecord(state,field,log) {
 /** Read the current, decoded adventure only. UI can show null as an unrecorded field. */
 export function statusData(state) {
   const field = fieldView(state);
+  const career = getJobView(state);
   const here = placeById[state.place];
   const player = state.player;
   const sheet = player.sheet ?? {};
@@ -183,7 +185,7 @@ export function statusData(state) {
       {key:'hp',label:'체력',current:sheet.resources?.hp ?? null,max:sheet.resources?.maxHp ?? null},
       {key:'mp',label:'마나',current:sheet.resources?.mp ?? null,max:sheet.resources?.maxMp ?? null},
     ],
-    progress:{key:'exp',label:'EXP',current:null,max:null},
+    career, progress:{key:'exp',label:'원정 XP',current:career.xp,max:career.nextXp},
     attributes:STAT_FIELDS.map(({key,label}) => [key,label,sheet.stats?.[key] ?? null]),
     mission:{...mission, boss:floor.boss, sideEncounter:floor.sideEncounter,
       quests:field.quests.map(quest => ({

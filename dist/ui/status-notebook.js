@@ -5,12 +5,13 @@ import {fieldView} from '../game/field-kit.js';
 import {groupItemsByCategory, summarizeItemCategories} from '../game/item-categories.js';
 import {gameNumber} from './play-motion.js';
 import {operatorPortrait} from './tactical-intel.js';
+import {renderJobNotebook} from './job-notebook.js';
 
 const tabs = [
   ['status', '01 능력'],
   ['quest', '02 임무'],
   ['bag', '03 가방'],
-  ['gear', '04 장비'],
+  ['gear', '04 전직·장비'],
 ];
 
 const tabAliases = {
@@ -129,9 +130,8 @@ function cover(state, model) {
   const fieldMap = new Map(identity.fields.map(([id, , val]) => [id, val]));
   const bio = fieldMap.get('bio');
   const ability = fieldMap.get('ability');
-  const level = fieldMap.get('level');
   const rank = fieldMap.get('rank') || 'NPSC';
-  const lvLabel = level != null ? 'LV.' + String(level).padStart(2, '0') : 'LV.--';
+  const lvLabel = 'LV.' + String(model.career.level).padStart(2, '0');
 
   return `
     <div class="dossier-panel-head hatch-strip">
@@ -142,7 +142,7 @@ function cover(state, model) {
       <div class="sb-unit-row">
         <div class="sb-portrait-box">
           ${operatorPortrait(state?.player)}
-          <span class="sb-lv-badge dossier-mono">${h(lvLabel)}</span>
+          <span class="sb-lv-badge dossier-mono" title="원정 레벨">${h(lvLabel)}</span>
         </div>
         <div class="sb-unit-info">
           <div class="sb-id-head">
@@ -166,9 +166,9 @@ function cover(state, model) {
         <div class="sb-meter sb-progress">
           <span class="dossier-mono sb-exp-k" ${helper}>${h(model.progress.label)}</span>
           <span class="sb-exp-bracket dossier-mono">[</span>
-          <div class="sb-exp-track"><div class="sb-exp-fill" style="width:${Number.isFinite(model.progress.current) && Number.isFinite(model.progress.max) && model.progress.max > 0 ? Math.min(100, (100 * model.progress.current) / model.progress.max) : 0}%"></div></div>
+          <div class="sb-exp-track"><div class="sb-exp-fill" style="width:${model.progress.max ? Math.min(100, 100 * model.progress.current / model.progress.max) : 100}%"></div></div>
           <span class="sb-exp-bracket dossier-mono">]</span>
-          <b class="dossier-mono sb-exp-v" ${emphasis}>${value(model.progress.current)}</b>
+          <b class="dossier-mono sb-exp-v" ${emphasis}>${model.progress.max ? h(model.progress.current) + '/' + h(model.progress.max) : 'MAX'}</b>
         </div>
       </div>
     </header>`;
@@ -191,7 +191,7 @@ function statusSheet(model) {
     `<span class="split-tag"><span class="split-tag-k">ENV</span><span class="split-tag-v">${h(model.place.environment)}</span></span>`,
   ].join('');
 
-  const secondary = model.identity.fields.filter(([id]) => id !== 'bio' && id !== 'ability' && id !== 'level' && id !== 'rank').map(([, label, text]) => [label, text]);
+  const secondary = model.identity.fields.filter(([id]) => id !== 'bio' && id !== 'ability' && id !== 'rank').map(([id, label, text]) => [id === 'level' ? '시트 레벨' : label, text]);
   const identityDetail = renderDisclosure({
     className: 'sb-detail',
     attrs: 'data-notebook-detail="dossier-identity"',
@@ -437,14 +437,15 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
     </div>`;
 }
 
-function gearSheet(model) {
+function gearSheet(state, model) {
+  const {career} = model;
   const tools = model.inventory.filter(item => item.categoryId === 'tool' || item.category === '도구' || item.category === '핵심 도구');
   const weapons = model.inventory.filter(item => item.categoryId === 'equipment' && item.subcategory === '무기');
   const artifacts = model.inventory.filter(item => item.categoryId === 'equipment' && item.subcategory !== '무기');
   const utilityName = tools[0]?.name || '현장 기록 수첩';
   const handsName = tools[1]?.name || null;
   const equipLines = model.equipment ? String(model.equipment).split(/\n+/).map(s => s.trim()).filter(Boolean) : [];
-  const weaponName = equipLines[0] || weapons[0]?.name || null;
+  const weaponName = (career.stage > 0 && career.equippedWeapon) || equipLines[0] || weapons[0]?.name || null;
   const artifactName = equipLines[1] || artifacts[0]?.name || null;
 
   const skillLines = model.skills
@@ -464,6 +465,7 @@ function gearSheet(model) {
     : '';
 
   return `
+    ${renderJobNotebook(state, career)}
     <div class="sb-block-label dossier-mono">EQUIPMENT SLOTS</div>
     <div class="sb-gear-grid">
       <div class="sb-gear-slot">
@@ -514,7 +516,7 @@ export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-st
     status: () => statusSheet(model),
     quest: () => questSheet(state, model),
     bag: () => bagSheet(state, model, bagCategory, bagItem),
-    gear: () => gearSheet(model),
+    gear: () => gearSheet(state, model),
   };
 
   const sheets = tabs.map(([key]) =>

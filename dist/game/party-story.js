@@ -138,7 +138,7 @@ export function streetDetail(place,mode) {
 
 export function partyChoices(state) {
   const person = scenePerson(state);
-  const local = [...(streets[state.place]?.choices || trainingChoices[state.place])];
+  const local = [...(streets[state.place]?.choices || trainingChoices[state.place] || ['주변의 지형을 살펴본다.', '잠시 멈춰 일행의 상태를 확인한다.'])];
   if (state.place === 'prep' && state.practice.prepared) local[0]='펼쳐 둔 도면의 두 선을 비교한다.';
   if (state.place === 'gate' && state.completed) local[0]='열린 함의 가장자리를 살펴본다.';
   if (state.ui.stay) local[0]='잠시 걸음을 멈추고 조용히 쉰다.';

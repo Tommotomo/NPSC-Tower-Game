@@ -57,18 +57,19 @@ export const PLACES = [
     label:'FLOODGARDEN', art:'./assets/floodgarden.webp',
     description:'물 위의 집들이 버드나무 밧줄을 당기며 흔들린다. 배를 댈 말뚝 건너로 잠긴 돌담과 담장 끝의 마른 뜰이 보인다.',
   },
-  ...TOWER_FLOORS.filter(({zoneId}) => zoneId === 'Z00' || zoneId === 'Z01').map((entry, index, route) => {
+  ...TOWER_FLOORS.map((entry, index, route) => {
     const isHub = entry.floor === 0;
-    const name = isHub ? entry.zoneName : entry.dungeonName;
+    const uncharted = entry.floor > 100;
+    const name = isHub ? entry.zoneName : uncharted ? '미답 원정로' : entry.dungeonName;
     const exits = [isHub ? 'bellgate' : 'tower'+route[index - 1].floor];
     const ascentTo = route[index + 1] ? 'tower'+route[index + 1].floor : null;
     if (ascentTo) exits.push(ascentTo);
     return {
       id:'tower'+entry.floor, towerFloor:entry.floor, zoneId:entry.zoneId, name:entry.floor+'층 '+name,
-      aliases:[name, entry.floor+'층', ...(isHub ? [entry.dungeonName] : [])],
-      region:isHub ? '원정 거점 · '+entry.dungeonName : '탑 원정로 · '+entry.zoneName,
+      aliases:[...(uncharted ? [] : [name]), entry.floor+'층', ...(isHub ? [entry.dungeonName] : [])],
+      region:isHub ? '원정 거점 · '+entry.dungeonName : uncharted ? '탑 원정로 · 미답지' : '탑 원정로 · '+entry.zoneName,
       label:isHub ? 'EXPEDITION HUB' : entry.zoneId+' · '+entry.floor+'F', exits, ascentTo,
-      description:entry.environment,
+      description:uncharted ? '탐사한 층의 지형과 조우는 원정 일지에 기록된다.' : entry.environment,
     };
   }),
 ];

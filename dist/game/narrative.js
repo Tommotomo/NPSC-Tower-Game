@@ -48,6 +48,7 @@ const roomLines = {
 };
 
 function neutralRoomDetail(place,mode) {
+  if (placeById[place]?.towerFloor != null) return placeById[place].description;
   if (mode === 'sound' && place === 'hall') return '아치를 지난 발소리가 문지방 쪽에서 길게 돌아온다.';
   if (mode === 'sound' && place === 'prep') return '작업대 밑에서 금속 조각 두 개가 부딪친다. 나무판의 떨림이 잦아들자 방 안도 조용해진다.';
   const second = place === 'hall' && ['touch','scent','observe'].includes(mode) || place === 'prep' && mode === 'scent';
@@ -117,7 +118,7 @@ function speech(state, key) {
   const room = state.place;
   if (placeById[room].towerFloor != null && ['notice','hint','debrief','scout'].includes(key)) {
     const floor = floorSceneContext(state);
-    const detail = key === 'scout' ? streetDetail(room,'observe') : floor.boss?.evidence || floor.beat;
+    const detail = (key === 'scout' && streetDetail(room,'observe')) || floor.boss?.evidence || floor.beat;
     const lead = {
       hint:'라온이 새를 손바닥에 앉히고 눈앞의 흔적을 가리킨다.',
       notice:'라온이 발을 멈추고 조금 전부터 바라보던 곳을 짚는다.',
@@ -410,7 +411,7 @@ export function interpret(state, words, target, {stay = state.ui.stay === true} 
 
 function interpretHere(state, words, target, stay, absentAddressee) {
   const person = scenePerson(state);
-  const inquiry = playerSheetInquiry(words,state.player,person?.name) || castInquiry(words,state.player.name,person?.name);
+  const inquiry = playerSheetInquiry(words,state.player,person?.name,state.career?.stage ? state : null) || castInquiry(words,state.player.name,person?.name);
   if (inquiry) return inquiry;
   const report = fieldInquiry(state,words);
   if (report) return {role:'gm',topic:'floor.report',text:report};

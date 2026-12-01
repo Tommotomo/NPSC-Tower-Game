@@ -8,7 +8,7 @@
 
 html[data-skin="field"] .tower-app {
   & :is(.tower-btn, .vx-primary, .vx-send, .topbutton, .kit-launch,
-        .sb-place, .sb-shortcut, .origin-choice, [role="tab"], .theme-toggle,
+        .sb-place, .sb-shortcut, .sb-job-button, .origin-choice, [role="tab"], .theme-toggle,
         .player-step-nav .link-btn, .reply-actions button, .dismiss, .field-bag-summary) {
     box-sizing: border-box;
     max-width: 100%;
@@ -26,7 +26,7 @@ html[data-skin="field"] .tower-app {
   }
 
   & :is(.stage-inspect, .stage-expand, .kit-launch, .vx-scene-exits .tower-btn,
-        .sb-place, .sb-shortcut, .player-step-nav .link-btn, .reply-actions button,
+        .sb-place, .sb-shortcut, .sb-job-button, .player-step-nav .link-btn, .reply-actions button,
         .preview-field-controls nav .tower-btn, .play-design-options .tower-btn,
         .dismiss, .field-bag-summary) {
     --game-control-font: var(--ui-type-label);

@@ -20,6 +20,7 @@ import {createCharacterGuide} from './game/character-guide.js';
 import {requestCharacterGuide} from './game/character-guide-model.js';
 import {requestDemoCharacterGuide} from './ui/character-guide-demo.js';
 import {selectStatusTab} from './ui/status-notebook.js';
+import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
 import {knownRoute, renderMap, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
@@ -313,6 +314,9 @@ function paintReplyControls() {
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"]')) {
     button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct();
+  }
+  for (const button of content.querySelectorAll('[data-job-stage]')) {
+    button.disabled = button.hasAttribute('data-job-locked') || !canAct();
   }
 }
 
@@ -1300,6 +1304,35 @@ document.addEventListener('click',async event => {
     return;
   }
   if (!playing()) return;
+  if (action === 'job-advance' || action === 'job-use' || action === 'job-equip') {
+    if (!canAct()) return;
+    rememberDraft($('draft'));
+    sending = true;
+    let receipt, committed;
+    try {
+      paintReplyControls();
+      committed = await update(next => {
+        const result = applyNotebookJobAction(next, button.dataset);
+        Object.assign(next, result.state);
+        receipt = result.text;
+      });
+    } finally {
+      sending = false;
+      paintReplyControls();
+    }
+    if (committed) {
+      show();
+      const label = {'job-use':'직업 기술 사용', 'job-equip':'직업 무기 교체', 'job-advance':'원정 직업 갱신'}[action];
+      announce(receipt || label);
+      showToast(label, receipt || label);
+      sfx.play(action === 'job-use' ? 'use' : 'success');
+      const rail = $('play-status-rail');
+      const same = [...rail.querySelectorAll('[data-act="job-use"]:enabled')].find(node =>
+        action === 'job-use' && node.dataset.id === id && node.dataset.mode === button.dataset.mode);
+      (same || rail.querySelector('[data-job-heading]'))?.focus({preventScroll:true});
+    }
+    return;
+  }
   if (action === 'party-change') {
     if (!canAct()) return;
     changingParty = true;

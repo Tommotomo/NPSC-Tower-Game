@@ -2,7 +2,8 @@ import {placeById, PRACTICE} from './data.js';
 import {formatMoney} from './currency.js';
 import {cityMarkets} from './city-markets.js';
 import {hasBorrowedBottle} from './city-exploration.js';
-import {expeditionItems,isReservedForestReward} from './expedition.js';
+import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
+import {JOB_WEAPONS} from './job-system.js';
 import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
 import {
   isValidStoredCategory,
@@ -13,7 +14,7 @@ import {
 } from './item-categories.js';
 
 const prefix = 'item.field.';
-const towerBagItems = [...expeditionItems, magoBell];
+const towerBagItems = [...expeditionItems, magoBell,...JOB_WEAPONS];
 function decorateItem(item) {
   const meta = itemCategoryMeta(item);
   return {
@@ -200,7 +201,7 @@ function dynamicItemList(s) {
 }
 
 function reservedReward(raw) {
-  return isReservedForestReward(typeof raw === 'string' ? raw : raw?.name) || isReservedForestReward(raw?.id);
+  return isReservedExpeditionReward(typeof raw === 'string' ? raw : raw?.name) || isReservedExpeditionReward(raw?.id);
 }
 
 function dynamicQuestAsDefinition(dq) {

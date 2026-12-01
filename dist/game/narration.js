@@ -21,6 +21,7 @@ import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './pl
 import { cityLoreForScene, cityName, towerSetting } from './city-lore.js';
 import { playRules } from './city-lore-data.js';
 import { THRESHOLD_WISDOM_HELP } from './threshold.js';
+import {applyEditedLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
 
 const SYSTEM = `너는 NPSC 정통 판타지 탑 AU의 한국어 1인 TRPG 진행자다. 등반자는 탑 바깥의 도시와 탑 안의 생활권을 탐색한다. roster.present는 눈앞에 있는 사람들, travellers는 장소를 옮겨도 계속 동행하는 사람들, helpers는 여기서 함께 일하는 사람들이다. party.meeting과 travellingWith는 대표 대화 상대와 대표 동행이다. known은 지난 만남이다. 이전 인연을 여기에 있다고 단정하지 않는다. 원래 세계의 기관·직무를 들여오지 않는다.
@@ -349,6 +350,10 @@ export function buildTurnRequest(state, playerEntryId) {
     localEncounters: recentCityEncounters(state,current.player.turn,here.id),
     thisTurn: { turn: current.player.turn, action:current.player.sceneAction || 'act', declaration: clip(current.player.text, 2000), target: target.name, physicallyAtTarget: target.id === here.id, confirmedEvents: events },
   };
+  if (state.career?.stage) {
+    const career = getJobView(state);
+    scene.player.career = {level:career.level,title:career.title,weapon:career.equippedWeapon,skills:career.skills.map(s=>s.name),lastUse:career.lastUse};
+  }
   if (state.encounter && state.companion && state.encounter!==state.companion) {
     scene.fellowTraveller = partyPerson(state.companion);
   }
@@ -372,6 +377,7 @@ export function buildTurnRequest(state, playerEntryId) {
   }
   const arrangedScene = ['move','inspect','discover','start-campaign'].includes(current.player.sceneAction);
   let instruction = arrangedScene ? SCENE_INSTRUCTION : DECLARATION_INSTRUCTION;
+  if (scene.player.career) instruction += ' player.career는 게임에서 확정한 원정 직업·장비·사용 가능한 기술이다. 직업 습득과 스킬 발동 결과는 수첩과 확정된 사건을 따르고, 전직만으로 캐릭터의 형질이나 이능을 바꾸지 않는다.';
   if (expedition) instruction += ' 지금은 원정 중이다. floor.boss는 층을 통과하는 조우, floor.sideEncounter는 원하면 살필 수 있는 별개의 흔적이다. 각 조우의 signs 단계에는 보이는 단서만, sighted 단계에는 확인한 정체와 행동만 묘사한다. 길드 등록, 공략, 전리품은 이번 턴에 확정된 사건을 따른다. 장부에 기록된 보상은 itemUpdates에 다시 넣지 않는다.';
   if (expedition) instruction += ' 갈림길 수레는 floor.roadsideCart가 있는 곳에서만 묘사한다. 처음에는 수레에 난 표식만 보인다. 현재 층에서 상인을 만났을 때만 이름과 거래 목록을 알 수 있고, 거래 결과는 현장 수첩에 기록된다. 손님과 상인은 각자의 길을 간다.';
   if (current.player.sceneAction==='start-campaign') {
@@ -424,6 +430,12 @@ export function buildTurnRequest(state, playerEntryId) {
   while (scene.voiceGuide?.length > 1 && tooLong()) {
     scene.voiceGuide.pop();
     prompt = JSON.stringify(scene);
+  }
+  for (const history of [scene.knownPlaces,scene.fieldKit.items]) {
+    while (history.length>12 && tooLong()) {
+      history.splice(0,Math.min(16,history.length-12));
+      prompt = JSON.stringify(scene);
+    }
   }
   if (tooLong()) prompt = fitLongText(scene,system.length,prompt);
   if (tooLong()) throw Error('현재 장면이 게임 모델의 요청 길이 한도를 넘었어.');
@@ -512,9 +524,11 @@ function projectParty(state,current,gm,events,source) {
 }
 
 function commitProjection(state,next) {
+  const priorSheet=state.player.sheet;
   for (const key of ['player','log','field','items','partyMembers','scenePeople','collaborators','encounter','companion']) {
     if (Object.hasOwn(next,key)) state[key]=next[key];
   }
+  if (state.career) applyEditedLevel(state,priorSheet);
 }
 
 export function commitLocalTurnUpdates(state, id) {

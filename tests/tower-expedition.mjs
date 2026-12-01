@@ -220,7 +220,7 @@ test('a first-floor save continues through the forest, resolving the recorded en
   state = await store.select(slot);
   const horn = lootInZone('Z01').find(item => item.acquisitionType === '구역 보스 보상');
   assert.equal(floorByNumber(10).reward, horn.name);
-  assert.deepEqual(placeById.tower10.exits, ['tower9']);
+  assert.deepEqual(placeById.tower10.exits, ['tower9','tower11']);
   const progress = structuredClone(state.tower.clearedFloors);
   assert.deepEqual(progress, [0,1,2,3,4,5,6,7,8,9,10]);
   for (const place of ['tower9','tower10']) step(state, {kind:'move', place});

@@ -1,5 +1,6 @@
 import {PROFILE_FIELDS, RESOURCE_FIELDS, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
 import {THRESHOLD_WISDOM_HELP} from './threshold.js';
+import {getJobView} from './job-system.js';
 
 const profileTerms = {
   name:/이름|성명/u, ability:/이능(?!\s*(?:상세|설명|한계|제약|약점))|각성\s*(?:여부|판정)/u,
@@ -46,7 +47,7 @@ function shown(value) {
 }
 
 // Profile answers are GM records. A companion need not know what the player wrote privately.
-export function playerSheetInquiry(words,player,otherName) {
+export function playerSheetInquiry(words,player,otherName,careerState) {
   const match = firstPerson.exec(words);
   const named = [player.name+'의', player.name+' 시트', player.name+' 프로필'].find(term=>words.includes(term));
   if (!match && !named) return null;
@@ -87,5 +88,10 @@ export function playerSheetInquiry(words,player,otherName) {
     if (!overview || score != null) rows.push(label+'('+key+') · '+shown(score));
   }
   if (mechanics) rows.push(THRESHOLD_WISDOM_HELP);
+  if (careerState && (overview || sheetFields.some(f=>['level','job','skills'].includes(f.key)))) {
+    const view=getJobView(careerState);
+    rows.push('원정 직업 · Lv.'+view.level+' '+view.title+' · 장착 무기 '+view.equippedWeapon);
+    if (overview || sheetFields.some(f=>f.key==='skills')) rows.push('직업 기술 · '+view.skills.map(s=>s.name).join(', '));
+  }
   return {role:'gm',topic:'player.sheet',text:player.name+'의 인물 시트\n'+rows.join('\n')};
 }
