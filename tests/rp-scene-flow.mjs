@@ -122,7 +122,8 @@ test('an interleaved scene reaches the HUD, history and next prompt in order wit
   assert.deepEqual(saved.map(line=>line.text),words);
   const html=sceneReading(state);
   assert.deepEqual([...html.matchAll(/<div class="stage-gm-block">|<blockquote>/g)].slice(-6).map(match=>match[0].startsWith('<div') ? 'gm' : 'companion'),roles);
-  const indices=words.map(word=>html.indexOf(word));
+  const visibleReading=html.replace(/<[^>]+>/g,'');
+  const indices=words.map(word=>visibleReading.indexOf(word));
   assert.ok(indices.every((index,i)=>index>=0 && (!i || index>indices[i-1])));
   assert.deepEqual(hud(state),[[8,10],[9,10],[25,100]]);
   assert.throws(()=>finishScene(state,id,result));

@@ -1,7 +1,7 @@
 import {recallScenes} from '../game/scene-memory.js';
 import {turnAnswerTarget} from '../game/turn-answer.js';
 import {escapeHTML as h, actionButton, renderDisclosure} from './shared.js';
-import {isEditableLogEntry, logEditedBadge, logEditForm, logEditTrigger} from './log-edit.js';
+import {editableLogParagraphs, isEditableLogEntry, logEditForm} from './log-edit.js';
 
 const pageSize = 10;
 export const deletedAnswerNote = '<small class="log-edited-badge dossier-mono">답변 삭제됨</small>';
@@ -43,10 +43,8 @@ function exchange(scene, query, {byId = null, editingLogId = null, busy = false,
       return '<div class="journal-line is-editable is-editing" data-log-id="'+h(entry.id)+'"><strong>'+heading+'</strong>'+
         logEditForm(raw,{label:entry.speaker,surface:'journal',busy})+'</div>';
     }
-    const tools = editable
-      ? '<div class="log-entry-tools is-journal-tools">'+logEditedBadge(raw.edited)+logEditTrigger(raw,{busy,label:entry.speaker,surface:'journal'})+'</div>'
-      : '';
-    return '<div class="journal-line'+(editable ? ' is-editable' : '')+'" data-log-id="'+h(entry.id)+'"><strong>'+heading+'</strong><p>'+h(entry.text)+'</p>'+tools+'</div>';
+    const body = editable ? editableLogParagraphs(raw,{busy,label:entry.speaker,surface:'journal'}) : '<p>'+h(entry.text)+'</p>';
+    return '<div class="journal-line'+(editable ? ' is-editable' : '')+'" data-log-id="'+h(entry.id)+'"><strong>'+heading+'</strong>'+body+'</div>';
   }).join('');
   return renderDisclosure({className:'journal-exchange',attrs:`data-exchange="${h(scene.turn)}"`,
     summaryHTML:'<strong>'+h(title)+' · '+h(scene.placeName)+'</strong>'+

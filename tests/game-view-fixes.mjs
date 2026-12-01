@@ -18,6 +18,7 @@ import {fieldKitPanel} from '../dist/ui/field-kit.js';
 import {gameSettingsView} from '../dist/ui/game-settings.js';
 import {createSfx, looksLikeDiceDeclaration, SFX_CATALOG, sfxHeaderButton} from '../dist/ui/sfx.js';
 import {createDisplayPrefs, LAYOUT_WIDTHS, SCENE_FONT_SIZES} from '../dist/ui/display-prefs.js';
+import {withoutLogEditControls} from './helpers/log-edit-markup.mjs';
 
 function installStorage() {
   const records = new Map();
@@ -102,8 +103,8 @@ test('extra and resident dialogue is preserved with alias linking while offstage
     {speaker: '준비실 보급 상인', text: '세 닢입니다.'},
     {speaker: '남라온', text: '여기서는 값이 정해져 있어.'},
   ]);
-  assert.match(sceneReading(training), /<blockquote><span>준비실 보급 상인<\/span><p>세 닢입니다\.<\/p><\/blockquote>/);
-  assert.match(journalView({state: training, places: PLACES, search: {}}), /<strong>준비실 보급 상인<\/strong><p>세 닢입니다\.<\/p>/);
+  assert.match(withoutLogEditControls(sceneReading(training)), /<blockquote><span>준비실 보급 상인<\/span><p>세 닢입니다\.<\/p><\/blockquote>/);
+  assert.match(withoutLogEditControls(journalView({state: training, places: PLACES, search: {}})), /<strong>준비실 보급 상인<\/strong><p>세 닢입니다\.<\/p>/);
   assert.equal(statusData(training).nearby.find(p => p.name === '준비실 보급 상인')?.speech, '세 닢입니다.');
 
   // Case 2: Night porter short alias ("짐꾼" -> "야간 짐꾼")

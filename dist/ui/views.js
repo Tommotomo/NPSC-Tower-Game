@@ -34,7 +34,7 @@ import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-i
 import { sceneFontSelectHTML } from './display-prefs.js';
 import { sceneEncounterBars } from './encounter-bar.js';
 import { expeditionActionPad } from './expedition-action-pad.js';
-import { isEditableLogEntry, logEditedBadge, logEditForm, logEditTrigger } from './log-edit.js';
+import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-edit.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -119,11 +119,8 @@ function displayLine(entry, state, {editingLogId = null} = {}) {
     const speaker = sceneSpeaker(entry, state);
     const editable = isEditableLogEntry(entry);
     const editing = editable && editingLogId === entry.id;
-    const tools = editable && !editing
-      ? `<span class="log-entry-tools">${logEditedBadge(entry.edited)}${logEditTrigger(entry, {busy, label: speaker, surface: 'scene'})}</span>`
-      : '';
-    const body = editing ? logEditForm(entry, {label: speaker, surface: 'scene', busy}) : paragraphs(entry.text);
-    return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${entry.answerDeleted ? deletedAnswerNote : ''}${tools}</span></div>${body}</div>`;
+    const body = editing ? logEditForm(entry, {label: speaker, surface: 'scene', busy}) : editableLogParagraphs(entry,{label:speaker,busy});
+    return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${entry.answerDeleted ? deletedAnswerNote : ''}</span></div>${body}</div>`;
   }
   if (entry.role === 'gm') {
     const editable = isEditableLogEntry(entry);
@@ -131,10 +128,8 @@ function displayLine(entry, state, {editingLogId = null} = {}) {
     if (editing) {
       return `<div class="stage-gm-entry is-editable is-editing" data-log-id="${h(entry.id)}"><div class="stage-gm-block">${logEditForm(entry, {label: '장면 서술', surface: 'scene', busy})}</div></div>`;
     }
-    const tools = editable
-      ? `<div class="log-entry-tools is-gm-tools">${logEditedBadge(entry.edited)}${logEditTrigger(entry, {busy, label: '장면 서술', surface: 'scene'})}</div>`
-      : '';
-    return `<div class="stage-gm-entry${editable ? ' is-editable' : ''}" data-log-id="${h(entry.id)}"><div class="stage-gm-block">${paragraphs(entry.text, {decorateClues:true})}</div>${tools}</div>`;
+    const body = editableLogParagraphs(entry,{busy,label:'장면 서술'},{decorate:highlightClues,clues:CLUE_HIGHLIGHTS});
+    return `<div class="stage-gm-entry${editable ? ' is-editable' : ''}" data-log-id="${h(entry.id)}"><div class="stage-gm-block">${body}</div></div>`;
   }
   if (entry.role === 'companion') {
     const speaker = sceneSpeaker(entry, state);
@@ -143,10 +138,7 @@ function displayLine(entry, state, {editingLogId = null} = {}) {
     if (editing) {
       return `<div class="stage-companion-entry is-editable is-editing" data-log-id="${h(entry.id)}"><blockquote><span>${h(speaker)}</span>${logEditForm(entry, {label: speaker, surface: 'scene', busy})}</blockquote></div>`;
     }
-    const tools = editable
-      ? `<div class="log-entry-tools is-quote-tools">${logEditedBadge(entry.edited)}${logEditTrigger(entry, {busy, label: speaker, surface: 'scene'})}</div>`
-      : '';
-    return `<div class="stage-companion-entry${editable ? ' is-editable' : ''}" data-log-id="${h(entry.id)}"><blockquote><span>${h(speaker)}</span>${paragraphs(entry.text)}</blockquote>${tools}</div>`;
+    return `<div class="stage-companion-entry${editable ? ' is-editable' : ''}" data-log-id="${h(entry.id)}"><blockquote><span>${h(speaker)}</span>${editableLogParagraphs(entry,{label:speaker,busy})}</blockquote></div>`;
   }
   if (entry.bondOffer) {
     const openQuest = actionButton('의뢰 보기', 'open-panel', '', 'sb-map-link',

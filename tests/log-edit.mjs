@@ -15,6 +15,23 @@ import {deleteTurnAnswer, turnAnswerTarget} from '../dist/game/turn-answer.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {journalView, sceneReading, sceneView} from '../dist/ui/views.js';
 import {confirmTurnAnswerDeletion, journalArchive} from '../dist/ui/scene-archive.js';
+import {editableLogParagraphs, logParagraphRange} from '../dist/ui/log-edit.js';
+
+test('each pencil follows the final character of its own paragraph and selects its original text range', () => {
+  const text = '첫 문단 <끝>이다.  \r\n \r\n두 번째 줄\n마지막 👩‍🚀!  ';
+  const entry = {id:crypto.randomUUID(), role:'gm', text, edited:true};
+  const html = editableLogParagraphs(entry, {surface:'scene'});
+  const paragraphs = html.match(/<p\b[^>]*>[\s\S]*?<\/p>/g);
+  assert.equal(paragraphs.length, 2);
+  assert.match(paragraphs[0], /&lt;끝&gt;이<span class="log-edit-tail">다\.<button\b[^>]+data-paragraph-index="0"/);
+  assert.match(paragraphs[1], /마지막 <span class="log-edit-tail">👩‍🚀!<button\b[^>]+data-paragraph-index="1"/);
+  assert.doesNotMatch(html, /수정됨/);
+  for (const [index, expected] of ['첫 문단 <끝>이다.', '두 번째 줄\n마지막 👩‍🚀!'].entries()) {
+    const {start, end} = logParagraphRange(text, index);
+    assert.equal(text.slice(start, end), expected);
+  }
+  assert.equal(logParagraphRange(text, 2), null);
+});
 
 function appendTurn(state, {playerText, gmText, companionSpeaker = '남라온', companionText}) {
   advanceScene(state, {kind: 'act', text: playerText, expectedTurn: state.turn}, true);
@@ -148,7 +165,7 @@ test('edited current and past dialogue persists through restoreRecord and immedi
   assert.doesNotMatch(recalled[0].entries.map(e => e.text).join('\n'), /안녕하세요 등반자님/);
 });
 
-test('sceneReading, sceneView, and journalArchive render edit triggers, inline forms, and edited badges cleanly', () => {
+test('sceneReading, sceneView, and journalArchive render edit triggers and inline forms without edited badges', () => {
   const state = createTrainingGame({name: '단비'});
   appendTurn(state, {
     playerText: '태엽새를 자세히 들여다본다.',
@@ -167,7 +184,7 @@ test('sceneReading, sceneView, and journalArchive render edit triggers, inline f
   assert.ok(reading.includes(`data-act="edit-log" data-id="${currentCompanion.id}" data-surface="scene"`));
   assert.ok(reading.includes(`data-act="edit-log" data-id="${pastCompanion.id}" data-surface="scene"`));
   assert.ok(!reading.includes(`data-act="edit-log" data-id="${systemReceipt.id}"`), 'system entry must not be editable');
-  assert.match(reading, /log-edited-badge[^>]*>수정됨<\/span>/);
+  assert.doesNotMatch(reading, /수정됨/);
 
   // Active inline editor in sceneView
   const editingScene = sceneView({state, companion: '남라온', editingLogId: currentCompanion.id});
@@ -178,7 +195,7 @@ test('sceneReading, sceneView, and journalArchive render edit triggers, inline f
   const archive = journalArchive(state, {});
   assert.ok(archive.includes(`data-act="edit-log" data-id="${pastCompanion.id}" data-surface="journal"`));
   assert.ok(!archive.includes(`data-act="edit-log" data-id="${systemReceipt.id}"`));
-  assert.match(archive, /log-edited-badge[^>]*>수정됨<\/span>/);
+  assert.doesNotMatch(archive, /수정됨/);
 
   const editingJournal = journalView({state, places: PLACES, search: {editingLogId: pastCompanion.id}});
   assert.ok(editingJournal.includes(`class="log-edit-form" data-edit-log-id="${pastCompanion.id}" data-surface="journal"`));

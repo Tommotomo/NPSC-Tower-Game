@@ -3,16 +3,41 @@ import {escapeHTML as h, icon} from './shared.js';
 
 export {isEditableLogEntry};
 
-export function logEditedBadge(edited) {
-  return edited
-    ? '<span class="log-edited-badge dossier-mono" title="직접 수정한 기록 · 이후 AI 문맥에 반영됨">수정됨</span>'
-    : '';
+function logEditTrigger(entry, {busy = false, label = '', surface = 'scene'}, index) {
+  const targetLabel = `${label || '기록'} ${index + 1}번째 문단 수정`;
+  return `<button type="button" class="log-edit-trigger" data-act="edit-log" data-id="${h(entry.id)}" data-surface="${h(surface)}" data-paragraph-index="${index}" aria-label="${h(targetLabel)}" title="${h(targetLabel)}"${busy ? ' disabled' : ''}>${icon('edit')}</button>`;
 }
 
-export function logEditTrigger(entry, {busy = false, label = '', surface = 'scene'} = {}) {
-  if (!isEditableLogEntry(entry)) return '';
-  const targetLabel = label ? `${label} 기록 수정` : '대사·서술 수정';
-  return `<button type="button" class="log-edit-trigger" data-act="edit-log" data-id="${h(entry.id)}" data-surface="${h(surface)}" aria-label="${h(targetLabel)}" title="${h(targetLabel)}"${busy ? ' disabled' : ''}>${icon('edit')}</button>`;
+function logParagraphs(text) {
+  return Array.from(text.matchAll(/\S[\s\S]*?(?=\r?\n\s*\n|$)/gu), match => {
+    const body = match[0].trimEnd();
+    return {body, start:match.index, end:match.index + body.length};
+  });
+}
+
+export function logParagraphRange(text,index) {
+  const paragraph = logParagraphs(text)[index];
+  return paragraph ? {start:paragraph.start, end:paragraph.end} : null;
+}
+
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', {granularity:'grapheme'}) : null;
+
+// Keep the final character, its closing punctuation, and its pencil on one line.
+export function editableLogParagraphs(entry, options, {decorate = html => html, clues = []} = {}) {
+  return logParagraphs(entry.text).map(({body},index) => {
+    if (!isEditableLogEntry(entry)) return '<p>'+decorate(h(body))+'</p>';
+    const punctuation = body.match(/\p{P}+$/u);
+    const last = punctuation?.index || body.length;
+    const finalCharacter = graphemes?.segment(body).containing(last - 1);
+    let cut = finalCharacter?.index ?? (last - Array.from(body.slice(0,last)).at(-1).length);
+    // An interactive clue at the end stays whole, beside the edit button.
+    for (const [phrase] of clues) {
+      const start = body.indexOf(phrase);
+      if (start >= 0 && start < cut && cut < start + phrase.length) cut = start;
+    }
+    const text = h(body.slice(0,cut))+'<span class="log-edit-tail">'+h(body.slice(cut));
+    return '<p class="log-editable-paragraph">'+decorate(text)+logEditTrigger(entry,options,index)+'</span></p>';
+  }).join('');
 }
 
 export function logEditForm(entry, {label = '', surface = 'scene', busy = false} = {}) {

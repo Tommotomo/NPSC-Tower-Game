@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createTrainingGame, COMPANION, PLACES} from '../dist/game/engine.js';
 import {advanceScene, finishScene} from '../dist/game/reply-turn.js';
 import {sceneView, journalView} from '../dist/ui/views.js';
+import {withoutLogEditControls} from './helpers/log-edit-markup.mjs';
 
 function render(widget, state) {
   return widget({state, places:PLACES, companion:COMPANION});
@@ -57,7 +58,7 @@ test('the journal finds an old exchange and shows the full committed transcript,
   state.ui.draft = '쓰던 말';
   const before = structuredClone(state);
   const journal = query => journalView({state,places:PLACES,companion:COMPANION,search:{query}});
-  const result = journal('제비꽃');
+  const result = withoutLogEditControls(journal('제비꽃'));
   assert.match(result,/검색 결과 1장면/);
   assert.match(result,/1턴 · 중앙 홀/);
   assert.match(result,/여울<\/strong>/);

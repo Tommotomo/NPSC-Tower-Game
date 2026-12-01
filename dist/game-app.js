@@ -30,6 +30,7 @@ import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {applyStatInvestment,focusInvestedStat} from './ui/stat-allocation.js';
 import {bindJournalSearch,confirmTurnAnswerDeletion,refreshOpenJournal} from './ui/scene-archive.js';
+import {logParagraphRange} from './ui/log-edit.js';
 import {bindMapPanning, chartedPlace, mapTravelPlan, routeButtonLabel, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
@@ -1305,26 +1306,32 @@ function logEditRoot(surface) {
   return surface === 'journal' ? $('window-journal') || document : content;
 }
 
-function focusLogEditor(id, surface) {
+function focusLogEditor({id, surface, paragraphIndex}) {
   const input = logEditRoot(surface).querySelector(`.log-edit-form[data-edit-log-id="${CSS.escape(id)}"] .log-edit-input`);
   if (!input) return;
   input.focus({preventScroll: false});
-  const end = input.value.length;
-  input.setSelectionRange(end, end);
+  const range = logParagraphRange(input.value, paragraphIndex);
+  const start = range?.start ?? input.value.length;
+  input.setSelectionRange(start, range?.end ?? start);
 }
 
-function focusLogEditTrigger(id, surface) {
-  logEditRoot(surface).querySelector(`[data-act="edit-log"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+function focusLogEditTrigger({id, surface, paragraphIndex}) {
+  const root = logEditRoot(surface);
+  const triggers = [...root.querySelectorAll(`[data-act="edit-log"][data-id="${CSS.escape(id)}"]`)];
+  const sameParagraph = triggers.find(button => Number(button.dataset.paragraphIndex) === paragraphIndex);
+  // If an edit removed the last paragraphs, return to the nearest surviving pencil.
+  const trigger = sameParagraph || (Number.isInteger(paragraphIndex) ? triggers.at(-1) : triggers[0]);
+  (trigger || root.querySelector('[data-journal-search]'))?.focus({preventScroll: true});
 }
 
-function startLogEdit(id, surface = 'scene') {
+function startLogEdit(id, surface, paragraphIndex) {
   if (!playing() || !canEditPlayer()) return;
   const entry = state.log.find(line => line.id === id);
   if (!isEditableLogEntry(entry)) return;
-  editingLog = {id, surface: surface === 'journal' ? 'journal' : 'scene'};
+  editingLog = {id, surface: surface === 'journal' ? 'journal' : 'scene', paragraphIndex};
   sfx.play('click');
   show();
-  focusLogEditor(id, editingLog.surface);
+  focusLogEditor(editingLog);
 }
 
 function cancelLogEdit({refocus = true} = {}) {
@@ -1333,15 +1340,15 @@ function cancelLogEdit({refocus = true} = {}) {
   editingLog = null;
   sfx.play('click');
   show();
-  if (refocus) focusLogEditTrigger(prev.id, prev.surface);
+  if (refocus) focusLogEditTrigger(prev);
 }
 
 async function saveLogEdit(form) {
   if (!playing() || !canEditPlayer()) return;
   const id = form.dataset.editLogId;
-  const surface = form.dataset.surface === 'journal' ? 'journal' : 'scene';
+  const edit = editingLog;
   const textarea = form.querySelector('.log-edit-input');
-  if (!id || !textarea) return;
+  if (!edit || edit.id !== id || edit.surface !== form.dataset.surface || !textarea) return;
   const nextText = textarea.value;
   savingLogEdit = true;
   form.inert = true;
@@ -1371,7 +1378,7 @@ async function saveLogEdit(form) {
   } else {
     sfx.play('click');
   }
-  focusLogEditTrigger(id, surface);
+  focusLogEditTrigger(edit);
 }
 
 function setGame(next) {
@@ -1829,7 +1836,7 @@ document.addEventListener('click',async event => {
     }
     return;
   }
-  if (action === 'edit-log') return startLogEdit(id, button.dataset.surface);
+  if (action === 'edit-log') return startLogEdit(id, button.dataset.surface, Number(button.dataset.paragraphIndex));
   if (action === 'delete-turn-answer') return removeTurnAnswer(button);
   if (action === 'cancel-log-edit') return cancelLogEdit();
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}

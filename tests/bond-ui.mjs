@@ -8,6 +8,7 @@ import {BOND_STORIES} from '../dist/game/bond-stories.js';
 import {fieldKitPanel} from '../dist/ui/field-kit.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {sceneReading} from '../dist/ui/views.js';
+import {withoutLogEditControls} from './helpers/log-edit-markup.mjs';
 
 test('a spontaneous offer opens the same playable quest from the scene and both notebooks', () => {
   const story = BOND_STORIES.find(entry => entry.quest?.place === 'bellgate');
@@ -23,7 +24,7 @@ test('a spontaneous offer opens the same playable quest from the scene and both 
     advanceScene(state,{kind:'act',text:'걸음을 늦추고 잠시 쉬어 간다.',expectedTurn:state.turn},false);
   }
   const scene = sceneReading(state);
-  assert.ok(scene.includes(story.quest.offer));
+  assert.ok(withoutLogEditControls(scene).includes(story.quest.offer));
   assert.ok(scene.includes('data-field-tab="quests" data-quest-id="' + id + '"'));
   for (const html of panels()) {
     assert.ok(html.includes('인연 의뢰') && html.includes(story.quest.title));

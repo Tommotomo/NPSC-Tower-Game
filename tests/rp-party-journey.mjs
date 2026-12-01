@@ -31,8 +31,10 @@ test('a chance acquaintance from a real staged scene speaks under their own name
         partyEvents:[{action:'meet',person:name,evidence}],
         dialogue:[{speaker:name,text:utterance}],
       }));
-      assert.ok(sceneReading(state).includes(utterance));
-      assert.ok(journalArchive(state,{query:utterance}).includes(name));
+      const visibleReading=sceneReading(state).replace(/<[^>]+>/g,'');
+      const visibleJournal=journalArchive(state,{query:utterance}).replace(/<[^>]+>/g,'');
+      assert.ok(visibleReading.includes(utterance));
+      assert.ok(visibleJournal.includes(name));
       assert.ok(state.log.some(l=>l.role==='companion' && l.speaker===name && l.text===utterance));
       assert.deepEqual(partyRoster(state).travellers,[]);
       assert.ok(partyRoster(state).present.includes(name));

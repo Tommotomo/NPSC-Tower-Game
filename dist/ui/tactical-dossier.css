@@ -3698,82 +3698,18 @@ html[data-skin="field"] .stage-history:has(.log-edit-form) .stage-history-body {
 
 /* Inline Log Entry Edit (Scene, Recent History & Journal) */
 html[data-skin="field"] .stage-companion-entry {
-  position: relative;
   margin: 0 0 10px;
 }
 html[data-skin="field"] .stage-companion-entry blockquote {
   margin: 0;
-}
-html[data-skin="field"] .stage-companion-entry.is-editable blockquote > span {
-  display: block;
-  padding-inline-end: 24px;
-}
-html[data-skin="field"] .stage-companion-entry:has(.log-edited-badge) blockquote > span,
-.journal-line.is-editable:has(.is-journal-tools .log-edited-badge) > strong {
-  padding-inline-end: 70px;
-}
-html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
-  padding-right: 0;
 }
 .stage-player-meta {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.stage-player-head:has(.log-edit-trigger) {
-  position: relative;
-  padding-inline-end: 22px;
-}
-.stage-player-head .log-edit-trigger {
-  position: absolute;
-  inset-inline-end: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
-.log-entry-tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--dossier-font);
-}
-.log-entry-tools.is-quote-tools {
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  z-index: 1;
-}
-.log-entry-tools.is-gm-tools {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-}
-.stage-gm-entry {
-  position: relative;
-}
-.stage-gm-entry.is-editable > .stage-gm-block > p:first-child::before {
-  content: "";
-  float: inline-end;
-  width: 22px;
-  height: 1em;
-}
-.stage-gm-entry:has(.log-edited-badge) > .stage-gm-block > p:first-child::before {
-  width: 70px;
-}
-.log-entry-tools.is-journal-tools {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 1;
-}
-.journal-line.is-editable {
-  position: relative;
-}
-.journal-line.is-editable > strong {
-  display: block;
-  padding-inline-end: 24px;
-}
 .journal-line.is-editing > strong {
-  padding-right: 0;
+  display: block;
   margin-bottom: 6px;
 }
 .log-edited-badge {
@@ -3789,11 +3725,17 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
   letter-spacing: 0.03em;
   line-height: 1;
 }
+.log-edit-tail {
+  white-space: nowrap;
+}
 .log-edit-trigger {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 16px;
+  height: 12px;
+  margin-inline-start: 2px;
+  vertical-align: -1px;
+  line-height: 1;
   padding: 0;
   border: 0;
   background: transparent;
@@ -3808,7 +3750,7 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
   width: 12px;
   height: 12px;
 }
-:where(.is-editable:hover, .is-editable:focus-within) .log-edit-trigger {
+:where(.log-editable-paragraph:hover > .log-edit-tail) > .log-edit-trigger:enabled {
   opacity: .4;
 }
 .log-edit-trigger:hover:not(:disabled),
@@ -3821,12 +3763,14 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
   box-shadow: 0 2px currentColor;
 }
 .log-edit-trigger:disabled {
-  opacity: 0.28;
   cursor: not-allowed;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .log-edit-trigger {
     opacity: .48;
+  }
+  .log-edit-trigger:disabled {
+    opacity: .28;
   }
 }
 @media (prefers-reduced-motion: reduce) {

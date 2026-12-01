@@ -8,6 +8,7 @@ import {characterView,companionView,journalView,sceneReading,sceneWriter} from '
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {renderPresenceIntelPanel} from '../dist/ui/tactical-intel.js';
+import {withoutLogEditControls} from './helpers/log-edit-markup.mjs';
 
 test('creation offers a solo start, independent travel, a custom name and every other atlas person',()=>{
   const blank = startPartyControls({name:'남라온'});
@@ -82,7 +83,7 @@ test('dialogue keeps its original speaker and confirmed relationships stay disti
   for (const field of ['level','rank','title']) {
     assert.equal(book.identity.fields.find(([key])=>key===field)[2],state.player.sheet[field]);
   }
-  const history=sceneReading(state);
+  const history=withoutLogEditControls(sceneReading(state));
   assert.match(history,/<blockquote><span>남라온<\/span>/);
   assert.match(history,/<blockquote><span>원새벽<\/span><p>다시 만나자/);
   const html=renderStatusNotebook(state,'relations');
@@ -114,9 +115,11 @@ test('group actions and committed story introductions share the play, journal an
   assert.ok(renderStatusNotebook(state,'relations').includes('현장 협력 중'));
   assert.match(characterView(ctx),/원새벽, 단우주/);
   assert.match(journalView(ctx),/현장 협력<\/dt><dd>사공묵/);
-  for (const [name,words] of [['사공묵','왼쪽 손잡이를'],['원새벽','그럼 오른쪽은']]) {
-    assert.ok(sceneReading(state).includes('<blockquote><span>'+name+'</span><p>'+words));
-    assert.ok(journalView(ctx).includes('<strong>'+name+'</strong><p>'+words));
+  const history=withoutLogEditControls(sceneReading(state));
+  const transcript=withoutLogEditControls(journalView(ctx));
+  for (const [name,words] of [['사공묵','왼쪽 손잡이를 잡을게.'],['원새벽','그럼 오른쪽은 내가 맡을게.']]) {
+    assert.ok(history.includes('<blockquote><span>'+name+'</span><p>'+words+'</p>'));
+    assert.ok(transcript.includes('<strong>'+name+'</strong><p>'+words+'</p>'));
   }
   changeParty(state,'dismiss','사공묵');
   const after=companionView(ctx);
