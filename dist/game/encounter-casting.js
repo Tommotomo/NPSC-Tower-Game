@@ -1,4 +1,4 @@
-import {castPerson, mentionedPeople} from './cast-library.js';
+import {castPerson, characterSpeechSamples, mentionedPeople} from './cast-library.js';
 import {partyRoster} from './party.js';
 
 // Streets, docks and workshops provide occasions to cross paths. These are
@@ -69,7 +69,9 @@ export function canAppearHere(state,name) {
 
 function candidate(name) {
   const person=castPerson(name);
-  return person ? {name,role:person.role,cue:observable[name]} : {name,role:'현장에서 만날 인물',cue:''};
+  if (!person) return {name,role:'현장에서 만날 인물',cue:''};
+  const speech=characterSpeechSamples(person);
+  return {name,role:person.role,cue:observable[name],...(speech.length ? {speech} : {})};
 }
 
 function soughtNames(text, state, roster, mentions, incoming) {

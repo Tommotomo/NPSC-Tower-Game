@@ -73,6 +73,7 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
           name,
           quantity: qty,
           category: update.category,
+          subcategory: update.subcategory,
           description: update.description,
         });
         if (!granted) continue;
@@ -83,12 +84,18 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
           role: 'system',
           place: state.place,
           turn,
-          text: '소지품 획득 · ' + granted.name + ' ×' + granted.quantity,
+          text: '소지품 획득 · [' + granted.categoryLabel + '] ' + granted.name + ' ×' + granted.quantity,
           rpItemOf: id,
-          itemChange: {action: 'add', id: granted.id, name: granted.name, quantity: granted.quantity},
+          itemChange: {
+            action: 'add', id: granted.id, name: granted.name, quantity: granted.quantity,
+            category: granted.category, subcategory: granted.subcategory, categoryLabel: granted.categoryLabel,
+          },
           source,
         });
-        recorded.push({action: 'add', id: granted.id, name: granted.name, quantity: granted.quantity});
+        recorded.push({
+          action: 'add', id: granted.id, name: granted.name, quantity: granted.quantity,
+          category: granted.category, subcategory: granted.subcategory, categoryLabel: granted.categoryLabel,
+        });
       } else {
         if (!evidenceMatches(gm, removeLines, update.evidence)) continue;
         const taken = takeDynamicItem(state, targetId || name, qty);
@@ -100,12 +107,18 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
           role: 'system',
           place: state.place,
           turn,
-          text: '소지품 소비 · ' + taken.name + ' ×' + taken.removed,
+          text: '소지품 소비 · [' + taken.categoryLabel + '] ' + taken.name + ' ×' + taken.removed,
           rpItemOf: id,
-          itemChange: {action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed},
+          itemChange: {
+            action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed,
+            category: taken.category, subcategory: taken.subcategory, categoryLabel: taken.categoryLabel,
+          },
           source,
         });
-        recorded.push({action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed});
+        recorded.push({
+          action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed,
+          category: taken.category, subcategory: taken.subcategory, categoryLabel: taken.categoryLabel,
+        });
       }
     }
   }
@@ -129,12 +142,18 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
       role: 'system',
       place: state.place,
       turn,
-      text: '소지품 소비 · ' + taken.name + ' ×' + taken.removed,
+      text: '소지품 소비 · [' + taken.categoryLabel + '] ' + taken.name + ' ×' + taken.removed,
       rpItemOf: id,
-      itemChange: {action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed},
+      itemChange: {
+        action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed,
+        category: taken.category, subcategory: taken.subcategory, categoryLabel: taken.categoryLabel,
+      },
       source,
     });
-    recorded.push({action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed});
+    recorded.push({
+      action: 'remove', id: taken.id, name: taken.name, quantity: taken.removed,
+      category: taken.category, subcategory: taken.subcategory, categoryLabel: taken.categoryLabel,
+    });
   }
 
   return recorded;

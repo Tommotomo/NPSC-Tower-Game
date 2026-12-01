@@ -2,6 +2,7 @@ import {actionButton, escapeHTML as h, renderDisclosure, renderTabs, setActiveTa
 import {statusData} from './status-data.js';
 import {moneyParts} from '../game/currency.js';
 import {fieldView} from '../game/field-kit.js';
+import {groupItemsByCategory, summarizeItemCategories} from '../game/item-categories.js';
 import {gameNumber} from './play-motion.js';
 import {operatorPortrait} from './tactical-intel.js';
 
@@ -320,32 +321,103 @@ function questSheet(state, model) {
   return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">FIELD COMMISSIONS</div>${questCards}${logBlock}`;
 }
 
-function bagSheet(state, model) {
+function bagSlot(item, bagById, selectedItemId) {
+  const live = bagById.get(item.id);
+  const canUseNow = Boolean(live?.action === 'use' && !live?.blocked);
+  const isSelected = selectedItemId === item.id;
+  const label = `${item.name} (${item.category} · ${item.subcategory}, ${item.quantity}개)`;
+  return `<button type="button" class="sb-bag-slot" data-act="bag-item" data-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-pressed="${isSelected}" aria-label="${h(label)}" title="${h(`${item.name} — ${item.category} · ${item.subcategory}`)}">
+    ${canUseNow ? '<span class="sb-slot-dot" aria-hidden="true"></span>' : ''}
+    <img src="${h(item.icon)}" width="24" height="24" alt="" draggable="false">
+    <span class="sr-only">${h(item.name)}</span>
+    <span class="sb-slot-qty dossier-mono">${gameNumber('item:' + item.id, item.quantity)}</span>
+  </button>`;
+}
+
+function bagDetailDock(item, kit, bagById) {
+  if (!item) {
+    return `<div class="sb-bag-dock is-idle" aria-live="polite">
+      <p class="sb-dock-hint" ${helper}>아이콘을 클릭하면 설명과 사용 창이 열립니다</p>
+    </div>`;
+  }
+  const live = bagById.get(item.id);
+  const hasUseAction = Boolean(live?.action === 'use');
+  const blocked = hasUseAction && Boolean(live?.blocked);
+  const actionHTML = hasUseAction
+    ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${blocked ? '사용 불가' : 'USE · 사용'}</button>`
+    : `<span class="sb-dock-passive dossier-mono">${h(item.usageLabel)}</span>`;
+  const footNote = blocked
+    ? live.blocked
+    : hasUseAction
+      ? item.usageLabel
+      : '장면에서 전달하거나 소지하는 물품';
+  return `<section class="sb-bag-dock is-open" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-label="${h(item.name)} 상세 정보">
+    <header class="sb-dock-head">
+      <div class="sb-dock-icon"><img src="${h(item.icon)}" width="24" height="24" alt="" draggable="false"></div>
+      <div class="sb-dock-title-wrap">
+        <div class="sb-dock-title-row">
+          <strong class="sb-dock-name" ${emphasis}>${h(item.name)}</strong>
+          <span class="sb-dock-qty dossier-mono">×${h(formatNumber.format(item.quantity))}</span>
+        </div>
+        <span class="item-cat-tag is-compact" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" title="${h(item.categorySummary || item.categoryLabel)}">
+          <span class="item-cat-main">${h(item.category)}</span>
+          <span class="item-cat-sub">${h(item.subcategory)}</span>
+        </span>
+      </div>
+      <button type="button" class="sb-dock-close dossier-mono" data-act="bag-item-close" aria-label="아이템 상세 닫기" title="닫기">×</button>
+    </header>
+    <p class="sb-dock-desc">${h(item.description)}</p>
+    <footer class="sb-dock-foot">
+      <span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>
+      ${actionHTML}
+    </footer>
+  </section>`;
+}
+
+function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
   const kit = fieldView(state);
   const bagById = new Map(kit.bag.map(item => [item.id, item]));
   const totalQty = model.inventory.reduce((sum, item) => sum + item.quantity, 0);
+  const categories = summarizeItemCategories(model.inventory);
+  const selectedCat = bagCategory !== 'all' && categories.some(cat => cat.id === bagCategory) ? bagCategory : 'all';
+  const visible = selectedCat === 'all'
+    ? model.inventory
+    : model.inventory.filter(item => item.categoryId === selectedCat);
+  const activeItem = bagItem ? (visible.find(item => item.id === bagItem) || null) : null;
+  const activeItemId = activeItem?.id || null;
 
-  const itemsHTML = model.inventory.length
-    ? `<div class="sb-bag-list">${model.inventory.map(item => {
-      const live = bagById.get(item.id);
-      const canUse = Boolean(live?.action === 'use');
-      const disabledAttr = !canUse || live?.blocked ? ` disabled title="${h(live?.blocked || '현재 사용할 수 없음')}"` : '';
-      const useBtn = canUse
-        ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${disabledAttr}>USE</button>`
-        : '';
-      return `<article class="sb-bag-card">
-        <div class="sb-bag-icon"><img src="${h(item.icon)}" width="24" height="24" alt="" draggable="false"></div>
-        <div class="sb-bag-info">
-          <div class="sb-bag-head">
-            <strong class="sb-bag-name" ${emphasis}>${h(item.name)}</strong>
-            <span class="sb-bag-qty dossier-mono">×${gameNumber('item:' + item.id, item.quantity)}</span>
-          </div>
-          <p class="sb-bag-desc" ${helper}>${h(item.description)}</p>
-        </div>
-        ${useBtn}
-      </article>`;
-    }).join('')}</div>`
-    : `<div class="sb-empty-box">가방이 비어 있습니다. 보급 상점에서 현장 도구를 구매할 수 있습니다.</div>`;
+  const filterBar = model.inventory.length
+    ? `<div class="sb-bag-filters" role="group" aria-label="가방 카테고리 필터">
+        <button type="button" class="sb-bag-chip" data-act="bag-category" data-id="all" aria-pressed="${selectedCat === 'all'}">
+          <span>전체</span><b class="dossier-mono">${model.inventory.length}</b>
+        </button>
+        ${categories.map(cat => `<button type="button" class="sb-bag-chip" data-act="bag-category" data-id="${h(cat.id)}" data-cat-tone="${h(cat.tone)}" aria-pressed="${selectedCat === cat.id}" title="${h(cat.summary)}">
+          <span>${h(cat.label)}</span><b class="dossier-mono">${cat.count}</b>
+        </button>`).join('')}
+      </div>`
+    : '';
+
+  let itemsHTML;
+  if (!model.inventory.length) {
+    itemsHTML = `<div class="sb-empty-box">가방이 비어 있습니다. 보급 상점에서 현장 도구를 구매할 수 있습니다.</div>`;
+  } else if (selectedCat === 'all') {
+    const groups = groupItemsByCategory(visible);
+    itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}"><div class="sb-bag-groups">${groups.map(group => `
+      <section class="sb-bag-group" data-cat-id="${h(group.id)}" data-cat-tone="${h(group.tone)}">
+        <header class="sb-bag-group-head dossier-mono">
+          <span class="sb-bag-group-code">${h(group.code)}</span>
+          <span class="sb-bag-group-label">${h(group.label)}</span>
+          <span class="sb-bag-group-count">${group.items.length}종</span>
+        </header>
+        <div class="sb-bag-grid" role="group" aria-label="${h(group.label)} 슬롯">${group.items.map(item => bagSlot(item, bagById, activeItemId)).join('')}</div>
+      </section>`).join('')}</div></div>${bagDetailDock(activeItem, kit, bagById)}`;
+  } else {
+    const activeMeta = categories.find(cat => cat.id === selectedCat);
+    const banner = activeMeta
+      ? `<div class="sb-bag-cat-banner" data-cat-tone="${h(activeMeta.tone)}"><span class="dossier-mono">${h(activeMeta.code)} // ${h(activeMeta.label)}</span><p>${h(activeMeta.summary)}</p></div>`
+      : '';
+    itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}">${banner}<div class="sb-bag-grid" role="group" aria-label="${h(activeMeta?.label || '가방')} 슬롯">${visible.map(item => bagSlot(item, bagById, activeItemId)).join('')}</div></div>${bagDetailDock(activeItem, kit, bagById)}`;
+  }
 
   const effectsHTML = model.effects.length
     ? `<div class="sb-cond-block"><div class="sb-block-label dossier-mono">ACTIVE EFFECTS</div><div class="sb-cond-tags">${model.effects.map(eff => `<span class="split-tag sub"><span class="split-tag-k">FX</span><span class="split-tag-v">${h(eff)}</span></span>`).join('')}</div></div>`
@@ -354,8 +426,9 @@ function bagSheet(state, model) {
   return `
     <div class="sb-bag-topbar dossier-mono">
       <span>INVENTORY [ ${model.inventory.length}종 · ${totalQty}개 ]</span>
-      <span>SELECT TO USE</span>
+      <span>${categories.length ? categories.length + ' CATS' : 'EMPTY'}</span>
     </div>
+    ${filterBar}
     ${itemsHTML}
     ${effectsHTML}
     <div class="sb-bag-foot">
@@ -364,12 +437,14 @@ function bagSheet(state, model) {
 }
 
 function gearSheet(model) {
-  const tools = model.inventory.filter(item => item.category === '도구' || item.category === '핵심 도구');
+  const tools = model.inventory.filter(item => item.categoryId === 'tool' || item.category === '도구' || item.category === '핵심 도구');
+  const weapons = model.inventory.filter(item => item.categoryId === 'equipment' && item.subcategory === '무기');
+  const artifacts = model.inventory.filter(item => item.categoryId === 'equipment' && item.subcategory !== '무기');
   const utilityName = tools[0]?.name || '현장 기록 수첩';
   const handsName = tools[1]?.name || null;
   const equipLines = model.equipment ? String(model.equipment).split(/\n+/).map(s => s.trim()).filter(Boolean) : [];
-  const weaponName = equipLines[0] || null;
-  const artifactName = equipLines[1] || null;
+  const weaponName = equipLines[0] || weapons[0]?.name || null;
+  const artifactName = equipLines[1] || artifacts[0]?.name || null;
 
   const skillLines = model.skills
     ? String(model.skills).split(/\n+/).map(s => s.trim()).filter(Boolean)
@@ -428,7 +503,7 @@ function currencyBar(model) {
 }
 
 /** The notebook is a projection of the current slot. Switching a sheet never mutates a save. */
-export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-status-rail'} = {}) {
+export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-status-rail', bagCategory = 'all', bagItem = null} = {}) {
   const selected = normalizeTab(activeTab);
   const model = statusData(state);
   const prefix = id + '-notebook';
@@ -437,7 +512,7 @@ export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-st
   const renderByKey = {
     status: () => statusSheet(model),
     quest: () => questSheet(state, model),
-    bag: () => bagSheet(state, model),
+    bag: () => bagSheet(state, model, bagCategory, bagItem),
     gear: () => gearSheet(model),
   };
 

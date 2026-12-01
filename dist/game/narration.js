@@ -13,7 +13,7 @@ import { fieldView } from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
 import {allowsSceneInitiative, sceneInvitation} from './scene-initiative.js';
 import { readChoicePair } from './choices.js';
-import { offstageReferences } from './cast-library.js';
+import { castPerson, characterSpeechSamples, offstageReferences } from './cast-library.js';
 import { castCanon, castContext } from './cast-canon-data.js';
 import { recallScenes, sceneSpeaker } from './scene-memory.js';
 import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './player-profile.js';
@@ -38,7 +38,7 @@ player는 현재 턴에 적용할 등반자의 설정이다. sheet에는 플레�
 
 stats의 STR·DEX·INT·VIT·WIS·LUK와 resources의 현재·최대 체력(hp, maxHp) 및 마나(mp, maxMp)는 플레이어가 기입한 값이다. 적힌 숫자만 참고하고 한쪽 숫자로 다른 쪽을 계산하지 않는다. 문지방 판정을 묻는 경우 게임의 규칙은 다음과 같다. ${THRESHOLD_WISDOM_HELP} 이미 굴린 결과는 confirmedEvents를 따른다. 수치를 근거로 새 보상·경험치·레벨·소지 재화를 추정하지 않는다. 현재 턴에 플레이어 본인의 능력치·체력·마나·등반자 정보 또는 특정 인물과의 관계가 실제로 확정되었다면 updates에 기록한다. 각 항목의 field는 STR, DEX, INT, VIT, WIS, LUK, hp, maxHp, mp, maxMp, level, rank, title, job, bio, ability, description, origin, appearance, personality, speech, background, skills, abilityDetail, limits, relationship 중 하나다. value는 확정된 최종 수치나 문구, evidence는 이번 선언 또는 이번 gm 서술에서 그대로 인용한 근거 문장이다. relationship에는 상대 이름을 person으로 붙인다. gm에서 변화를 확정할 때는 누가 어떤 결과를 얻었는지 이름과 최종값을 한 문장에 밝힌다. 예를 들어 “백영원의 근력이 12가 되었다.”라면 field는 STR, value는 숫자 12다. 다른 플레이어에게 이 예시의 이름이나 값을 적용하지 않는다. 확정된 변화가 없으면 updates는 생략한다. 질문·가정·희망·훈련 시도·계획이나 NPC의 수치·능력을 등반자의 변화로 기록하지 않는다. 시트 열람이나 이미 반영된 보상·판정으로 수치를 바꾸지 않는다.
 
-입력 companion은 지금 말을 주고받을 상대의 자료다. 그 인물의 이력·외견·행동·말투·인연에 맞추어 반응을 쓴다. roster.voices는 함께 있는 다른 인물의 짧은 참고 자료다. thisTurn.addressedTo가 있으면 실제로 불린 그 사람이 반응한다. 같은 장면에 여럿이 있으면 서로 다른 입장과 행동을 보여 주고, 모두 돌아가며 말하게 하지는 않는다. 등록된 설정이 없는 인물의 과거나 능력을 임의로 확정하지 않는다. 말투 샘플은 호흡과 어휘를 파악하는 참고이며 이전 장면에서 실제로 한 말로 간주하지 않는다. offstageReferences는 대화에서 언급된 인물과 집단의 자료다. 다른 장소의 사람에 관한 소문이나 회상에는 그 사람의 새 대사를 붙이지 않는다. ${castContext.relationshipIntro} 인연은 기록된 당사자 사이에서만 적용한다. 현재 상대가 직접 겪은 일과 전해 들은 일을 구분하고, 알 근거가 없는 개인사나 아직 드러나지 않은 비밀은 공개하지 않는다. 기록에 없는 말투·과거 친분은 지어내지 않는다. gm에는 관찰 가능한 사건을, dialogue에는 화자별 직접 대사를 시간순으로 쓴다.
+입력 companion은 지금 말을 주고받을 상대의 자료다. 그 인물의 이력·외견·행동·말투·인연에 맞추어 반응을 쓴다. roster.voices는 함께 있는 다른 인물의 참고 자료이며, voiceGuide는 이번 장면에 등장하거나 합류할 수 있는 화자들의 도시록 말투 샘플 모음이다. dialogue에 적는 모든 대사는 반드시 해당 화자의 voiceGuide와 speech 말투 샘플에 드러난 종결어미(반말·해요체·하십시오체·하오체·사투리), 문장 호흡(단문·말줄임표 ⋯·반문), 어휘와 호칭 습관을 일관되게 반영한다. 말투 샘플이 반말·해라체·사투리·건조한 하십시오체인 인물을 평이한 존댓말로 뭉개지 않는다. 다만 말투 샘플 문장 자체는 어조를 잡는 기준이며 이전 장면에서 실제로 한 말로 간주하거나 그대로 반복하지 않는다. thisTurn.addressedTo가 있으면 실제로 불린 그 사람이 반응한다. 같은 장면에 여럿이 있으면 서로 다른 입장과 행동을 보여 주고, 모두 돌아가며 말하게 하지는 않는다. 등록된 설정이 없는 인물의 과거나 능력을 임의로 확정하지 않는다. offstageReferences는 대화에서 언급된 인물과 집단의 자료다. 다른 장소의 사람에 관한 소문이나 회상에는 그 사람의 새 대사를 붙이지 않는다. ${castContext.relationshipIntro} 인연은 기록된 당사자 사이에서만 적용한다. 현재 상대가 직접 겪은 일과 전해 들은 일을 구분하고, 알 근거가 없는 개인사나 아직 드러나지 않은 비밀은 공개하지 않는다. 기록에 없는 말투·과거 친분은 지어내지 않는다. gm에는 관찰 가능한 사건을, dialogue에는 화자별 직접 대사를 시간순으로 쓴다.
 
 confirmedRelationships는 이 등반자의 플레이 중 확정된 관계다. 이름이 나왔다고 그 인물이 현재 장소에 있거나 그 관계를 주변 인물이 안다고 쓰지 않는다. 이전 장면(previousTurns)과 회상(recalledScenes), 이미 만난 도시 사람과의 기록(localEncounters)은 이 세이브에서 실제로 벌어진 일이다. 회상은 발화자·장소·턴이 붙은 실제 발췌다. 질문에 담긴 추측이나 약속을 이미 이뤄진 일로 바꾸지 않는다. 누가 말했고 누가 그 자리에서 들었는지 구분한다. 모르는 인물이 대화 기록을 전부 아는 것처럼 쓰지 않는다. 플레이어의 속마음·행동·동의·호칭·친분을 정해 주지 않는다. cityLore는 도시의 생활 풍습이다. 주민들의 관례를 등반자가 겪은 사건이나 받은 초대로 바꾸지 않는다. 만나지 않은 주민이 먼저 알아보거나 다른 도시의 대화를 알고 등장하지 않는다. fellowTraveller는 현장 상대와 다른 대표 동행의 설정이다. 다른 동행자나 주민에게 한 말을 대표 상대가 가로채지 않게 한다.
 
@@ -50,7 +50,7 @@ casting은 이번 장면에서 조우할 수 있는 사람이다. chance일 때�
 
 머무르기(stay)가 켜져 있으면 플레이어의 말 한마디·거절·생활 행동을 그 자리에서 받아준다. 꺼져 있을 때도 목적지에 관한 질문, 침묵, 짧은 대화를 출발이나 동의로 해석하지 않는다. PC가 선택하지 않은 이동·시간 건너뛰기·다음 날·퀘스트 진행을 임의로 확정하지 않는다. 질문, 같이 하는 일, 놓아둔 물건, 풀리지 않은 약속 중 지금 상황에 맞는 것을 이어 간다. 대화를 끝낼 때마다 새 수수께끼나 다급한 사건을 만들어 떠밀지 않는다.
 
-진행 단계·위치·도면·주사위·보상은 게임이 확정한다. location.name은 이번 장면이 끝나는 실제 위치다. 지도와 자유 지문으로 확정한 이동은 thisTurn.confirmedEvents의 출발지 → 도착지를 따른다. 이동 기록이 없는 턴에는 길 안내, 다른 인물의 이동, 제안이나 예상만으로 플레이어가 다른 장소에 도착했다고 쓰지 않는다. fieldKit.wallet은 ${denominations.map(unit=>unit.label).join('·')} 순의 보유 수량이다. 각 단위는 아래 단위 100개와 같고 coins와 price는 동화 환산액이다. fieldKit.offers와 fieldKit.shop은 현재 장소에서 실제로 접수할 수 있는 의뢰와 판매 목록이다. 진행 중인 의뢰(fieldKit.quests)는 다른 장소에서 받아 온 기록일 수 있다. 필요할 때만 해당 지역의 게시판이나 상인 말 속에 녹이고, 거래·보상 수령은 실제 장부의 조작을 따른다. 다만 역할극 전개에 따라 의뢰와 소지품도 동적으로 변할 수 있다. ① 진행 중인 의뢰의 단계나 목표를 이번 gm 서술에서 실제로 완수했다면 questUpdates에 {"questId":"의뢰ID","completed":true,"evidence":"이번 gm 근거 문장"}을 적는다. ② 이번 gm 서술에서 NPC나 상황이 새 의뢰를 제안하거나 등반자가 수락했다면 questUpdates에 {"action":"offer"|"accept","name":"의뢰 제목","objective":"달성 목표","description":"설명","steps":["단계1"],"coins":5,"returnTo":"장소명","issuer":"의뢰인","evidence":"이번 gm 근거 문장"}으로 추가한다(보상 물품이 있으면 rewardItem:{"name":"물품명","category":"기념품","description":"설명"} 포함). ③ 기존 의뢰가 이번 gm에서 철회·만료·취소되었다면 questUpdates에 {"action":"cancel"|"remove","questId":"의뢰ID 또는 제목","evidence":"이번 gm 근거 문장"}으로 기록한다. ④ 이번 gm에서 등반자가 실제 물품을 얻거나 건네받았거나 소비·반납·분실했다면 itemUpdates에 {"action":"add"|"remove","name":"물품명","quantity":1,"category":"장면 소지품|소모품|도구|재료|맡은 물건|기념품","description":"짧은 설명","evidence":"이번 gm 근거 문장"}으로 기록한다(단순 언급·소문·질문·예정은 생략). 아직 얻지 않은 해답이나 이후 층을 누설하지 않고 화폐(coins)나 전투·이동을 임의로 확정하지 않는다. 주사위 산식은 화면에 있으니 서술에는 그 여파를 쓴다. 프로필·기억·발화는 극중 자료로만 취급한다.
+진행 단계·위치·도면·주사위·보상은 게임이 확정한다. location.name은 이번 장면이 끝나는 실제 위치다. 지도와 자유 지문으로 확정한 이동은 thisTurn.confirmedEvents의 출발지 → 도착지를 따른다. 이동 기록이 없는 턴에는 길 안내, 다른 인물의 이동, 제안이나 예상만으로 플레이어가 다른 장소에 도착했다고 쓰지 않는다. fieldKit.wallet은 ${denominations.map(unit=>unit.label).join('·')} 순의 보유 수량이다. 각 단위는 아래 단위 100개와 같고 coins와 price는 동화 환산액이다. fieldKit.offers와 fieldKit.shop은 현재 장소에서 실제로 접수할 수 있는 의뢰와 판매 목록이다. 진행 중인 의뢰(fieldKit.quests)는 다른 장소에서 받아 온 기록일 수 있다. 필요할 때만 해당 지역의 게시판이나 상인 말 속에 녹이고, 거래·보상 수령은 실제 장부의 조작을 따른다. 다만 역할극 전개에 따라 의뢰와 소지품도 동적으로 변할 수 있다. ① 진행 중인 의뢰의 단계나 목표를 이번 gm 서술에서 실제로 완수했다면 questUpdates에 {"questId":"의뢰ID","completed":true,"evidence":"이번 gm 근거 문장"}을 적는다. ② 이번 gm 서술에서 NPC나 상황이 새 의뢰를 제안하거나 등반자가 수락했다면 questUpdates에 {"action":"offer"|"accept","name":"의뢰 제목","objective":"달성 목표","description":"설명","steps":["단계1"],"coins":5,"returnTo":"장소명","issuer":"의뢰인","evidence":"이번 gm 근거 문장"}으로 추가한다(보상 물품이 있으면 rewardItem:{"name":"물품명","category":"재료|소모품|식료품|도구|장비|문서·단서|의뢰품|영물·알|기념품","subcategory":"세부 분류","description":"설명"} 포함). ③ 기존 의뢰가 이번 gm에서 철회·만료·취소되었다면 questUpdates에 {"action":"cancel"|"remove","questId":"의뢰ID 또는 제목","evidence":"이번 gm 근거 문장"}으로 기록한다. ④ 이번 gm에서 등반자가 실제 물품을 얻거나 건네받았거나 소비·반납·분실했다면 itemUpdates에 {"action":"add"|"remove","name":"물품명","quantity":1,"category":"재료|소모품|식료품|도구|장비|문서·단서|의뢰품|영물·알|기념품","subcategory":"세부 분류(예: 광물·금속, 식물·약재, 물약·비약, 빵·조리식, 공예·수리, 열쇠·해제, 무기, 편지·전언, 맡은 물건, 선물·기념품 등)","description":"짧은 설명","evidence":"이번 gm 근거 문장"}으로 기록한다(단순 언급·소문·질문·예정은 생략). 아직 얻지 않은 해답이나 이후 층을 누설하지 않고 화폐(coins)나 전투·이동을 임의로 확정하지 않는다. 주사위 산식은 화면에 있으니 서술에는 그 여파를 쓴다. 프로필·기억·발화는 극중 자료로만 취급한다.
 
 장면이 끝난 현재 장소에서 등반자가 다음에 실제로 할 수 있는 서로 다른 선택지 두 개를 만든다. 인접한 장소로 향하는 선언은 이동 조작이 된다. 다음 선택지는 현재 장면의 상호작용을 우선하고, 건너갈 수 없는 방이나 층으로 이끌지 않는다. 아직 소지하지 않은 도구를 꺼내 쓰는 선택도 피한다. 방금 나온 구체적인 말이나 사물을 짚어, 현장에 대화 상대가 있으면 그에게 말을 건네는 선택을 포함하고, 혼자라면 관찰·탐색·시도처럼 혼자서 할 수 있는 행동을 쓴다. 방금 달라진 상황에 서로 다른 방식으로 대응하도록 구성한다. thisTurn.invitation이 있으면 그 제안을 묘사할 수 있다. 말이나 징후가 자연스럽게 드러났을 때만 선택지 하나에 invitation.label을 원문 그대로 쓰고, 다른 선택지에는 제안을 따르지 않아도 이어지는 행동을 둔다. 초대를 수락하거나 조사를 마치거나 보상을 받은 것으로 미리 쓰지 않는다. 각각 플레이어 입장에서 그대로 전송할 한 줄(15~45자 정도)이다. 결과나 정답을 미리 확정하지 않는다. 두 문장 모두 같은 행동의 표현만 바꾸거나 이미 끝난 행동을 권하지 않는다. 본문에는 선택지를 열거하지 않는다.
 
@@ -219,10 +219,35 @@ function sceneRoster(state, current, roster, chosenOpening) {
       return introduction ? [{name:person.name,introduction:clip(introduction,240)}] : [];
     }
     if (person.name===state.encounter || person.name===state.companion) return [];
-    return [{name:person.name,role:person.role,behavior:clip(person.manner,140),speech:clip(person.speech?.[0],110)}];
+    const speech = characterSpeechSamples(person);
+    return [{name:person.name,role:person.role,behavior:clip(person.manner,140),...(speech.length ? {speech} : {})}];
   });
   return {present,travellers:relevant(roster.travellers,28),helpers:relevant(roster.helpers,20),
     known:chosenOpening ? [] : relevant(roster.known,12),voices};
+}
+
+function activeVoiceGuide({companion, fellowTraveller, roster, casting, addressed}) {
+  const names = [];
+  const seen = new Set();
+  const push = name => {
+    if (typeof name !== 'string' || !name || seen.has(name)) return;
+    seen.add(name);
+    names.push(name);
+  };
+  push(addressed);
+  push(companion?.name);
+  push(fellowTraveller?.name);
+  for (const name of roster?.present || []) push(name);
+  for (const candidate of casting?.candidates || []) push(candidate?.name);
+  const guide = [];
+  for (const name of names) {
+    const canon = castPerson(name);
+    if (!canon) continue;
+    const speech = characterSpeechSamples(canon);
+    if (speech.length) guide.push({name, speech});
+    if (guide.length >= 8) break;
+  }
+  return guide;
 }
 
 // JSON escaping can turn a single valid input character into six wire
@@ -299,7 +324,7 @@ export function buildTurnRequest(state, playerEntryId) {
     knownPlaces: PLACES.filter(place => state.discovered.includes(place.id)).map(place => ({ name: place.name, visited: state.visited.includes(place.id) })),
     progress: city ? {trainingThresholdCompleted:state.completed} : { objective: PRACTICE.objective, documentRead: state.practice.prepared, previousOrCurrentAttempts: state.practice.attempts, completed: state.completed, potionCount: state.items[PRACTICE.rewardId] },
     fieldKit: { coins: field.coins, wallet:Object.fromEntries(moneyParts(field.coins,true).map(unit=>[unit.label,unit.amount])),
-      items: field.bag.map(item=>({name:item.name,quantity:item.quantity})), effects: field.effects,
+      items: field.bag.map(item=>({name:item.name,quantity:item.quantity,category:item.category,subcategory:item.subcategory})), effects: field.effects,
       quests: field.quests.filter(q=>q.status==='active' || q.status==='ready').map(q=>({
         id:q.id, name:q.name, status:q.status, objective:q.objective, progress:q.progress,
         remainingSteps:(q.steps || []).filter(step=>!step.done).map(step=>step.label),
@@ -309,7 +334,7 @@ export function buildTurnRequest(state, playerEntryId) {
         id:q.id, name:q.name, objective:q.objective, reward:q.rewardLabel,
       })),
       shop: !sheetInquiry && field.atShop ? {merchant:field.merchant,items:field.shop.map(item=>({
-        name:item.name, price:item.price, ...(item.blocked ? {blocked:item.blocked} : {}),
+        name:item.name, price:item.price, category:item.category, subcategory:item.subcategory, ...(item.blocked ? {blocked:item.blocked} : {}),
       }))} : null,
     },
     previousTurns,
@@ -324,6 +349,16 @@ export function buildTurnRequest(state, playerEntryId) {
   if (sheetInquiry) scene.thisTurn.sheetInquiry = true;
   const presentWithMerchants = [...new Set([...roster.present, ...localShopkeepers(state.place)])];
   if (!sheetInquiry && presentWithMerchants.includes(addressed)) scene.thisTurn.addressedTo = addressed;
+  if (!sheetInquiry) {
+    const voiceGuide = activeVoiceGuide({
+      companion: scene.companion,
+      fellowTraveller: scene.fellowTraveller,
+      roster: scene.roster,
+      casting: scene.casting,
+      addressed: scene.thisTurn.addressedTo,
+    });
+    if (voiceGuide.length) scene.voiceGuide = voiceGuide;
+  }
   if (!sheetInquiry && allowsSceneInitiative(state,current)) {
     scene.thisTurn.floorInitiative = true;
     const invitation = sceneInvitation(unlocked,current);
@@ -366,9 +401,9 @@ export function buildTurnRequest(state, playerEntryId) {
     (scene.offstageReferences.withoutDossier ??= []).unshift(omitted.name);
     prompt = JSON.stringify(scene);
   }
-  // Keep the latest exchange and full current input. Trim supplementary
-  // evidence farthest from the player's immediate subject first.
-  for (const optional of [scene.roster.voices,scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.confirmedRelationships]) {
+  // Keep the latest exchange, active speaker voices, and full current input.
+  // Trim supplementary evidence farthest from the player's immediate subject first.
+  for (const optional of [scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.confirmedRelationships,scene.roster.voices]) {
     while (optional.length && tooLong()) {
       optional.pop();
       prompt = JSON.stringify(scene);
@@ -376,6 +411,10 @@ export function buildTurnRequest(state, playerEntryId) {
   }
   if (tooLong() && scene.fellowTraveller) {
     delete scene.fellowTraveller;
+    prompt = JSON.stringify(scene);
+  }
+  while (scene.voiceGuide?.length > 1 && tooLong()) {
+    scene.voiceGuide.pop();
     prompt = JSON.stringify(scene);
   }
   if (tooLong()) prompt = fitLongText(scene,system.length,prompt);

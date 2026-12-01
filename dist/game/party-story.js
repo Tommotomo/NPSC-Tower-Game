@@ -1,4 +1,5 @@
 import {placeById} from './data.js';
+import {speechRegister} from './cast-library.js';
 import {listPartyNames,localShopkeepers,partyRoster,scenePerson,speakerAliases} from './party.js';
 
 // Details belong to the place and remain available when the player travels alone.
@@ -137,7 +138,15 @@ export function socialReply(state,person,words,mode) {
   const say = (topic,text) => ({role:'companion',speaker:person.name,topic,text});
   const gm = (topic,text) => ({role:'gm',topic,text});
   const location = placeById[state.place];
-  if (/내\s*이름.{0,7}기억/u.test(words)) return say('party.player',state.player.name+'이라고 하셨죠?');
+  const register = speechRegister(person);
+  if (/내\s*이름.{0,7}기억/u.test(words)) {
+    const line = register === 'banmal'
+      ? state.player.name + ', 맞지? 기억하고 있어.'
+      : register === 'formal'
+        ? state.player.name + ' 님이시죠. 기억하고 있습니다.'
+        : state.player.name + '이라고 하셨죠? 기억하고 있어요.';
+    return say('party.player', line);
+  }
   if (/누구|자기소개|이름.{0,6}(?:뭐|묻|물어|알려)|무슨\s*일을\s*(?:하|해)|직업/u.test(words)) {
     return say('party.introduce',introductions.get(person.name) || '제 이름은 '+person.name+'입니다. 어떻게 부르면 될까요?');
   }
@@ -155,7 +164,12 @@ export function socialReply(state,person,words,mode) {
     return gm('party.route',namedLine(person.name,'이','가')+' 길이 갈라지는 곳을 가리킨다. '+location.name+'에서 이어지는 길을 지도 위에 짚어 본다. '+paths+'.');
   }
   if (/약속(?:할|하자|해|한다)|해\s*줄게|잊지\s*않을게/u.test(words)) {
-    return say('party.promise','들었어요. 그 얘기, 기억해 둘게요.');
+    const line = register === 'banmal'
+      ? '들었어. 그 얘기, 잊지 않을게.'
+      : register === 'formal'
+        ? '알겠습니다. 그 약속은 기억해 두겠습니다.'
+        : '들었어요. 그 얘기, 기억해 둘게요.';
+    return say('party.promise', line);
   }
   if (/고마|고맙|감사/u.test(words)) return gm('party.thanks',namedLine(person.name,'이','가')+' 인사를 받아 가볍게 고개를 끄덕인다.');
   if (mode || /[?？]|물어|묻는|이야기|얘기|말(?:을|해|한다)|건네|건넨|반갑|약속|기억/u.test(words)) {

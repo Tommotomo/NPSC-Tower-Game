@@ -13,6 +13,7 @@ import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
 import { partyControls } from './party-controls.js';
 import { partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
+import { cleanSpeechSample } from '../game/cast-library.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { gameNumber } from './play-motion.js';
@@ -277,11 +278,11 @@ export function sceneArtwork(state,{expanded=false,controls=true}={}) {
   </header>`;
 }
 
-export function sceneView({state, companion, expanded = false, statusTab = 'status', notebookOpen = false}) {
+export function sceneView({state, companion, expanded = false, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null}) {
   const here = placeById[state.place];
   const objText = state.ui.stay === true ? here.name + '에 머무는 중' : objective(state);
   return `<div class="play-desk is-reading-layout${expanded ? ' is-expanded' : ''}${notebookOpen ? ' notebook-open' : ''}">
-    ${renderStatusNotebook(state,statusTab)}
+    ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem})}
     <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
       ${sceneArtwork(state,{expanded})}
       <div class="vx-scene-meta">
@@ -292,6 +293,7 @@ export function sceneView({state, companion, expanded = false, statusTab = 'stat
         <header class="stage-reading-head hatch-strip">
           <h2 id="stage-reading-title" class="dossier-mono">[ ↘ NARRATIVE // ${h(sceneReadingTitle(state))} ]</h2>
           <div class="stage-reading-tools">
+            <span id="stage-receiving-badge" class="stage-receiving-badge dossier-mono" hidden><i class="stage-receiving-dot" aria-hidden="true"></i><span data-receiving-label>RECEIVING</span></span>
             <label class="stage-font-picker" title="현재 장면 글자 크기">
               <span class="dossier-mono stage-font-k">FONT</span>
               ${sceneFontSelectHTML(undefined, {compact: true})}
@@ -301,6 +303,7 @@ export function sceneView({state, companion, expanded = false, statusTab = 'stat
         </header>
         <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion)}</div>
       </article>
+      <div id="reply-telemetry" class="reply-telemetry" aria-live="polite" hidden></div>
       ${sceneWriter(state)}
       <div id="reply-controls" class="reply-controls" aria-label="장면 응답 상태"></div>
     </section>
@@ -329,7 +332,7 @@ export function companionView({state, places}) {
   const details = introduced ? [] : [
     ['인물 배경', person.craft], ['외견', person.appearance], ['행동 양식', person.manner],
   ].filter(([,text]) => text).map(([label,text]) => archiveDisclosure(label, paragraphs(text)));
-  if (!introduced && person.speech.length) details.push(archiveDisclosure('말투 샘플', person.speech.map(line => `<blockquote>${h(line)}</blockquote>`).join('')));
+  if (!introduced && person.speech.length) details.push(archiveDisclosure('말투 샘플', person.speech.map(line => `<blockquote>${h(cleanSpeechSample(line))}</blockquote>`).join('')));
   for (const relation of introduced ? [] : person.relationships) {
     details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
   }

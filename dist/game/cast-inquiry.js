@@ -1,4 +1,4 @@
-import { castPerson, mentionedPeople } from './cast-library.js';
+import { castPerson, cleanSpeechSample, mentionedPeople } from './cast-library.js';
 import { castContext } from './cast-canon-data.js';
 
 // A named subject and an explicit request are both needed. Merely mentioning
@@ -21,7 +21,7 @@ function record(person, section) {
   const profile = person.profile;
   if (section.key === 'identity') return profile.brief || profile.background.join('\n\n') || profile.title;
   const lines = profile[section.key];
-  if (section.key === 'speech') return lines.map(line => '“' + line + '”').join('\n');
+  if (section.key === 'speech') return lines.map(line => '“' + cleanSpeechSample(line) + '”').join('\n');
   return lines.join('\n\n');
 }
 

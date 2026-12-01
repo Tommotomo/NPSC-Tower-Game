@@ -21,7 +21,7 @@ import {requestDemoCharacterGuide} from './ui/character-guide-demo.js';
 import {selectStatusTab} from './ui/status-notebook.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
 import {knownRoute, renderMap} from './ui/map.js';
-import {bindModelPicker, modelPicker, replyControls} from './ui/reply-controls.js';
+import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
 import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
@@ -58,16 +58,17 @@ let createGuide = createCharacterGuide(), presetDrafts = new Map();
 let editGuide = null, editStart = null, savingProfile = false, modelReturn = '';
 let changingParty = false, campaignPrompt = null;
 let toolBeforeSettings = 'map', modelOpen = false;
-let statusTab = 'status', notebookOpen = false;
+let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null;
 let activePanel = 'map', expanded = false, returnFocus = null, editingBeforePanel = null;
 let peekScroll = {left:0,top:0};
 let closing = false, afterClose = null;
 let generating = false, changingModel = false, replyError = '';
+let waitStartedAt = 0, waitTimer = null;
 let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','shop','bag']);
-let fieldTab = 'quests', fieldFeedback = '';
+let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {shop:'all', bag:'all'}, fieldBagItem = null;
 let store, saving=Promise.resolve(true), draftVersion=0, switching=false, sending=false;
 const draftKey=id=>'npsc:tower:draft:'+id;
 function draftStamp(s) {
@@ -208,29 +209,104 @@ function rememberDraft(field) {
   draftTimer = setTimeout(saveDraft,300);
 }
 
+function stopWaitingTimer() {
+  if (waitTimer) {
+    clearInterval(waitTimer);
+    waitTimer = null;
+  }
+  waitStartedAt = 0;
+}
+
 function updateSendButton() {
   const send = $('scene-send');
-  if (send) send.disabled = !canAct() || !$('draft')?.value.trim();
+  if (!send) return;
+  const waiting = Boolean(generating || changingModel);
+  send.disabled = !canAct() || !$('draft')?.value.trim();
+  send.classList.toggle('is-waiting', waiting);
+  const nextHtml = waiting
+    ? '<span class="send-spinner" aria-hidden="true"></span><span>WAIT</span>'
+    : '<span>SEND</span><span aria-hidden="true">↗</span>';
+  if (send.dataset.waitState !== String(waiting)) {
+    send.innerHTML = nextHtml;
+    send.dataset.waitState = String(waiting);
+    send.setAttribute('aria-label', waiting ? '장면 응답을 기다리는 중' : '장면에 보내기');
+  }
+  $('action-form')?.classList.toggle('is-waiting', waiting);
+}
+
+function syncWaitingTelemetry({cachedAnswer = false, link = modelClient.status} = {}) {
+  const waiting = Boolean(state && (generating || changingModel));
+  const telemetry = $('reply-telemetry');
+  const badge = $('stage-receiving-badge');
+  if (!waiting) {
+    stopWaitingTimer();
+    if (badge) badge.hidden = true;
+    if (telemetry) {
+      telemetry.hidden = true;
+      telemetry.innerHTML = '';
+      telemetry.dataset.mode = '';
+    }
+    return;
+  }
+  if (!waitStartedAt) waitStartedAt = Date.now();
+  const elapsedMs = Date.now() - waitStartedAt;
+  if (badge) {
+    badge.hidden = false;
+    const label = badge.querySelector('[data-receiving-label]');
+    if (label) label.textContent = changingModel ? 'SWITCHING' : cachedAnswer ? 'SAVING' : 'RECEIVING';
+  }
+  if (telemetry) {
+    const phase = telemetryPhase({changingModel, cachedAnswer, elapsedMs});
+    const mode = `${phase}:${link?.model || ''}`;
+    if (telemetry.hidden || telemetry.dataset.mode !== mode) {
+      telemetry.hidden = false;
+      telemetry.dataset.mode = mode;
+      telemetry.innerHTML = replyTelemetry({busy: generating, changingModel, cachedAnswer, link, elapsedMs});
+    } else {
+      const timerNode = telemetry.querySelector('[data-rt-timer]');
+      if (timerNode) timerNode.textContent = formatTelemetryElapsed(elapsedMs);
+    }
+  }
+  if (!waitTimer) {
+    waitTimer = setInterval(() => {
+      if (!state || (!generating && !changingModel)) {
+        stopWaitingTimer();
+        return;
+      }
+      const pending = state.pendingReply;
+      const cached = Boolean(pending && answerCache.read(state.id, pending.id));
+      syncWaitingTelemetry({cachedAnswer: cached, link: modelClient.status});
+    }, 100);
+  }
 }
 
 function paintReplyControls() {
   if (dialog.open && activePanel === 'settings') renderPanel(peek);
   const status = $('reply-controls');
   const picker = content.querySelector('[data-composer-model]');
-  if (!state || !status || !picker) return;
+  if (!state || !status || !picker) {
+    syncWaitingTelemetry();
+    return;
+  }
   const practice = state.ui.replyMode !== 'ai';
   const pending = state.pendingReply;
   const cachedAnswer = Boolean(pending && answerCache.read(state.id,pending.id));
-  const locked = generating || changingModel || cachedAnswer || switching || sending;
+  const waiting = Boolean(generating || changingModel);
+  const locked = waiting || cachedAnswer || switching || sending;
   const link = modelClient.status;
+  syncWaitingTelemetry({cachedAnswer, link});
+  const footerMarkup = waiting
+    ? ''
+    : replyControls({practice,pending,busy:generating,changingModel,link,failure:replyError,cachedAnswer});
   for (const [host, markup] of [
     [picker, modelPicker(link,{practice,pending,locked})],
-    [status, replyControls({practice,pending,busy:generating,changingModel,link,failure:replyError,cachedAnswer})],
+    [status, footerMarkup],
   ]) {
     if (sourceMarkup.get(host) === markup) continue;
     host.innerHTML = markup;
     sourceMarkup.set(host,markup);
   }
+  status.hidden = !footerMarkup;
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"]')) {
     button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct();
@@ -278,8 +354,9 @@ function notifyTurnFieldChanges(beforeIds, turnId) {
       }
     }
     if (entry.itemChange) {
-      const {action, name, quantity} = entry.itemChange;
-      showToast(action === 'add' ? 'ITEM GET' : 'ITEM USED', `${name} ×${quantity} ${action === 'add' ? '획득' : '소비/반납'}`);
+      const {action, name, quantity, categoryLabel} = entry.itemChange;
+      const prefix = categoryLabel ? `[${categoryLabel}] ` : '';
+      showToast(action === 'add' ? 'ITEM GET' : 'ITEM USED', `${prefix}${name} ×${quantity} ${action === 'add' ? '획득' : '소비/반납'}`);
       if (!sounded) { sfx.play(action === 'add' ? 'buy' : 'use'); sounded = true; }
     }
   }
@@ -452,7 +529,7 @@ function campaignEntryButton() {
 }
 
 function showPlay() {
-  const html = sceneView({state,companion:scenePerson(state),expanded,statusTab,notebookOpen});
+  const html = sceneView({state,companion:scenePerson(state),expanded,statusTab,notebookOpen,bagCategory,bagItem});
   const form = $('action-form');
   motion.sync();
   if (!form || shownSlot !== state.id) {
@@ -478,6 +555,7 @@ function showPlay() {
   desk.classList.toggle('is-expanded',expanded);
   desk.classList.toggle('notebook-open',notebookOpen);
   const railScroll = desk.querySelector('.sb-sheets')?.scrollTop ?? 0;
+  const bagGridScroll = desk.querySelector('.sb-bag-grid-scroll')?.scrollTop ?? 0;
   const rail = $('play-status-rail');
   const openDetails = new Set([...rail.querySelectorAll('details[open][data-notebook-detail]')].map(node => node.dataset.notebookDetail));
   const focusedRailTab = document.activeElement?.closest('#play-status-rail [role="tab"]');
@@ -502,6 +580,8 @@ function showPlay() {
   }
   const sheets = desk.querySelector('.sb-sheets');
   if (sheets) sheets.scrollTop = railScroll;
+  const nextBagGrid = desk.querySelector('.sb-bag-grid-scroll');
+  if (nextBagGrid) nextBagGrid.scrollTop = bagGridScroll;
   if (focusedRailTab && !focusedRailTab.isConnected) document.getElementById(focusedRailTab.id)?.focus({preventScroll:true});
   form.dataset.turn = String(state.turn);
   const field = $('draft');
@@ -603,7 +683,7 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
   let body;
   switch (activePanel) {
     case 'map': body = mapContent(); break;
-    case 'field': body = fieldKitPanel(state,fieldTab,{feedback:fieldFeedback,id:'modal-field-kit'}); break;
+    case 'field': body = fieldKitPanel(state,fieldTab,{feedback:fieldFeedback,id:'modal-field-kit',category:fieldCategories[fieldTab] || 'all',selectedItem:fieldTab === 'bag' ? fieldBagItem : null}); break;
     case 'journal':
       body = journalView(ctx);
       if (refreshOpenJournal(host,body)) return;
@@ -656,13 +736,54 @@ function changeFieldTab(tab) {
   peek.querySelector(`[data-act="field-tab"][data-id="${tab}"]`)?.focus({preventScroll:true});
 }
 
+function changeFieldCategory(category) {
+  if (fieldTab !== 'shop' && fieldTab !== 'bag') return;
+  const next = category || 'all';
+  if ((fieldCategories[fieldTab] || 'all') === next) return;
+  sfx.play('click');
+  fieldCategories = {...fieldCategories, [fieldTab]: next};
+  if (fieldTab === 'bag') fieldBagItem = null;
+  const body = peek.querySelector('.tool-body');
+  const scroll = body?.scrollTop ?? 0;
+  renderPanel(peek);
+  const nextBody = peek.querySelector('.tool-body');
+  if (nextBody) nextBody.scrollTop = scroll;
+  peek.querySelector(`[data-act="kit-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+}
+
+function selectFieldBagItem(id) {
+  if (fieldTab !== 'bag') return;
+  const next = id && fieldBagItem !== id ? id : null;
+  if (fieldBagItem === next) return;
+  sfx.play('click');
+  fieldBagItem = next;
+  const body = peek.querySelector('.tool-body');
+  const scroll = body?.scrollTop ?? 0;
+  const grid = peek.querySelector('.kit-bag-grid-scroll');
+  const gridScroll = grid?.scrollTop ?? 0;
+  renderPanel(peek);
+  const nextBody = peek.querySelector('.tool-body');
+  if (nextBody) nextBody.scrollTop = scroll;
+  const nextGrid = peek.querySelector('.kit-bag-grid-scroll');
+  if (nextGrid) nextGrid.scrollTop = gridScroll;
+  if (id) peek.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+}
+
 async function transactField(button) {
   if (!canAct()) return;
   const {command:type, id, revision} = button.dataset;
   const fromModal = dialog.open && peek.contains(button);
   const scroll = fromModal ? peek.querySelector('.tool-body')?.scrollTop ?? 0 : 0;
+  const gridScroll = fromModal ? peek.querySelector('.kit-bag-grid-scroll')?.scrollTop ?? 0 : 0;
   let receipt;
   if (!await update(next => { receipt = performFieldAction(next,{type,id,expectedRevision:Number(revision)}); })) return;
+  if (type === 'use') {
+    const stillOwned = fieldView(state).bag.some(item => item.id === id);
+    if (!stillOwned) {
+      if (bagItem === id) bagItem = null;
+      if (fieldBagItem === id) fieldBagItem = null;
+    }
+  }
   if (type === 'accept') sfx.play('questAccept');
   else if (type === 'cancel') sfx.play('questCancel');
   else if (type === 'claim') sfx.play('questClaim');
@@ -674,8 +795,10 @@ async function transactField(button) {
   if (fromModal) {
     const body = peek.querySelector('.tool-body');
     if (body) body.scrollTop = scroll;
+    const nextGrid = peek.querySelector('.kit-bag-grid-scroll');
+    if (nextGrid) nextGrid.scrollTop = gridScroll;
     const next = [...peek.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id);
-    (next || peek.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
+    (next || peek.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || peek.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
   }
 }
 
@@ -958,8 +1081,9 @@ async function saveProfile(form) {
 function setGame(next) {
   builder.cancel(); editGuide = null; editStart = null;
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
-  fieldTab = 'quests'; fieldFeedback = '';
-  statusTab = 'status'; notebookOpen = false;
+  stopWaitingTimer();
+  fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null;
+  statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null;
   journalSearch.reset();
   state = next; creating = false; expanded = false; activePanel = 'map'; replyError = '';
   campaignPrompt = state && !designPreview && !state.ui.keptOpening && needsOpeningChoice(state)
@@ -1076,6 +1200,7 @@ document.addEventListener('click',async event => {
     if (id === 'field') {
       fieldFeedback = '';
       if (fieldTabs.has(button.dataset.fieldTab)) fieldTab = button.dataset.fieldTab;
+      if (button.dataset.fieldTab === 'bag') fieldBagItem = bagItem;
     }
     return openPanel(id,button);
   }
@@ -1240,7 +1365,34 @@ document.addEventListener('click',async event => {
     }
     return;
   }
+  if (action === 'bag-category') {
+    const next = id || 'all';
+    if (bagCategory === next) return;
+    sfx.play('click');
+    bagCategory = next;
+    bagItem = null;
+    showPlay();
+    motion.sync();
+    $('play-status-rail')?.querySelector(`[data-act="bag-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+    return;
+  }
+  if (action === 'bag-item' || action === 'bag-item-close') {
+    const next = action === 'bag-item' && id && bagItem !== id ? id : null;
+    if (bagItem === next) return;
+    sfx.play('click');
+    bagItem = next;
+    showPlay();
+    motion.sync();
+    if (action === 'bag-item' && id) {
+      $('play-status-rail')?.querySelector(`[data-act="bag-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+    }
+    return;
+  }
   if (activePanel === 'field' && action === 'field-tab') return changeFieldTab(id);
+  if (activePanel === 'field' && action === 'kit-category') return changeFieldCategory(id);
+  if (activePanel === 'field' && (action === 'kit-item' || action === 'kit-item-close')) {
+    return selectFieldBagItem(action === 'kit-item' ? id : null);
+  }
   if (action === 'field-action') return transactField(button);
   if (action === 'discover-city') return chooseScene('discover',id,Number(button.dataset.turn));
   if (action === 'move' || action === 'inspect') return chooseScene(action,id,Number(button.dataset.turn));
@@ -1420,6 +1572,7 @@ window.addEventListener('pageshow',event => {
   if (event.persisted) void refreshModelSettings();
 });
 window.addEventListener('pagehide',() => {
+  stopWaitingTimer();
   builder.cancel();
   if (!designPreview) modelClient.cancelGeneration();
   saveDraft();

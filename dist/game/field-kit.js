@@ -2,22 +2,45 @@ import {placeById, PRACTICE} from './data.js';
 import {formatMoney} from './currency.js';
 import {cityMarkets} from './city-markets.js';
 import {hasBorrowedBottle} from './city-exploration.js';
+import {
+  isValidStoredCategory,
+  isValidSubcategory,
+  itemCategoryMeta,
+  itemIconForCategory,
+  normalizeItemCategory,
+} from './item-categories.js';
 
 const prefix = 'item.field.';
+function decorateItem(item) {
+  const meta = itemCategoryMeta(item);
+  return {
+    ...item,
+    category: meta.category,
+    categoryId: meta.categoryId,
+    categoryCode: meta.categoryCode,
+    categoryTone: meta.categoryTone,
+    categoryOrder: meta.categoryOrder,
+    categorySummary: meta.categorySummary,
+    usageLabel: meta.usageLabel,
+    consumable: meta.consumable,
+    subcategory: meta.subcategory,
+    categoryLabel: meta.categoryLabel,
+  };
+}
 const trainingItems = [
-  ['scroll','탁본 두루마리',2,'소모품','준비실 도면을 읽은 뒤 통로 문지방에 대면 홈의 무늬가 종이에 남는다.'],
-  ['candle','밀랍 양초',2,'소모품','통로 입구에 세워 불꽃이 기우는 쪽을 본다. 숨은 바람길을 찾으면 문지방 조사에 +1.'],
-  ['bell','신호 방울',4,'도구','통로 입구에서 울린 뒤 중앙 홀에서 응답음을 맞춘다. 두 곳의 울림이 기록된다.'],
-  ['hammer','세공 망치',5,'도구','준비실에서 구리 광석을 리벳으로 가공하고, 중앙 홀에서 헐거운 길표를 고정한다.'],
-  ['ore','구리 광석',3,'재료','준비실에서 세공 망치와 함께 사용하면 길표에 맞는 리벳 하나를 만든다.'],
-  ['herb','푸른 약초',2,'재료','준비실에서 무늬 알의 받침을 엮는다. 약초를 깐 자리에는 온기를 고르게 전할 수 있다.'],
-  ['potion',PRACTICE.rewardName,3,'소모품','통로에서 마시면 다음 문지방 판정에 +1. 준비실에서는 알 받침을 데우는 데 쓴다.'],
-  ['egg','무늬 알',6,'알','준비실에서 약초와 물약으로 자리를 데운 뒤 알을 품으면 껍질의 주인이 깨어난다.'],
-].map(([key,name,price,category,description]) => ({
-  id:key === 'potion' ? PRACTICE.rewardId : prefix+key, key, name, price, category, description, place:'prep',
+  ['scroll','탁본 두루마리',2,'소모품','조사·기록용','준비실 도면을 읽은 뒤 통로 문지방에 대면 홈의 무늬가 종이에 남는다.'],
+  ['candle','밀랍 양초',2,'소모품','조명·탐지','통로 입구에 세워 불꽃이 기우는 쪽을 본다. 숨은 바람길을 찾으면 문지방 조사에 +1.'],
+  ['bell','신호 방울',4,'도구','신호·탐사','통로 입구에서 울린 뒤 중앙 홀에서 응답음을 맞춘다. 두 곳의 울림이 기록된다.'],
+  ['hammer','세공 망치',5,'도구','공예·수리','준비실에서 구리 광석을 리벳으로 가공하고, 중앙 홀에서 헐거운 길표를 고정한다.'],
+  ['ore','구리 광석',3,'재료','광물·금속','준비실에서 세공 망치와 함께 사용하면 길표에 맞는 리벳 하나를 만든다.'],
+  ['herb','푸른 약초',2,'재료','식물·약재','준비실에서 무늬 알의 받침을 엮는다. 약초를 깐 자리에는 온기를 고르게 전할 수 있다.'],
+  ['potion',PRACTICE.rewardName,3,'소모품','물약·비약','통로에서 마시면 다음 문지방 판정에 +1. 준비실에서는 알 받침을 데우는 데 쓴다.'],
+  ['egg','무늬 알',6,'영물·알','마물의 알','준비실에서 약초와 물약으로 자리를 데운 뒤 알을 품으면 껍질의 주인이 깨어난다.'],
+].map(([key,name,price,category,subcategory,description]) => decorateItem({
+  id:key === 'potion' ? PRACTICE.rewardId : prefix+key, key, name, price, category, subcategory, description, place:'prep',
   icon:key === 'potion' ? './assets/potion.png' : './assets/field-kit/'+key+'.png',
 }));
-const cityItems = Object.entries(cityMarkets).flatMap(([place,market]) => market.items.map(item => ({
+const cityItems = Object.entries(cityMarkets).flatMap(([place,market]) => market.items.map(item => decorateItem({
   ...item, place, id:prefix+item.key, icon:'./assets/field-kit/'+item.key+'.png',
 })));
 const items = [...trainingItems,...cityItems];
@@ -91,22 +114,13 @@ const DYNAMIC_QUEST_PREFIX = 'rpq.';
 const DYNAMIC_ITEM_PREFIX = 'item.rp.';
 const MAX_DYNAMIC_QUESTS = 40;
 const MAX_DYNAMIC_ITEMS = 60;
-const DYNAMIC_ITEM_CATEGORIES = new Set(['장면 소지품','소모품','도구','재료','맡은 물건','기념품']);
-const CATEGORY_ICONS = {
-  '소모품':'./assets/potion.png',
-  '도구':'./assets/field-kit/hammer.png',
-  '재료':'./assets/field-kit/herb.png',
-  '맡은 물건':'./assets/field-kit/bell.png',
-  '기념품':'./assets/field-kit/egg.png',
-  '장면 소지품':'./assets/field-kit/scroll.png',
-};
 const cleanText = (value, max) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max)
   : '';
 const normKey = value => cleanText(value, 80).replace(/\s+/gu, '').toLowerCase();
 
-export function dynamicItemIcon(category) {
-  return CATEGORY_ICONS[category] || CATEGORY_ICONS['장면 소지품'];
+export function dynamicItemIcon(category, subcategory = '') {
+  return itemIconForCategory(category, subcategory);
 }
 
 export function resolvePlaceId(input, fallback = 'bellgate') {
@@ -133,14 +147,21 @@ function normalizeDynamicRewardItem(raw) {
   if (typeof raw === 'string') {
     const name = cleanText(raw, 40);
     if (!name) return null;
-    return {name, category:'기념품', description:name+' (의뢰 보상)'};
+    const meta = normalizeItemCategory({name, fallbackCategory:'기념품'});
+    return {name, category:meta.category, subcategory:meta.subcategory, description:name+' (의뢰 보상)'};
   }
   if (typeof raw !== 'object') return null;
   const name = cleanText(raw.name, 40);
   if (!name) return null;
-  const category = DYNAMIC_ITEM_CATEGORIES.has(raw.category) ? raw.category : '기념품';
   const description = cleanText(raw.description, 240) || name+' (의뢰 보상)';
-  return {name, category, description};
+  const meta = normalizeItemCategory({
+    category:raw.category,
+    subcategory:raw.subcategory,
+    name,
+    description,
+    fallbackCategory:'기념품',
+  });
+  return {name, category:meta.category, subcategory:meta.subcategory, description};
 }
 
 function validDynamicQuest(q) {
@@ -159,7 +180,8 @@ function validDynamicItem(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
   if (typeof item.id !== 'string' || !item.id.startsWith(DYNAMIC_ITEM_PREFIX) || item.id.length > 64) return false;
   if (!cleanText(item.name, 40)) return false;
-  if (!DYNAMIC_ITEM_CATEGORIES.has(item.category)) return false;
+  if (!isValidStoredCategory(item.category)) return false;
+  if (!isValidSubcategory(item.subcategory)) return false;
   if (!whole(item.quantity) || item.quantity < 1 || item.quantity > 999) return false;
   return true;
 }
@@ -249,11 +271,20 @@ export function grantDynamicItem(s, spec = {}) {
     const nextQty = (s.items[fixed.id] || 0) + qty;
     if (!whole(nextQty)) return null;
     s.items[fixed.id] = nextQty;
-    return {id: fixed.id, name: fixed.name, quantity: qty, total: nextQty, dynamic: false};
+    return {
+      id: fixed.id, name: fixed.name, quantity: qty, total: nextQty, dynamic: false,
+      category: fixed.category, subcategory: fixed.subcategory, categoryLabel: fixed.categoryLabel,
+    };
   }
   if (!rawName) return null;
-  const category = DYNAMIC_ITEM_CATEGORIES.has(spec.category) ? spec.category : '장면 소지품';
   const description = cleanText(spec.description, 240) || rawName + ' · 장면에서 얻은 소지품이다.';
+  const meta = normalizeItemCategory({
+    category: spec.category,
+    subcategory: spec.subcategory,
+    name: rawName,
+    description,
+    fallbackCategory: '장면 소지품',
+  });
   const list = dynamicItemList(s);
   const key = normKey(rawName);
   const existing = list.find(item => normKey(item.name) === key || (spec.id && item.id === spec.id));
@@ -261,17 +292,25 @@ export function grantDynamicItem(s, spec = {}) {
     const nextQty = Math.min(999, existing.quantity + qty);
     existing.quantity = nextQty;
     if (spec.description && cleanText(spec.description, 240)) existing.description = cleanText(spec.description, 240);
-    return {id: existing.id, name: existing.name, quantity: qty, total: nextQty, dynamic: true};
+    if (spec.subcategory && cleanText(spec.subcategory, 24)) existing.subcategory = cleanText(spec.subcategory, 24);
+    const existingMeta = itemCategoryMeta(existing);
+    return {
+      id: existing.id, name: existing.name, quantity: qty, total: nextQty, dynamic: true,
+      category: existingMeta.category, subcategory: existingMeta.subcategory, categoryLabel: existingMeta.categoryLabel,
+    };
   }
   if (list.length >= MAX_DYNAMIC_ITEMS) return null;
   const id = DYNAMIC_ITEM_PREFIX + crypto.randomUUID().slice(0, 8);
   const entry = {
-    id, name: rawName, category, description, quantity: qty,
-    usable: category !== '맡은 물건',
+    id, name: rawName, category: meta.category, subcategory: meta.subcategory, description, quantity: qty,
+    usable: meta.usableDefault,
     sourcePlace: s.place,
   };
   s.field.dynamicItems = [...list, entry];
-  return {id, name: rawName, quantity: qty, total: qty, dynamic: true};
+  return {
+    id, name: rawName, quantity: qty, total: qty, dynamic: true,
+    category: meta.category, subcategory: meta.subcategory, categoryLabel: meta.categoryLabel,
+  };
 }
 
 export function takeDynamicItem(s, nameOrId, qty = 1) {
@@ -280,7 +319,10 @@ export function takeDynamicItem(s, nameOrId, qty = 1) {
   if (fixed && (s.items[fixed.id] || 0) > 0) {
     const removed = Math.min(amount, s.items[fixed.id]);
     s.items[fixed.id] -= removed;
-    return {id: fixed.id, name: fixed.name, removed, remaining: s.items[fixed.id], dynamic: false};
+    return {
+      id: fixed.id, name: fixed.name, removed, remaining: s.items[fixed.id], dynamic: false,
+      category: fixed.category, subcategory: fixed.subcategory, categoryLabel: fixed.categoryLabel,
+    };
   }
   const key = normKey(nameOrId);
   if (!key) return null;
@@ -288,6 +330,7 @@ export function takeDynamicItem(s, nameOrId, qty = 1) {
   const index = list.findIndex(item => item.id === nameOrId || normKey(item.name) === key);
   if (index < 0) return null;
   const target = list[index];
+  const meta = itemCategoryMeta(target);
   const removed = Math.min(amount, target.quantity);
   const remaining = target.quantity - removed;
   if (remaining > 0) {
@@ -295,7 +338,10 @@ export function takeDynamicItem(s, nameOrId, qty = 1) {
   } else {
     s.field.dynamicItems = list.filter((_, i) => i !== index);
   }
-  return {id: target.id, name: target.name, removed, remaining, dynamic: true};
+  return {
+    id: target.id, name: target.name, removed, remaining, dynamic: true,
+    category: meta.category, subcategory: meta.subcategory, categoryLabel: meta.categoryLabel,
+  };
 }
 
 export function initialField() {
@@ -411,16 +457,18 @@ export function fieldView(s) {
     ...item,quantity:quantity(s,item.key),action:'use',blocked:pending || useBlock(s,item,records),
   }));
   if (hasBorrowedBottle(s,records.events)) {
-    bag.push({id:'item.city.soup-bottle', name:'푸른 끈 국병', category:'맡은 물건', quantity:1,
+    bag.push(decorateItem({id:'item.city.soup-bottle', name:'푸른 끈 국병', category:'의뢰품', subcategory:'맡은 물건', quantity:1,
       description:'맷돌골 제분공이 맡긴 병. 돛나루 푸른 돛 아래 식당에서 딸에게 돌려줄 수 있다.',
-      icon:'./assets/potion.png', action:null, blocked:''});
+      icon:'./assets/potion.png', action:null, blocked:''}));
   }
   for (const item of dynamicItemList(s)) {
-    bag.push({
-      id: item.id, name: item.name, category: item.category, quantity: item.quantity,
-      description: item.description, icon: dynamicItemIcon(item.category),
+    const decorated = decorateItem({
+      id: item.id, name: item.name, category: item.category, subcategory: item.subcategory, quantity: item.quantity,
+      description: item.description,
       action: item.usable === false ? null : 'use', blocked: pending, dynamic: true,
     });
+    decorated.icon = dynamicItemIcon(decorated.category, decorated.subcategory);
+    bag.push(decorated);
   }
   const allQuests = [...quests, ...dynamicQuestList(s).map(dynamicQuestAsDefinition)];
   return {
@@ -486,9 +534,16 @@ export function performFieldAction(s,{type,id,expectedRevision}={}) {
       const dyn = dynamicItemList(s).find(entry => entry.id === id);
       if (!dyn) throw Error('가방에 없는 물품이야.');
       if (dyn.usable === false) throw Error('지금 사용할 수 없는 물품이야.');
-      if (dyn.category === '소모품') {
+      const meta = itemCategoryMeta(dyn);
+      if (meta.consumable) {
         takeDynamicItem(s, dyn.id, 1);
-        message = dyn.name + '을(를) 사용했다.';
+        message = meta.categoryId === 'food'
+          ? dyn.name + '을(를) 먹어 기운을 챙겼다.'
+          : dyn.name + '을(를) 사용했다.';
+      } else if (meta.categoryId === 'document') {
+        message = dyn.name + '의 내용을 다시 펼쳐 확인했다.';
+      } else if (meta.categoryId === 'equipment') {
+        message = dyn.name + '의 상태를 점검했다.';
       } else {
         message = dyn.name + '을(를) 현장에서 꺼내 확인했다.';
       }

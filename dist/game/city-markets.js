@@ -4,10 +4,10 @@ export const cityMarkets = {
   bellgate: {
     merchant:'맷돌골 화덕 가게',
     items:[
-      {key:'winter-flour',name:'겨울밀가루',price:2,category:'재료',
+      {key:'winter-flour',name:'겨울밀가루',price:2,category:'재료',subcategory:'식재료·곡물',
         description:'화덕 곁에서 반죽을 조금 떼어 밀가루를 묻히고 빵 표가 퍼지는지 시험한다.',
         finding:'반죽에 겨울밀가루를 얇게 묻히니 숟가락 자국이 굽기 전에도 뭉개지지 않았다.'},
-      {key:'halfmoon-bread',name:'반달표 빵',price:2,category:'식료품',
+      {key:'halfmoon-bread',name:'반달표 빵',price:2,category:'식료품',subcategory:'빵·조리식',
         description:'돌턱에서 구운 빵을 갈라 껍질 바깥과 속에 남은 반달 표를 비교한다.',
         finding:'빵을 가르자 얇은 껍질에만 반달이 남았다. 반죽이 부풀어도 읽을 수 있는 깊이를 화덕 장부에 적었다.'},
     ],
@@ -22,10 +22,10 @@ export const cityMarkets = {
   redforge: {
     merchant:'노을쇠 공방 매대',
     items:[
-      {key:'forge-coal',name:'화로용 석탄',price:2,category:'재료',
+      {key:'forge-coal',name:'화로용 석탄',price:2,category:'재료',subcategory:'연료·화공',
         description:'대장간의 시험 화로에 석탄을 얹어 경첩 핀을 달굴 불자리를 찾는다.',
         finding:'석탄을 밀어 넣자 한쪽만 검던 핀이 고르게 붉어졌다. 장인이 화로 앞쪽에 불자리 표시를 냈다.'},
-      {key:'hinge-oil',name:'경첩 기름',price:3,category:'소모품',
+      {key:'hinge-oil',name:'경첩 기름',price:3,category:'소모품',subcategory:'정비·윤활',
         description:'공방 선반의 시험용 경첩에 한 방울 떨어뜨려 어느 쪽 고리가 먼저 풀리는지 짚는다.',
         finding:'기름 한 방울에 윗고리가 먼저 풀렸다. 장인이 아래 고리에 난 가는 흠을 수리표에 옮겼다.'},
     ],
@@ -40,10 +40,10 @@ export const cityMarkets = {
   sailport: {
     merchant:'푸른 돛 잔교 잡화점',
     items:[
-      {key:'dock-basket',name:'잔교 운반 바구니',price:3,category:'도구',
+      {key:'dock-basket',name:'잔교 운반 바구니',price:3,category:'도구',subcategory:'운반·수납',
         description:'잔교 식당 선반 아래에서 빈 국병을 바구니에 담고 무게가 쏠리는 자리를 확인한다.',
         finding:'안쪽 칸에 큰 병을 놓자 손잡이를 비틀던 무게가 가라앉았다. 바구니를 내려도 병목이 서로 닿지 않는다.'},
-      {key:'bottle-thread',name:'병목 표시실',price:2,category:'재료',
+      {key:'bottle-thread',name:'병목 표시실',price:2,category:'재료',subcategory:'섬유·부자재',
         description:'푸른 돛 아래에서 빈 국병에 실을 묶어 어두운 선반에서도 손끝으로 읽을 매듭을 만든다.',
         finding:'병목에 매듭이 두 개 생겼다. 식당 주인이 눈을 감고도 제 자리를 찾아 그 병을 옮겨 놓았다.'},
     ],
@@ -58,10 +58,10 @@ export const cityMarkets = {
   floodgarden: {
     merchant:'물버들뜰 뱃전 장터',
     items:[
-      {key:'depth-stick',name:'수심 막대',price:3,category:'도구',
+      {key:'depth-stick',name:'수심 막대',price:3,category:'도구',subcategory:'계측·측량',
         description:'수몰 정원에서 말뚝 곁에 막대를 내려 물이 마른 돌턱과 만나는 높이를 잰다.',
         finding:'수심 막대의 아랫금이 잠긴 돌과 맞닿았다. 사공은 말뚝 옆에 오늘 배를 붙일 높이를 표시했다.'},
-      {key:'marking-clay',name:'표식용 점토',price:2,category:'재료',
+      {key:'marking-clay',name:'표식용 점토',price:2,category:'재료',subcategory:'점토·석재',
         description:'마른 뜰 가장자리에서 점토에 돌의 홈을 눌러 물이 다시 차도 비교할 본을 뜬다.',
         finding:'점토가 마르기 전에 홈 끝의 굽은 선을 떴다. 물이 차도 방향을 잃지 않도록 마른 쪽에 짧은 획을 보탰다.'},
     ],

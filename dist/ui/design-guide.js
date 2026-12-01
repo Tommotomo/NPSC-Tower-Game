@@ -17,10 +17,10 @@ const guide = document.querySelector('.guide-page');
 const theme = getComputedStyle(guide);
 const token = key => theme.getPropertyValue(key).trim();
 const profile = {name:'예시 등반자', sheet:{stats:{STR:12, DEX:16, VIT:11, WIS:15},resources:{hp:72,maxHp:100,mp:24,maxMp:40}}};
-let scene, kit, kitTab, changed, guideModel;
+let scene, kit, kitTab, kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, changed, guideModel;
 
 function renderKit() {
-  byId('guide-kit').innerHTML = fieldKitPanel(kit,kitTab,{id:'guide-field-kit'});
+  byId('guide-kit').innerHTML = fieldKitPanel(kit,kitTab,{id:'guide-field-kit',category:kitCategories[kitTab] || 'all',selectedItem:kitTab === 'bag' ? kitBagItem : null});
 }
 
 function renderSceneControls() {
@@ -48,6 +48,8 @@ function startExamples() {
   kit.field.coins = 1_020_100; // Example wallet with no loose copper before the first purchase.
   advanceScene(kit,{kind:'move',place:'prep',expectedTurn:kit.turn},false);
   kitTab = 'shop';
+  kitCategories = {shop:'all', bag:'all'};
+  kitBagItem = null;
   changed = false;
   renderKit();
   renderSceneControls();
@@ -143,9 +145,23 @@ guide.addEventListener('click',event => {
     selected.focus({preventScroll:true});
     if (act === 'guide-open-bag') selected.scrollIntoView({block:'nearest'});
     markChanged();
+  } else if (act === 'kit-category' && (kitTab === 'shop' || kitTab === 'bag')) {
+    const next = id || 'all';
+    kitCategories = {...kitCategories, [kitTab]: next};
+    if (kitTab === 'bag') kitBagItem = null;
+    renderKit();
+    byId('guide-kit').querySelector(`[data-act="kit-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+    markChanged();
+  } else if ((act === 'kit-item' || act === 'kit-item-close') && kitTab === 'bag') {
+    kitBagItem = act === 'kit-item' && id && kitBagItem !== id ? id : null;
+    renderKit();
+    if (act === 'kit-item' && id) {
+      byId('guide-kit').querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+    }
+    markChanged();
   } else if (act === 'field-action') {
     const result = performFieldAction(kit,{type:command,id,expectedRevision:Number(revision)});
-    byId('guide-kit').innerHTML = fieldKitPanel(kit,kitTab,{feedback:result,id:'guide-field-kit'});
+    byId('guide-kit').innerHTML = fieldKitPanel(kit,kitTab,{feedback:result,id:'guide-field-kit',category:kitCategories[kitTab] || 'all',selectedItem:kitTab === 'bag' ? kitBagItem : null});
     const same = [...byId('guide-kit').querySelectorAll('[data-act="field-action"]:enabled')].find(node => node.dataset.id === id);
     (same || byId('guide-field-kit-tab-'+kitTab)).focus({preventScroll:true});
     markChanged();

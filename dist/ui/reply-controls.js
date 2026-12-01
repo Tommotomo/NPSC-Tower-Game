@@ -27,6 +27,55 @@ export function bindModelPicker(root, client, onSelect) {
   });
 }
 
+export function formatTelemetryElapsed(elapsedMs = 0) {
+  const sec = Math.max(0, Number(elapsedMs) || 0) / 1000;
+  return sec.toFixed(1) + 's';
+}
+
+export function telemetryPhase({changingModel = false, cachedAnswer = false, elapsedMs = 0} = {}) {
+  if (changingModel) return 'switch';
+  if (cachedAnswer) return 'save';
+  return (Number(elapsedMs) || 0) >= 7500 ? 'choices' : 'prose';
+}
+
+export function replyTelemetry({busy = false, changingModel = false, cachedAnswer = false, link = {}, elapsedMs = 0} = {}) {
+  if (!busy && !changingModel) return '';
+  const phase = telemetryPhase({changingModel, cachedAnswer, elapsedMs});
+  const statusText = changingModel
+    ? '모델 전환 중'
+    : cachedAnswer
+      ? '받은 장면 저장 중'
+      : '장면 수신 중';
+  const modelText = link?.model ? ' · ' + link.model : '';
+  let stepsHTML;
+  if (phase === 'switch') {
+    stepsHTML = '<span class="rt-step is-done">모델 선택 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-active">연결 확인 ●</span>';
+  } else if (phase === 'save') {
+    stepsHTML = '<span class="rt-step is-done">선언 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-done">서술 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-active">저장 ●</span>';
+  } else {
+    const proseDone = phase === 'choices';
+    stepsHTML = '<span class="rt-step is-done">선언 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step ' + (proseDone ? 'is-done' : 'is-active') + '">서술 ' + (proseDone ? '✓' : '●') + '</span>' +
+      '<span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step ' + (proseDone ? 'is-active' : 'is-pending') + '">선택지' + (proseDone ? ' ●' : '') + '</span>';
+  }
+  return '<div class="rt-inner">' +
+    '<div class="rt-left">' +
+      '<span class="rt-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
+      '<span class="rt-status" role="status">' + escapeHTML(statusText) + '</span>' +
+      (modelText ? '<span class="rt-model dossier-mono">' + escapeHTML(modelText) + '</span>' : '') +
+    '</div>' +
+    '<div class="rt-right dossier-mono">' +
+      '<span class="rt-steps" data-rt-steps>' + stepsHTML + '</span>' +
+      '<span class="rt-timer" data-rt-timer>' + escapeHTML(formatTelemetryElapsed(elapsedMs)) + '</span>' +
+    '</div>' +
+  '</div>' +
+  '<div class="rt-scan-rail" aria-hidden="true"></div>';
+}
+
 export function replyControls({practice, pending, busy, link, failure, cachedAnswer=false, changingModel=false}) {
   let text = '';
   let actions = '';

@@ -1,5 +1,6 @@
 import {actionButton, escapeHTML as h, renderButton, renderDisclosure, renderTabs} from './shared.js';
 import {fieldView} from '../game/field-kit.js';
+import {groupItemsByCategory, summarizeItemCategories} from '../game/item-categories.js';
 import {placeById} from '../game/data.js';
 import {gameNumber} from './play-motion.js';
 import {denominations} from '../game/currency.js';
@@ -119,15 +120,79 @@ function itemCard(model, item, tab) {
   const count = shop ? item.owned : item.quantity;
   const button = operation(item,model.revision,item.name + ' · ' + (commandNames[item.action] || ''));
   const canShowReason = item.blocked && (!shop || model.atShop);
-  return '<article class="kit-item"><div class="kit-item-head"><span class="kit-item-slot">' + pixel(item.icon,'kit-item-art') +
-    '</span><div><span class="kit-card-meta">' + h(item.category) + '</span><h4>' + h(item.name) +
+  const categoryBadge = '<div class="kit-cat-row">' +
+    '<span class="item-cat-tag" data-cat-id="' + h(item.categoryId) + '" data-cat-tone="' + h(item.categoryTone) +
+    '" title="' + h(item.categorySummary || item.categoryLabel) + '">' +
+    '<span class="item-cat-code dossier-mono">' + h(item.categoryCode) + '</span>' +
+    '<span class="item-cat-main">' + h(item.category) + '</span>' +
+    '<span class="item-cat-sub">' + h(item.subcategory) + '</span>' +
+    '</span>' +
+    '<span class="kit-cat-usage dossier-mono">' + h(item.usageLabel) + '</span>' +
+    '</div>';
+  return '<article class="kit-item" data-cat-id="' + h(item.categoryId) + '" data-cat-tone="' + h(item.categoryTone) + '"><div class="kit-item-head"><span class="kit-item-slot">' + pixel(item.icon,'kit-item-art') +
+    '</span><div>' + categoryBadge + '<h4>' + h(item.name) +
     '</h4></div><span class="kit-quantity">보유 <b>' + gameNumber('item:'+item.id,count) + '</b></span></div>' +
     '<p class="kit-description" data-pixel-type>' + h(item.description) + '</p><div class="kit-settle">' +
     (shop ? '<span class="kit-price"><small>가격</small>' + renderMoney(item.price) + '</span>' : '') +
     button + '</div>' + (canShowReason ? '<p class="kit-hint">' + h(item.blocked) + '</p>' : '') + '</article>';
 }
 
-function itemsPane(model, tab) {
+function bagSlot(item, selectedItemId) {
+  const canUseNow = Boolean(item.action === 'use' && !item.blocked);
+  const isSelected = selectedItemId === item.id;
+  const label = `${item.name} (${item.category} · ${item.subcategory}, ${item.quantity}개)`;
+  return '<button type="button" class="kit-bag-slot" data-act="kit-item" data-id="' + h(item.id) +
+    '" data-cat-id="' + h(item.categoryId) + '" data-cat-tone="' + h(item.categoryTone) +
+    '" aria-pressed="' + isSelected + '" aria-label="' + h(label) +
+    '" title="' + h(`${item.name} — ${item.category} · ${item.subcategory}`) + '">' +
+    (canUseNow ? '<span class="kit-slot-dot" aria-hidden="true"></span>' : '') +
+    pixel(item.icon, 'kit-slot-art') +
+    '<span class="sr-only">' + h(item.name) + '</span>' +
+    '<span class="kit-slot-qty dossier-mono">' + gameNumber('item:' + item.id, item.quantity) + '</span>' +
+    '</button>';
+}
+
+function bagDetailDock(model, item) {
+  if (!item) {
+    return '<div class="kit-bag-dock is-idle" aria-live="polite">' +
+      '<p class="kit-dock-hint">아이콘을 클릭하면 상세 설명과 사용 창이 열립니다.</p></div>';
+  }
+  const hasUseAction = item.action === 'use';
+  const button = hasUseAction
+    ? operation(item, model.revision, item.name + ' · ' + (commandNames[item.action] || ''))
+    : '<span class="kit-dock-passive dossier-mono">' + h(item.usageLabel) + '</span>';
+  const statusText = hasUseAction
+    ? (item.blocked || item.usageLabel)
+    : '장면에서 전달하거나 소지하는 물품';
+  const categoryBadge = '<div class="kit-cat-row">' +
+    '<span class="item-cat-tag" data-cat-id="' + h(item.categoryId) + '" data-cat-tone="' + h(item.categoryTone) +
+    '" title="' + h(item.categorySummary || item.categoryLabel) + '">' +
+    '<span class="item-cat-code dossier-mono">' + h(item.categoryCode) + '</span>' +
+    '<span class="item-cat-main">' + h(item.category) + '</span>' +
+    '<span class="item-cat-sub">' + h(item.subcategory) + '</span>' +
+    '</span>' +
+    '<span class="kit-cat-usage dossier-mono">' + h(item.usageLabel) + '</span>' +
+    '</div>';
+  return '<article class="kit-bag-dock is-open" data-item-id="' + h(item.id) +
+    '" data-cat-id="' + h(item.categoryId) + '" data-cat-tone="' + h(item.categoryTone) +
+    '" aria-label="' + h(item.name + ' 상세 정보') + '">' +
+    '<div class="kit-item-head">' +
+      '<span class="kit-item-slot">' + pixel(item.icon, 'kit-item-art') + '</span>' +
+      '<div class="kit-dock-title">' + categoryBadge + '<h4>' + h(item.name) + '</h4></div>' +
+      '<div class="kit-dock-right">' +
+        '<span class="kit-quantity">보유 <b>' + h(item.quantity) + '</b></span>' +
+        '<button type="button" class="kit-dock-close dossier-mono" data-act="kit-item-close" aria-label="아이템 상세 닫기" title="닫기">×</button>' +
+      '</div>' +
+    '</div>' +
+    '<p class="kit-description" data-pixel-type>' + h(item.description) + '</p>' +
+    '<div class="kit-settle">' +
+      '<span class="kit-dock-status' + (item.blocked ? ' is-blocked' : '') + '">' + h(statusText) + '</span>' +
+      button +
+    '</div>' +
+    '</article>';
+}
+
+function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null) {
   const shop = tab === 'shop';
   const entries = shop ? model.shop : model.bag;
   const location = placeById[model.shopPlace].name;
@@ -136,17 +201,93 @@ function itemsPane(model, tab) {
       'data-id="'+h(model.shopPlace)+'" aria-label="'+h(location)+' 상점 지도에서 보기"') + '</div>';
   const buffs = !shop && model.effects.length ? '<section class="kit-effects">' + pixel(kitArt('focus'),'kit-effect-icon') +
     '<div><h4>적용 중인 효과</h4>' + model.effects.map(note => '<p>' + h(note) + '</p>').join('') + '</div></section>' : '';
-  return mapLink + buffs + (entries.length ? '<div class="kit-item-list">' + entries.map(item=>itemCard(model,item,tab)).join('') + '</div>' :
-    '<p class="kit-empty">'+(shop ? '현재 판매 중인 물품이 없어.' : '가방이 비었어. '+h(location)+' 상점에서 보급품을 살 수 있어.')+'</p>');
+  if (!entries.length) {
+    return mapLink + buffs + '<p class="kit-empty">' +
+      (shop ? '현재 판매 중인 물품이 없어.' : '가방이 비었어. ' + h(location) + ' 상점에서 보급품을 살 수 있어.') + '</p>';
+  }
+  const categories = summarizeItemCategories(entries);
+  const activeCat = selectedCategory !== 'all' && categories.some(cat => cat.id === selectedCategory) ? selectedCategory : 'all';
+  const filterBar = '<div class="kit-cat-filters" role="group" aria-label="' + (shop ? '상점' : '가방') + ' 카테고리 필터">' +
+    '<button type="button" class="kit-cat-chip" data-act="kit-category" data-id="all" aria-pressed="' + (activeCat === 'all') + '">' +
+    '<span>전체</span><b class="dossier-mono">' + entries.length + '</b></button>' +
+    categories.map(cat =>
+      '<button type="button" class="kit-cat-chip" data-act="kit-category" data-id="' + h(cat.id) + '" data-cat-tone="' + h(cat.tone) +
+      '" aria-pressed="' + (activeCat === cat.id) + '" title="' + h(cat.summary) + '">' +
+      '<span class="kit-cat-chip-code dossier-mono">' + h(cat.code) + '</span><span>' + h(cat.label) + '</span>' +
+      '<b class="dossier-mono">' + cat.count + '</b></button>'
+    ).join('') + '</div>';
+  const visible = activeCat === 'all' ? entries : entries.filter(item => item.categoryId === activeCat);
+
+  if (!shop) {
+    const activeItem = selectedItem ? (visible.find(item => item.id === selectedItem) || null) : null;
+    const activeItemId = activeItem?.id || null;
+    let gridHTML;
+    if (activeCat !== 'all') {
+      const activeMeta = categories.find(cat => cat.id === activeCat);
+      const banner = activeMeta
+        ? '<div class="kit-cat-banner" data-cat-tone="' + h(activeMeta.tone) + '">' +
+          '<span class="kit-cat-banner-code dossier-mono">' + h(activeMeta.code) + ' // ' + h(activeMeta.label) + '</span>' +
+          '<p>' + h(activeMeta.summary) + '</p></div>'
+        : '';
+      gridHTML = banner + '<div class="kit-bag-grid" role="group" aria-label="' + h(activeMeta?.label || '가방') + ' 슬롯">' +
+        visible.map(item => bagSlot(item, activeItemId)).join('') + '</div>';
+    } else {
+      const groups = groupItemsByCategory(visible);
+      gridHTML = '<div class="kit-cat-groups kit-bag-groups">' + groups.map(group =>
+        '<section class="kit-cat-group" data-cat-id="' + h(group.id) + '" data-cat-tone="' + h(group.tone) + '">' +
+        '<header class="kit-cat-group-head">' +
+        '<span class="kit-cat-group-code dossier-mono">' + h(group.code) + '</span>' +
+        '<h4>' + h(group.label) + '</h4>' +
+        '<span class="kit-cat-group-desc">' + h(group.summary) + '</span>' +
+        '<span class="kit-cat-group-count dossier-mono">' + group.items.length + '종</span>' +
+        '</header>' +
+        '<div class="kit-bag-grid" role="group" aria-label="' + h(group.label) + ' 슬롯">' +
+        group.items.map(item => bagSlot(item, activeItemId)).join('') + '</div>' +
+        '</section>'
+      ).join('') + '</div>';
+    }
+    return buffs + filterBar +
+      '<div class="kit-bag-grid-scroll' + (activeItem ? ' has-selection' : '') + '">' + gridHTML + '</div>' +
+      bagDetailDock(model, activeItem);
+  }
+
+  let bodyHTML;
+  if (activeCat !== 'all') {
+    const activeMeta = categories.find(cat => cat.id === activeCat);
+    const banner = activeMeta
+      ? '<div class="kit-cat-banner" data-cat-tone="' + h(activeMeta.tone) + '">' +
+        '<span class="kit-cat-banner-code dossier-mono">' + h(activeMeta.code) + ' // ' + h(activeMeta.label) + '</span>' +
+        '<p>' + h(activeMeta.summary) + '</p></div>'
+      : '';
+    bodyHTML = banner + '<div class="kit-item-list">' + visible.map(item => itemCard(model, item, tab)).join('') + '</div>';
+  } else {
+    const groups = groupItemsByCategory(visible);
+    if (groups.length >= 2 && visible.length >= 3) {
+      bodyHTML = '<div class="kit-cat-groups">' + groups.map(group =>
+        '<section class="kit-cat-group" data-cat-id="' + h(group.id) + '" data-cat-tone="' + h(group.tone) + '">' +
+        '<header class="kit-cat-group-head">' +
+        '<span class="kit-cat-group-code dossier-mono">' + h(group.code) + '</span>' +
+        '<h4>' + h(group.label) + '</h4>' +
+        '<span class="kit-cat-group-desc">' + h(group.summary) + '</span>' +
+        '<span class="kit-cat-group-count dossier-mono">' + group.items.length + '종</span>' +
+        '</header>' +
+        '<div class="kit-item-list">' + group.items.map(item => itemCard(model, item, tab)).join('') + '</div>' +
+        '</section>'
+      ).join('') + '</div>';
+    } else {
+      bodyHTML = '<div class="kit-item-list">' + visible.map(item => itemCard(model, item, tab)).join('') + '</div>';
+    }
+  }
+  return mapLink + buffs + filterBar + bodyHTML;
 }
 
-export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field-kit'} = {}) {
+export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field-kit', category = 'all', selectedItem = null} = {}) {
   const current = tabs.some(([key]) => key === tab) ? tab : 'quests';
   const model = fieldView(state);
   const nav = renderTabs({id, label:'현장 수첩', items:tabs, value:current, action:'field-tab', className:'kit-tabs'});
   const content = kitHeader(state,model,current) + '<div class="kit-balance"><span>보유금</span>' +
     renderMoney(model.coins,{all:true,balance:true}) + '</div>' + (feedback ? '<p class="kit-feedback" role="status">' + h(feedback) + '</p>' : '') +
-    (current === 'quests' ? questList(model,state.place) : itemsPane(model,current));
+    (current === 'quests' ? questList(model,state.place) : itemsPane(model,current,category,current === 'bag' ? selectedItem : null));
   return '<div class="field-kit">' + nav + tabs.map(([key]) => '<div id="' + h(id) + '-panel-' + key +
     '" role="tabpanel" aria-labelledby="' + h(id) + '-tab-' + key + '"' +
     (key === current ? ' class="kit-page">' + content : ' hidden>') + '</div>').join('') + '</div>';

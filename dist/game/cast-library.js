@@ -10,6 +10,51 @@ export function castPerson(name) {
   return people.get(name);
 }
 
+export function cleanSpeechSample(line) {
+  if (typeof line !== 'string') return '';
+  let text = line.trim();
+  while (text.length >= 2 && (
+    (text.startsWith('“') && text.endsWith('”')) ||
+    (text.startsWith('"') && text.endsWith('"')) ||
+    (text.startsWith('‘') && text.endsWith('’'))
+  )) {
+    text = text.slice(1, -1).trim();
+  }
+  return text;
+}
+
+export function characterSpeechSamples(person) {
+  const raw = person?.profile?.speech ?? person?.speech;
+  if (!Array.isArray(raw) || !raw.length) return [];
+  return raw.map(cleanSpeechSample).filter(Boolean);
+}
+
+function countFormalEndings(text) {
+  let count = (text.match(/(?:습니다|습니까|십시오|시죠|읍시다)(?=[.!?？⋯,\s]|$)/gu) || []).length;
+  for (const match of text.matchAll(/([가-힣])(?:니다|니까)(?=[.!?？⋯,\s]|$)/gu)) {
+    const code = match[1].codePointAt(0) - 0xac00;
+    if (code >= 0 && code < 11172 && code % 28 === 17) count++;
+  }
+  return count;
+}
+
+export function speechRegister(person) {
+  const samples = characterSpeechSamples(person);
+  if (samples.length) {
+    const joined = samples.join(' ');
+    const formalHits = countFormalEndings(joined);
+    const politeHits = (joined.match(/(?:어요|아요|해요|예요|이에요|군요|네요|세요|게요|죠|을까요|까요|나요|잖아요|고요)(?=[.!?？⋯,\s]|$)/gu) || []).length;
+    const banmalHits = (joined.match(/(?:잖아|거든|니까|어라|아라|거라|마라|해라|냐\?|지\?|해\?|볼게|할게|알아|마\.|봐\.|꺼져|돌아와|두고\s*가|야\.|다\.)(?=[.!?？⋯,\s]|$)/gu) || []).length;
+    if (formalHits >= 2 || (formalHits > 0 && formalHits >= politeHits && formalHits >= banmalHits)) return 'formal';
+    if (politeHits > 0 && politeHits >= banmalHits) return 'polite';
+    return 'banmal';
+  }
+  const name = typeof person === 'string' ? person : person?.name;
+  if (['강서하'].includes(name)) return 'banmal';
+  if (['명이한', '남궁헌'].includes(name)) return 'formal';
+  return 'polite';
+}
+
 // Only attributed material enters a model request. Archival material whose
 // speaker is unknown remains solely a reading reference in the atlas.
 export function characterReference(person) {

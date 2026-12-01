@@ -185,7 +185,10 @@ export function statusData(state) {
     ...peopleRecord(state,field,log), relationships:sheet.relationships || null, equipment:null, skills:sheet.skills || null,
     abilityDetails:extraFields(['abilityDetail','limits']),
     inventory:field.bag.map(item => ({
-      id:item.id, name:item.name, category:item.category, description:item.description,
+      id:item.id, name:item.name, category:item.category, categoryId:item.categoryId,
+      categoryCode:item.categoryCode, categoryTone:item.categoryTone, categoryOrder:item.categoryOrder,
+      categorySummary:item.categorySummary, usageLabel:item.usageLabel, consumable:item.consumable,
+      subcategory:item.subcategory, categoryLabel:item.categoryLabel, description:item.description,
       quantity:item.quantity, icon:item.icon, blocked:item.blocked,
     })),
     currency:{

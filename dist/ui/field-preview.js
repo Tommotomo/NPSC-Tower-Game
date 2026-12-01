@@ -39,7 +39,7 @@ const modelExample = requested === 'model-settings';
 const demoModel = createDemoModelClient();
 let modelOpen = modelExample;
 let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
-let statusTab = requested === 'companion' ? 'relations' : 'status', tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
+let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
 let editGuide = null, editStart = null, guideSettingsReturn = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
@@ -153,7 +153,7 @@ function renderKit(force=false) {
   kit.classList.toggle('play-tool',tool !== 'field');
   if (tool === 'field') {
     kit.setAttribute('aria-label','현장 수첩');
-    kit.innerHTML = fieldKitPanel(state,tab,{feedback,id:'preview-kit-panel'});
+    kit.innerHTML = fieldKitPanel(state,tab,{feedback,id:'preview-kit-panel',category:kitCategories[tab] || 'all',selectedItem:tab === 'bag' ? kitBagItem : null});
     if (changedView) motion.reveal(kit.querySelector('.kit-page'));
     return;
   }
@@ -175,7 +175,7 @@ function renderKit(force=false) {
 }
 
 function renderNotebook() {
-  const markup = renderStatusNotebook(state,statusTab,{id:'preview-notebook'});
+  const markup = renderStatusNotebook(state,statusTab,{id:'preview-notebook',bagCategory,bagItem});
   if (notebookMarkup !== markup) notebook.innerHTML = markup;
   notebookMarkup = markup;
   motion.sync();
@@ -335,13 +335,55 @@ function onClick(event) {
     showToast('TARGET', `지도에서 [${placeById[target].name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-stay','preview-discover','status-tab','open-panel','field-tab','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
+  if (!['toggle-stay','preview-discover','status-tab','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
   errorBox.hidden = true;
   try {
     if (act === 'toggle-stay') {
       state.ui.stay = state.ui.stay !== true;
       renderScene();
       refocus(button);
+      return;
+    }
+    if (act === 'bag-category') {
+      const next = id || 'all';
+      if (bagCategory !== next) {
+        bagCategory = next;
+        bagItem = null;
+        renderNotebook();
+      }
+      notebook.querySelector(`[data-act="bag-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    if (act === 'bag-item' || act === 'bag-item-close') {
+      const next = act === 'bag-item' && id && bagItem !== id ? id : null;
+      if (bagItem !== next) {
+        bagItem = next;
+        renderNotebook();
+      }
+      if (act === 'bag-item' && id) {
+        notebook.querySelector(`[data-act="bag-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if (act === 'kit-category' && (tab === 'shop' || tab === 'bag')) {
+      const next = id || 'all';
+      if ((kitCategories[tab] || 'all') !== next) {
+        kitCategories = {...kitCategories, [tab]: next};
+        if (tab === 'bag') kitBagItem = null;
+        renderKit();
+      }
+      kit.querySelector(`[data-act="kit-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    if ((act === 'kit-item' || act === 'kit-item-close') && tab === 'bag') {
+      const next = act === 'kit-item' && id && kitBagItem !== id ? id : null;
+      if (kitBagItem !== next) {
+        kitBagItem = next;
+        renderKit();
+      }
+      if (act === 'kit-item' && id) {
+        kit.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      }
       return;
     }
     if (act === 'status-tab') {
@@ -361,6 +403,7 @@ function onClick(event) {
       }
       tool = id;
       if (id === 'field' && tabs.includes(button.dataset.fieldTab)) tab = button.dataset.fieldTab;
+      if (id === 'field' && button.dataset.fieldTab === 'bag') kitBagItem = bagItem;
       feedback = '';
       renderKit();
       (kit.querySelector('[role="tab"][aria-selected="true"]') || kit).focus();
@@ -372,6 +415,10 @@ function onClick(event) {
       renderKit();
     } else if (act === 'field-action') {
       feedback = performFieldAction(state,{type:command,id,expectedRevision:Number(revision)});
+      if (command === 'use' && !fieldView(state).bag.some(item => item.id === id)) {
+        if (bagItem === id) bagItem = null;
+        if (kitBagItem === id) kitBagItem = null;
+      }
       renderKit();
       renderScene();
       renderNotebook();
