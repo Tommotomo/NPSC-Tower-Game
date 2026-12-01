@@ -32,7 +32,7 @@ import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './pl
 import { cityLoreForScene, cityName } from './city-lore.js';
 import {buildSceneInstructions} from './scene-instructions.js';
 import {readSceneObject} from './scene-response.js';
-import {advanceWorldClock, formatWorldClock, travelMinutes, WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
 
@@ -422,7 +422,7 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
   }
   if (!sheetInquiry && allowsSceneInitiative(state,current)) {
     scene.thisTurn.floorInitiative = true;
-    const invitation = sceneInvitation(unlocked,current);
+    const invitation = !isRpFocusMode(state) && sceneInvitation(unlocked,current);
     if (invitation) scene.thisTurn.invitation = {label:invitation.label, cue:invitation.invitation};
   }
   const arrangedScene = ['move','inspect','discover','start-campaign'].includes(current.player.sceneAction);
@@ -663,6 +663,42 @@ function applyNarratedFastTravel(state, current, destination) {
   return {next, travelReceipts, departurePeople};
 }
 
+function applyNarratedClockAdvance(state, current, gmText, {travelFrom = null} = {}) {
+  if (!isRpFocusMode(state) || !state.clock) return null;
+  const action = current?.player;
+  if (!action || ['start-campaign', 'camp-wait', 'rest-until-morning'].includes(action.sceneAction)) return null;
+  if (current.aftermath.some(line => line.topic === 'player.sheet' || line.topic === 'cast.record' || line.combatHit || line.enemyStrike)) return null;
+  const prevPlace = state.log.slice(0, current.index).findLast(line => line?.place)?.place ?? action.place;
+  const turnBaseMinutes = travelFrom && travelFrom !== state.place
+    ? travelMinutes(travelFrom, state.place, [])
+    : recordedTurnMinutes(prevPlace, [action, ...current.aftermath]);
+  const gmAdvance = resolveNarratedClockAdvance(state.clock, gmText, {turnBaseMinutes});
+  const playerAdvance = resolveNarratedClockAdvance(state.clock, action.text, {turnBaseMinutes});
+  let advance = null;
+  if (gmAdvance.changed) {
+    advance = gmAdvance.kind === 'period' && playerAdvance.changed && playerAdvance.kind === 'clock'
+      ? playerAdvance
+      : gmAdvance;
+  } else if (playerAdvance.changed) {
+    advance = playerAdvance;
+  }
+  if (!advance) return null;
+  const baseElapsed = Math.max(0, state.clock.elapsedMinutes - turnBaseMinutes);
+  const beforeLabel = formatWorldClock({clock: {...state.clock, elapsedMinutes: baseElapsed}});
+  advanceWorldClock(state, advance.deltaMinutes);
+  const afterLabel = formatWorldClock(state);
+  if (beforeLabel === afterLabel) return null;
+  const totalTurnMinutes = Math.max(0, state.clock.elapsedMinutes - baseElapsed);
+  return {
+    id: crypto.randomUUID(),
+    role: 'system',
+    place: state.place,
+    turn: action.turn,
+    text: '시간 경과 · ' + beforeLabel + ' → ' + afterLabel,
+    rpClockMinutes: totalTurnMinutes,
+  };
+}
+
 function commitProjection(state,next) {
   const prevPlace = state.place;
   for (const key of ['player','career','log','field','items','partyMembers','scenePeople','collaborators','encounter','companion','place','visited','discovered','tower','clock']) {
@@ -692,6 +728,8 @@ export function commitLocalTurnUpdates(state, id) {
   }
   commitTurnUpdates(next,current,next.log,'local');
   extendLocalScene(next,current);
+  const clockReceipt = applyNarratedClockAdvance(next, current, gm);
+  if (clockReceipt) next.log = next.log.concat(clockReceipt);
   commitProjection(state,next);
 }
 
@@ -858,7 +896,7 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     return {...line,id,...(returningOpening && line===gmLines[0] ? {openingTitle:returningOpening.openingTitle,profileOpening:'model',choices:parsed.choices || returningOpening.choices} : {}),...(openingDialogue && line.speaker && line.speaker===state.encounter ? {campaignOpeningDialogue:true} : {}),
       ...(topic ? {topic} : {}),place:activePlace,turn:current.player.turn,source:'ai',replyTo:playerEntryId};
   });
-  if (parsed.choices) {
+  if (!rpFocus && parsed.choices) {
     generated[0].choices = parsed.choices;
     const offered = !sheetInquiry && sceneInvitation({...working,pendingReply:null},current);
     if (offered && parsed.choices.includes(offered.label)) generated[0].localOffer = offered.id;
@@ -873,7 +911,16 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     prefix[current.index] = movedPlayer;
     effectiveCurrent = {...current, player:movedPlayer};
   }
-  const log = prefix.concat(travel ? travel.travelReceipts : [],generated,systemTail,receipts);
+  const clockReceipt = !proseOnly && !sheetInquiry
+    ? applyNarratedClockAdvance(next, effectiveCurrent, gmText, {travelFrom: travel ? current.player.place : null})
+    : null;
+  const log = prefix.concat(
+    travel ? travel.travelReceipts : [],
+    generated,
+    systemTail,
+    receipts,
+    clockReceipt ? [clockReceipt] : [],
+  );
   if (proseOnly) {
     state.log=log;
     return true;

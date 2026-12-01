@@ -220,8 +220,8 @@ export function sceneWriter(state, pickerHTML='') {
 export function rpFocusButton(state) {
   const active = state.ui.rpFocus === true;
   const label = active
-    ? '롤플레잉 집중 모드 작동 중 — 빠른 이동·캐릭터 등장·행동을 나레이션대로 허용 (다시 눌러 해제)'
-    : '롤플레잉 집중 모드 켜기 — 빠른 이동·캐릭터 등장·행동을 나레이션대로 허용';
+    ? '롤플레잉 집중 모드 작동 중 — 빠른 이동·시간 경과·캐릭터 등장·행동을 나레이션대로 허용하고 행동 선택지를 숨김 (다시 눌러 해제)'
+    : '롤플레잉 집중 모드 켜기 — 빠른 이동·시간 경과·캐릭터 등장·행동을 나레이션대로 허용하고 행동 선택지를 숨김';
   return renderButton({
     action:'toggle-rp-focus',
     className:'tower-btn secondary linked-action-btn stay-toggle rp-focus-toggle'+(active ? ' is-active' : ''),

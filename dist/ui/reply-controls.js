@@ -38,7 +38,7 @@ export function telemetryPhase({changingModel = false, cachedAnswer = false, ela
   return (Number(elapsedMs) || 0) >= 7500 ? 'choices' : 'prose';
 }
 
-export function replyTelemetry({busy = false, changingModel = false, cachedAnswer = false, link = {}, elapsedMs = 0} = {}) {
+export function replyTelemetry({busy = false, changingModel = false, cachedAnswer = false, link = {}, elapsedMs = 0, rpFocus = false} = {}) {
   if (!busy && !changingModel) return '';
   const phase = telemetryPhase({changingModel, cachedAnswer, elapsedMs});
   const statusText = changingModel
@@ -57,10 +57,11 @@ export function replyTelemetry({busy = false, changingModel = false, cachedAnswe
       '<span class="rt-step is-active">저장 ●</span>';
   } else {
     const proseDone = phase === 'choices';
+    const finalStep = rpFocus ? '정리' : '선택지';
     stepsHTML = '<span class="rt-step is-done">선언 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
       '<span class="rt-step ' + (proseDone ? 'is-done' : 'is-active') + '">서술 ' + (proseDone ? '✓' : '●') + '</span>' +
       '<span class="rt-sep" aria-hidden="true">›</span>' +
-      '<span class="rt-step ' + (proseDone ? 'is-active' : 'is-pending') + '">선택지' + (proseDone ? ' ●' : '') + '</span>';
+      '<span class="rt-step ' + (proseDone ? 'is-active' : 'is-pending') + '">' + finalStep + (proseDone ? ' ●' : '') + '</span>';
   }
   return '<div class="rt-inner">' +
     '<div class="rt-left">' +

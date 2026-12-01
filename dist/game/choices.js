@@ -125,6 +125,7 @@ function localContext(state, latestPlayer, latestReply) {
 }
 
 export function getSceneChoices(state) {
+  if (state?.ui?.rpFocus === true) return [];
   const turn = state.log.filter(entry => entry.turn === state.turn && entry.place === state.place);
   // A menu change supersedes earlier choices. RP receipts belong to the scene that offered them.
   const current = turn.slice(turn.findLastIndex(entry => entry.partyAction && !entry.replyTo && entry.source !== 'ai' && entry.source !== 'local') + 1);

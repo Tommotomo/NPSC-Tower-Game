@@ -4,6 +4,7 @@ const identity='너는 NPSC 정통 판타지 탑 AU의 한국어 1인 TRPG 진�
 const knowledge='NPC는 자기 눈으로 본 일과 실제로 전해 들은 일만 안다. 시트 편집·비밀·플레이어 전용 열람은 NPC가 저절로 알아채지는 않는다. 약속이나 희망은 실제 일지에서 이행될 때까지 열어 둔다. 다른 장소의 소문에 새 대사를 붙이거나 회상 속 화자를 바꾸지 않는다.';
 const prose='gm 지문과 직접 대사를 합쳐 한국어 800~1,500자, 6~10문단의 완결된 장면을 쓴다. 짧은 되물음은 직전 말에서 뜻을 찾아 답하고, 행동에는 선택한 방법에 따른 구체적인 반응을 보여 준다. NPC도 자기 사정에 따라 먼저 움직이거나 거절할 수 있다. 주변의 변화를 따라 PC가 행동할 여지를 남긴다. 인물 소개·감각의 반복, 매번 새로운 사건이나 되묻기로 끝내는 전개는 피한다.';
 const format='아래 형식의 JSON 객체 하나만 출력한다. 설명·HTML·코드 블록을 붙이지 않는다.\n{"scene":[{"gm":"인물이 입을 열기 전의 지문"},{"speaker":"이름","text":"그 순간의 직접 대사"},{"gm":"말을 들은 뒤의 반응"}],"choices":["말을 건다.","주변을 살핀다."]}\nscene 배열은 독자가 읽을 순서다. 각 대사를 그 말이 오가는 지문 사이에 놓는다. 화자가 계속 말해도 중간에 행동이나 반응이 있으면 별도 gm 문단으로 쓴다. 대사가 없는 장면은 gm만 쓴다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. 추가 키는 아래의 변경 배열만 허용하고 없으면 생략한다.';
+const rpFocusFormat='아래 형식의 JSON 객체 하나만 출력한다. 설명·HTML·코드 블록을 붙이지 않는다.\n{"scene":[{"gm":"인물이 입을 열기 전의 지문"},{"speaker":"이름","text":"그 순간의 직접 대사"},{"gm":"말을 들은 뒤의 반응"}]}\nscene 배열은 독자가 읽을 순서다. 각 대사를 그 말이 오가는 지문 사이에 놓는다. 화자가 계속 말해도 중간에 행동이나 반응이 있으면 별도 gm 문단으로 쓴다. 대사가 없는 장면은 gm만 쓴다. 롤플레잉 집중 모드에서는 choices 키를 출력하지 않으며, 본문 안에도 행동 선택지를 나열하지 않는다. 추가 키는 아래의 변경 배열만 허용하고 없으면 생략한다.';
 const choices='선택지는 각 15~45자로 방금 나온 말·사물·변화에 서로 다르게 대응한다. 지금 가능한 대화나 행동을 택하고, 현장에 상대가 있으면 하나는 그에게 말을 건넨다. 미소지품·미개방 경로·이미 끝난 일·결과를 전제로 삼지 않는다. 본문 안에는 선택지를 나열하지 않는다.';
 const itemClasses='재료|소모품|식료품|도구|장비|문서·단서|의뢰품|영물·알|기념품';
 
@@ -62,15 +63,19 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   const events=turn.confirmedEvents || [];
   const combat=events.some(event=>event.combatHit || event.enemyStrike);
   const threshold=events.some(event=>event.type==='roll') || /문지방.{0,15}(?:판정|보정|주사위)|(?:판정|보정).{0,15}문지방/u.test(words);
-  const rules=[identity,knowledge,format];
+  const rpFocus = scene.rpFocus === true;
+  const rules=[identity,knowledge,rpFocus ? rpFocusFormat : format];
   if (turn.sheetInquiry) {
-    rules.push('개인 시트 조회다. gm에 물은 값이나 미기록 여부만 간결하게 답한다. sheetRecord와 affinityRecord의 확정된 수치·관계 단계, player.level을 따른다. scene에는 gm만 넣고 모든 변경 배열은 비운다. choices는 조회 뒤 사용자가 할 수 있는 두 행동이다.');
+    rules.push(rpFocus
+      ? '개인 시트 조회다. gm에 물은 값이나 미기록 여부만 간결하게 답한다. sheetRecord와 affinityRecord의 확정된 수치·관계 단계, player.level을 따른다. scene에는 gm만 넣고 모든 변경 배열은 비운다. choices는 출력하지 않는다.'
+      : '개인 시트 조회다. gm에 물은 값이나 미기록 여부만 간결하게 답한다. sheetRecord와 affinityRecord의 확정된 수치·관계 단계, player.level을 따른다. scene에는 gm만 넣고 모든 변경 배열은 비운다. choices는 조회 뒤 사용자가 할 수 있는 두 행동이다.');
     if (threshold && !turn.sheetRecord?.includes(THRESHOLD_WISDOM_HELP)) rules.push(THRESHOLD_WISDOM_HELP);
     return rules.join('\n');
   }
-  const rpFocus = scene.rpFocus === true;
-  rules.push(prose,choices,rpFocus
-    ? 'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. 롤플레잉 집중 모드다. 이야기의 자연스러운 전개와 캐릭터 상호작용을 최우선으로 삼는다. 플레이어가 원하거나 장면 흐름상 자연스럽다면 인접 경로에 묶이지 않고 다른 도시·장소로의 빠른 이동과 도착을 지문에 바로 서술할 수 있다. 전투 피해·경험치·재화 장부는 임의로 바꾸지 않는다.'
+  rules.push(prose);
+  if (!rpFocus) rules.push(choices);
+  rules.push(rpFocus
+    ? 'worldTime은 기본 진행 시각이다. 롤플레잉 집중 모드다. 이야기의 자연스러운 전개와 캐릭터 상호작용을 최우선으로 삼는다. 플레이어가 원하거나 장면 흐름상 자연스럽다면 인접 경로에 묶이지 않고 다른 도시·장소로의 빠른 이동과 도착을 지문에 바로 서술할 수 있으며, 시간 경과나 특정 시각(예: 오후 6시, 저녁 여섯 시, 다음 날 아침 8시)에 이르는 전개도 지문에 자연스럽게 서술할 수 있다(시간 언급이 없으면 worldTime을 따른다). 행동 선택지는 제공하지 않는다. 전투 피해·경험치·재화 장부는 임의로 바꾸지 않는다.'
     : 'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·재화·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다.');
   if (turn.action==='act') rules.push('이번 선언과 직전 응답에서 이어 쓴다. 대화 중 PC 시트는 참고 자료로만 쓰고 현장 인물의 말이나 행동으로 답한다. sceneNotes가 있으면 그 답이나 단서를 발전시킨다. 질문·침묵·거절은 이동이나 수락이 아니다.');
   else rules.push('선택한 이동·조사·만남의 sceneNotes와 확정 사건에 맞춰 무엇이 달라졌는지 보여 준다.');
@@ -81,7 +86,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (floor?.boss || floor?.sideEncounter) rules.push('floor.boss는 본길, sideEncounter는 선택할 수 있는 별개 흔적이다. signs에서는 보이는 증거만, sighted에서는 확인된 정체·행동만 묘사하고 처치나 보상을 앞당기지 않는다.');
   if (floor?.roadsideCart || floor?.roadsideNpc) rules.push('현재 층 roadsideCart·roadsideNpc에 공개된 표식·사람만 나타난다. 만나기 전에는 상인의 이름·상품을 밝히지 않는다.');
   if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
-  if (turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
+  if (!rpFocus && turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
   if (combat) rules.push('combatHit.damage와 hp는 등반자가 준 피해와 남은 적 HP다. enemyStrike.target은 적에게 맞은 등반자(player) 또는 동료(companion)이며 name은 그 인물의 이름이다. 이전 기록에서 target이 생략된 경우 피격자는 등반자다. enemyStrike.damage와 hp는 그 인물이 받은 피해와 직후 남은 HP다. 두 기록이 있으면 적 HP가 0이 된 일격에도 양쪽 공격이 동시에 적중했다. 이 공방 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
   if (threshold) rules.push(THRESHOLD_WISDOM_HELP+' 이미 굴린 주사위는 confirmedEvents의 결과와 여파를 따른다.');
   if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective는 투자분을 합한 판정값이다. 포인트 투자는 상태창에서 확정한다.');

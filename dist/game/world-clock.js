@@ -96,7 +96,220 @@ export function restPlan(state,command) {
 
 export function advanceWorldClock(state,minutes) {
   // Replace the clock so a staged scene cannot mutate the original slot.
-  state.clock = {...state.clock,elapsedMinutes:state.clock.elapsedMinutes+minutes};
+  state.clock = {...state.clock,elapsedMinutes:Math.max(0,state.clock.elapsedMinutes+minutes)};
+}
+
+const QUOTED_SPEECH = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
+const NON_ACTUAL_TIME = /[?？]|만약|혹시|예정|계획|약속|약조|하기로|(?:라면|다면|이면|으면|되면|가면|오면|지나면|흐르면)(?=[\s,，]|$)|(?:일까|될까|할까|겠지|려나|려고|할\s*(?:생각|참|셈)|해야\s*(?:한다|할|하|돼))|(?:어제|그제|지난번|예전에|옛날에|과거에|회상|떠올|기억|상상|꿈속|꿈에서)|(?:아직.{0,12}(?:안|못|전|남았)|되지\s*않|지나지\s*않|흐르지\s*않)|까지\s*(?:가야|가자|갈|오자|올|와야|돌아와야|돌아오자|돌아올|모이자|모일|기다리자|기다릴|끝내자|끝낼|마치자|마칠|만나자|만날|보내자|보낼|전하자|전할|도착해야|도착하자|도착할)/u;
+const KOREAN_HOURS = {한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10,열한:11,열두:12};
+const KOREAN_MINUTES = {오:5,십:10,십오:15,이십:20,이십오:25,삼십:30,삼십오:35,사십:40,사십오:45,오십:50,오십오:55};
+const KOREAN_DAYS = {하루:1,이틀:2,사흘:3,나흘:4,닷새:5};
+const MAX_NARRATED_JUMP_MINUTES = 30 * DAY_MINUTES;
+
+const BEFORE_TIME_CUE = /(?:어느덧|어느새|벌써|이미|마침내|이윽고|현재|지금|그새|드디어|시계|시곗바늘|바늘|시각|시간이|시간은|종이|종소리|해가|날이|다음\s*날|이튿날|내일|모레)/u;
+const AFTER_TIME_CUE = /^(?:\s*(?:정각|쯤|경|무렵|정도|남짓|안팎|갓|막))?(?:\s*(?:이|가|을|를|에|로|으로|부터))?\s*(?:(?:다|막|갓|이미|벌써|조금|약간|살짝|훌쩍|거의|딱|정확히|어느덧|어느새)\s*)?(?:되었|됐|된다|되자|되니|되어|되고|된(?=\s|$)|넘었|넘자|넘어|넘겼|넘기|넘긴|지났|지나|지난|흘렀|바뀌|바꿨|가까워|다다랐|다가왔|다가섰|이르렀|도달했|가리|알리|알렸|울렸|울리|쳤|찍|이었|였|이다|다(?=$|[.!?…。！？\s,，])|눈을\s*떴|일어났|깨어났|도착했|돌아왔|접어들|밝았|깊었|저물)|^(?:\s*(?:정각|쯤|경|무렵))\s*(?:[,，]|에(?=\s|$))|^(?:\s*(?:정각|쯤|경|무렵))?\s*(?:$|[.!?…。！？])/u;
+
+const CLOCK_COLON_RE = /(?:(새벽|오전|아침|낮|오후|저녁|밤)\s*)?(\d{1,2}):([0-5]\d)/gu;
+const CLOCK_SI_RE = /(?:(새벽|오전|아침|낮|오후|저녁|밤)\s*)?(열두|열한|열|아홉|여덟|일곱|여섯|다섯|네|세|두|한|\d{1,2})\s*시(?:\s*(반|(?:오십오|오십|사십오|사십|삼십오|삼십|이십오|이십|십오|십|오|\d{1,2})\s*분))?/gu;
+const CLOCK_NAMED_RE = /(정오|자정)/gu;
+const DURATION_RE = /(?:(열두|열한|열|아홉|여덟|일곱|여섯|다섯|네|세|두|한|\d{1,2})\s*시간(?:\s*(반|\d{1,2}\s*분))?|(반나절)|(하루|이틀|사흘|나흘|닷새|\d{1,2}\s*일)|(\d{1,3}|오십오|오십|사십오|사십|삼십오|삼십|이십오|이십|십오|십|오)\s*분)\s*(?:쯤|정도|남짓|가량|동안|꼬박|가까이|넘게|여)?\s*(?:이|가|을|를)?\s*(?:흘렀|흐르|흐른|지났|지나|지난|경과|보냈|보낸|보내|기다렸|걸렸|머물렀|버텼|잠들었|잤|뒤|후|만에)/gu;
+const PERIOD_SHIFT_RE = /(?:(어느덧|어느새|벌써|마침내|이윽고|해가\s*(?:져|지|기울|떨어|뜨|떠올)|동이\s*터|날이\s*(?:밝|어두워|저물)|다음\s*날|이튿날).{0,22}?(새벽|아침|한낮|저녁|황혼|해질녘|밤|한밤중)|(새벽|아침|한낮|저녁|황혼|해질녘|밤|한밤중)(?:이|가|으로)\s*(?:되었|됐|밝았|깊었|저물었|깔렸|찾아왔|내려앉|접어들))/gu;
+
+function parseDayOffset(sentence) {
+  if (/(?:다음\s*날|이튿날|내일)/u.test(sentence)) return 1;
+  if (/(?:모레|이틀\s*(?:뒤|후))/u.test(sentence)) return 2;
+  if (/사흘\s*(?:뒤|후)/u.test(sentence)) return 3;
+  const n = /(\d{1,2})\s*일\s*(?:뒤|후)/u.exec(sentence);
+  if (n) return Math.min(30, Math.max(1, Number(n[1])));
+  return 0;
+}
+
+function parseMinuteToken(token) {
+  if (!token) return 0;
+  if (token === '반') return 30;
+  const clean = token.replace(/\s*분$/u, '').trim();
+  const num = KOREAN_MINUTES[clean] ?? Number(clean);
+  return Number.isInteger(num) && num >= 0 && num < 60 ? num : null;
+}
+
+function resolveHourCandidates(rawHour, period) {
+  if (!Number.isInteger(rawHour) || rawHour < 0 || rawHour > 24) return [];
+  if (rawHour === 24) return [0];
+  if (rawHour === 0 || rawHour >= 13) return [rawHour];
+  if (period) {
+    if (period === '새벽') return [rawHour === 12 ? 0 : rawHour];
+    if (period === '오전' || period === '아침') return [rawHour === 12 ? 0 : rawHour];
+    if (period === '낮') return [rawHour === 12 ? 12 : rawHour <= 5 ? rawHour + 12 : rawHour];
+    if (period === '오후' || period === '저녁') return [rawHour === 12 ? 12 : rawHour + 12];
+    if (period === '밤') return [rawHour === 12 ? 0 : rawHour >= 6 ? rawHour + 12 : rawHour];
+  }
+  // Bare 1..12 hour: consider both AM and PM and pick the nearest forward occurrence.
+  return rawHour === 12 ? [12, 0] : [rawHour, rawHour + 12];
+}
+
+function advanceToClockTarget(currentElapsed, baseElapsed, hourCandidates, minute, dayOffset) {
+  const baseTotal = START_MINUTE + baseElapsed;
+  const baseDay = Math.floor(baseTotal / DAY_MINUTES);
+  const currentTotal = START_MINUTE + currentElapsed;
+  let best = null;
+  for (const h of hourCandidates) {
+    const targetMod = h * 60 + minute;
+    let candidateDay = baseDay + dayOffset;
+    let candidateTotal = candidateDay * DAY_MINUTES + targetMod;
+    if (dayOffset === 0) {
+      // Allow matching a time that just passed (within 45m) without falsely jumping +12h/+24h ahead.
+      if (candidateTotal < baseTotal - 45) candidateTotal += DAY_MINUTES;
+    } else if (candidateTotal <= baseTotal) {
+      candidateTotal += DAY_MINUTES;
+    }
+    const forward = candidateTotal - baseTotal;
+    if (best === null || forward < best.forward) {
+      best = {total: candidateTotal, forward};
+    }
+  }
+  if (!best || best.total <= baseTotal) return currentElapsed;
+  const candidateElapsed = best.total - START_MINUTE;
+  const jump = candidateElapsed - currentElapsed;
+  if (jump > MAX_NARRATED_JUMP_MINUTES) return currentElapsed;
+  if (candidateElapsed < currentElapsed && currentTotal - best.total > 15) return currentElapsed;
+  return candidateElapsed;
+}
+
+function parseClockMention(sentence) {
+  const candidates = [];
+  const collect = (re, extract) => {
+    re.lastIndex = 0;
+    for (const match of sentence.matchAll(re)) {
+      const before = sentence.slice(0, match.index);
+      const after = sentence.slice(match.index + match[0].length);
+      if (/^\s*방향/u.test(after)) continue;
+      if (!BEFORE_TIME_CUE.test(before) && !AFTER_TIME_CUE.test(after)) continue;
+      const spec = extract(match);
+      if (spec) candidates.push({index: match.index, ...spec});
+    }
+  };
+  collect(CLOCK_COLON_RE, m => {
+    const hours = resolveHourCandidates(Number(m[2]), m[1] || '');
+    const minute = Number(m[3]);
+    return hours.length ? {hours, minute} : null;
+  });
+  collect(CLOCK_SI_RE, m => {
+    const hVal = KOREAN_HOURS[m[2]] ?? Number(m[2]);
+    const minute = parseMinuteToken(m[3]);
+    if (minute === null) return null;
+    const hours = resolveHourCandidates(hVal, m[1] || '');
+    return hours.length ? {hours, minute} : null;
+  });
+  collect(CLOCK_NAMED_RE, m => ({hours: [m[1] === '정오' ? 12 : 0], minute: 0}));
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => a.index - b.index);
+  return candidates.at(-1);
+}
+
+function parseDurationMinutes(sentence) {
+  DURATION_RE.lastIndex = 0;
+  let total = 0;
+  for (const m of sentence.matchAll(DURATION_RE)) {
+    if (m[1]) {
+      const hours = KOREAN_HOURS[m[1]] ?? Number(m[1]);
+      const extra = parseMinuteToken(m[2]);
+      if (Number.isInteger(hours) && hours > 0 && extra !== null) total += hours * 60 + extra;
+    } else if (m[3]) {
+      total += 6 * 60;
+    } else if (m[4]) {
+      const clean = m[4].replace(/\s*일$/u, '').trim();
+      const days = KOREAN_DAYS[clean] ?? Number(clean);
+      if (Number.isInteger(days) && days > 0) total += days * DAY_MINUTES;
+    } else if (m[5]) {
+      const mins = KOREAN_MINUTES[m[5]] ?? Number(m[5]);
+      if (Number.isInteger(mins) && mins > 0) total += mins;
+    }
+  }
+  return total > 0 ? Math.min(MAX_NARRATED_JUMP_MINUTES, total) : 0;
+}
+
+const PERIOD_ANCHORS = {
+  새벽: {hour: 5, range: [3, 6]},
+  아침: {hour: 8, range: [6, 10]},
+  한낮: {hour: 12, range: [11, 14]},
+  저녁: {hour: 18, range: [17, 20]},
+  황혼: {hour: 18, range: [17, 20]},
+  해질녘: {hour: 18, range: [17, 20]},
+  밤: {hour: 21, range: [20, 24]},
+  한밤중: {hour: 0, range: [0, 3]},
+};
+
+function parsePeriodShift(sentence) {
+  PERIOD_SHIFT_RE.lastIndex = 0;
+  let picked = null;
+  for (const m of sentence.matchAll(PERIOD_SHIFT_RE)) {
+    picked = m[2] || m[3] || picked;
+  }
+  return picked ? PERIOD_ANCHORS[picked] || null : null;
+}
+
+/** In RP Focus Mode, sync the world clock when narration establishes a clock time or elapsed duration. */
+export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} = {}) {
+  if (!validWorldClock(clock) || typeof text !== 'string' || !text.trim()) {
+    return {changed: false, kind: null, deltaMinutes: 0, targetElapsed: clock?.elapsedMinutes ?? 0};
+  }
+  const masked = text.normalize('NFKC').replace(QUOTED_SPEECH, ' ');
+  const lines = (masked.match(/[^.!?…。！？\n]+[.!?…。！？]*/gu) || []).map(s => s.trim()).filter(Boolean);
+  const baseElapsed = Math.max(0, clock.elapsedMinutes - Math.max(0, turnBaseMinutes));
+  let cursor = clock.elapsedMinutes;
+  let stepBase = baseElapsed;
+  let matched = false;
+  let kind = null;
+  const kindRank = {period: 1, duration: 2, clock: 3};
+  const recordKind = nextKind => {
+    if (!kind || kindRank[nextKind] >= kindRank[kind]) kind = nextKind;
+  };
+
+  for (const line of lines) {
+    if (NON_ACTUAL_TIME.test(line)) continue;
+    const dayOffset = parseDayOffset(line);
+    const clockSpec = parseClockMention(line);
+    if (clockSpec) {
+      const nextCursor = advanceToClockTarget(cursor, stepBase, clockSpec.hours, clockSpec.minute, dayOffset);
+      if (nextCursor !== cursor) {
+        cursor = nextCursor;
+        stepBase = cursor;
+        matched = true;
+        recordKind('clock');
+      }
+      continue;
+    }
+    const duration = parseDurationMinutes(line);
+    if (duration > 0) {
+      const nextCursor = Math.min(baseElapsed + MAX_NARRATED_JUMP_MINUTES, stepBase + duration);
+      if (nextCursor !== cursor) {
+        cursor = nextCursor;
+        stepBase = cursor;
+        matched = true;
+        recordKind('duration');
+      }
+      continue;
+    }
+    const period = parsePeriodShift(line);
+    if (period) {
+      const curHour = Math.floor(((START_MINUTE + stepBase) % DAY_MINUTES) / 60);
+      const alreadyInPeriod = dayOffset === 0 && curHour >= period.range[0] && curHour < period.range[1];
+      if (!alreadyInPeriod) {
+        const nextCursor = advanceToClockTarget(cursor, stepBase, [period.hour], 0, dayOffset);
+        if (nextCursor !== cursor) {
+          cursor = nextCursor;
+          stepBase = cursor;
+          matched = true;
+          recordKind('period');
+        }
+      }
+    }
+  }
+
+  if (!matched || cursor === clock.elapsedMinutes) {
+    return {changed: false, kind: null, deltaMinutes: 0, targetElapsed: clock.elapsedMinutes};
+  }
+  return {changed: true, kind, deltaMinutes: cursor - clock.elapsedMinutes, targetElapsed: cursor};
 }
 
 export function travelMinutes(from,to,route) {
@@ -109,6 +322,8 @@ export function travelMinutes(from,to,route) {
 // turn, including job turns and multi-stop travel. Menus can share that turn.
 export function recordedTurnMinutes(from,lines) {
   const action = lines.find(line=>line.role==='player');
+  const rpClock = lines.find(line=>Number.isSafeInteger(line?.rpClockMinutes) && line.rpClockMinutes>=0);
+  if (rpClock) return rpClock.rpClockMinutes;
   if (['camp-wait','rest-until-morning'].includes(action?.sceneAction) &&
       Number.isSafeInteger(action.restMinutes) && action.restMinutes>0) return action.restMinutes;
   const to = action?.place ?? lines[0]?.place;

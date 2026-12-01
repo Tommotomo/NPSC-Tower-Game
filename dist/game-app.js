@@ -293,12 +293,13 @@ function syncWaitingTelemetry(link = modelClient.status) {
     if (label) label.textContent = changingModel ? 'SWITCHING' : cachedAnswer ? 'SAVING' : 'RECEIVING';
   }
   if (telemetry) {
+    const rpFocus = isRpFocusMode(state);
     const phase = telemetryPhase({changingModel, cachedAnswer, elapsedMs});
-    const mode = `${phase}:${link?.model || ''}`;
+    const mode = `${phase}:${rpFocus ? 'rp' : 'std'}:${link?.model || ''}`;
     if (telemetry.hidden || telemetry.dataset.mode !== mode) {
       telemetry.hidden = false;
       telemetry.dataset.mode = mode;
-      telemetry.innerHTML = replyTelemetry({busy: Boolean(activeReplyKind), changingModel, cachedAnswer, link, elapsedMs});
+      telemetry.innerHTML = replyTelemetry({busy: Boolean(activeReplyKind), changingModel, cachedAnswer, link, elapsedMs, rpFocus});
     } else {
       const timerNode = telemetry.querySelector('[data-rt-timer]');
       if (timerNode) timerNode.textContent = formatTelemetryElapsed(elapsedMs);
@@ -1742,7 +1743,7 @@ document.addEventListener('click',async event => {
       content.querySelector('[data-act="toggle-rp-focus"]')?.focus({preventScroll:true});
       const active = isRpFocusMode(state);
       const msg = active
-        ? '롤플레잉 집중 모드: 빠른 이동과 캐릭터의 등장·행동을 나레이션대로 허용합니다.'
+        ? '롤플레잉 집중 모드: 빠른 이동·시간 경과·캐릭터 등장과 행동을 나레이션대로 허용하며 행동 선택지를 숨깁니다.'
         : '롤플레잉 집중 모드를 해제하고 기본 탐사 규칙으로 돌아갑니다.';
       announce(msg);
       showToast(active ? 'RP FOCUS ON' : 'RP FOCUS OFF', msg);
