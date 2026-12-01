@@ -373,7 +373,7 @@ function bagSlot(item, bagById, selectedItemId) {
   const label = `${item.name} (${item.category} · ${item.subcategory}, ${item.quantity}개)`;
   return `<button type="button" class="sb-bag-slot" data-act="bag-item" data-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-pressed="${isSelected}" aria-label="${h(label)}" title="${h(`${item.name} — ${item.category} · ${item.subcategory}`)}">
     ${canUseNow ? '<span class="sb-slot-dot" aria-hidden="true"></span>' : ''}
-    <img src="${h(item.icon)}" width="24" height="24" alt="" draggable="false">
+    <img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false">
     <span class="sr-only">${h(item.name)}</span>
     <span class="sb-slot-qty dossier-mono">${gameNumber('item:' + item.id, item.quantity)}</span>
   </button>`;
@@ -398,7 +398,7 @@ function bagDetailDock(item, kit, bagById) {
       : item.usageLabel;
   return `<section class="sb-bag-dock is-open" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-label="${h(item.name)} 상세 정보">
     <header class="sb-dock-head">
-      <div class="sb-dock-icon"><img src="${h(item.icon)}" width="24" height="24" alt="" draggable="false"></div>
+      <div class="sb-dock-icon"><img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false"></div>
       <div class="sb-dock-title-wrap">
         <div class="sb-dock-title-row">
           <strong class="sb-dock-name" ${emphasis}>${h(item.name)}</strong>
@@ -440,7 +440,7 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
           <span>전체</span><b class="dossier-mono">${model.inventory.length}</b>
         </button>
         ${categories.map(cat => `<button type="button" class="sb-bag-chip" data-act="bag-category" data-id="${h(cat.id)}" data-cat-tone="${h(cat.tone)}" aria-pressed="${selectedCat === cat.id}" title="${h(cat.summary)}">
-          ${cat.icon ? `<img class="sb-bag-cat-ico" src="${h(cat.icon)}" width="13" height="13" alt="" draggable="false">` : ''}
+          ${cat.icon ? `<img class="sb-bag-cat-ico" src="${h(cat.icon)}" width="16" height="16" alt="" draggable="false">` : ''}
           <span>${h(cat.label)}</span><b class="dossier-mono">${cat.count}</b>
         </button>`).join('')}
       </div>`
@@ -454,7 +454,7 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
     itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}"><div class="sb-bag-groups">${groups.map(group => `
       <section class="sb-bag-group" data-cat-id="${h(group.id)}" data-cat-tone="${h(group.tone)}">
         <header class="sb-bag-group-head dossier-mono">
-          ${group.icon ? `<img class="sb-bag-cat-ico" src="${h(group.icon)}" width="13" height="13" alt="" draggable="false">` : ''}
+          ${group.icon ? `<img class="sb-bag-cat-ico" src="${h(group.icon)}" width="16" height="16" alt="" draggable="false">` : ''}
           <span class="sb-bag-group-code">${h(group.code)}</span>
           <span class="sb-bag-group-label">${h(group.label)}</span>
           <span class="sb-bag-group-count">${group.items.length}종</span>
@@ -464,7 +464,7 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
   } else {
     const activeMeta = categories.find(cat => cat.id === selectedCat);
     const banner = activeMeta
-      ? `<div class="sb-bag-cat-banner" data-cat-tone="${h(activeMeta.tone)}"><div class="sb-bag-cat-banner-head">${activeMeta.icon ? `<img class="sb-bag-cat-ico" src="${h(activeMeta.icon)}" width="14" height="14" alt="" draggable="false">` : ''}<span class="dossier-mono">${h(activeMeta.code)} // ${h(activeMeta.label)}</span></div><p>${h(activeMeta.summary)}</p></div>`
+      ? `<div class="sb-bag-cat-banner" data-cat-tone="${h(activeMeta.tone)}"><div class="sb-bag-cat-banner-head">${activeMeta.icon ? `<img class="sb-bag-cat-ico" src="${h(activeMeta.icon)}" width="16" height="16" alt="" draggable="false">` : ''}<span class="dossier-mono">${h(activeMeta.code)} // ${h(activeMeta.label)}</span></div><p>${h(activeMeta.summary)}</p></div>`
       : '';
     itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}">${banner}<div class="sb-bag-grid" role="group" aria-label="${h(activeMeta?.label || '가방')} 슬롯">${visible.map(item => bagSlot(item, bagById, activeItemId)).join('')}</div></div>${bagDetailDock(activeItem, kit, bagById)}`;
   }

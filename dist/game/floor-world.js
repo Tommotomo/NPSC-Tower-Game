@@ -4,6 +4,7 @@
 import {placeById} from './data.js';
 import {floorNpcScene,magoAtFloor} from './tower-npc.js';
 import {activeExpeditionDetails, expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
+import {makeOpeningStrike} from './expedition-combat.js';
 import {fieldApproaches} from './field-approaches.js';
 
 const outskirts = {
@@ -125,7 +126,8 @@ export function floorEncounter(state) {
 
 export function floorEncounters(state) {
   const main=floorEncounter(state), side=sideExpeditionEncounter(state);
-  return [main,side,...gatheringEncounters(state),...fieldApproaches(state,main,side)].filter(Boolean);
+  // Remote scouting and alternate routes resolve their own risks.
+  return [makeOpeningStrike(state,main),side,...gatheringEncounters(state),...fieldApproaches(state,main,side)].filter(Boolean);
 }
 
 export function floorActions(state) {

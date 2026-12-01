@@ -324,6 +324,7 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
       ? { type: 'roll', die: entry.die, bonus: entry.bonus, total: entry.total, difficulty: entry.difficulty, success: entry.success, detail: clip(entry.text, 240) }
       : { type: 'event', detail: clip(entry.text, 240), itemId: entry.itemId, quantity: entry.quantity,
         ...(entry.combatHit ? {combatHit:entry.combatHit} : {}),
+        ...(entry.enemyStrike ? {enemyStrike:entry.enemyStrike} : {}),
         ...(entry.cityEvent ? {people:entry.people} : {}), ...(entry.campaignStart ? {campaignStart:true} : {}) });
   // A staged turn locks controls until save. Its ledger still describes the
   // shop and quest rules at the destination once the reply is committed.
@@ -562,7 +563,7 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
   const turnLines = log.slice(log.indexOf(player)+1).filter(line=>line.turn===player.turn);
   const gm = turnLines.filter(line=>line.role==='gm');
   const dialogue = turnLines.filter(line=>line.role==='companion').map(line=>line.text).join('\n');
-  if (!gm.some(line=>line.topic==='player.sheet') && !current.aftermath.some(line=>line.combatHit)) {
+  if (!gm.some(line=>line.topic==='player.sheet') && !current.aftermath.some(line=>line.combatHit || line.enemyStrike)) {
     const gmText = gm.map(line=>line.text).join('\n\n');
     recordAffinityAction(confirmed,player,current.aftermath.find(line=>line.affinityAction)?.affinityAction);
     applyConfirmedUpdates(confirmed,{
@@ -665,7 +666,7 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   const sheetInquiry = current.aftermath.some(line=>line.topic==='player.sheet');
   const before = partyRoster(state);
   let gmLines=parsed.lines.filter(line=>line.role==='gm');
-  if (gmLines.length && current.aftermath.some(line=>line.combatHit)) {
+  if (gmLines.length && current.aftermath.some(line=>line.combatHit || line.enemyStrike)) {
     const first=gmLines[0];
     first.text=current.aftermath.find(line=>line.role==='gm').text;
     gmLines=[first];

@@ -92,10 +92,6 @@ html[data-skin="field"] .is-reading-layout .vx-scene-meta {
   background: var(--field-panel);
   box-shadow: none;
 }
-html[data-skin="field"] .is-reading-layout .vx-scene-meta .kit-launch-art {
-  width: 22px;
-  height: 14px;
-}
 html[data-skin="field"] .is-reading-layout .vx-scene-meta .vx-scene-exits {
   position: static;
   max-width: 100%;

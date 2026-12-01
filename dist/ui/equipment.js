@@ -10,10 +10,10 @@ export function equipmentPanel(equipment, revision, busy) {
   const slots = equipment.map(slot => {
     const {item} = slot;
     const available = slot.candidates.filter(candidate => candidate.id !== item?.id);
-    const items = available.map(candidate => `<li><img src="${h(candidate.icon)}" width="24" height="24" alt="" loading="lazy" draggable="false"><span>${h(candidate.name)}</span>${wearButton(candidate,slot,revision,false,busy)}</li>`).join('');
+    const items = available.map(candidate => `<li><img src="${h(candidate.icon)}" width="16" height="16" alt="" loading="lazy" draggable="false"><span>${h(candidate.name)}</span>${wearButton(candidate,slot,revision,false,busy)}</li>`).join('');
     return `<section class="equipment-slot" data-equipment-slot="${h(slot.id)}" aria-label="${h(slot.label)}">
       <h5 tabindex="-1" data-equipment-heading>${h(slot.label)}</h5>
-      <div class="equipment-current">${item ? `<img src="${h(item.icon)}" width="28" height="28" alt="" draggable="false"><strong>${h(item.name)}</strong>${wearButton(item,slot,revision,true,busy)}` : '<span class="equipment-empty">미착용</span>'}</div>
+      <div class="equipment-current">${item ? `<img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false"><strong>${h(item.name)}</strong>${wearButton(item,slot,revision,true,busy)}` : '<span class="equipment-empty">미착용</span>'}</div>
       ${item?.description ? `<p class="equipment-description">${h(item.description)}</p>` : ''}
       ${item?.condition ? `<p class="equipment-condition">장비 상태 · ${h(item.condition)}</p>` : ''}
       ${items ? `<details class="equipment-options"><summary>장착 가능한 ${h(slot.label)} · ${available.length}</summary><ul>${items}</ul></details>` : ''}

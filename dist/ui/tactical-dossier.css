@@ -1611,6 +1611,8 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
   cursor: pointer;
 }
 .sb-bag-cat-ico {
+  width: 16px;
+  height: 16px;
   image-rendering: pixelated;
   flex: none;
   display: block;
@@ -1771,8 +1773,9 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
 .sb-bag-slot > img {
   image-rendering: pixelated;
   display: block;
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
 }
 .sb-slot-dot {
@@ -1846,6 +1849,10 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
   border: 1px solid var(--border-strong);
 }
 .sb-dock-icon img {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  object-fit: contain;
   image-rendering: pixelated;
   display: block;
 }
@@ -1987,7 +1994,14 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
   overflow-wrap: anywhere;
   font-size: .88rem;
 }
-.equipment-slot img { object-fit: contain; image-rendering: pixelated; }
+.equipment-slot img, .sb-job > p > img {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.equipment-current img { width: 32px; height: 32px; }
 .equipment-empty, .equipment-description {
   color: var(--ink-secondary);
   font-size: .78rem;
@@ -2105,7 +2119,7 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
 }
 .sb-job-card p, .sb-job > p { line-height: 1.5; }
 .sb-job-skill-name { display: flex; align-items: center; gap: 6px; }
-.sb-job-skill-name img { image-rendering: pixelated; }
+.sb-job-skill-name img { width: 32px; height: 32px; flex: none; object-fit: contain; image-rendering: pixelated; }
 .sb-job-branches { padding-inline-start: 15px; line-height: 1.5; }
 .sb-job-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .sb-job-button {

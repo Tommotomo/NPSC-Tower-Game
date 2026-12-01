@@ -171,7 +171,8 @@ function localChoices(state,current) {
     const destination = placeById[here.ascentTo || here.exits[0]];
     const move = here.ascentTo ? destination.name+'에 들어간다.' : destination.towerFloor+'층으로 내려간다.';
     const next = encounter?.label || move;
-    return [next, attack?.label || optional?.label || pair.findLast(label => label !== next)];
+    if (attack) return [attack.label,next];
+    return [next, optional?.label || pair.findLast(label => label !== next)];
   }
   if (scenePerson(state)?.name !== '남라온') return partyChoices(state);
   const answers = responsePair(response);

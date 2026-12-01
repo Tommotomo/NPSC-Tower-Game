@@ -1,7 +1,8 @@
 import {actionButton, escapeHTML as h, renderButton, renderDisclosure, renderTabs} from './shared.js';
 import {fieldView} from '../game/field-kit.js';
 import {sourceSceneLink} from './scene-archive.js';
-import {groupItemsByCategory, summarizeItemCategories} from '../game/item-categories.js';
+import {groupItemsByCategory, ITEM_CATEGORY_BY_ID, summarizeItemCategories} from '../game/item-categories.js';
+import {ICON_DB_ROOT} from '../game/icon-db.js';
 import {placeById} from '../game/data.js';
 import {gameNumber} from './play-motion.js';
 import {denominations} from '../game/currency.js';
@@ -12,8 +13,23 @@ const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방']];
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
-const pixel = (src, cls) => '<img class="' + cls + '" src="' + h(src) + '" alt="" draggable="false">';
+const pixel = (src, cls, width=32, height=width) =>
+  '<img class="' + cls + '" src="' + h(src) + '" width="' + width + '" height="' + height + '" alt="" draggable="false">';
 const shopCoin = denominations.find(unit => unit.id === 'gold');
+
+export function bindItemIconFallback(page) {
+  const catalog = new URL(ICON_DB_ROOT+'/', page.baseURI).href;
+  const replaced = new WeakSet();
+  // Image errors do not bubble. Capture them for newly rendered bag and skill slots.
+  page.addEventListener('error', ({target: image}) => {
+    if (image.tagName!=='IMG' || image.srcset || replaced.has(image) || !image.src.startsWith(catalog)) return;
+    const path = image.src.slice(catalog.length);
+    if (!/^(?:items|eggs|potions|farming|skills\/(?:buffs|debuffs|spells))\/[\w.-]+\.png(?:[?#].*)?$/u.test(path)) return;
+    const category = ITEM_CATEGORY_BY_ID.get(image.closest('[data-cat-id]')?.dataset.catId);
+    replaced.add(image);
+    image.src = category?.icon || kitArt(path.startsWith('skills/') ? 'focus' : 'dock-basket');
+  }, true);
+}
 
 export function fieldKitLauncher(state) {
   const kit = fieldView(state);
@@ -27,7 +43,7 @@ export function fieldKitLauncher(state) {
   const visibleSummary = count ? label+gameNumber(payouts ? 'quest:ready' : 'quest:available',count)+'건' : summary;
   return renderButton({action:'open-panel',className:'kit-launch',
     attrs:`data-has-news="${Boolean(offers || payouts)}" data-id="field" aria-label="현장 수첩 열기 · ${h(summary)}"`,
-    contentHTML:pixel(kitArt('book'),'kit-launch-art')+'<span><strong>현장 수첩</strong><small>'+visibleSummary+'</small></span>'});
+    contentHTML:pixel(kitArt('book'),'kit-launch-art',32,16)+'<span><strong>현장 수첩</strong><small>'+visibleSummary+'</small></span>'});
 }
 
 function operation(entry, revision, accessibleName) {
@@ -43,17 +59,17 @@ function kitHeader(state, model, tab) {
   if (tab === 'shop') {
     title = model.merchant;
     sub = (model.atShop ? '거래 가능 · ' : '거래 장소 · ') + h(placeById[model.shopPlace].name);
-    art = pixel('./assets/field-kit/'+shopCoin.source,'kit-cover-coin');
+    art = pixel('./assets/field-kit/'+shopCoin.source,'kit-cover-coin',48);
   } else if (tab === 'bag') {
     title = '등반자의 가방';
     const total = model.bag.reduce((sum,item) => sum + item.quantity, 0);
     sub = '소지품 ' + gameNumber('bag:kinds',model.bag.length) + '종 · 총 ' + gameNumber('bag:total',total) + '개';
-    art = pixel(kitArt('slot'),'kit-cover-slot') + (model.bag[0] ? pixel(model.bag[0].icon,'kit-cover-item') : '');
+    art = pixel(kitArt('slot'),'kit-cover-slot',48) + (model.bag[0] ? pixel(model.bag[0].icon,'kit-cover-item') : '');
   } else {
     title = '현장 의뢰';
     const active = model.quests.filter(entry => entry.status === 'active').length;
     sub = h(currentPlace) + ' · 진행 중 ' + gameNumber('quest:active',active) + '건';
-    art = pixel(kitArt('book'),'kit-cover-book');
+    art = pixel(kitArt('book'),'kit-cover-book',96,48);
   }
   return '<header class="kit-cover" data-section="' + tab + '"'+(tab === 'shop' && model.mago ? ' data-mago-cart' : '')+'><div class="kit-cover-copy">' +
     '<h3>' + h(title) + '</h3><p>' + sub + '</p></div><div class="kit-cover-art" aria-hidden="true">' +
@@ -89,7 +105,7 @@ function questCard(quest, revision) {
   const cardAttrs = quest.bond ? ' data-quest-id="' + h(quest.id) + '" tabindex="-1"' : '';
   const source = quest.followup ? '후속 인연 의뢰 · ' : quest.bond ? '인연 의뢰 · ' : quest.dynamic ? 'RP 의뢰 · ' : '';
   return '<article class="kit-quest" data-status="' + h(status) + '"' + cardAttrs + '><header class="kit-card-head">' +
-    pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check')) +
+    pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check'),marker === 'letter' ? 48 : 32) +
     '<div><span class="kit-card-meta">' + source + h(quest.location) + '</span><h4>' + h(quest.name) + '</h4></div>' +
     '<span class="kit-status">' + h(statusNames[status]) + '</span></header>' +
     '<p class="kit-story">' + h(quest.description) + '</p>' +

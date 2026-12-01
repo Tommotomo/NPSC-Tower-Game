@@ -33,7 +33,7 @@ import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, rep
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
 import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
-import {fieldKitPanel} from './ui/field-kit.js';
+import {bindItemIconFallback,fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {rememberRequestHistory} from './ui/request-history.js';
 import {bindPlayMotion} from './ui/play-motion.js';
@@ -41,6 +41,7 @@ import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTab
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
 
 const $ = id => document.getElementById(id);
+bindItemIconFallback(document);
 const content = $('content');
 const dialog = $('map-dialog');
 const peek = $('peek');

@@ -22,12 +22,13 @@ test('the same newly observed floor spends prepared XP and HP once through scene
   moveTo(s,'tower4');stageCityEncounter(s,'tower4-monster-trace');stageCityEncounter(s,'tower4-monster-response');
   field(s,'use','loot.Z01.2');const boot=fieldView(s).bag.find(i=>i.name==='송진 덧댄 등반화');
   const beforeSkillXp=s.career.bonusXp;
+  const beforeSkillHp=s.player.sheet.resources.hp;
   field(s,'equip',boot.id);s=useJobSkill(s,'swordsman-15').state;
   const scene=structuredClone(s),gear=structuredClone(s);
   stageCityEncounter(scene,'tower4-trace');field(gear,'use',boot.id);
   for (const after of [scene,gear]) {
     assert.ok(after.tower.observedFloors.includes(4));assert.equal(after.career.bonusXp-beforeSkillXp,5);
-    assert.equal(after.player.sheet.resources.hp,3);assert.equal(after.career.prepared,null);
+    assert.equal(after.player.sheet.resources.hp,beforeSkillHp+2);assert.equal(after.career.prepared,null);
     assert.match(after.log.at(-1).text,/원정 경험치 \+5/);
   }
   assert.throws(()=>field(gear,'use',boot.id));
@@ -35,7 +36,7 @@ test('the same newly observed floor spends prepared XP and HP once through scene
   const insight=getJobView(s).skills.find(skill=>skill.effect==='insight');
   const job=useJobSkill(s,insight.id).state;
   assert.ok(job.tower.observedFloors.includes(4));assert.equal(job.career.prepared,null);
-  assert.equal(job.career.bonusXp-beforeSkillXp,5+5*insight.effectivePower+5);assert.equal(job.player.sheet.resources.hp,3);
+  assert.equal(job.career.bonusXp-beforeSkillXp,5+5*insight.effectivePower+5);assert.equal(job.player.sheet.resources.hp,beforeSkillHp+2);
   const side=equipJobWeapon(s,'side').state;
   assert.equal(useJobSkill(side,insight.id).state.career.bonusXp,job.career.bonusXp-5);
 });

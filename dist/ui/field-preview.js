@@ -9,7 +9,7 @@ import {changeParty, scenePerson} from '../game/party.js';
 import {campaignStartView, focusPartyMember, readPartyAction, readPartyStart, selectedCompanionName, syncPartyPicker} from './party-controls.js';
 import {playerEdits} from '../game/player-profile.js';
 import {fieldView, performFieldAction} from '../game/field-kit.js';
-import {fieldKitPanel} from './field-kit.js';
+import {bindItemIconFallback,fieldKitPanel} from './field-kit.js';
 import {renderStatusNotebook, selectStatusTab} from './status-notebook.js';
 import {applyNotebookJobAction} from './job-notebook.js';
 import {applyStatInvestment,focusInvestedStat} from './stat-allocation.js';
@@ -29,6 +29,7 @@ import {objectiveTargetRoom, showToast} from './tactical-intel.js';
 import {bindPlayerEditor, onPlayerResourceInput, readPlayerForm} from './player-editor.js';
 
 const scene = document.getElementById('preview-scene');
+bindItemIconFallback(document);
 const kit = document.getElementById('preview-kit');
 const notebook = document.getElementById('preview-status');
 const errorBox = document.getElementById('preview-alert');

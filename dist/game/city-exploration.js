@@ -121,7 +121,37 @@ export function availableCityInvitations(state) {
 
 export function cityActions(state) {
   if (state.pendingReply) return [];
-  return options(state).map(([id,entry]) => ({id,label:entry.label,...(entry.combatHit ? {damage:entry.combatHit.damage} : {})}));
+  return options(state).map(([id,entry]) => ({id,label:entry.label,...(entry.combatHit ? {
+    damage:entry.combatHit.damage,incomingDamage:entry.enemyStrike?.damage ?? 0,defeatsTarget:entry.combatHit.hp===0,
+  } : {})}));
+}
+
+const attackMethods = [
+  ['melee', /^(?:근접공격(?:으로|을|(?=한다|합니다))|검으로|칼로|창으로|주먹으로|맨손으로|무기로)/u],
+  ['precision', /^(?:정밀공격(?:으로|을|(?=한다|합니다))|활로|화살로)/u],
+  ['arcane', /^(?:마력공격(?:으로|을|(?=한다|합니다)))/u],
+];
+
+function declaredAttack(available,action) {
+  const attacks=available.filter(([,entry])=>entry.combatHit);
+  if (!attacks.length) return null;
+  const {enemy,floor}=attacks[0][1].combatHit;
+  const names=[enemy.replace(/\s+/gu,''),enemy.split(/\s+/u).at(-1),'눈앞의적','적','상대','보스','몬스터'];
+  if (floor===3) names.push('디딤돌밑의그림자','그림자');
+  const targets=names.map(name=>name.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&')).join('|');
+  const target=new RegExp('^(?:'+targets+')(?:을|를|에게|한테)','u');
+  // Accept the target before or after the weapon. Any other subject, target,
+  // spell or unconsumed clause leaves this as a normal roleplay declaration.
+  const first=action.replace(target,'');
+  const method=attackMethods.find(([,pattern])=>pattern.test(first));
+  const rest=method ? first.replace(method[1],'') : first;
+  const verb=first===action ? rest.replace(target,'') : rest;
+  let mode;
+  if (/^(?:공격한다|공격합니다|타격한다|강타한다)$/u.test(verb) || method && /^(?:한다|합니다)$/u.test(verb)) mode=method?.[0] ?? 'melee';
+  else if (/^(?:벤다|베어낸다|찌른다|내리친다|때린다|후려친다|검을휘두른다|주먹을휘두른다)$/u.test(verb)) mode='melee';
+  else if (/^(?:쏜다|화살을쏜다|사격한다)$/u.test(verb)) mode='precision';
+  if (!mode || (method && method[0]!==mode)) return null;
+  return attacks.find(([,entry])=>entry.combatHit.attack===mode);
 }
 
 // A full, present-tense declaration can choose the same encounter as its
@@ -130,10 +160,11 @@ export function matchCityAction(state,words) {
   if (state.pendingReply || state.ui.stay || typeof words !== 'string' || words.length > 2000) return null;
   let action = words.normalize('NFKC').trim();
   if (action.startsWith('*') && action.endsWith('*')) action = action.slice(1,-1).trim();
-  action = action.replace(/^(?:나는|저는)\s+/u,'').replace(/[.。!！]+$/u,'').replace(/\s+/gu,'');
+  action = action.replace(/^(?:나는|저는|내가|제가)\s+/u,'').replace(/[.。!！]+$/u,'').replace(/\s+/gu,'');
   if (!action) return null;
-  const match = options(state).find(([,entry]) =>
-    [entry.label,...(entry.aliases || [])].some(words=>words.replace(/\s+/gu,'')===action));
+  const available=options(state);
+  const match = available.find(([,entry]) =>
+    [entry.label,...(entry.aliases || [])].some(words=>words.replace(/\s+/gu,'')===action)) || declaredAttack(available,action);
   return match ? {id:match[0],label:match[1].label} : null;
 }
 
@@ -159,7 +190,7 @@ export function stageCityEncounter(state,id) {
   const afterResources=playResourceValues(state);
   const settledResources=['hp','mp'].filter(key=>afterResources[key]!==beforeResources[key]);
   state.turn++;
-  advanceWorldClock(state,encounter.combatHit ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
+  advanceWorldClock(state,encounter.combatHit || encounter.enemyStrike ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
   state.field.revision++;
   const base = {place:state.place, turn:state.turn};
   let {prose,receipt,people,dialogue=[]} = encounter;
@@ -183,6 +214,7 @@ export function stageCityEncounter(state,id) {
     ...spoken.map(({speaker,text}) => ({...base,id:crypto.randomUUID(),role:'companion',speaker,text})),
     {...base,id:crypto.randomUUID(),role:'system',text:receipt,cityEvent:encounter.resultEvent || id,people,
       ...(encounter.combatHit ? {combatHit:encounter.combatHit} : {}),
+      ...(encounter.enemyStrike ? {enemyStrike:encounter.enemyStrike} : {}),
       ...(encounter.supportFloor ? {supportFloor:encounter.supportFloor} : {}),
       ...(encounter.fieldUtility ? {fieldUtility:true} : {}),
       ...(settledResources.length ? {settledResources} : {}),

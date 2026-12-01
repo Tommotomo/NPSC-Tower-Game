@@ -66,7 +66,7 @@ function skillList(state, view) {
       command(label, 'job-use', skill.id, state, view, !skill.canUse || !available, mode)
     ).join('');
     const mastery = skill.mastered ? (view.stage === 7 ? ' · 개척기 전승' : ' · 개척기 창안') : '';
-    return `<li class="sb-job-card"><strong class="sb-job-skill-name"><img src="${h(skillIcon)}" width="20" height="20" alt="">${h(skill.name)}</strong>
+    return `<li class="sb-job-card"><strong class="sb-job-skill-name"><img src="${h(skillIcon)}" width="32" height="32" alt="">${h(skill.name)}</strong>
       <small>Lv.${h(skill.level)} · ${h(skill.kind)}${mastery}</small><p>${h(skill.text)}</p>
       <small>${h(effects[skill.effect])} · 위력 ${h(skill.effectivePower)} · 기본/형질 ${h(skill.cost)} MP · 이능 ${h(skill.abilityCost)} MP · 재사용 ${h(skill.cooldown)}턴</small>
       ${skill.ability ? `<p><b>이능 · ${h(skill.abilitySource || '조건 미충족')}</b> ${h(skill.ability)}${skill.canAbility && view.mana.current<skill.abilityCost ? ' (MP 부족)' : ''}</p>` : ''}
@@ -101,7 +101,7 @@ export function renderJobNotebook(state, view) {
       <span>${view.nextXp ? `${h(view.xp)} / ${h(view.nextXp)} XP` : '최고 레벨 · 초과 '+h(view.surplusXp)+' XP'}</span></header>
     ${view.level===200 ? `<p>초과 ${h(view.masteryStep)} XP마다 선택한 개척기의 위력 +1 (최대 +2) · 현재 +${h(view.masteryBonus)}</p>` : ''}
     ${career.length ? `<p>${h(career.join(' → '))}</p>` : ''}
-    <p>${icon ? `<img src="${h(icon)}" width="20" height="20" alt=""> ` : ''}${h(arms(view.weapon, view.sidearm))}</p>
+    <p>${icon ? `<img src="${h(icon)}" width="16" height="16" alt=""> ` : ''}${h(arms(view.weapon, view.sidearm))}</p>
     ${view.training ? `<p>${h(trainingText(view.training))}</p>` : ''}
     ${view.traits.type || view.traits.strength!==null || view.traits.senses.length ? `<p>시트 형질 · ${h([view.traits.type,...view.traits.senses,view.traits.strength===null ? '' : '강도 '+view.traits.strength].filter(Boolean).join(' · '))}</p>` : ''}
     <p>주무기 관찰·해결 기술로 주 단서나 조우를 마치면 경험치가 5 더 오릅니다. 보조 무기는 유료 기술의 MP 비용과 각성기 대기를 1씩 줄입니다. 최소 비용은 1 MP입니다.</p>

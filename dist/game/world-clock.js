@@ -115,7 +115,7 @@ export function recordedTurnMinutes(from,lines) {
   if (from && to && from!==to) return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute);
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;
-  if (lines.some(line=>line.combatHit)) return WORLD_MINUTES.combat;
+  if (lines.some(line=>line.combatHit || line.enemyStrike)) return WORLD_MINUTES.combat;
   if (action?.sceneAction==='inspect' || action?.sceneAction==='discover' ||
       action?.investigation || lines.some(line=>line.role==='roll')) return WORLD_MINUTES.investigation;
   return WORLD_MINUTES.action;

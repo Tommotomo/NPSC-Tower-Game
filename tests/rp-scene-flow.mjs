@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,restoreRecord} from '../dist/game/engine.js';
-import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
+import {advanceScene,buildSceneRequest,completedSceneTarget,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
 import {statusData} from '../dist/ui/status-data.js';
+import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {sceneReading} from '../dist/ui/views.js';
 
-function start() {
-  return createGame({name:'해솔',ability:'염동력'},{firstMeeting:'권파도',travelTogether:true});
+function start(resources={}) {
+  return createGame({name:'해솔',ability:'염동력',sheet:{resources}},{firstMeeting:'권파도',travelTogether:true});
 }
 function act(state,text,ai=true) {
   advanceScene(state,{kind:'act',text,expectedTurn:state.turn},ai);
@@ -17,6 +18,79 @@ function hud(state) {
   return [...vitals.map(row=>[row.current,row.max]),[progress.current,progress.max]];
 }
 const reload=state=>restoreRecord(JSON.parse(JSON.stringify(state)));
+const answer=(gm,updates=[])=>({text:JSON.stringify({gm,updates}),provider:'fixture',model:'fixture'});
+
+test('GM이 확정한 마나 잔량·변화량은 표기 방식에 관계없이 상태창에 한 번 반영된다',()=>{
+  for (const gm of [
+    '해솔의 마나는 7/10이 되었다.',
+    '당신의 마나가 7 남았다.',
+    '해솔의 MP: 10 → 7',
+    '해솔의 MP -3.',
+    '해솔은 돌을 띄웠다.\n[MP -3]',
+    '해솔은 돌을 띄웠다.\n[MP: 7/10]',
+    '해솔은 문을 열기 위해 마나 3을 소모했다.\n[MP -3]',
+    '해솔은 마력 3점을 소모했고, 손끝에 불꽃이 피어올랐다.',
+    '해솔의 마나가 3 감소했다.',
+  ]) {
+    const s=createGame({name:'해솔',sheet:{resources:{mp:10,maxMp:10}}});
+    const id=act(s,'손을 내민다.');
+    finishScene(s,id,answer(gm));
+    assert.deepEqual(hud(s)[1],[7,10],gm);
+    assert.ok(renderStatusNotebook(s).includes('max="10" value="7" aria-label="마나"'),gm);
+    const next=act(s,'돌에 새겨진 무늬를 살핀다.');
+    assert.equal(JSON.parse(buildSceneRequest(s,next).prompt).player.vitals.mp,7,gm);
+  }
+});
+
+test('소모 선언·GM 잔량·구조화된 결과는 하나의 MP 변화로 정산되고 재생성은 원래 잔량에서 시작한다',()=>{
+  let s=start();
+  s.career.reserveMp=8;
+  const id=act(s,'마나 3을 소모해 염동력을 사용한다.');
+  s=reload(s);
+  assert.deepEqual(hud(s)[1],[8,10]);
+  const gm='해솔의 MP는 5/10이 되었다.';
+  const result=answer(gm,[{field:'mp',value:5,evidence:gm}]);
+  finishScene(s,id,result);
+  s=reload(s);
+  assert.deepEqual(hud(s)[1],[5,10]);
+  assert.throws(()=>finishScene(s,id,result));
+  replaceCompletedScene(s,completedSceneTarget(s),answer('해솔의 이능은 발동하지 않았다.'));
+  assert.deepEqual(hud(s)[1],[8,10]);
+  replaceCompletedScene(s,completedSceneTarget(s),result);
+  assert.deepEqual(hud(reload(s))[1],[5,10]);
+});
+
+test('다른 인물의 마나·인용·가정이나 근거 없는 제안은 등반자의 MP를 바꾸지 않는다',()=>{
+  for (const gm of [
+    '권파도의 MP: 10 → 7. 해솔은 옆에서 지켜본다.',
+    '권파도의 상태창:\n[MP: 7/10]',
+    '권파도가 마법을 시전했다.\n[MP -3]',
+    '권파도가 마법을 시전했다.\n[HP: 8/10]\n[MP: 7/10]',
+    '권파도가 “해솔의 마나는 7/10이 되었다.”라고 농담했다.',
+    '만약 해솔의 마나가 7 남았다면 되돌아갈 것이다.',
+    '만약 해솔이 주문을 쓴다면.\n[MP -3]',
+    '해솔은 새 장비의 설명을 읽었다.\n(HP +3)',
+    '해솔은 문양 앞에서 잠시 숨을 골랐다.',
+  ]) {
+    const s=start({hp:4,maxHp:10}),id=act(s,'옆에서 지켜본다.');
+    finishScene(s,id,answer(gm,[{field:'mp',value:7,evidence:gm}]));
+    assert.deepEqual(hud(s).slice(0,2),[[4,10],[10,10]],gm);
+  }
+});
+
+test('시작값이 다른 변화표·잘못된 최대치·상한 초과 잔량은 현재 마나 기록을 덮어쓰지 않는다',()=>{
+  for (const gm of [
+    '해솔의 MP: 9 → 7',
+    '해솔의 MP: 10/10 → 7/8',
+    '해솔의 MP: 10/9 → 7/10',
+    '해솔의 MP: 12/10',
+    '해솔의 MP: 7/0',
+  ]) {
+    const s=start(),id=act(s,'손을 내민다.');
+    finishScene(s,id,answer(gm,[{field:'mp',value:7,evidence:gm}]));
+    assert.deepEqual(hud(s)[1],[10,10],gm);
+  }
+});
 
 test('an interleaved scene reaches the HUD, history and next prompt in order with one set of RP outcomes',()=>{
   let state=start();

@@ -51,6 +51,25 @@ test('skips hypothetical casting, NPC actions, quoted speech, failed casting and
   assert.equal(playResourceValues(state).mp,6);
 });
 
+test('using a named ability with 써, 이용해 or 활용해 spends one MP per confirmed turn',()=>{
+  for (const action of ['염동력을 써 돌을 띄운다.','나는 염동력을 이용해 돌을 들어 올린다.','나는 염동력을 활용해서 돌을 옮겼다.']) {
+    const state=game();
+    assert.equal(rpAbilityCost(state,action),1);
+    const outcome=turn(state,action,'해솔은 염동력을 써 돌을 허공에 띄웠다.');
+    assert.equal(playResourceValues(state).mp,5);
+    assert.deepEqual(applyRpResources(state,outcome),[]);
+    assert.equal(playResourceValues(state).mp,5);
+  }
+  const state=game();
+  for (const line of ['모세는 염동력을 써 돌을 띄운다.','“염동력을 써 돌을 띄운다”고 읽었다.',
+    '염동력을 써 돌을 띄우는 방법을 읽는다.','모세에게 염동력을 이용해 돌을 띄우라고 부탁한다.',
+    '염동력을 활용해 돌을 옮겨 보세요.','염동력을 써 돌을 띄울 수 있을까?','염동력을 써 보지는 않았다.']) {
+    assert.equal(rpAbilityCost(state,line),null,line);
+  }
+  turn(state,'염동력을 써 돌을 띄운다.','해솔의 이능은 발동하지 않았다.');
+  assert.equal(playResourceValues(state).mp,6);
+});
+
 test('charges only the actual recipient for explicit damage, healing and mana expenditure',()=>{
   const state=game();
   turn(state,'작은 돌을 잡는다.','해솔은 작은 돌에 긁혀 피해를 2 받았다. 적은 3의 피해를 입었다.');
@@ -81,4 +100,17 @@ test('explicit final sheets win, bounds are enforced and an ineffective cast doe
   assert.equal(playResourceValues(state).hp,0);
   turn(state,'체력을 99 회복한다.');
   assert.equal(playResourceValues(state).hp,10);
+});
+
+test('a narrated ruling can reject a proposed mana balance or confirm a later expenditure',()=>{
+  for (const gm of ['해솔의 MP는 그대로였다.','해솔의 MP가 4가 되지 않았다.']) {
+    const state=game();
+    turn(state,'내 MP가 4가 됐다.',gm);
+    assert.equal(playResourceValues(state).mp,6,gm);
+  }
+  const state=game();
+  turn(state,'손을 뻗는다.','해솔의 MP가 5가 됐다. 해솔의 MP가 2 줄었다.');
+  assert.equal(playResourceValues(state).mp,3);
+  turn(state,'염동력을 써 돌을 띄운다.','해솔의 염동력은 실패했다. [MP 2/10]');
+  assert.equal(playResourceValues(state).mp,3);
 });

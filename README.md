@@ -205,6 +205,7 @@ node scripts/compare-prompts.mjs --tokenizer ./node_modules/.cache/prompt-tokeni
 - `dist/game/narration.js`, `reply-turn.js`, `model-client.js`는 장면과 탑 등반의 모델 API를 연결하고 진행 중인 장면을 저장하고 본문이 완성되면 턴을 확정한다.
 - `dist/game-app.js`와 `dist/ui`는 등반 장면과 일지·동반자·등반자·탐색 지도 패널을 표시한다. 지도에서 살펴보는 지점과 현재 위치를 따로 보관한다.
 - `dist/ui/scene`에서 씬뷰어의 아이콘·디자인 토큰·시스템 CSS를 재사용한다. 아이템명·설명과 지도·장소 캡션은 `dist/assets/fonts`의 갈무리11을 사용한다. 배포 라이선스는 같은 폴더의 `Galmuri-OFL.txt`에 있다.
+- 가방·장비·상점·수첩의 픽셀아트는 원본 비율을 유지하고 가로와 세로를 각각 16px의 배수로 표시한다. 작은 아이콘은 16×16px, 아이템 슬롯은 32×32px로 지정하고 `image-rendering: pixelated`를 적용한다.
 - `model`에는 에셋 DB 스키마·시드, 연습층 SQL, 브라우저 세이브와 DB 필드의 대응표가 있다.
 
 ## 검수

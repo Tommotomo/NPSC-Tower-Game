@@ -54,9 +54,12 @@ html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"]):e
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .sb-bag-slot, button:has(.kit-launch-art,.kit-slot-art,.sb-bag-cat-ico,.money-part,img.px) {
+    --button-translate-easing: step-end;
+  }
   html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"]):enabled:not(.floor-map__pin) {
     transition: background-color 110ms ease-out,border-color 110ms ease-out,color 110ms ease-out,
-      box-shadow 100ms ease-out,translate 90ms ease-out;
+      box-shadow 100ms ease-out,translate 90ms var(--button-translate-easing,ease-out);
   }
   html[data-skin="field"] .tower-app :is(button[data-act],button[type="submit"]):enabled:active:not(.floor-map__pin) {
     translate: 0 1px;

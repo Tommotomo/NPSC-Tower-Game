@@ -6,6 +6,7 @@ const emptyAllocation = ()=>Object.fromEntries(STAT_FIELDS.map(({key})=>[key,0])
 const whole = value=>Number.isSafeInteger(value) && value>=0;
 export const MAX_GROWTH_POINTS=MAX_LEVEL-1;
 const VITAL_LEVEL_INTERVAL=5;
+export const VITAL_GAIN_PER_MILESTONE=5;
 
 export function unpaidVitalMilestones(from,to,paid=[]) {
   const levels=[];

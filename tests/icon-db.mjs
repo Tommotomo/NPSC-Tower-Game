@@ -12,16 +12,43 @@ import {equipmentIcon} from '../dist/game/equipment-art.js';
 import {expeditionItems} from '../dist/game/expedition.js';
 import {workshopItems} from '../dist/game/expedition-tools.js';
 import {floorCraftItems} from '../dist/game/floor-reward-actions.js';
-import {JOB_WEAPONS} from '../dist/game/job-system.js';
+import {advanceJob,getJobView,JOB_WEAPONS} from '../dist/game/job-system.js';
 import {JOB_CATALOG} from '../dist/game/job-catalog.js';
 import {npcServiceItems} from '../dist/game/tower-npc-services.js';
 import {bossCraftItems} from '../dist/game/boss-relics.js';
 import {magoBell} from '../dist/game/mago-trade.js';
 import {cityMarkets} from '../dist/game/city-markets.js';
+import {fieldKitLauncher,fieldKitPanel} from '../dist/ui/field-kit.js';
+import {equipmentPanel} from '../dist/ui/equipment.js';
+import {renderJobNotebook} from '../dist/ui/job-notebook.js';
+import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(root, 'dist');
 const diskPath = iconUrl => path.join(distDir, iconUrl.replace(/^\.\//, ''));
+
+test('equipment, job, bag and field-kit sprites have explicit dimensions on the 16-pixel grid',()=>{
+  const s=advanceJob(createGame({name:'가람',sheet:{level:'15'}}),'scout').state;
+  const views=[
+    equipmentPanel(fieldView(s).equipment,s.field.revision,false),
+    renderJobNotebook(s,getJobView(s)),
+    renderStatusNotebook(s,'bag'),
+    fieldKitLauncher(s),
+    ...['shop','bag','quests'].map(tab=>fieldKitPanel(s,tab)),
+  ];
+  for (const html of views) {
+    const images=Array.from(html.matchAll(/<img\b[^>]*>/gu),match=>match[0])
+      .filter(tag=>/src="\.\/assets\/(?:icon-db\/|equipment\/|field-kit\/|potion\.png")/u.test(tag));
+    assert.ok(images.length);
+    for (const tag of images) {
+      const src=tag.match(/src="([^"]+)"/u)[1];
+      const width=Number(tag.match(/width="(\d+)"/u)?.[1]),height=Number(tag.match(/height="(\d+)"/u)?.[1]);
+      assert.ok(width>0 && height>0 && width%16===0 && height%16===0,tag);
+      const png=fs.readFileSync(diskPath(src));
+      assert.equal(width*png.readUInt32BE(20),height*png.readUInt32BE(16),src);
+    }
+  }
+});
 
 test('all icon-db folders exist with the expected synced PNG counts', () => {
   for (const [key, spec] of Object.entries(ICON_DB_FOLDERS)) {

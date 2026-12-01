@@ -42,15 +42,15 @@ function ledgerRules(scene,rules) {
   if (questFocus) rules.push('새 의뢰의 실제 조건에 맞게 description,steps,coins,returnTo,rewardItem을 쓴다.');
   if (free || goods) rules.push('PC가 실제 물건을 받으면 "itemUpdates":[{"action":"add","name":"물품명","quantity":1,"evidence":"gm 근거 문장"}] 형식으로 실제 수량을 쓴다. 소비·반납은 remove다.');
   if (goods) rules.push('물품과 rewardItem은 category('+itemClasses+'), subcategory, description으로 구분한다. 수치가 확정된 회복품만 설명과 같은 effect:{resource:"hp" 또는 "mp",amount:1~9999}를 붙인다. 획득만으로 HP·MP를 바꾸지 않는다.');
-  if (free) rules.push('PC 시트의 실제 변경은 "updates":[{"field":"hp","value":9,"evidence":"확정 문장"}] 형식이다. value는 최종값이고 evidence는 이번 선언 또는 gm의 문장 그대로다. 관계는 field "relationship"과 person을 함께 쓴다. 시도나 NPC의 변화는 PC 수치에 기록하지 않는다.');
-  if (free) rules.push('player.vitals는 현재 플레이에 쓰는 HP·MP다. 이능을 발동하면 명시된 비용(생략 시 MP 1)을 쓴다. 잔량이 부족하면 발동에 실패한다. 피해·회복이 실제로 생기면 gm에 PC 이름, 자원과 변화량을 명시한다. 새 현장 단서를 확인하면 "discoveries":[{"name":"단서 이름","evidence":"이번 gm 근거 문장"}]에 기록한다. XP 정산은 게임이 한다.');
+  if (free) rules.push('PC 시트가 실제로 바뀌면 updates에 최종값 value와 이번 선언 또는 gm의 근거 문장을 그대로 적는다. 관계는 field "relationship"과 person을 함께 쓴다. 시도나 NPC의 변화는 PC 수치에 기록하지 않는다.');
+  if (free) rules.push('이능이 발동하면 player.vitals.mp에서 명시된 비용(생략 시 MP 1)을 뺀다. 잔량이 부족하면 발동에 실패한다. 소모·피해·회복은 gm에 실제 PC 이름과 자원의 전후 수치를 적는다. 예를 들어 여울이 MP 10에서 3을 쓰면 gm에 “여울의 MP가 10에서 7로 줄었다.”를 쓰고 "updates":[{"field":"mp","value":7,"evidence":"여울의 MP가 10에서 7로 줄었다."}]를 보낸다. 새 현장 단서를 확인하면 "discoveries":[{"name":"단서 이름","evidence":"이번 gm 근거 문장"}]에 기록한다. XP 정산은 게임이 한다.');
   if (free && /근력|민첩|지능|체력|지혜|행운|스탯|능력치|레벨|등급|칭호|형질|이능|직업|배경|말투|숙련|수치|(?:STR|DEX|INT|VIT|WIS|LUK|HP|MP)/iu.test(words)) rules.push('field는 STR,DEX,INT,VIT,WIS,LUK,hp,maxHp,mp,maxMp,level,rank,title,job,bio,ability,description,origin,appearance,personality,speech,background,skills,abilityDetail,limits,relationship 중 하나다. 이름과 확정된 최종값을 한 문장에 명시한다.');
 }
 
 export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   const turn=scene.thisTurn, floor=scene.floor, words=turn.declaration || '';
   const events=turn.confirmedEvents || [];
-  const combat=events.some(event=>event.combatHit);
+  const combat=events.some(event=>event.combatHit || event.enemyStrike);
   const threshold=events.some(event=>event.type==='roll') || /문지방.{0,15}(?:판정|보정|주사위)|(?:판정|보정).{0,15}문지방/u.test(words);
   const rules=[identity,knowledge,format];
   if (turn.sheetInquiry) {
@@ -69,7 +69,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (floor?.roadsideCart || floor?.roadsideNpc) rules.push('현재 층 roadsideCart·roadsideNpc에 공개된 표식·사람만 나타난다. 만나기 전에는 상인의 이름·상품을 밝히지 않는다.');
   if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
   if (turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
-  if (combat) rules.push('combatHit.damage와 hp는 이번 공격의 확정 피해와 남은 적 HP다. 그 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
+  if (combat) rules.push('combatHit.damage와 hp는 등반자가 준 피해와 남은 적 HP다. enemyStrike.damage와 hp는 적이 준 피해와 피격 직후 등반자의 HP다. 확정된 공방 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
   if (threshold) rules.push(THRESHOLD_WISDOM_HELP+' 이미 굴린 주사위는 confirmedEvents의 결과와 여파를 따른다.');
   if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective는 투자분을 합한 판정값이다. 포인트 투자는 상태창에서 확정한다.');
   if (scene.player?.sheet?.stats || scene.player?.sheet?.resources) rules.push('능력치는 기록된 수치를 쓴다. 현재 HP·MP는 player.vitals가 있으면 그 값을 쓰고, 미기록된 상한은 추정하지 않는다.');
