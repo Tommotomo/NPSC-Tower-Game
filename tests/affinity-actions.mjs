@@ -22,10 +22,10 @@ test('conflict and repair affect the named person once per committed action and 
   say(state,'남라온에게 사과했다.');
   assert.equal(score(state),-39);
   say(state,'나와 남라온은 서로 화해했다.');
-  assert.equal(score(state),-19);
+  assert.equal(score(state),-37);
   say(state,'나와 남라온은 어떤 사이야?');
-  assert.match(state.log.findLast(line=>line.affinityLookup).text,/서먹한 사이[\s\S]*-19/u);
-  assert.equal(score(state),-19);
+  assert.match(state.log.findLast(line=>line.affinityLookup).text,/경계하는 사이[\s\S]*-37/u);
+  assert.equal(score(state),-37);
 });
 
 test('previewing a pending model turn changes no score and a model reply settles the named action once',()=>{

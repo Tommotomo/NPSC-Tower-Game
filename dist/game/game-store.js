@@ -1,4 +1,5 @@
 import {loadGame, listGames, selectGame, saveGame, readLegacyGame, restoreRecord, validateRecord} from './engine.js';
+import {restoreSavedAffinity} from './saved-affinity.js';
 
 const DB='npsc:tower:chronicle';
 const USED='npsc:tower:chronicle:used';
@@ -177,6 +178,13 @@ function makeStore(db) {
   };
 }
 
+function repairOnOpen(store,reread) {
+  return {...store,
+    load:async()=>restoreSavedAffinity(await store.load(),store.save,reread),
+    select:async id=>restoreSavedAffinity(await store.select(id),store.save,reread),
+  };
+}
+
 export async function openGameStore() {
   let opened=false;
   try {
@@ -193,7 +201,7 @@ export async function openGameStore() {
     db.onversionchange=()=>db.close();
     const store=makeStore(db);
     await store.refresh();
-    return store;
+    return repairOnOpen(store,id=>readRecord(db,id));
   } catch (error) {
     if (opened) throw ioError(error);
     let used=false;
@@ -206,6 +214,6 @@ export async function openGameStore() {
       const checked=()=>{checkReplyTarget(readLegacyGame(slot),id,completedRevision);return work();};
       return withReplyLock(slot,checked,checked);
     };
-    return {load:loadGame,save,list:listGames,select:selectGame,refresh:listGames,reply,close(){}};
+    return repairOnOpen({load:loadGame,save,list:listGames,select:selectGame,refresh:listGames,reply,close(){}},readLegacyGame);
   }
 }

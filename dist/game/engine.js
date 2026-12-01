@@ -120,7 +120,7 @@ export function updatePlayerProfile(state,patch) {
 
 function isValidState(s) {
   return !!s && goodId(s.id) && whole(s.revision) && isText(s.updatedAt) && isText(s.createdAt) && goodId(s.player?.id)
-    && validPlayerProfile(s.player,s.turn) && validWorldClock(s.clock)
+    && validPlayerProfile(s.player,s.turn) && validWorldClock(s.clock) && validAffinityCheckpoint(s)
     && hasPlace(s.place) && Array.isArray(s.visited) && s.visited.every(hasPlace) && s.visited.includes(s.place)
     && Array.isArray(s.discovered) && s.discovered.every(hasPlace) && s.visited.every(id => s.discovered.includes(id))
     && validPartyName(s.companion) && validPartyName(s.encounter) && validPartyRoster(s) && whole(s.items?.[PRACTICE.rewardId])
@@ -131,6 +131,13 @@ function isValidState(s) {
     && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn))
     && s.ui && scenes.has(s.ui.screen) && isText(s.ui.draft)
     && [s.ui.target, s.ui.explorePick, s.ui.mapPick].every(hasPlace) && ['map','list'].includes(s.ui.mapView);
+}
+
+function validAffinityCheckpoint(state) {
+  const point = state.affinityCheckpoint;
+  return point===undefined || Boolean(point && whole(point.throughTurn) && point.throughTurn<=state.turn &&
+    point.scores && typeof point.scores==='object' && !Array.isArray(point.scores) &&
+    Object.entries(point.scores).every(([name,score])=>validPartyName(name) && Number.isInteger(score) && Math.abs(score)<=100));
 }
 
 function isValidPending(state) {

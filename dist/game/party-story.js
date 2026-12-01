@@ -269,7 +269,7 @@ export function socialReply(state,person,words,mode,affinity) {
     if (reportedNow && /환자(?:가|분이)\s*(?:드디어\s*)?(?:눈을\s*떴|깨어났)/u.test(words)) {
       return say('party.relief','눈 떴다꼬예? 아이고, 잘됐다! 내 얼른 가 봐야겠네예!');
     }
-    const friendly = (affinity?.score ?? 0) >= 0 && (
+    const friendly = ['친구','절친'].includes(affinity?.stage) || (affinity?.score ?? 0) >= 0 && (
       ['해원결','권파도'].includes(state.player.name) || affinity?.score >= 60 || affinity?.stage === '연인');
     if (friendly) voice = taeyulFamiliar;
   }
