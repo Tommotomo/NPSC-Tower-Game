@@ -15,12 +15,12 @@ export function initialWorldClock(createdAt) {
   return {startDate:seoulDate.format(timestamp),elapsedMinutes:0};
 }
 
-function calendarDay(clock) {
-  return Math.floor((START_MINUTE + clock.elapsedMinutes) / DAY_MINUTES);
+export function elapsedWorldDays(elapsedMinutes) {
+  return Math.floor((START_MINUTE + elapsedMinutes) / DAY_MINUTES);
 }
 
 function dateAt(clock) {
-  return new Date(Date.parse(clock.startDate+'T00:00:00Z') + calendarDay(clock) * DAY_MS);
+  return new Date(Date.parse(clock.startDate+'T00:00:00Z') + elapsedWorldDays(clock.elapsedMinutes) * DAY_MS);
 }
 
 export function validWorldClock(clock) {
@@ -39,7 +39,7 @@ export function worldTime(state) {
   const time = String(hour).padStart(2,'0') + ':' + String(minute).padStart(2,'0');
   const period = hour < 5 || hour >= 21 ? '밤' : hour < 9 ? '아침' : hour < 17 ? '낮' : '저녁';
   const weekday = WEEKDAYS[date.getUTCDay()];
-  return {elapsedMinutes:clock.elapsedMinutes,day:calendarDay(clock)+1,year:date.getUTCFullYear(),
+  return {elapsedMinutes:clock.elapsedMinutes,day:elapsedWorldDays(clock.elapsedMinutes)+1,year:date.getUTCFullYear(),
     month:date.getUTCMonth()+1,dayOfMonth:date.getUTCDate(),weekday,hour,minute,time,period};
 }
 

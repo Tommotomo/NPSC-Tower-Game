@@ -9,6 +9,7 @@ const first='남라온', second='원새벽';
 const slot=()=>createGame({name:'단비'},{firstMeeting:first});
 const row=(s,name=first)=>characterAffinities(s).get(name);
 const act=(s,text,wait=false)=>advanceScene(s,{kind:'act',text,expectedTurn:s.turn},wait);
+const sleep=(s)=>advanceScene(s,{kind:'rest-until-morning',hour:8,expectedTurn:s.turn},false);
 function line(s,role,extra) {
   const entry={id:crypto.randomUUID(),role,place:s.place,turn:s.turn,text:'기록',...extra};
   s.log.push(entry);
@@ -38,56 +39,121 @@ test('only committed conversations with that speaker count, including waiting le
   assert.equal(row(state).score,0);
   const restored=restoreRecord(structuredClone(state));
   finishScene(restored,restored.pendingReply.id);
-  assert.equal(row(restored).score,2);
+  assert.equal(row(restored).score,1);
   assert.equal(row(restored,second).score,0);
   act(restored,'라온아, 태엽새는 잘 지냈어?!');
   act(restored,'내 프로필을 알려 줘.');
-  assert.equal(row(restored).score,2);
+  assert.equal(row(restored).score,1);
   beginReplyTurn(restored,'라온아, 오늘은 태엽새가 어때?',true);
-  assert.equal(row(restored).score,2);
+  assert.equal(row(restored).score,1);
   finishScene(restored,restored.pendingReply.id);
-  assert.equal(row(restored).score,4);
+  assert.equal(row(restored).score,2);
   const reloaded=restoreRecord(structuredClone(restored));
   assert.deepEqual([...characterAffinities(reloaded)],[...characterAffinities(restored)]);
   reloaded.turn++;
   line(reloaded,'player',{text:'라온아, 내일은 어디로 갈까?',sceneAction:'act'});
   line(reloaded,'companion',{speaker:first});
   line(reloaded,'companion',{speaker:second});
-  assert.equal(row(reloaded).score,6);
+  assert.equal(row(reloaded).score,3);
   assert.equal(row(reloaded,second).score,0);
 });
 
-test('awards belong to the people named in each distinct event, accepted local cooperation, and shared new floor',()=>{
+test('only named event participants and accepted cooperation earn points on shared journeys',()=>{
   const s=slot();
   changeParty(s,'join',first);
   line(s,'system',{place:'tower1',text:'녹종의 숲 던전 입구 → 1층 종열매 오솔길'});
-  assert.equal(row(s).score,5);
+  assert.equal(row(s).score,0);
   changeParty(s,'join',second);
   for (let i=0;i<2;i++) {
     line(s,'system',{people:[first,second],cityEvent:'workshop'});
     line(s,'system',{place:'tower1',ascentParty:[first,second]});
     line(s,'system',{place:'tower2',ascentParty:[first]});
   }
-  assert.equal(row(s).score,14);
-  assert.equal(row(s,second).score,9);
+  assert.equal(row(s).score,2);
+  assert.equal(row(s,second).score,2);
   for(let i=0;i<2;i++) {
     s.turn++;
     const action=line(s,'player',{sceneAction:'act',text:'짐을 함께 옮긴다.'});
     line(s,'system',{partyAction:'cooperate',person:first,source:'local',replyTo:action.id});
     line(s,'companion',{speaker:second,bondId:'a-pair',bondEvent:'trust',text:'둘만의 대화'});
   }
-  assert.equal(row(s).score,18);
-  assert.equal(row(s,second).score,9);
+  assert.equal(row(s).score,4);
+  assert.equal(row(s,second).score,2);
+});
+
+test('a day together and incidental companion dialogue do not count as a personal conversation',()=>{
+  const s=createGame({name:'단비'},{firstMeeting:first,travelTogether:true});
+  sleep(s);
+  assert.equal(s.clock.elapsedMinutes,1440);
+  assert.equal(row(s).score,0);
+  for(let i=1;i<=41;i++) act(s,'눈을 감고 손을 모은다. ('+i+')');
+  assert.ok(s.log.some(line=>line.turn>1 && line.role==='companion' && line.speaker===first));
+  assert.equal(row(s).score,0);
+  act(s,'남라온과 아무 말 없이 쉰다.',true);
+  finishScene(s,s.pendingReply.id,{text:JSON.stringify({gm:'바람이 분다.',dialogue:[{speaker:first,text:'바람이 시원하네요.'}]})});
+  assert.equal(row(s).score,0);
+  for (const words of ['남라온에게 돌을 건네고, 뒤를 돌아본다.','남라온에게 말을 걸지 않는다.']) {
+    act(s,words,true);
+    finishScene(s,s.pendingReply.id,{text:JSON.stringify({gm:'해가 기운다.',dialogue:[{speaker:first,text:'날이 저물고 있어요.'}]})});
+    assert.equal(row(s).score,0);
+  }
+  act(s,'안녕, 잘 지냈어?');
+  assert.equal(row(s).score,1);
+  s.turn++;
+  const answer=line(s,'player',{text:'두 번째 소리부터 들렸어.',sceneAction:'act'});
+  line(s,'companion',{speaker:first,replyTo:answer.id,topic:'answer'});
+  assert.equal(row(s).score,2);
+});
+
+test('daily points survive reload, are personal, and only permanently consume a rewarded declaration',()=>{
+  let s=slot();
+  const greeting=i=>'라온아, 태엽새 이야기 '+i+'를 들려줄래?';
+  for(let i=1;i<=4;i++) act(s,greeting(i));
+  assert.equal(row(s).score,4);
+  for(let i=5;i<=15;i++) act(s,greeting(i));
+  assert.equal(row(s).score,4);
+  changeParty(s,'join',second);
+  act(s,'원새벽아, 안녕!');
+  assert.equal(row(s,second).score,1);
+  s=restoreRecord(structuredClone(s));
+  assert.equal(row(s).score,4);
+  act(s,greeting(5));
+  assert.equal(row(s).score,4);
+  // Four four-hour camp waits cross midnight together; the earlier waits are still the same day.
+  for(let i=0;i<4;i++) {
+    advanceScene(s,{kind:'camp-wait',hours:4,expectedTurn:s.turn},false);
+    if(i===0) {
+      act(s,greeting(5));
+      assert.equal(row(s).score,4);
+    }
+  }
+  act(s,greeting(1));
+  assert.equal(row(s).score,4);
+  act(s,greeting(5));
+  assert.equal(row(s).score,5);
+  assert.equal(row(s,second).score,1);
+});
+
+test('a shared event uses the remaining daily allowance, while conflict and its repair keep their full effects',()=>{
+  const s=slot();
+  for(const words of ['라온아, 안녕?', '라온아, 태엽새는 잘 지냈어?', '라온아, 오늘 날씨는 어때?']) act(s,words);
+  assert.equal(row(s).score,3);
+  line(s,'system',{people:[first],cityEvent:'workshop'});
+  assert.equal(row(s).score,4);
+  assert.equal(social(s,'insult','상대를 모욕한다.').score,-8);
+  assert.equal(social(s,'apology','진심으로 사과한다.').score,0);
+  assert.equal(social(s,'reconcile','서로 화해한다.').score,4);
+  sleep(s);
+  line(s,'system',{people:[first],cityEvent:'workshop'});
+  assert.equal(row(s).score,4);
 });
 
 test('all ordinary tiers are reachable through play and high affinity never automatically makes a lover',()=>{
   const s=slot();
   const labels=new Set([row(s).stage]);
-  for(let i=0;i<60;i++) {
-    s.turn++;
-    line(s,'player',{sceneAction:'act',text:'서로 다른 대화 '+i});
-    line(s,'companion',{speaker:first});
-    line(s,'companion',{speaker:first});
+  for(let i=0;i<100;i++) {
+    if(i>0 && i%4===0) sleep(s);
+    act(s,'라온아, 태엽새 이야기 '+i+'를 들려줄래?');
     labels.add(row(s).stage);
   }
   assert.deepEqual([...labels],['얼굴만 아는 사이','아는 사이','동료','친구','절친']);

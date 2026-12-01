@@ -43,3 +43,17 @@ test('the affinity meter shows negative scores and the next recovery threshold',
   assert.match(ui,/관계 회복 · 얼굴만 아는 사이 \(0점\)/);
   assert.equal(affinityReading(null),'');
 });
+
+test('detailed affinity distinguishes the highest ordinary tier from a full meter and a confirmed romance',()=>{
+  const close={stage:'절친',score:90,nextStage:null,nextScore:null};
+  assert.match(affinityReading(close,{showNext:true}),/최고 관계 단계/);
+  assert.doesNotMatch(affinityReading({...close,score:99},{showNext:true}),/만점/);
+  const full={...close,score:100};
+  const detailed=affinityReading(full,{showNext:true});
+  assert.match(detailed,/width:50%/);
+  assert.match(detailed,/호감도 만점.*사귀기로 한 장면/u);
+  assert.doesNotMatch(affinityReading(full),/만점|다음 단계/);
+  const romance=affinityReading({...full,stage:'연인'},{showNext:true});
+  assert.match(romance,/확정된 관계/);
+  assert.doesNotMatch(romance,/affinity-track|호감도 만점/);
+});

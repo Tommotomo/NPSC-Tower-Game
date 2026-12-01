@@ -195,7 +195,7 @@ const introductions = new Map(Object.entries({
   카인:'카인이다. 남들이 못 지나가는 옛 갱도에 길을 내는 게 내 일이야.',
 }));
 
-export function addressedPartyName(state,words) {
+export function addressedPartyName(state,words,{vocativeOnly=false}={}) {
   if (!words || /(?:에게서|한테서)|(?:라고|다는)\s*(?:들었|전해|말했)/u.test(words)) return null;
   const roster=partyRoster(state);
   const localPresent=[...new Set([...roster.present,...localShopkeepers(state.place)])];
@@ -219,7 +219,7 @@ export function addressedPartyName(state,words) {
     const index=words.indexOf(label);
     if (index < 0 || (index && !/[\s“‘(,，]/u.test(words[index-1]))) continue;
     const tail=words.slice(index+label.length);
-    if (/^(?:\s*(?:씨|님))?(?:에게|한테)(?!서)/u.test(tail) ||
+    if ((!vocativeOnly && /^(?:\s*(?:씨|님))?(?:에게|한테)(?!서)/u.test(tail)) ||
         /^(?:아|야|\s*(?:씨|님))\s*[,，.!?？\s]/u.test(tail) || /^\s*[,，]/u.test(tail)) addressed.add(name);
   }
   return addressed.size===1 ? [...addressed][0] : null;

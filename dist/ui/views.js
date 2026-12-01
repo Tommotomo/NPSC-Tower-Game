@@ -431,7 +431,7 @@ export function companionView({state, places, selectedCompanion=null}) {
     ${latest ? `<section class="vx-last-words"><h4>${icon('blockquote')}최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
     ${introduced?.evidence ? archiveDisclosure('첫 만남',paragraphs(introduced.evidence)) : ''}
     ${details.length ? '<section class="companion-record"><h4>'+icon('notebook')+'인물 기록</h4>'+details.join('')+'</section>' : ''}
-    ${affinity ? archiveDisclosure('관계 변화 안내','<p>대화를 나누고 함께 탐사하면 가까워져. 모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 연인은 서로 마음을 확인한 장면에서 기록돼.</p>') : ''}
+    ${affinity ? archiveDisclosure('관계 변화 안내','<p>상대에게 직접 말을 걸어 새로운 대화를 나누면 1점, 함께 현장 사건을 겪거나 협력을 시작하면 2점이야. 이렇게 얻는 호감도는 인물마다 게임 하루에 최대 4점이야. 게임 시각 00:00부터 새 하루의 한도가 적용돼. 함께 쉬거나 층을 이동할 때, 동행인이 혼잣말을 할 때는 점수가 그대로야.</p><p>모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 90점부터는 절친이고 100점이 만점이야. 연인은 두 사람이 서로 사귀기로 한 장면에서 기록돼.</p>') : ''}
     ${expeditionArchive}
     ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/#people/'+encodeURIComponent(person.name),{newTab:true,glyph:'arrow-up-right'}) : ''}
   </section>`;
