@@ -1,39 +1,22 @@
 /* Shared by registration, the character sidebar, its mobile dialog and the example. */
 .player-editor { display: grid; gap: 14px; min-width: 0; }
 .player-editor *, .player-profile-head * { box-sizing: border-box; }
-html[data-skin="field"] .player-editor .vx-origins,
-html[data-skin="field"] .player-editor .vx-field-note { margin: 0; }
-.guide-progress {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 13px; margin: 0; padding: 0 0 9px;
-  list-style: none; color: var(--field-muted); border-bottom: 1px solid var(--field-line);
-  font-size: var(--ui-type-label,.85rem);
-}
-.guide-progress li { padding: 1px 0; word-break: keep-all; }
-.guide-progress [aria-current] { color: var(--console-accent-text); font-weight: 700; }
-.guide-progress .is-complete { color: var(--field-ink); }
-.player-editor :is(.builder-interview,.builder-numbers,.builder-review,.builder-ready,.builder-proposal,.builder-numeric-choice,.player-number-set) {
-  display: grid; gap: 12px; min-width: 0;
-}
 .player-editor :is(h3,p) { margin: 0; }
-.player-editor .builder-question { font-size: 1.05rem; line-height: 1.6; word-break: keep-all; }
-.builder-suggestions { display: grid; gap: 5px; }
-.player-editor .builder-suggestions button { justify-content: start; text-align: start; white-space: normal; }
-.player-editor textarea[name="guideAnswer"] {
-  width: 100%; min-height: 6em; padding: 10px; resize: vertical; font: inherit; line-height: 1.6;
-  color: var(--field-ink); background: var(--console-well); border: 1px solid var(--console-border); border-radius: 0;
-}
-.builder-actions,.builder-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .player-editor [hidden] { display: none !important; }
-.builder-actions { justify-content: end; }
-.builder-footer .link-btn { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ui-type-label,.85rem); }
-.builder-footer .scene-icon { width: 1em; height: 1em; }
-.builder-numeric-choice,.builder-feedback { padding: 12px; background: var(--field-faint); border-inline-start: 2px solid var(--field-accent); }
-.builder-feedback.is-error { color: var(--console-accent-text); }
-.builder-changes { margin: 0; }
-.builder-changes > div { padding: 7px 0; border-bottom: 1px solid var(--field-line); }
-.builder-changes dt { margin: 0 0 3px; color: var(--field-muted); font-size: var(--ui-type-label,.85rem); }
-.builder-changes dd { display: grid; gap: 3px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.builder-before { color: var(--field-muted); text-decoration: line-through; }
+.player-number-set, .creation-idea { display: grid; gap: 7px; min-width: 0; }
+.creation-options { display: flex; flex-wrap: wrap; gap: 5px; }
+html[data-skin="field"] .tower-app .creation-options button {
+  min-height: var(--game-compact-height); padding: 3px 8px; font-size: var(--ui-type-label);
+}
+html[data-skin="field"] .tower-app .creation-options button[aria-pressed="true"] {
+  color: var(--console-accent-text); border-color: currentColor; box-shadow: inset 0 -2px currentColor;
+}
+.creation-opening { display: grid; gap: 4px; padding: 10px 14px; border-inline-start: 2px solid var(--field-accent); background: var(--field-faint); }
+.creation-opening span, .creation-opening p { color: var(--console-secondary); line-height: 1.5; font-size: .875rem; }
+.creation-opening strong { color: var(--field-ink); font-size: 1.05rem; }
+.creation-details { border-top: 1px solid var(--field-line); }
+.player-creation .player-direct-fields { gap: 14px; padding-bottom: 8px; }
+.builder-feedback { padding: 12px; background: var(--field-faint); border-inline-start: 2px solid var(--field-accent); color: var(--console-accent-text); }
 html[data-skin="field"] .player-editor .player-question {
   display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; margin: 0; min-width: 0;
 }
@@ -59,6 +42,10 @@ html[data-skin="field"] .player-editor .player-question textarea { resize: verti
 .player-resources { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .player-editor-actions, .player-profile-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .player-editor-actions { justify-content: end; padding-top: 10px; border-top: 1px solid var(--field-line); }
+.player-creation .player-editor-actions {
+  position: sticky; bottom: 0; z-index: 2; padding-block: 8px;
+  background: var(--field-panel);
+}
 .player-editor .vx-start { margin: 0; }
 .player-profile-head { justify-content: space-between; margin-bottom: 12px; }
 .player-profile-head h3 { flex: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -83,6 +70,7 @@ html[data-skin="field"] .vx-character .player-editor { gap: 10px; }
 .player-avatar-controls { flex: 1 1 0; min-width: 0; display: grid; gap: 8px; }
 .player-avatar-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .player-avatar-upload { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.player-avatar-upload:focus-within { outline: 2px solid var(--console-accent-text); outline-offset: 1px; }
 .player-avatar-note { color: var(--field-muted); font-size: .82em; line-height: 1.5; }
 @media (max-width: 500px) {
   .player-editor { gap: 12px; }

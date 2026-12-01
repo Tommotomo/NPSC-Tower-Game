@@ -48,25 +48,24 @@ export function objective(state) {
   return isCampaignOpening(state) ? campaignOpeningTitle(state) : cityObjective(state) || (state.completed ? '문지방 조사 완료' : '통로 입구의 문지방 조사');
 }
 
-export function createView({presets,form,guide,preview=false}) {
+export function createView({form = {}} = {}) {
   const start = placeById.bellgate;
   return `<div class="vx-create dossier-panel">
     <section class="vx-entry-art campaign-entry-art" aria-label="프롤로그 배경">
       <img src="${h(start.art)}" alt="붉은 지붕과 밀밭 너머, 탑문 아치에 커다란 종이 걸려 있다." fetchpriority="high">
       <div class="scene-reticle-frame" aria-hidden="true"></div>
       <div class="vx-entry-caption">
-        <span class="dossier-mono entry-sector-stamp">[ ↘ SECTOR 00 // 탑 바깥 · ${h(start.name)} ]</span>
-        <h1>종문성에서의 첫 장면</h1>
+        <span>탑 바깥</span>
+        <h1>${h(start.name)}</h1>
         <p>200층 높이의 탑 아래, 종문성의 밀 다리에서 여정을 시작한다.<br>던전으로 떠나려면 0층 문턱도시의 길드를 찾아간다.</p>
       </div>
     </section>
     <section class="vx-entry-form">
       <div class="vx-form-heading">
-        <div class="dossier-stamp is-point">[ ↘ OPERATOR REGISTRATION // 00 ]</div>
         <h2>등반자 등록</h2>
-        <p>답변을 들려주면 AI가 설정 초안을 써 줘. 확정한 설정으로 종문성의 첫 장면이 시작돼.</p>
+        <p>이름만 적어도 출발할 수 있어. 생업과 등반 동기는 직접 쓰거나 아래 소재를 골라 고쳐 써 줘.</p>
       </div>
-      ${playerEditor({player:form,presets,guide,preview})}
+      ${playerEditor({player:form})}
     </section>
   </div>`;
 }

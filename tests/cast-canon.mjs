@@ -132,13 +132,12 @@ test('the companion panel reads the same original text and distinguishes sample 
   assert.ok(html.includes('#people/'+encodeURIComponent(raon.name)));
 });
 
-test('three protagonist presets and free creation stay selectable and out of the NPC roster', () => {
+test('legacy protagonists stay playable in their existing records and outside the new registration and NPC roster', () => {
   assert.deepEqual(PRESETS.map(p=>p.name),['백영원','연우진','백은재']);
-  const form = createView({presets:PRESETS,form:{origin:'custom'}});
-  assert.ok(form.includes('직접 만들기'));
+  const form = createView({form:{}});
   for (const person of PRESETS) {
     const state = createGame({presetId:person.id});
-    assert.ok(form.includes(person.name));
+    assert.ok(!form.includes(person.name));
     assert.equal(castPerson(person.name),undefined);
     assert.equal(state.player.name,person.name);
     const packet = request(person.name+'은 어떤 사람일까?',state);

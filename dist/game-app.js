@@ -11,16 +11,13 @@ import {floorSceneContext} from './game/floor-world.js';
 import {canEnterFloor} from './game/tower-db.js';
 import {seasonalFloorForZone} from './game/expedition.js';
 import {travelExits} from './game/travel-exits.js';
-import {PRESETS, PLACES, createGame, updatePlayerProfile} from './game/engine.js';
+import {PLACES, createGame, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
 import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, syncPartyPicker} from './ui/party-controls.js';
 import {exitLabel, objective, sceneWriterPlaceholder, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
 import {objectiveTargetRoom, renderPresenceIntelPanel, showToast} from './ui/tactical-intel.js';
-import {bindPlayerBuilder, readPlayerForm, onPlayerResourceInput} from './ui/player-editor.js';
-import {createCharacterGuide} from './game/character-guide.js';
-import {requestCharacterGuide} from './game/character-guide-model.js';
-import {requestDemoCharacterGuide} from './ui/character-guide-demo.js';
+import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput} from './ui/player-editor.js';
 import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
@@ -65,8 +62,8 @@ const stances = ['대화', '관찰', '행동'];
 let stanceIdx = 0;
 
 let state, fault = '', creating = false;
-let createGuide = createCharacterGuide(), presetDrafts = new Map();
-let editGuide = null, editStart = null, savingProfile = false, modelReturn = '';
+let creationDraft = {};
+let editDraft = null, editStart = null, savingProfile = false;
 let changingParty = false, campaignPrompt = null;
 let toolBeforeSettings = 'map', modelOpen = false;
 let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null;
@@ -333,7 +330,6 @@ function paintReplyControls() {
 
 function openModelSettings(trigger) {
   modelOpen = true;
-  modelReturn = trigger?.closest('form[data-player-editor]')?.id || '';
   openPanel('settings',trigger);
   peek.querySelector('[data-model-settings] form')?.focus({preventScroll:true});
 }
@@ -623,7 +619,7 @@ function show() {
   }
   if (!playing()) {
     if (campaignPrompt && !creating) content.innerHTML = campaignStartView(state,{legacy:campaignPrompt.legacy});
-    else content.innerHTML = createView({presets:PRESETS,form:createGuide.draft,guide:createGuide,preview:designPreview}) +
+    else content.innerHTML = createView({form:creationDraft}) +
       (state ? '<div class="slots">' + btn('진행 중인 등반으로','cancel-new','arrow-left','link-btn') + '</div>' : '');
     if (dialog.open && activePanel === 'settings') renderPanel(peek);
     return;
@@ -738,7 +734,7 @@ function renderInfoWindow(id,host) {
   else surface.scrollTop = 0;
 }
 
-function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=false) {
+function renderPanel(host = dialog.open ? peek : $('play-tool')) {
   if (!host) return;
   if (host !== peek) return renderRightHud();
   motion.sync();
@@ -746,23 +742,22 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
   switch (activePanel) {
     case 'map': body = mapContent(); break;
     case 'settings': {
-      // Keep the questionnaire mounted while turns or the left notebook refresh.
-      // Its current Korean composition, scroll position and selection belong to the player.
+      // Preserve text composition, selection and scroll while the notebook refreshes.
       if (modelOpen && host.querySelector('[data-model-settings]')) return;
       const live = host.querySelector('#edit-player-form');
-      if (editGuide && live && !modelOpen && !refreshEditor) {
+      if (editDraft && live && !modelOpen) {
         const submit=live.querySelector('[type="submit"]');
         if (submit) submit.disabled = !canEditPlayer();
         return;
       }
-      body = gameSettingsView({state,records:store?.list() || [],modelOpen,returnToGuide:Boolean(modelReturn),editDraft:editGuide?.draft,guide:editGuide,preview:designPreview,busy:switching || generating || sending || savingProfile || changingParty});
+      body = gameSettingsView({state,records:store?.list() || [],modelOpen,editDraft,preview:designPreview,busy:switching || generating || sending || savingProfile || changingParty});
       break;
     }
     default: return;
   }
   const [label, , code = 'DOSSIER'] = panels[activePanel];
   const heading = `<header class="drawer-top hatch-strip"><h2 id="panel-title" class="dossier-mono">[ ↘ ${h(code)} // ${h(label)} ]</h2>${drawerCloseButton(label)}</header>`;
-  const page = activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editGuide ? 'edit' : '';
+  const page = activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editDraft ? 'edit' : '';
   const view = activePanel + '/' + page;
   const previous = host.firstElementChild && toolRender.get(host);
   const markup = heading + '<div class="tool-body">' + body + '</div>';
@@ -910,7 +905,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
 function finishClose() {
   if (!dialog.open) return;
   if (activePanel === 'map') readPan();
-  if (activePanel === 'settings') {builder.cancel(); editGuide=null; editStart=null; modelReturn='';}
+  if (activePanel === 'settings') {editDraft=null; editStart=null;}
   const restore = returnFocus;
   const then = afterClose;
   const previousModel = peek.querySelector('[data-model-settings]');
@@ -1028,7 +1023,7 @@ function openCampaignChoice(legacy,declaration) {
   closePanel(() => {
     campaignPrompt = prompt;
     show();
-    content.querySelector('[name="partyChoice"]')?.focus({preventScroll:true});
+    content.querySelector('#campaign-start-title')?.focus({preventScroll:true});
   });
 }
 
@@ -1065,29 +1060,29 @@ async function confirmCampaignChoice(form) {
 }
 
 function rememberCreation() {
-  presetDrafts.set(createGuide.draft.presetId || 'custom',createGuide);
   try {
     tabStorage()?.setItem(creationKey,JSON.stringify({
-      from:state?.id ?? null,selected:createGuide.draft.presetId,drafts:[...presetDrafts],version:2,
+      version:3,from:state?.id ?? null,draft:creationDraft,
     }));
-  } catch { /* The open questionnaire remains usable if session storage is full. */ }
+  } catch { /* Keep the open draft usable if tab storage is full. */ }
 }
 
 function startCreation(resume) {
-  builder.cancel();
-  createGuide = createCharacterGuide();
-  presetDrafts = new Map();
+  creationDraft = {};
   if (!resume) return;
   try {
     const saved=JSON.parse(tabStorage()?.getItem(creationKey));
-    if (!saved || saved.from !== (state?.id ?? null) || !Array.isArray(saved.drafts)) return;
-    for (const [key,draft] of saved.drafts) {
-      if (!draft || typeof draft!=='object') continue;
-      const restored=saved.version===2 && draft.draft && Array.isArray(draft.history) && draft.answers ? draft : createCharacterGuide(draft);
-      presetDrafts.set(key,restored);
+    if (!saved || saved.from !== (state?.id ?? null)) return;
+    let draft;
+    if (saved.version === 3) draft=saved.draft;
+    if (saved.version === 2 && Array.isArray(saved.drafts)) {
+      // Resume the sheet the player had open, including edits already accepted.
+      // Answers, suggestions and other templates are not part of the sheet.
+      draft=new Map(saved.drafts).get(saved.selected || 'custom')?.draft;
     }
-    const candidate=presetDrafts.get(saved.selected || 'custom');
-    if (candidate) {createGuide=candidate; creating=true;}
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return;
+    creationDraft=draft;
+    creating=true;
   } catch { /* An unavailable tab draft must never block entering the game. */ }
 }
 
@@ -1096,29 +1091,15 @@ function clearCreation() {
   try { tabStorage()?.removeItem(creationKey); } catch {}
 }
 
-function changeOrigin(id) {
-  const form = $('create-form');
-  if (!form || switching) return;
-  builder.cancel();
-  presetDrafts.set(createGuide.draft.presetId || 'custom',createGuide);
-  const preset=PRESETS.find(entry=>entry.id===id);
-  createGuide=presetDrafts.get(id) || createCharacterGuide(preset ? {...preset,presetId:id} : {});
-  rememberCreation();
-  show();
-  content.querySelector(`[data-act="origin"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
-}
-
 function focusProfileControl(selector) {
   panelHost()?.querySelector(selector)?.focus({preventScroll:true});
 }
 
 async function saveProfile(form) {
-  const direct = form.dataset.editMode === 'direct';
-  if (!editGuide || (!direct && editGuide.step!=='ready') || !canEditPlayer()) return;
-  if (direct && !form.reportValidity()) return;
+  if (!editDraft || !canEditPlayer() || !form.reportValidity()) return;
   const slot = state.id;
   let edited;
-  try { edited = readPlayerForm(form,editGuide); } catch (error) { notice(error.message); return; }
+  try { edited = readPlayerForm(form); } catch (error) { notice(error.message); return; }
   const patch = playerEdits(editStart,edited);
   savingProfile = true;
   const submit = form.querySelector('[type="submit"]');
@@ -1128,7 +1109,7 @@ async function saveProfile(form) {
     const committed = await update(next => updatePlayerProfile(next,patch));
     if (!committed || state?.id !== slot) return;
     savingProfile = false;
-    editGuide = null;
+    editDraft = null;
     editStart = null;
     if (playing()) show(); else renderPanel(peek);
     focusProfileControl('[data-act="edit-player"]');
@@ -1143,7 +1124,7 @@ async function saveProfile(form) {
 }
 
 function setGame(next) {
-  builder.cancel(); editGuide = null; editStart = null;
+  editDraft = null; editStart = null;
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null;
@@ -1203,30 +1184,15 @@ document.addEventListener('keydown',tabsKeydown);
 document.addEventListener('input',syncPartyPicker);
 document.addEventListener('change',syncPartyPicker);
 document.addEventListener('input',onPlayerResourceInput);
-const builder = bindPlayerBuilder(document,{
-  getGuide:form => form.id==='create-form' ? createGuide : editGuide,
-  changed(form,guide,{render}) {
+bindPlayerEditor(document,{
+  changed(form,draft) {
     if (form.id==='create-form') {
-      createGuide=guide; rememberCreation();
-      if (render) show();
+      creationDraft=draft;
+      rememberCreation();
     } else {
-      editGuide=guide;
-      if (render) renderPanel(panelHost(),true);
+      editDraft=draft;
     }
   },
-  request:async (input,options)=>{
-    if (designPreview) return requestDemoCharacterGuide(input,options);
-    if (modelClient.status.phase !== 'ready') await modelClient.getSettings().catch(() => null);
-    if (modelClient.status.localMode && modelClient.status.phase !== 'ready') {
-      return requestDemoCharacterGuide(input,options);
-    }
-    try { return await requestCharacterGuide(modelClient,input,options); }
-    catch (error) {
-      if (error?.status === 404) return requestDemoCharacterGuide(input,options);
-      throw error;
-    }
-  },
-  openSettings:openModelSettings,
 });
 document.addEventListener('pointerdown',event => {
   sfx.unlock();
@@ -1273,10 +1239,8 @@ document.addEventListener('click',async event => {
   if (action === 'close-model-settings') {
     sfx.play('click');
     modelOpen = false;
-    const target=modelReturn; modelReturn='';
-    if (target==='create-form') return closePanel();
     renderPanel(peek);
-    peek.querySelector(target==='edit-player-form' ? '[name="guideAnswer"]' : '[data-act="model-settings"]')?.focus({preventScroll:true});
+    peek.querySelector('[data-act="model-settings"]')?.focus({preventScroll:true});
     return;
   }
   if (action === 'close-panel') return closePanel();
@@ -1294,11 +1258,9 @@ document.addEventListener('click',async event => {
     } finally { switching = false; }
     return;
   }
-  if (action === 'origin') {sfx.play('click'); return changeOrigin(id);}
   if (action === 'cancel-new') {
     if (switching) return;
     sfx.play('click');
-    builder.cancel();
     clearCreation();
     creating = false;
     show();
@@ -1308,14 +1270,18 @@ document.addEventListener('click',async event => {
   }
   if (activePanel === 'settings' && ['new','restart-profile','slot'].includes(action)) {
     if (switching || sending || changingParty || savingProfile) return;
-    if (!state && action === 'new') return closePanel();
     if (generating) {notice('현재 장면을 받은 뒤 등반자를 바꿀 수 있어.'); return;}
     sfx.play('click');
     if (action === 'new' || action === 'restart-profile') return closePanel(() => {
-      startCreation(false);
-      if (action === 'restart-profile') createGuide = createCharacterGuide(state.player);
-      creating = true; campaignPrompt = null; rememberCreation();
-      show(); window.scrollTo(0,0); content.focus({preventScroll:true});
+      if (action === 'restart-profile' || !content.querySelector('#create-form')) {
+        startCreation(false);
+        if (action === 'restart-profile') creationDraft = structuredClone(state.player);
+        creating = true;
+        rememberCreation();
+        show();
+      }
+      window.scrollTo(0,0);
+      content.querySelector('#create-form [name="name"]').focus({preventScroll:true});
     });
     switching = true;
     try {
@@ -1329,16 +1295,15 @@ document.addEventListener('click',async event => {
     if (!canEditPlayer()) return;
     sfx.play('click');
     editStart = state.player;
-    editGuide = createCharacterGuide(editStart);
+    editDraft = structuredClone(editStart);
     renderPanel();
-    focusProfileControl('#edit-player-form [name="name"], #edit-player-form [name="guideAnswer"]');
+    focusProfileControl('#edit-player-form [name="name"]');
     return;
   }
   if (action === 'cancel-player-edit' && activePanel === 'settings') {
     if (savingProfile) return;
     sfx.play('click');
-    builder.cancel();
-    editGuide = null;
+    editDraft = null;
     editStart = null;
     renderPanel();
     focusProfileControl('[data-act="edit-player"]');
@@ -1604,9 +1569,9 @@ document.addEventListener('submit',async event => {
   }
   if (event.target.id !== 'create-form') return;
   event.preventDefault();
-  if (switching || !store || createGuide.step!=='ready') return;
+  if (switching || !store || !event.target.reportValidity()) return;
   let profile;
-  try {profile=readPlayerForm(event.target,createGuide);} catch (error) {notice(error.message); return;}
+  try {profile=readPlayerForm(event.target);} catch (error) {notice(error.message); return;}
   switching = true;
   try {
     const submit = event.target.querySelector('[type="submit"]');
@@ -1619,21 +1584,14 @@ document.addEventListener('submit',async event => {
     announce('등반자 설정으로 첫 장면을 준비하고 있어.');
     if (draftDirty && !await saveDraft()) return;
     await saving;
-    let next;
-    const useModel = !designPreview && (!modelClient.status.localMode || modelClient.status.phase === 'ready');
-    try {
-      next = await characterStart.save({profile,from:state?.id || null,model:useModel ? modelClient : null,store});
-    } catch (error) {
-      if (!designPreview && error?.status === 404) {
-        next = await characterStart.save({profile,from:state?.id || null,model:null,store});
-      } else throw error;
-    }
+    if (!designPreview && modelClient.status.phase === 'connecting') await refreshModelSettings();
+    const useModel = !designPreview && modelClient.status.phase === 'ready';
+    const next = await characterStart.save({profile,from:state?.id || null,model:useModel ? modelClient : null,store});
     clearCreation();
     setGame(next);
     show(); window.scrollTo(0,0); content.focus({preventScroll:true});
     announce(placeName(state.place) + '에 도착했어.');
   } catch (error) {
-    if (error.code === 'opening_needs_model') openModelSettings(event.target.querySelector('[type="submit"]'));
     notice(error.message);
   } finally {
     switching=false;
@@ -1673,7 +1631,6 @@ window.addEventListener('pageshow',event => {
 });
 window.addEventListener('pagehide',() => {
   stopWaitingTimer();
-  builder.cancel();
   if (!designPreview) modelClient.cancelGeneration();
   saveDraft();
   if (!playing() || activePanel !== 'map' || !panelHost()?.querySelector('.floor-map__viewport')) return;
@@ -1728,7 +1685,7 @@ if (designPreview) {
       records.set(slot.id,structuredClone(slot));
     },
   };
-  const example = createGame({presetId:'baek-youngwon', sheet:{
+  const example = createGame({name:'예시 등반자', sheet:{
     stats:{STR:12, DEX:16, INT:14, VIT:11, WIS:15, LUK:8},
     resources:{hp:72, maxHp:100, mp:24, maxMp:40},
   }},fontPreview ? {firstMeeting:'남라온'} : undefined);

@@ -60,10 +60,10 @@ export function modelSettingsForm(preview=false) {
   </form>`;
 }
 
-export function modelSettingsPanel(preview=false,returnToGuide=false) {
+export function modelSettingsPanel(preview=false) {
   return `<div class="vx-sheet game-settings"><section><h3>모델 연결</h3>
     <div id="tower-model-settings" data-model-settings>${modelSettingsForm(preview)}</div>
-  </section><div class="settings-actions">${actionButton(returnToGuide ? '캐릭터 문답으로' : '게임 설정으로','close-model-settings','','tower-btn secondary')}</div></div>`;
+  </section><div class="settings-actions">${actionButton('게임 설정으로','close-model-settings','','tower-btn secondary')}</div></div>`;
 }
 
 export function mountModelSettings(container,client,{preview=false,onSaved}={}) {

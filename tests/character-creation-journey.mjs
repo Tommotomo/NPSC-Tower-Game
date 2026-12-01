@@ -4,12 +4,7 @@ import {createGame, loadGame, saveGame, updatePlayerProfile} from '../dist/game/
 import {playerEdits} from '../dist/game/player-profile.js';
 import {advanceScene, buildSceneRequest} from '../dist/game/reply-turn.js';
 import {createModelClient} from '../dist/game/model-client.js';
-import {requestCharacterGuide} from '../dist/game/character-guide-model.js';
 import {createCharacterStart} from '../dist/game/character-start.js';
-import {
-  createCharacterGuide, setGuideAnswer, guideModelInput, proposeGuideReply, acceptGuideReply,
-  skipGuideStep, chooseGuideNumbers, setGuideNumbers, finishCharacterGuide,
-} from '../dist/game/character-guide.js';
 
 function installStorage() {
   const records = new Map();
@@ -28,29 +23,17 @@ const introduction = '이른 아침 종문성 성문 앞, 항해사 민하가 �
 function modelTransport(respond) {
   const requests=[];
   const client=createModelClient({fetch:async (url,options)=>{
-    if (url.endsWith('/settings')) return Response.json({provider:'openai',model:'test-guide',configuredProviders:['openai']});
+    if (url.endsWith('/settings')) return Response.json({provider:'openai',model:'test-opening',configuredProviders:['openai']});
     const data=JSON.parse(options.body), path=url.split('/').at(-1);
     requests.push({path,data});
-    return Response.json({provider:'openai',model:'test-guide',text:JSON.stringify(await respond(path,JSON.parse(data.prompt)))});
+    return Response.json({provider:'openai',model:'test-opening',text:JSON.stringify(await respond(path,JSON.parse(data.prompt)))});
   }});
   return {client,requests};
 }
 
-async function proposeMotive(state,client) {
-  const answered=setGuideAnswer(skipGuideStep(state),motive);
-  const reply=await requestCharacterGuide(client,guideModelInput(answered));
-  return proposeGuideReply(answered,reply);
-}
-
-function reachReview(proposal) {
-  const accepted=acceptGuideReply(proposal);
-  return skipGuideStep(accepted);
-}
-
-test('accepted questionnaire answers guide the real opening request, storage and first RP turn', async()=>{
+test('a custom sheet reaches the opening request, storage and first RP turn with a single generation', async()=>{
   installStorage();
   const {client,requests}=modelTransport((path,packet)=>{
-    if (path==='guide') return {patch:{origin:motive},question:'',suggestions:[]};
     assert.equal(path,'scene');
     assert.equal(packet.player.origin,motive);
     assert.equal(packet.player.sheet.skills,sheet.skills);
@@ -58,60 +41,51 @@ test('accepted questionnaire answers guide the real opening request, storage and
     return {title:'종문성의 항적 우편물',gm:introduction,choices};
   });
   await client.getSettings();
-  const original=createGame({name:'민하',origin:oldGoal,sheet}).player;
-  const proposed=await proposeMotive(createCharacterGuide(original),client);
-  assert.equal(original.origin,oldGoal);
-  const profile=finishCharacterGuide(chooseGuideNumbers(reachReview(proposed),false));
-  assert.equal(profile.origin,motive);
-  assert.deepEqual(profile.sheet.stats,original.sheet.stats);
-  assert.deepEqual(profile.sheet.resources,original.sheet.resources);
+  const profile={name:'민하',origin:motive,sheet};
   const started=await createCharacterStart(()=>null).save({profile,from:null,model:client,store:{save:saveGame}});
   const resumed=loadGame();
   assert.equal(resumed.id,started.id);
   assert.equal(resumed.ui.replyMode,'ai');
   assert.equal(resumed.turn,0);
   assert.equal(resumed.place,'bellgate');
+  assert.equal(resumed.player.sheet.stats.WIS,13);
+  assert.equal(resumed.player.sheet.resources.hp,0);
   const opening=resumed.log.find(line=>line.role==='gm');
   assert.equal(opening.text,introduction.trim());
   assert.deepEqual(opening.choices,choices);
-  assert.deepEqual(requests.map(request=>request.path),['guide','scene']);
+  assert.deepEqual(requests.map(request=>request.path),['scene']);
   advanceScene(resumed,{kind:'act',text:choices[0],expectedTurn:0},true);
   const next=JSON.parse(buildSceneRequest(resumed,resumed.pendingReply.id).prompt);
   assert.equal(next.player.origin,motive);
   assert.ok(next.previousTurns.some(turn=>turn.entries.some(entry=>entry.text.includes('항해사 민하가 찾던 배의 우편물'))));
 });
 
-test('editing an existing save can be abandoned, retried, and change final numbers without replaying its intro', async()=>{
+test('a legacy preset profile can be edited without replaying the opening or modifying another slot',()=>{
   const records=installStorage();
-  const slot=createGame({name:'은결',origin:oldGoal,sheet});
+  const other=createGame({name:'은결'});
+  saveGame(other);
+  const slot=createGame({presetId:'yeon-woojin',name:'민하',origin:oldGoal,sheet});
   saveGame(slot);
   const baseline=[...records];
   const original=structuredClone(slot.player),oldLog=structuredClone(slot.log);
-  let shouldFail=true;
-  const {client,requests}=modelTransport(path=>{
-    assert.equal(path,'guide');
-    if (shouldFail) {shouldFail=false;throw new Error('연결이 끊겼어');}
-    return {patch:{origin:motive},question:'',suggestions:[]};
-  });
-  await client.getSettings();
-  const guide=createCharacterGuide(slot.player);
-  await assert.rejects(()=>proposeMotive(guide,client),/연결/);
-  const abandoned=await proposeMotive(guide,client);
-  assert.equal(abandoned.draft.origin,oldGoal);
+  const result=structuredClone(original);
+  result.origin=motive;
+  result.sheet.stats.WIS=0;
+  result.sheet.resources.hp=11;
   assert.deepEqual([...records],baseline);
   assert.deepEqual(slot.player,original);
-  const numbers=chooseGuideNumbers(reachReview(abandoned),true);
-  const result=finishCharacterGuide(setGuideNumbers(numbers,{stats:{WIS:0},resources:{hp:11}}));
   updatePlayerProfile(slot,playerEdits(original,result));
   saveGame(slot);
   const restored=loadGame();
+  assert.equal(restored.player.presetId,'yeon-woojin');
   assert.equal(restored.player.origin,motive);
   assert.equal(restored.player.sheet.stats.WIS,0);
   assert.equal(restored.player.sheet.resources.hp,11);
   assert.equal(restored.player.sheet.resources.maxHp,17);
   assert.equal(restored.player.sheet.skills,sheet.skills);
   assert.deepEqual(restored.log,oldLog);
-  assert.deepEqual(requests.map(request=>request.path),['guide','guide']);
+  const otherKey='npsc:tower:training:save:'+other.id;
+  assert.equal(records.get(otherKey),new Map(baseline).get(otherKey));
 });
 
 test('after the opening is paid for, retrying a failed save reuses its slot across reloads only for the same profile',async()=>{

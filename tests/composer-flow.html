@@ -14,6 +14,7 @@ const records = new Map();
 const model = 'tower-example';
 const otherModel = 'tower-example-mini';
 let selectedModel = model;
+let configured = true;
 const settings = () => ({provider:'openai',model:selectedModel,configuredProviders:['openai'],
   registeredModels:[model,otherModel].map(model=>({provider:'openai',model}))});
 const options = ['라온에게 수정을 고른 이유를 묻는다.', '창가에서 날개의 경첩을 살펴본다.'];
@@ -45,7 +46,7 @@ window.setupPlaytest = w => {
   w.fetch = async (url,init) => {
     if (!String(url).startsWith('/api/game-model/')) return fetchAsset(url,init);
     if (url==='/api/game-model/settings' && init.method==='GET') {
-      return Response.json(settings());
+      return Response.json(configured ? settings() : {provider:'',model:'',configuredProviders:[],registeredModels:[]});
     }
     if (url==='/api/game-model/selection' && init.method==='PUT') {
       const selection = JSON.parse(init.body);
@@ -54,13 +55,9 @@ window.setupPlaytest = w => {
       return Response.json(settings());
     }
     if (url==='/api/game-model/models') return Response.json({models:[{id:model,label:model}]});
+    assert(configured,'모델을 등록하지 않은 등반자가 생성 요청을 보냄');
     const packet = JSON.parse(JSON.parse(init.body).prompt);
     const result = value => Response.json({model,provider:'openai',text:JSON.stringify(value)});
-    if (url==='/api/game-model/guide') {
-      const {requestDemoCharacterGuide}=await import(new URL('ui/character-guide-demo.js',app));
-      return result(await requestDemoCharacterGuide({answer:packet.answer,draft:packet.current,
-        fields:packet.editableFields.map(f=>f.key),nextFields:packet.nextFields.map(f=>f.key)}));
-    }
     assert(url==='/api/game-model/scene' && init.method==='POST','알 수 없는 모델 요청');
     if (!packet.thisTurn) {
       const name=packet.party.meeting;
@@ -97,48 +94,43 @@ try {
     input.value=key==='partyChoice' && !value ? '@empty' : value;
     input.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
   }
-  const action=(id,act)=>find('#'+id+' [data-act="guide-'+act+'"]');
-  async function propose(id,text) {
-    fill(find('#'+id),'guideAnswer',text);
-    action(id,'propose').click();
-    await until(()=>action(id,'accept'),'AI 설정 제안 없음');
-  }
-  function review(id) {
-    for(let i=0;i<3 && action(id,'skip');i++) action(id,'skip').click();
-    assert(action(id,'edit-numbers'),'설정 검토와 마지막 수치 선택 없음');
-  }
   let create=find('#create-form');
-  assert(!create.elements.WIS,'문답 이전에 능력치 입력 노출');
-  const firstAnswer='이름은 달래, 메모는 손님에게 받은 자개단추를 아낀다.';
-  fill(create,'guideAnswer',firstAnswer);
-  find('[data-act="origin"][data-id="baek-youngwon"]').click();
-  assert(find('#create-form').textContent.includes('백영원'),'프리셋 초안 복원');
-  find('[data-act="origin"][data-id="custom"]').click();
-  assert(find('#create-form').elements.guideAnswer.value===firstAnswer,'직접 작성한 답변 보존');
-  await propose('create-form',firstAnswer);
-  action('create-form','accept').click();
-  review('create-form');
-  assert(find('#create-form').textContent.includes('자개단추'),'검토에 반영된 설정');
-  action('create-form','edit-numbers').click();
-  create=find('#create-form');
+  assert(!create.checkValidity() && create.elements.name.validity.valueMissing,'새 시트에 이름이 필요함');
+  assert(!create.elements.guideAnswer && !find('[data-act="origin"]'),'새 게임에 문답 또는 인물 프리셋 표시');
+  fill(create,'name','달래');
+  find('#game-settings-button').click();
+  await until(()=>find('#map-dialog[open] [data-act="new"]'),'첫 등록 중 게임 설정 열기');
+  const createButton=find('#map-dialog [data-act="new"]');
+  assert(createButton.textContent.trim()==='새 캐릭터 생성','설정의 캐릭터 생성 버튼');
+  createButton.click();
+  await until(()=>!find('#map-dialog[open]') && frame.contentDocument.activeElement===create.elements.name,'작성 중인 시트의 이름으로 돌아오기');
+  assert(create.elements.name.value==='달래' && state()===null,'등록 화면으로 돌아올 때 초안 보존');
+  assert(create.checkValidity(),'이름만으로 출발 가능');
+  assert(find('[data-opening-preview]').textContent==='밀 다리의 첫 수레','빈 시트의 기본 시작 장면');
+  fill(create,'origin','실종된 언니의 흔적을 찾는다.');
+  assert(find('[data-opening-preview]').textContent==='수취인 없는 답장','직접 작성한 동기가 기본 장면 예고에 반영');
+  const jobIdea=find('[data-act="use-idea"][data-field="job"]');
+  jobIdea.click();
+  assert(create.elements.job.value===jobIdea.dataset.value && create.elements.origin.value==='실종된 언니의 흔적을 찾는다.','생업 예시는 선택한 항목에만 반영');
+  fill(create,'job','문양 수리공');
+  fill(create,'notes','손님에게 받은 자개단추를 아낀다.');
   fill(create,'STR','0'); fill(create,'WIS','15'); fill(create,'hp','0'); fill(create,'maxHp','18');
   const oldCreate=create;
   frame.srcdoc=frame.srcdoc;
-  await until(()=>find('#create-form') && find('#create-form')!==oldCreate,'작성 중인 생성 문답 복원');
+  await until(()=>find('#create-form') && find('#create-form')!==oldCreate,'작성 중인 등반자 설정 복원');
   create=find('#create-form');
-  assert(create.dataset.guideStep==='numbers' && create.elements.WIS.value==='15','새로고침 후 숫자 문답 복원 실패');
+  assert(create.elements.job.value==='문양 수리공' && create.elements.WIS.value==='15' && create.elements.notes.value.includes('자개단추'),'새로고침 후 자유 작성 설정과 수치 복원');
   fill(create,'hp','21');
-  action('create-form','save-numbers').click();
+  create.requestSubmit();
   assert(!create.elements.hp.validity.valid && state()===null,'잘못 입력한 HP 검증');
   fill(create,'hp','0');
-  action('create-form','save-numbers').click();
-  create=find('#create-form');
   assert(create.elements.partyChoice.value==='@empty' && create.elements.travelTogether.disabled,'기본 시작은 혼자');
   fill(create,'partyChoice','남라온');
   create.elements.travelTogether.click();
   create.requestSubmit();
   await until(()=>find('#draft'),'등반자 생성 저장 실패');
   assert(state().player.sheet.stats.STR===0 && state().player.sheet.stats.DEX===null && state().player.sheet.resources.hp===0,'시작 능력치와 미정 구분');
+  assert(state().player.presetId===null && state().player.sheet.job==='문양 수리공','직접 만든 시트 저장');
   assert(state().turn===0 && state().place==='bellgate' && state().visited.join()==='bellgate','새 등반자의 종문성 0턴');
   assert(state().encounter==='남라온' && state().companion==='남라온','선택한 첫 만남과 동행 저장');
   assert(find('#stage-reading-title').textContent.includes('성문의 자개단추'),'프롤로그 제목');
@@ -192,14 +184,14 @@ try {
   await until(()=>find('#map-dialog[open] [data-act="edit-player"]'),'게임 설정의 프로필 편집 진입점 없음');
   find('[data-act="edit-player"]').click();
   await until(()=>find('#edit-player-form[data-edit-mode="direct"]'),'직접 편집 폼 미표시');
-  fill(find('#edit-player-form').elements.notes,'메모는 취소할 설정');
+  fill(find('#edit-player-form'),'notes','메모는 취소할 설정');
   find('[data-act="cancel-player-edit"]').click();
   assert(!find('#edit-player-form') && state().player.sheet.notes.includes('자개단추'),'편집 취소가 원문을 바꿈');
   find('[data-act="edit-player"]').click();
   await until(()=>find('#edit-player-form[data-edit-mode="direct"]'),'직접 편집 재진입 실패');
   const editForm = find('#edit-player-form');
-  fill(editForm.elements.name,'달빛');
-  fill(editForm.elements.notes,'조개 나침반은 아버지의 유품이다.');
+  fill(editForm,'name','달빛');
+  fill(editForm,'notes','조개 나침반은 아버지의 유품이다.');
   editForm.requestSubmit();
   await until(()=>!find('#edit-player-form') && state().player.name==='달빛','캐릭터 편집 저장');
   assert(state().turn===2 && requests.length===2 && state().player.sheet.notes.includes('조개 나침반'),'편집이 턴/모델 사용 또는 메모 누락');
@@ -292,11 +284,10 @@ try {
   await until(()=>find('#map-dialog[open] [data-act="new"]'),'게임 설정에서 새 등반 기록 만들기');
   find('#map-dialog [data-act="new"]').click();
   await until(()=>find('#create-form'),'새 기록 등록 화면');
-  await propose('create-form','이름은 새봄, 메모는 나침반을 고치는 사람');
-  action('create-form','accept').click();
-  review('create-form'); action('create-form','edit-numbers').click();
-  fill(find('#create-form'),'WIS','12'); action('create-form','save-numbers').click();
+  assert(frame.contentDocument.activeElement===find('#create-form [name="name"]') && !find('#create-form [name="name"]').value,'게임 중 새 캐릭터 생성은 빈 이름으로 시작');
   const freshForm=find('#create-form');
+  assert(freshForm.elements.name.value==='' && freshForm.elements.WIS.value==='','새 등반자에 이전 시트가 섞임');
+  fill(freshForm,'name','새봄');fill(freshForm,'notes','나침반을 고치는 사람');fill(freshForm,'WIS','12');
   fill(freshForm,'partyChoice','백해든');freshForm.elements.travelTogether.click();
   freshForm.requestSubmit();
   await until(()=>state()?.player.name==='새봄','설정에서 새 기록 시작');
@@ -308,11 +299,9 @@ try {
   await until(()=>find('#map-dialog[open] [data-act="restart-profile"]'),'현재 등반자로 새 기록 만들기');
   find('#map-dialog [data-act="restart-profile"]').click();
   await until(()=>find('#create-form'),'현재 프로필을 복사한 등록 화면');
-  review('create-form'); action('create-form','edit-numbers').click();
   assert(find('#create-form').elements.WIS.value==='12','복사한 능력치');
-  action('create-form','save-numbers').click();
   const copied=find('#create-form');
-  assert(copied.textContent.includes('새봄') && copied.textContent.includes('나침반을 고치는 사람'),'복사한 프로필');
+  assert(copied.elements.name.value==='새봄' && copied.elements.notes.value==='나침반을 고치는 사람','복사한 프로필');
   fill(copied,'partyChoice','');copied.requestSubmit();
   await until(()=>state()?.id!==previousId && state().player.name==='새봄' && state().companion===null,'같은 프로필로 혼자 새로 시작');
   assert(state().turn===0 && state().encounter===null && JSON.parse(records.get('npsc:tower:training:save:'+previousId)).companion==='백해든','각 슬롯의 첫 만남과 동행 독립');
@@ -337,7 +326,16 @@ try {
   const reopened=find('#campaign-start-form');fill(reopened,'partyChoice','');reopened.requestSubmit();
   await until(()=>state()?.player.name==='옛 등반자' && state().id!==forced.id && state().companion===null,'기존 기록에서 혼자 시작한 새 슬롯');
   assert(state().turn===0 && state().place==='bellgate' && state().encounter===null && records.get(forcedKey)===keptRecord,'혼자 시작과 원래 기록 보존');
-  output.textContent = 'PASS · 게임 설정의 새 기록·프로필 편집, 옛 고정 도입에서 첫 만남 재선택, 종문성 시작, 기존 등반자 본편 전환과 첫 입탑, 캐릭터 문답·편집·취소·다음 장면 반영, 전송 버튼 옆 모델·기본 서술 전환, 설정 닫은 뒤 대화, 초안 보존과 A·B 선택지 전송, 새로고침, 중단한 턴 수동 복구';
+  configured=false;
+  records.clear();testSession.clear();
+  frame.srcdoc=htmlDocument;
+  await until(()=>find('#create-form'),'모델 없는 첫 등록 화면');
+  const offline=find('#create-form');
+  fill(offline,'name','다래');
+  offline.requestSubmit();
+  await until(()=>find('#draft') && state()?.player.name==='다래','이름만으로 기본 서술 시작');
+  assert(state().place==='bellgate' && state().turn===0 && state().encounter===null && state().ui.replyMode==='practice','혼자 도착한 기본 서술 첫 장면');
+  output.textContent = 'PASS · 이름만으로 기본 서술 시작, 새 등반자 시트 작성과 복원, 생업 예시와 자유 편집, 종문성 첫 만남, 기존 프로필 재시작·편집·취소, 다음 장면 반영, 모델·기본 서술 전환, 선택지 전송과 중단한 턴 복구';
 } catch (error) {
   output.textContent = 'FAIL · '+error.message;
   throw error;

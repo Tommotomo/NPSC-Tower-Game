@@ -46,7 +46,7 @@ export function campaignStartView(state, {canCancel=true,legacy=false}={}) {
   const cancel = canCancel ? actionButton(legacy ? '기존 기록 이어하기' : '이전 화면으로',
     'cancel-campaign-start','','tower-btn secondary') : '';
   return `<section class="campaign-start vx-entry-form" aria-labelledby="campaign-start-title">
-    <header class="vx-form-heading"><h2 id="campaign-start-title">${title}</h2><p id="campaign-start-description">${introduction}</p></header>
+    <header class="vx-form-heading"><h2 id="campaign-start-title" tabindex="-1">${title}</h2><p id="campaign-start-description">${introduction}</p></header>
     <form id="campaign-start-form" class="player-editor" aria-labelledby="campaign-start-title" aria-describedby="campaign-start-description">
       ${startPartyControls({name:state.player.name})}
       <div class="player-editor-actions">${cancel}${renderButton({type:'submit',className:'tower-btn',attrs:'aria-describedby="campaign-start-description"',label:'종문성에서 시작하기'})}</div>

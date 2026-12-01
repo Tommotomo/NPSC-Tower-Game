@@ -13,7 +13,7 @@ const frame=document.querySelector('#screen'), rows=[];
 const expectedHeights = {
   sceneExit:32, dismiss:32, bagSummary:32, nav:36, settingsIcon:36, themeIcon:36, choice:40, send:40, stay:32, expand:32,
   notebookTab:36, mapTab:36, zoom:32, supplyTab:36, shopAction:40, close:40,
-  newGame:40, editProfile:40, switchSave:40, preset:36, guideSkip:40, start:40, partySelect:36,
+  newGame:40, editProfile:40, switchSave:40, start:40, partySelect:36,
 };
 const longName='별빛으로기억을되찾아가는모험가'.repeat(4).slice(0,48);
 const square = new Set(['settingsIcon','themeIcon','send','zoom']);
@@ -147,14 +147,13 @@ async function measure(width,page) {
     line.top>=bounds.top-1 && line.bottom<=bounds.bottom+1),'긴 등반자 이름 잘림 '+width);
   if (width===390) check(lines.length>1,'긴 등반자 이름 자동 줄바꿈');
   await click(act('new'));await wait(()=>visible('#create-form'),'등반자 등록');
-  sample('preset',act('origin'));sample('guideSkip',act('guide-skip'));
-  await click(act('origin','baek-eunjae'));
-  for (const step of ['identity','motive','approach']) {
-    await click('#create-form[data-guide-step="'+step+'"] '+act('guide-skip'));
+  const idea=visible('#create-form '+act('use-idea')+'[data-field="job"]');
+  check(idea && visible('#create-form [name="name"]'),'생업 예시와 이름 직접 입력 '+width);
+  idea.click();
+  check(find('#create-form [name="job"]').value===idea.dataset.value,'생업 예시 반영 '+width);
+  for (const details of doc().querySelectorAll('#create-form details')) {
+    if (details.querySelector('[name="partyChoice"]')) details.open=true;
   }
-  check(!visible('#create-form input[type="number"]'),'수치 조정 선택 전 입력창 숨김');
-  await click(act('guide-keep-numbers'));
-  await wait(()=>visible('#create-form button[type="submit"]'),'수치를 유지한 뒤 출발 버튼');
   sample('start','#create-form button[type="submit"]');sample('partySelect','#create-form [name="partyChoice"]');
 }
 try {

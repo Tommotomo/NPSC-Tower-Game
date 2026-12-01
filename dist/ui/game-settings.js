@@ -75,12 +75,12 @@ function displaySettingsSection(display) {
   </section>`;
 }
 
-export function gameSettingsView({state,records=[],editDraft=null,guide,preview=false,busy=false,modelOpen=false,returnToGuide=false,sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
-  if (modelOpen) return modelSettingsPanel(preview,returnToGuide);
+export function gameSettingsView({state,records=[],editDraft=null,preview=false,busy=false,modelOpen=false,sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
+  if (modelOpen) return modelSettingsPanel(preview);
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
     return `<section class="vx-sheet vx-character"><h3 class="vx-person-name">등반자 편집</h3>
-      ${playerEditor({player:editDraft,guide,mode:'edit',preview,currentLevel:getJobView(state).level})}${guideLink}</section>`;
+      ${playerEditor({player:editDraft,mode:'edit',currentLevel:getJobView(state).level})}${guideLink}</section>`;
   }
   let current = '';
   if (state) {
@@ -100,7 +100,7 @@ export function gameSettingsView({state,records=[],editDraft=null,guide,preview=
     <section><h3>새 등반 기록</h3>
       ${state ? '<p>새 기록은 별도 슬롯에 저장돼. 지금 기록은 언제든 이어 할 수 있어.</p>' : ''}
       <div class="settings-actions">
-        ${actionButton('새 등반자 만들기','new','plus','tower-btn',busy ? ' disabled' : '')}
+        ${actionButton('새 캐릭터 생성','new','plus','tower-btn',busy ? ' disabled' : '')}
         ${state ? actionButton('현재 등반자로 새로 시작','restart-profile','book','tower-btn secondary',busy ? ' disabled' : '') : ''}
       </div>
     </section>

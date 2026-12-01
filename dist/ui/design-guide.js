@@ -109,7 +109,7 @@ const sources = [
   ['조작 크기·배치', './ui/game-controls.css'],
   ['장면 입력·머무르기', './ui/views.js'],
   ['현장 수첩', './ui/field-kit.js'],
-  ['캐릭터 빌딩 문답', './ui/player-editor.js'],
+  ['등반자 등록과 프로필 편집', './ui/player-editor.js'],
   ['능력치와 상태', './ui/status-notebook.js'],
   ['색과 대비', './ui/play-details.css'],
 ];

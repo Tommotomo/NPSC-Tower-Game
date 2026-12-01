@@ -2,7 +2,7 @@ import {bindModelPicker, modelPicker} from './reply-controls.js';
 import {focusAfterEquipmentAction} from './equipment.js';
 import './scene/vendor/components/select.js';
 import {createGame, createTrainingGame, updatePlayerProfile} from '../game/engine.js';
-import {placeById, PLACES, PRESETS} from '../game/data.js';
+import {placeById, PLACES} from '../game/data.js';
 import {getSceneChoices} from '../game/choices.js';
 import {advanceScene, campaignEntry, finishScene, sceneAction} from '../game/reply-turn.js';
 import {changeParty, scenePerson} from '../game/party.js';
@@ -22,9 +22,7 @@ import {bindMapPanning, chartedPlace, mapPlaces, mapZoomLevels, readMapPosition,
 import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {themeButton} from './theme.js';
 import {objectiveTargetRoom, showToast} from './tactical-intel.js';
-import {bindPlayerBuilder, onPlayerResourceInput, readPlayerForm} from './player-editor.js';
-import {createCharacterGuide} from '../game/character-guide.js';
-import {requestDemoCharacterGuide} from './character-guide-demo.js';
+import {bindPlayerEditor, onPlayerResourceInput, readPlayerForm} from './player-editor.js';
 
 const scene = document.getElementById('preview-scene');
 const kit = document.getElementById('preview-kit');
@@ -33,8 +31,8 @@ const errorBox = document.getElementById('preview-alert');
 const announcement = document.getElementById('announcement');
 const tabs = ['quests','shop','bag'];
 const requested = new URLSearchParams(location.search).get('view');
-const guideExample = requested === 'character-guide';
-let setup = guideExample ? 'registration' : requested === 'campaign-start' ? 'entry' : '';
+const registrationExample = ['registration','character-guide'].includes(requested);
+let setup = registrationExample ? 'registration' : requested === 'campaign-start' ? 'entry' : '';
 let training = setup === 'entry' || ['quests','shop','bag','journal'].includes(requested);
 const marketExample = requested === 'floor-market';
 const modelExample = requested === 'model-settings';
@@ -42,19 +40,18 @@ const demoModel = createDemoModelClient();
 let modelOpen = modelExample;
 let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
 let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
-let editGuide = null, editStart = null, guideSettingsReturn = null;
+let editDraft = null, editStart = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
 let routePosition = null;
 bindMapPanning(document);
 const exampleProfile = requested === 'motion'
   ? {name:'예시 등반자',sheet:{resources:{hp:72,maxHp:100,mp:24,maxMp:40}}}
-  : {presetId:'baek-youngwon'};
+  : {name:'예시 등반자'};
 let state = (training ? createTrainingGame : createGame)(exampleProfile);
 state.ui.replyMode = 'ai';
 const records = new Map([[state.id,state]]);
-let registration = createCharacterGuide();
-const presetDrafts = new Map();
+let registration = {};
 const motion = bindPlayMotion(document,() => state.id);
 let shownTurn, shownPlace, shownTool, notebookMarkup;
 const journalSearch = bindJournalSearch(kit,() => state);
@@ -128,7 +125,7 @@ function renderScene() {
     return;
   }
   if (setup === 'registration') {
-    scene.innerHTML = createView({form:registration.draft,guide:registration,presets:PRESETS,preview:true}) +
+    scene.innerHTML = createView({form:registration}) +
       actionButton('게임 설정으로','cancel-campaign-start','','tower-btn secondary preview-tool-back');
     return;
   }
@@ -164,7 +161,7 @@ bindModelPicker(scene,demoModel,async pair=>{
   announcement.textContent = pair ? pair.model+' 모델을 선택했어.' : '기본 서술을 선택했어.';
 });
 function renderKit(force=false) {
-  const view = tool + '/' + (tool === 'field' ? tab : tool === 'settings' && editGuide ? 'edit' : '');
+  const view = tool + '/' + (tool === 'field' ? tab : tool === 'settings' && editDraft ? 'edit' : '');
   const changedView = shownTool && shownTool !== view;
   shownTool = view;
   motion.sync();
@@ -178,9 +175,9 @@ function renderKit(force=false) {
   const [label,render] = toolViews[tool];
   if (tool === 'settings' && modelOpen && kit.querySelector('[data-model-settings]')) return;
   kit.setAttribute('aria-label',label);
-  if (!force && tool === 'settings' && editGuide && kit.querySelector('#edit-player-form')) return;
+  if (!force && tool === 'settings' && editDraft && kit.querySelector('#edit-player-form')) return;
   const slots = tool === 'settings' ? [...records.values()].map(({id,player,place,turn,updatedAt})=>({id,name:player.name,place,turn,updatedAt})) : [];
-  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft:editGuide?.draft,guide:editGuide,preview:true,modelOpen,returnToGuide:Boolean(guideSettingsReturn)});
+  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft,preview:true,modelOpen});
   if (tool === 'journal' && refreshOpenJournal(kit,body)) return;
   kit.innerHTML = '<header class="drawer-top"><h2>'+h(label)+'</h2></header>' +
     '<div class="tool-body">'+body+'</div>' +
@@ -237,8 +234,7 @@ function showRecord(next) {
   records.set(state.id,state);
   training = Boolean(campaignEntry(state));
   setup = '';
-  builder.cancel();
-  editGuide = editStart = guideSettingsReturn = null;
+  editDraft = editStart = null;
   tool = 'settings';
   routeMap = null;
   sceneNote = feedback = '';
@@ -253,16 +249,6 @@ function onClick(event) {
   const button = event.target.closest('button[data-act]');
   if (!button || button.disabled) return;
   const {act,id,command,revision} = button.dataset;
-  if (act === 'close-model-settings' && guideSettingsReturn) {
-    unmountModelSettings(kit.querySelector('[data-model-settings]'));
-    modelOpen = false;
-    setup = guideSettingsReturn === 'create-form' ? 'registration' : '';
-    guideSettingsReturn = null;
-    renderScene();
-    renderKit(true);
-    (scene.querySelector('[name="guideAnswer"]') || kit.querySelector('[name="guideAnswer"]'))?.focus();
-    return;
-  }
   if (act === 'model-settings' || act === 'close-model-settings') {
     modelOpen=act==='model-settings';
     if (!modelOpen) unmountModelSettings(kit.querySelector('[data-model-settings]'));
@@ -272,21 +258,10 @@ function onClick(event) {
   }
   if (act === 'new' || act === 'restart-profile') {
     setup = 'registration';
-    builder.cancel();
-    registration = createCharacterGuide(act === 'restart-profile' ? state.player : {});
-    presetDrafts.clear();
+    registration = act === 'restart-profile' ? structuredClone(state.player) : {};
     errorBox.hidden = true;
     renderScene();
-    scene.querySelector('[name="guideAnswer"]')?.focus();
-    return;
-  }
-  if (act === 'origin' && setup === 'registration') {
-    builder.cancel();
-    presetDrafts.set(registration.draft.presetId || 'custom',registration);
-    const preset = PRESETS.find(item => item.id === id);
-    registration = presetDrafts.get(id) || createCharacterGuide(preset ? {...preset,presetId:id} : {});
-    renderScene();
-    scene.querySelector('[data-act="origin"][aria-pressed="true"]').focus({preventScroll:true});
+    scene.querySelector('[name="name"]')?.focus();
     return;
   }
   if (act === 'slot' && records.has(id)) {
@@ -297,15 +272,12 @@ function onClick(event) {
     setup = 'entry';
     errorBox.hidden = true;
     renderScene();
-    scene.querySelector('[name="partyChoice"]').focus();
+    scene.querySelector('#campaign-start-title').focus();
     return;
   }
   if (act === 'cancel-campaign-start') {
     const registering = setup === 'registration';
-    if (registering) {
-      builder.cancel();
-      tool='settings';
-    }
+    if (registering) tool='settings';
     setup = '';
     renderScene();
     if (registering) renderKit(true);
@@ -334,12 +306,11 @@ function onClick(event) {
   }
   if (act === 'edit-player' || act === 'cancel-player-edit') {
     if (tool !== 'settings' || (act === 'edit-player' && state.pendingReply)) return;
-    builder.cancel();
     editStart = act === 'edit-player' ? state.player : null;
-    editGuide = editStart ? createCharacterGuide(editStart) : null;
+    editDraft = editStart ? structuredClone(editStart) : null;
     errorBox.hidden = true;
     renderKit(true);
-    kit.querySelector(editGuide ? '[name="guideAnswer"]' : '[data-act="edit-player"]')?.focus();
+    kit.querySelector(editDraft ? '[name="name"]' : '[data-act="edit-player"]')?.focus();
     return;
   }
   if (act === 'cycle-stance') {
@@ -432,11 +403,9 @@ function onClick(event) {
       return;
     } else if (act === 'open-panel' && id !== 'map') {
       if (id !== 'field' && !Object.hasOwn(toolViews,id)) return;
-      if (tool === 'settings' && id !== 'settings') builder.cancel();
       if (tool === 'settings' && id !== 'settings' && modelOpen) {
         unmountModelSettings(kit.querySelector('[data-model-settings]'));
         modelOpen=false;
-        guideSettingsReturn=null;
       }
       tool = id;
       if (id === 'field' && tabs.includes(button.dataset.fieldTab)) tab = button.dataset.fieldTab;
@@ -511,26 +480,13 @@ function onClick(event) {
   }
 }
 
-const builder = bindPlayerBuilder(document,{
-  getGuide:form=>form.id === 'create-form' ? registration : editGuide,
-  changed(form,guide,{render}) {
-    if (form.id === 'create-form') {
-      registration=guide;
-      if (render) renderScene();
-    } else {
-      editGuide=guide;
-      if (render) renderKit(true);
-    }
-  },
-  request:requestDemoCharacterGuide,
-  openSettings(button) {
-    guideSettingsReturn=button.form.id;
-    setup='';
-    tool='settings';
-    modelOpen=true;
-    renderScene();
-    renderKit(true);
-    kit.querySelector('[data-act="close-model-settings"]')?.focus();
+document.addEventListener('input',syncPartyPicker);
+document.addEventListener('change',syncPartyPicker);
+document.addEventListener('input',onPlayerResourceInput);
+bindPlayerEditor(document,{
+  changed(form,draft) {
+    if (form.id === 'create-form') registration=draft;
+    else editDraft=draft;
   },
 });
 
@@ -549,8 +505,10 @@ scene.addEventListener('keydown',event => {
 scene.addEventListener('submit',event => {
   if (event.target.id === 'create-form') {
     event.preventDefault();
+    if (!event.target.reportValidity()) return;
     try {
-      showRecord(createGame(readPlayerForm(event.target,registration),readPartyStart(event.target)));
+      const profile=readPlayerForm(event.target);
+      showRecord(createGame(profile,{firstMeeting:profile.firstMeeting,travelTogether:profile.travelTogether}));
       announcement.textContent = '새 예시 등반 기록을 열었어.';
     } catch (error) {
       errorBox.hidden = false;
@@ -586,18 +544,15 @@ scene.addEventListener('submit',event => {
 });
 document.addEventListener('keydown',tabsKeydown);
 document.addEventListener('click',onClick);
-document.addEventListener('input',syncPartyPicker);
-document.addEventListener('change',syncPartyPicker);
-document.addEventListener('input',onPlayerResourceInput);
 
 kit.addEventListener('submit',event => {
   const form = event.target;
   if (form.id !== 'edit-player-form') return;
   event.preventDefault();
-  if (!editGuide || state.pendingReply) return;
+  if (!editDraft || state.pendingReply || !form.reportValidity()) return;
   try {
-    updatePlayerProfile(state,playerEdits(editStart,readPlayerForm(form,editGuide)));
-    editGuide = editStart = null;
+    updatePlayerProfile(state,playerEdits(editStart,readPlayerForm(form)));
+    editDraft = editStart = null;
     errorBox.hidden = true;
     renderKit();
     renderNotebook();
@@ -610,8 +565,8 @@ kit.addEventListener('submit',event => {
 });
 try {
   startExample();
-  if (guideExample || requested === 'settings') document.getElementById('preview-description').textContent = '이곳의 문답은 샘플 응답을 사용해. 본편에서는 연결한 AI가 답을 다듬고 다음 질문을 제안해.';
-  document.getElementById('example-title').textContent = guideExample ? '등반자 만들기' : requested === 'companion' ? '동행과 현장 협력' : marketExample ? '층별 의뢰와 상점' : modelExample ? '모델 연결 조작 예시' : requested === 'settings' ? '게임 설정 조작 예시' : requested === 'campaign-start' ? '본편 첫 만남 조작 예시' : requested === 'motion' ? '바이탈 조작 예시' : training ? '연습층 조작 예시' : '본편 조작 예시';
+  if (registrationExample) document.getElementById('preview-description').textContent = '등반자의 이름과 설정을 적고 종문성에서 첫 장면을 시작해 봐.';
+  document.getElementById('example-title').textContent = registrationExample ? '등반자 만들기' : requested === 'companion' ? '동행과 현장 협력' : marketExample ? '층별 의뢰와 상점' : modelExample ? '모델 연결 조작 예시' : requested === 'settings' ? '게임 설정 조작 예시' : requested === 'campaign-start' ? '본편 첫 만남 조작 예시' : requested === 'motion' ? '바이탈 조작 예시' : training ? '연습층 조작 예시' : '본편 조작 예시';
   notebook.parentElement.dataset.example = ['status','motion'].includes(requested) ? 'status' : 'field';
   renderScene();
   renderKit();
