@@ -69,5 +69,7 @@ test('현장 자료에 맞춰 상거래·진행 의뢰·선택 조우·전투와
     thisTurn:{action:'discover',declaration:'공격한다.',confirmedEvents:[{combatHit:{damage:5,hp:2}}]}});
   assert.match(fight,/signs에서는 보이는 증거만/);
   assert.match(fight,/combatHit.damage와 hp/);
+  assert.match(fight,/enemyStrike.target.*피격자|enemyStrike.target.*동료/);
+  assert.match(fight,/적 HP가 0이 된 일격에도 양쪽 공격이 동시에 적중/);
   assert.doesNotMatch(fight,/questUpdates|itemUpdates|coins·price/);
 });

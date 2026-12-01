@@ -5,6 +5,7 @@ import {canEnterFloor} from '../game/tower-db.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
 import {localNpcPortrait,npcPortraitUrl} from '../game/portraits.js';
 import {npcPortraitLevel,partyAdmission,withTravelPartners} from '../game/party.js';
+import {companionHealth} from '../game/party-health.js';
 import {statusData} from './status-data.js';
 import {affinityReading} from './affinity.js';
 import {castCareerLabel} from '../game/cast-library.js';
@@ -287,6 +288,7 @@ export function renderPresenceIntelPanel(state) {
   } else {
     peopleHTML = nearby.map((person,index) => {
       const isHelper = model.helpers.includes(person.name);
+      const health = companionHealth(state,person.name);
       const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, castCareerLabel(person.progression)].filter(Boolean).join(' · ');
       return `
         <article class="presence-card" data-kind="${person.kind}">
@@ -300,6 +302,7 @@ export function renderPresenceIntelPanel(state) {
                     <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
                   </div>
                   <div class="dossier-mono presence-role">${h(description)}</div>
+                  ${health ? `<div class="dossier-mono presence-role">HP ${h(health.current)}/${h(health.maximum)}</div>` : ''}
                   ${affinityReading(person.affection)}
                 </div>
               </div>

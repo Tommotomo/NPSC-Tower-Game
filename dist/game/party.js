@@ -172,7 +172,7 @@ export function validPartyRoster(state) {
     });
 }
 
-function travellingParty(state) {
+export function travellingParty(state) {
   return state.partyMembers ?? (state.companion ? [state.companion] : []);
 }
 

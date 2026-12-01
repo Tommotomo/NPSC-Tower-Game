@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createGame,PLACES} from '../dist/game/engine.js';
 import {applyScenePartyAction,changeParty,listPartyNames} from '../dist/game/party.js';
+import {changeCompanionHp,companionHealth} from '../dist/game/party-health.js';
 import {readPartyAction,startPartyControls} from '../dist/ui/party-controls.js';
 import {characterView,companionView,journalView,sceneReading,sceneWriter} from '../dist/ui/views.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
+import {renderPresenceIntelPanel} from '../dist/ui/tactical-intel.js';
 
 test('creation offers a solo start, independent travel, a custom name and every other atlas person',()=>{
   const blank = startPartyControls({name:'남라온'});
@@ -17,6 +19,21 @@ test('creation offers a solo start, independent travel, a custom name and every 
   assert.match(custom,/value="@custom" selected/);
   assert.match(custom,/value="&lt;유리&gt;"/);
   assert.match(custom,/name="travelTogether" checked/);
+});
+
+test('the party panel and visible HUD cards show HP for each traveller, including a downed one',()=>{
+  const state=createGame({name:'단비'},{firstMeeting:'원새벽',travelTogether:true});
+  changeParty(state,'join','<유리>');
+  changeParty(state,'meet','기록관');
+  const first=companionHealth(state,'원새벽'),second=companionHealth(state,'<유리>');
+  changeCompanionHp(state,'원새벽',-1);
+  changeCompanionHp(state,'<유리>',-second.maximum);
+  for (const [panel,attribute] of [[companionView({state,places:PLACES}),'data-party-member'],[renderPresenceIntelPanel(state),'data-presence-person']]) {
+    const row=name=>panel.split(attribute+'="'+name+'"')[1].split('</summary>')[0];
+    assert.ok(row('원새벽').includes('HP '+(first.maximum-1)+'/'+first.maximum));
+    assert.ok(row('&lt;유리&gt;').includes('HP 0/'+second.maximum));
+    assert.doesNotMatch(row('기록관'),/HP/);
+  }
 });
 
 test('solo, meetings and followers project independently across the scene and player tools',()=>{

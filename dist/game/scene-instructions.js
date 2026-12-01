@@ -69,7 +69,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (floor?.roadsideCart || floor?.roadsideNpc) rules.push('현재 층 roadsideCart·roadsideNpc에 공개된 표식·사람만 나타난다. 만나기 전에는 상인의 이름·상품을 밝히지 않는다.');
   if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
   if (turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
-  if (combat) rules.push('combatHit.damage와 hp는 등반자가 준 피해와 남은 적 HP다. enemyStrike.damage와 hp는 적이 준 피해와 피격 직후 등반자의 HP다. 확정된 공방 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
+  if (combat) rules.push('combatHit.damage와 hp는 등반자가 준 피해와 남은 적 HP다. enemyStrike.target은 적에게 맞은 등반자(player) 또는 동료(companion)이며 name은 그 인물의 이름이다. 이전 기록에서 target이 생략된 경우 피격자는 등반자다. enemyStrike.damage와 hp는 그 인물이 받은 피해와 직후 남은 HP다. 두 기록이 있으면 적 HP가 0이 된 일격에도 양쪽 공격이 동시에 적중했다. 이 공방 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
   if (threshold) rules.push(THRESHOLD_WISDOM_HELP+' 이미 굴린 주사위는 confirmedEvents의 결과와 여파를 따른다.');
   if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective는 투자분을 합한 판정값이다. 포인트 투자는 상태창에서 확정한다.');
   if (scene.player?.sheet?.stats || scene.player?.sheet?.resources) rules.push('능력치는 기록된 수치를 쓴다. 현재 HP·MP는 player.vitals가 있으면 그 값을 쓰고, 미기록된 상한은 추정하지 않는다.');

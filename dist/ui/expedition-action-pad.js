@@ -26,13 +26,14 @@ export function expeditionActionPad(state, choices, action) {
   if (!choices.length) return '';
   const profiles=choices.some(option=>Number.isFinite(option.damage)) ? combatDamageProfile(state) : [];
   const routes=[], attacks=[];
-  for (const {id,label,damage,incomingDamage,defeatsTarget} of choices) {
+  for (const {id,label,damage,incomingDamage,incomingTarget,defeatsTarget} of choices) {
     const attrs=`data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${state.pendingReply ? ' disabled' : ''}`;
     const attack=profiles.find(entry=>id===state.place+'-attack-'+entry.id);
     if (attack) {
+      const exchange=[defeatsTarget && '격퇴',incomingTarget && '반격 · '+incomingTarget.name+' HP −'+incomingDamage].filter(Boolean).join(' · ');
       const contentHTML=`<span class="expedition-attack-name"><strong>${h(attack.label)}</strong><small>${h(attack.stat)}</small></span>
         <span class="expedition-attack-power"><b>${h(damage)}</b> 예상 피해</span>
-        <small>${defeatsTarget ? '격퇴' : '반격 '+h(incomingDamage)}</small>`;
+        ${exchange ? '<small>'+h(exchange)+'</small>' : ''}`;
       attacks.push(renderButton({action,attrs,className:'expedition-attack',contentHTML}));
     } else {
       routes.push(renderButton({action,attrs,className:'expedition-route',contentHTML:fieldButton(id,label)}));

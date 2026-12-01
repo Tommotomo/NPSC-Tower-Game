@@ -122,7 +122,8 @@ export function availableCityInvitations(state) {
 export function cityActions(state) {
   if (state.pendingReply) return [];
   return options(state).map(([id,entry]) => ({id,label:entry.label,...(entry.combatHit ? {
-    damage:entry.combatHit.damage,incomingDamage:entry.enemyStrike?.damage ?? 0,defeatsTarget:entry.combatHit.hp===0,
+    damage:entry.combatHit.damage,defeatsTarget:entry.combatHit.hp===0,
+    incomingDamage:entry.enemyStrike?.damage ?? 0,incomingTarget:entry.enemyStrike?.target ?? null,
   } : {})}));
 }
 

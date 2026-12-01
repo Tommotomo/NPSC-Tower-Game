@@ -10,6 +10,7 @@ import {normalizeItemCategory} from './item-categories.js';
 import {componentFloors} from './floor-reward-plans.js';
 import {validNpcTrail} from './tower-npc-services.js';
 import {validEnemyHealth} from './expedition-combat.js';
+import {validCompanionHealth} from './party-health.js';
 import {gatheringSites, monsterSites} from './region-encounters.js';
 import {createNpcPlacements,validNpcPlacements,createRegionalNpcStops,validRegionalNpcStops} from './tower-npc.js';
 
@@ -220,7 +221,7 @@ export function validTower(state) {
   if (!validNpcTrail(t.npcTrail)) return false;
   if (!Array.isArray(t.observedFloors) || !t.observedFloors.every(f => f > 0 && exploredSet.has(f))) return false;
   const observedSet = new Set(t.observedFloors);
-  if (!validEnemyHealth(t)) return false;
+  if (!validEnemyHealth(t,state.log) || !validCompanionHealth(t)) return false;
   if (observedSet.size !== t.observedFloors.length || t.hornObserved !== observedSet.has(1)) return false;
   if (t.highestFloor !== Math.max(0, ...exploredSet)) return false;
   const firstZoneEnd = zoneById('Z01').endFloor;

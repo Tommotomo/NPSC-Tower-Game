@@ -4,8 +4,7 @@ import {gatheringSites, monsterSites} from './region-encounters.js';
 import {recordNpcFloorPassage} from './tower-npc-services.js';
 import {spendJobPreparation} from './job-preparation.js';
 import {luckyHarvest} from './expedition-stats.js';
-import {activeCombatTarget} from './expedition-combat.js';
-import {changePlayResource,playResource} from './play-resources.js';
+import {activeCombatTarget,applyEnemyStrike,checkEnemyStrike} from './expedition-combat.js';
 
 const plaza = floorByNumber(0);
 const trail = floorByNumber(1);
@@ -252,7 +251,7 @@ export function activeExpeditionDetails(state) {
 export function recordExpeditionEncounter(state, encounter) {
   const hit=encounter.combatHit;
   const incoming=encounter.enemyStrike;
-  if (incoming && playResource(state,'hp').current!==incoming.hp+incoming.damage) throw Error('현재 HP가 달라졌어. 원정 행동을 다시 선택해 줘.');
+  if (incoming) checkEnemyStrike(state,incoming,hit ? 'counter' : 'opening');
   if (hit) {
     const target=activeCombatTarget(state);
     if (target?.floor!==hit.floor || target.hp-hit.damage!==hit.hp) throw Error('적의 상태가 바뀌었어. 현재 체력을 확인해 줘.');
@@ -282,7 +281,7 @@ export function recordExpeditionEncounter(state, encounter) {
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
   }
   if (hit?.hp>0) state.tower.enemyHp[hit.floor]=hit.hp;
-  if (incoming) changePlayResource(state,'hp',-incoming.damage);
+  if (incoming) applyEnemyStrike(state,incoming);
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
   const event=encounter.resultEvent || encounter.id;
   const newDiscovery=event && !state.log.some(line=>line.role==='system' && line.cityEvent===event);

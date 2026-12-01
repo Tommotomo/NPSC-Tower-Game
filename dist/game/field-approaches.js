@@ -5,6 +5,7 @@ import {statBand} from './expedition-stats.js';
 import {effectiveStat} from './stat-growth.js';
 import {castPerson,castProgression} from './cast-library.js';
 import {characterAffinities} from './affinity.js';
+import {companionRestGains,restCompanions} from './party-health.js';
 
 function changeHp(state,delta) {
   return changePlayResource(state,'hp',delta);
@@ -86,9 +87,17 @@ export function fieldApproaches(state,main,side) {
   const rows=[...combatActions(state,main),directRoute(state,main),combinedSurvey(state,main,side),...assistance(state,main,side)].filter(Boolean);
   const hp=playResourceValues(state);
   const id=state.place+'-safe-rest';
-  if (Number.isInteger(hp?.hp) && Number.isInteger(hp.maxHp) && hp.hp<hp.maxHp && !state.log.some(line=>line.cityEvent===id)) {
-    rows.push({id,fieldUtility:true,people:[],label:'위험 구간에서 물러나 숨을 고른다 (HP +1)',invitation:'안전한 곳에서 이번 층에 한 번 숨을 돌릴 수 있다.',
-      prose:'발자국이 끊긴 곳으로 물러나 숨을 고른다.',receipt:'안전 지점에서 휴식 · HP +1',applyField:s=>changeHp(s,1)});
+  const playerRest=Number.isInteger(hp?.hp) && Number.isInteger(hp.maxHp) && hp.hp<hp.maxHp;
+  const companions=companionRestGains(state);
+  if ((playerRest || companions.length) && !state.log.some(line=>line.cityEvent===id)) {
+    const gains=companions.map(({name,amount})=>name+' HP +'+amount);
+    if (playerRest) gains.unshift((companions.length ? state.player.name+' ' : '')+'HP +1');
+    const healing=gains.join(' · ');
+    rows.push({id,fieldUtility:true,people:[],label:'위험 구간에서 물러나 숨을 고른다 ('+healing+')',invitation:'안전한 곳에서 이번 층에 한 번 숨을 돌릴 수 있다.',
+      prose:'발자국이 끊긴 곳으로 물러나 숨을 고른다.',receipt:'안전 지점에서 휴식 · '+healing,applyField:s=>{
+        if (playerRest) changeHp(s,1);
+        restCompanions(s);
+      }});
   }
   return rows;
 }
