@@ -16,6 +16,7 @@ const otherModel = 'tower-example-mini';
 let selectedModel = model;
 let configured = true;
 let rejectNextSceneSave = false;
+let sceneCalls = 0;
 const settings = () => ({provider:'openai',model:selectedModel,configuredProviders:['openai'],
   registeredModels:[model,otherModel].map(model=>({provider:'openai',model}))});
 const options = ['라온에게 수정을 고른 이유를 묻는다.', '창가에서 날개의 경첩을 살펴본다.'];
@@ -69,6 +70,7 @@ window.setupPlaytest = w => {
       return Response.json(settings());
     }
     if (url==='/api/game-model/models') return Response.json({models:[{id:model,label:model}]});
+    if (url==='/api/game-model/scene') sceneCalls++;
     assert(configured,'모델을 등록하지 않은 등반자가 생성 요청을 보냄');
     const packet = JSON.parse(JSON.parse(init.body).prompt);
     const requestedModel=selectedModel;
@@ -206,6 +208,67 @@ async function verifyRegeneration(page) {
   assert(!find('#scene-reading-scroll '+remove) && find('#scene-reading-scroll').textContent.includes('답변 삭제됨') &&
     !find('#scene-reading-scroll').textContent.includes('은빛 선이 돌의 모서리를 가른다.') &&
     saved().log.some(line=>line.id===action && line.answerDeleted),'다시 연 현재 장면에 삭제가 유지됨');
+
+  await until(ready,'삭제된 현재 턴에서 다시 받기 준비');
+  const deletedLog=JSON.stringify(saved().log);
+  icon().click();
+  const failedRetry=await nextRequest(5,true);
+  assert(!failedRetry.prompt.includes('은빛 선이 돌의 모서리를 가른다.'),'삭제한 이전 답변을 재생성 요청에서 제외');
+  failedRetry.finish('{');
+  await until(()=>ready() && find('#reply-controls')?.textContent.trim(),'삭제된 답변 재생성 오류 안내');
+  assert(JSON.stringify(saved().log)===deletedLog && resources(saved())===mechanics &&
+    find('#scene-reading-scroll').textContent.includes('답변 삭제됨'),'재생성 실패 후 삭제 상태와 기존 게임 결과 유지');
+
+  const newAnswer='돌을 들어 올리자 안쪽에서 물 한 방울이 굴러 나왔다.';
+  icon().click();icon().click();
+  (await nextRequest(6,true)).finish(result(newAnswer));
+  await until(()=>hasText(saved(),newAnswer) && ready() && find('#scene-reading-scroll '+remove),
+    '원래 입력에 새 답변을 붙이고 삭제 버튼 복원');
+  const repaired=saved();
+  assert(requests.length===6 && resources(repaired)===mechanics && find('#draft').value===following &&
+    repaired.log.some(line=>line.id===action && line.text===text && !line.answerDeleted) &&
+    repaired.log.some(line=>line.role==='gm' && line.replyTo===action && line.text.includes(newAnswer)) &&
+    !hasText(repaired,'은빛 선이 돌의 모서리를 가른다.'),'원래 선언과 게임 결과 및 초안을 유지하며 새 답변 한 번 저장');
+  const documentWithNewAnswer=frame.contentDocument;
+  frame.srcdoc=page;
+  await until(()=>frame.contentDocument!==documentWithNewAnswer && find('#scene-reading-scroll '+remove),
+    '새 답변을 저장한 장면 다시 열기');
+  const reading=find('#scene-reading-scroll').textContent;
+  assert(reading.includes(text) && reading.includes(newAnswer) && !reading.includes('답변 삭제됨') &&
+    !reading.includes('은빛 선이 돌의 모서리를 가른다.') && requests.length===6,'재접속한 현재 장면에서 원래 입력과 새 답변 복원');
+}
+
+async function verifyOfflineDeletedAnswer(page) {
+  const {createGame}=await import(new URL('game/engine.js',app));
+  const {advanceScene}=await import(new URL('game/reply-turn.js',app));
+  const {turnAnswerTarget,deleteTurnAnswer}=await import(new URL('game/turn-answer.js',app));
+  const fixture=createGame({name:'가람'});
+  fixture.ui.replyMode='practice';
+  const text='성문 옆에 서서 빗소리를 듣는다.';
+  advanceScene(fixture,{kind:'act',text,expectedTurn:fixture.turn},false);
+  const target=turnAnswerTarget(fixture,fixture.turn);
+  deleteTurnAnswer(fixture,target);
+  configured=false;
+  const callsBeforeOpen=sceneCalls;
+  const key='npsc:tower:training:save:'+fixture.id;
+  records.clear();testSession.clear();
+  records.set(key,JSON.stringify(fixture));records.set('npsc:tower:training:active',fixture.id);
+  const saved=()=>JSON.parse(records.get(key));
+  const find=selector=>frame.contentDocument.querySelector(selector);
+  const before=frame.contentDocument;
+  frame.srcdoc=page;
+  await until(()=>frame.contentDocument!==before && find('#scene-reading-scroll')?.textContent.includes('답변 삭제됨') &&
+    find('#regenerate-scene') && !find('#regenerate-scene').disabled,'모델 없이 삭제된 기본 서술 다시 받기 준비');
+  find('#regenerate-scene').click();
+  await until(()=>find('#scene-reading-scroll [data-act="delete-turn-answer"]') &&
+    saved().log.some(line=>line.id===target.id && !line.answerDeleted),'모델 없이 기본 서술 복원');
+  const result=saved();
+  const answer=result.log.find(line=>line.turn===target.turn && ['gm','companion'].includes(line.role));
+  const reading=find('#scene-reading-scroll').textContent;
+  assert(sceneCalls===callsBeforeOpen && answer?.text && reading.includes(answer.text.trim().split('\n')[0]) &&
+    reading.includes(text) && !reading.includes('답변 삭제됨') && result.log.filter(line=>line.role==='player').length===1 &&
+    result.turn===fixture.turn && result.clock.elapsedMinutes===fixture.clock.elapsedMinutes,
+    '등록한 모델 없이 원래 행동의 기본 서술만 복원하고 턴과 게임 시각 유지');
 }
 
 async function run() {
@@ -219,7 +282,8 @@ async function run() {
   const testPage='<!doctype html>'+page.documentElement.outerHTML;
   if (new URL(location.href).searchParams.has('regenerate')) {
     await verifyRegeneration(testPage);
-    output.textContent='PASS · 모델 변경, 대기·완료 장면 다시 받기, 중복 요청 차단, 저장만 재시도, 턴·보상·초안 유지, 답변 삭제 취소·확인과 재접속';
+    await verifyOfflineDeletedAnswer(testPage);
+    output.textContent='PASS · 모델 변경, 대기·완료 장면 다시 받기, 중복 요청 차단, 저장만 재시도, 턴·보상·초안 유지, 삭제한 답변 다시 받기와 재접속';
     return;
   }
   frame.srcdoc = testPage;
@@ -483,6 +547,7 @@ async function run() {
   await until(()=>find('#draft') && state()?.player.name==='다래','이름만으로 기본 서술 시작');
   assert(state().place==='bellgate' && state().turn===0 && state().encounter===null && state().ui.replyMode==='practice','혼자 도착한 기본 서술 첫 장면');
   await verifyRegeneration(testPage);
+  await verifyOfflineDeletedAnswer(testPage);
   output.textContent = 'PASS · 이름만으로 기본 서술 시작, 새 등반자 시트 작성과 복원, 생업 예시와 자유 편집, 종문성 첫 만남, 기존 프로필 재시작·편집·취소, 다음 장면 반영, 모델·기본 서술 전환, 선택지 전송, 중단한 턴 복구와 완료된 장면 다시 받기';
 }
 try { await run(); } catch (error) {

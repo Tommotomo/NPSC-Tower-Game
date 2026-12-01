@@ -1,6 +1,6 @@
 import {checkVisitorArrivals} from './party-events.js';
-
 import {retainedDialogueAffinity} from './affinity.js';
+import {localDeletedAnswerIsRecord} from './deleted-answer-local.js';
 
 // Each player action starts a turn. Its reply can span several GM and NPC
 // entries, interleaved with rolls and receipts that have already taken effect.
@@ -13,7 +13,7 @@ function answerFor(state, turn) {
     if (log[mid].turn < turn) low = mid + 1;
     else high = mid;
   }
-  let action, index;
+  let action, index, firstReplyIndex;
   const body = new Set();
   for (let i = low; i < log.length && log[i].turn === turn; i++) {
     const line = log[i];
@@ -23,6 +23,7 @@ function answerFor(state, turn) {
       index = i;
     } else if (action && ['gm','companion'].includes(line.role) && !line.bondId && line.source !== 'menu' &&
         (!line.replyTo || line.replyTo === action.id)) {
+      firstReplyIndex ??= i;
       body.add(line);
     }
   }
@@ -34,7 +35,7 @@ function answerFor(state, turn) {
     const serialized = JSON.stringify([line.id,line.role,line.speaker,line.text,line.choices]);
     for (let i = 0; i < serialized.length; i++) hash = Math.imul(hash ^ serialized.charCodeAt(i),16777619);
   }
-  return {action,index,body,target:{turn,id:action.id,token:(hash >>> 0).toString(36)}};
+  return {action,index,body,firstReplyIndex,target:{turn,id:action.id,token:(hash >>> 0).toString(36)}};
 }
 
 export function turnAnswerTarget(state,turn) {
@@ -46,11 +47,16 @@ export function deleteTurnAnswer(state,target) {
   if (!answer || answer.target.id !== target.id || answer.target.token !== target.token) {
     throw Error('삭제할 답변이 바뀌었어. 현재 기록에서 다시 선택해 줘.');
   }
-  const {action,index,body} = answer;
+  const {action,index,body,firstReplyIndex} = answer;
   const privateSheet = [...body].some(line => line.topic === 'player.sheet');
   const log = state.log.slice(0,index);
   const dialogueAffinity=retainedDialogueAffinity(state,action,body);
-  log.push({...action,answerDeleted:true,...(dialogueAffinity ? {dialogueAffinity} : {}),...(privateSheet ? {audience:'player'} : {})});
+  const retry=action.turn===state.turn ? {
+    generation:crypto.randomUUID(),after:state.log[firstReplyIndex-1].id,
+    localOnly:localDeletedAnswerIsRecord(state,action),
+  } : null;
+  log.push({...action,answerDeleted:true,...(retry ? {answerRetry:retry} : {}),
+    ...(dialogueAffinity ? {dialogueAffinity} : {}),...(privateSheet ? {audience:'player'} : {})});
   for (let i = index + 1; i < state.log.length; i++) {
     const line = state.log[i];
     if (body.has(line)) continue;

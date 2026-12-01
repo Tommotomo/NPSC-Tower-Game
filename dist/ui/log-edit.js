@@ -12,7 +12,7 @@ export function logEditedBadge(edited) {
 export function logEditTrigger(entry, {busy = false, label = '', surface = 'scene'} = {}) {
   if (!isEditableLogEntry(entry)) return '';
   const targetLabel = label ? `${label} 기록 수정` : '대사·서술 수정';
-  return `<button type="button" class="log-edit-trigger" data-act="edit-log" data-id="${h(entry.id)}" data-surface="${h(surface)}" aria-label="${h(targetLabel)}" title="말투·대사 수정 (이후 AI 문맥에 즉시 반영)"${busy ? ' disabled' : ''}>${icon('edit')}<span>수정</span></button>`;
+  return `<button type="button" class="log-edit-trigger" data-act="edit-log" data-id="${h(entry.id)}" data-surface="${h(surface)}" aria-label="${h(targetLabel)}" title="${h(targetLabel)}"${busy ? ' disabled' : ''}>${icon('edit')}</button>`;
 }
 
 export function logEditForm(entry, {label = '', surface = 'scene', busy = false} = {}) {

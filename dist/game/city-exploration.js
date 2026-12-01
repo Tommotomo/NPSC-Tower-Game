@@ -114,6 +114,13 @@ const castVisits = [
     dialogue:[{speaker:'태사랑',text:'오늘 남기고 싶은 말만 들을게요.'}],receipt:'돛나루에서 당사자를 찾아온 태사랑을 만났다.'},
 ];
 
+// Authored city encounters can be narrated after their one-time option closes.
+export function settledCityNarrative(receipt) {
+  const encounter=encounters[receipt.cityEvent] || castVisits.find(visit=>visit.id===receipt.cityEvent);
+  if (!encounter) return [{role:'gm',text:receipt.text}];
+  return [{role:'gm',text:encounter.prose},...(encounter.dialogue || []).map(line=>({role:'companion',...line}))];
+}
+
 // Invitations use the same eligibility and receipts as the actions they offer.
 export function availableCityInvitations(state) {
   return options(state).map(([id,entry])=>({id,label:entry.label,invitation:entry.invitation}));

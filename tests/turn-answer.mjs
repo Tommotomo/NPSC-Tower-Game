@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,restoreRecord,validateRecord} from '../dist/game/engine.js';
-import {advanceScene,buildSceneRequest,completedSceneTarget,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
+import {advanceScene,buildCompletedSceneRequest,buildSceneRequest,completedSceneTarget,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
+import {characterAffinities} from '../dist/game/affinity.js';
 import {recallScenes} from '../dist/game/scene-memory.js';
 import {deleteTurnAnswer,turnAnswerTarget} from '../dist/game/turn-answer.js';
 
@@ -69,15 +70,100 @@ test('current private sheet answer can be erased while its original request reta
   assert.ok(state.log.some(line=>line.turn===1 && line.topic==='player.sheet'));
   const target=turnAnswerTarget(state,1);
   deleteTurnAnswer(state,target);
-  assert.equal(completedSceneTarget(state),null);
+  const missing=completedSceneTarget(state);
+  assert.equal(missing.mode,'missing');
+  assert.equal(missing.localOnly,true);
+  assert.throws(()=>buildCompletedSceneRequest(state,missing));
   assert.equal(turnAnswerTarget(state,1),null);
   assert.throws(()=>deleteTurnAnswer(state,target));
   assert.equal(search(state,'1턴')[0].entries.find(line=>line.role==='player').audience,'player');
+  const privateRetry=structuredClone(state);
+  replaceCompletedScene(privateRetry,missing);
+  assert.ok(privateRetry.log.some(line=>line.turn===1 && line.topic==='player.sheet' && line.source==='local'));
+  assert.equal(completedSceneTarget(privateRetry),null);
   ask(state,'라온아, 오늘은 무엇을 하고 싶어?');
   const packet=JSON.parse(buildSceneRequest(state,state.pendingReply.id).prompt);
   const past=packet.previousTurns.find(group=>group.turn===1).entries;
   assert.ok(past.some(line=>line.role==='player' && line.audience==='player'));
   assert.ok(past.every(line=>line.role!=='gm'));
+});
+
+test('restore missing current prose against committed rolls and receipts exactly once',()=>{
+  let state=slot();
+  scene(state,'바닥의 파란 은사슬이 울린다.','여기에만 적힌 답이에요.');
+  const action=state.log.findLast(line=>line.role==='player');
+  const firstReply=state.log.findIndex(line=>line.turn===state.turn && line.role==='gm');
+  const roll={id:crypto.randomUUID(),role:'roll',turn:state.turn,place:state.place,text:'관찰 판정 성공',die:5,success:true};
+  const receipt={id:crypto.randomUUID(),role:'system',turn:state.turn,place:state.place,source:'ai',replyTo:action.id,
+    text:'전투 결과 · 적 체력 4',combatHit:{hp:4}};
+  const independent={id:crypto.randomUUID(),role:'companion',speaker:'남라온',turn:state.turn,place:state.place,
+    bondId:'elsewhere',text:'인연 대사도 남는다.'};
+  state.log.splice(firstReply,0,roll);
+  state.log.push(receipt,independent);
+  const score=characterAffinities(state).get('남라온').score;
+  assert.ok(score>0);
+  deleteTurnAnswer(state,turnAnswerTarget(state,state.turn));
+  state=restoreRecord(structuredClone(state));
+  const target=completedSceneTarget(state);
+  assert.equal(target.mode,'missing');
+  assert.equal(target.localOnly,false);
+  const request=buildCompletedSceneRequest(state,target);
+  assert.doesNotMatch(request.prompt,/파란 은사슬|여기에만 적힌 답/);
+  assert.match(request.system,/이미 확정된/);
+  const thisTurn=JSON.parse(request.prompt).thisTurn;
+  assert.equal(thisTurn.declaration,action.text);
+  assert.deepEqual(thisTurn.confirmedEvents.find(event=>event.type==='roll').die,roll.die);
+  assert.ok(thisTurn.confirmedEvents.some(event=>event.combatHit?.hp===4));
+  const snapshot=structuredClone(state);
+  assert.throws(()=>replaceCompletedScene(state,target,{text:'{}'}));
+  assert.deepEqual(state,snapshot);
+  replaceCompletedScene(state,target,model([{gm:'마른 흙바닥에 은은한 울림이 남는다.'}]));
+  const generated=state.log.find(line=>line.text==='마른 흙바닥에 은은한 울림이 남는다.');
+  assert.equal(generated.replyTo,action.id);
+  assert.equal(state.log.find(line=>line.id===action.id).answerDeleted,undefined);
+  assert.ok(state.log.findIndex(line=>line.id===roll.id)<state.log.indexOf(generated));
+  assert.ok(state.log.findIndex(line=>line.id===receipt.id)>state.log.indexOf(generated));
+  for (const entry of [roll,receipt,independent]) assert.deepEqual(state.log.find(line=>line.id===entry.id),entry);
+  for (const field of ['turn','clock','player','career','field','tower','items','partyMembers']) assert.deepEqual(state[field],snapshot[field]);
+  assert.equal(characterAffinities(state).get('남라온').score,score);
+  assert.throws(()=>replaceCompletedScene(state,target,model([{gm:'중복 응답'}])));
+  deleteTurnAnswer(state,turnAnswerTarget(state,state.turn));
+  assert.notEqual(completedSceneTarget(state).token,target.token);
+  assert.throws(()=>replaceCompletedScene(state,target,model([{gm:'이전 삭제 요청의 늦은 응답'}])));
+});
+
+test('an older, incorrectly private deletion is classified from its declaration when resumed',()=>{
+  let state=slot();
+  ask(state,'라온아, 내 말투가 딱딱하게 들려?',false);
+  const action=state.log.findLast(line=>line.role==='player');
+  state.log=state.log.filter(line=>line.turn!==state.turn || line.role==='player' || line.role==='system');
+  action.answerDeleted=true;
+  action.audience='player';
+  delete state.completedScene;
+  state=restoreRecord(structuredClone(state));
+  const target=completedSceneTarget(state);
+  assert.equal(target.localOnly,false);
+  replaceCompletedScene(state,target,model([{gm:'라온이 잠시 생각한다.'},{speaker:'남라온',text:'지금 목소리는 부드럽게 들려요.'}]));
+  assert.equal(state.log.find(line=>line.id===action.id).audience,undefined);
+  assert.ok(state.log.some(line=>line.replyTo===action.id && line.speaker==='남라온'));
+  assert.equal(characterAffinities(state).get('남라온').score,0);
+});
+
+test('deleted discovery and witness lookups use the authoritative local answer after a reload',()=>{
+  for (const [words,topic] of [['1층 보상은 뭐야?','atlas.record'],['모세는 네 오빠야?','cast.testimony']]) {
+    let state=createGame({name:'단비'},{firstMeeting:'미리암',travelTogether:true});
+    ask(state,words,false);
+    const original=state.log.findLast(line=>line.topic===topic);
+    assert.ok(original);
+    deleteTurnAnswer(state,turnAnswerTarget(state,state.turn));
+    state=restoreRecord(structuredClone(state));
+    const target=completedSceneTarget(state);
+    assert.equal(target.localOnly,true);
+    assert.throws(()=>buildCompletedSceneRequest(state,target));
+    replaceCompletedScene(state,target,model([{gm:'모델이 지어낸 답변'}]));
+    assert.equal(state.log.findLast(line=>line.topic===topic).text,original.text);
+    assert.ok(state.log.every(line=>line.text!=='모델이 지어낸 답변'));
+  }
 });
 
 test('stale confirmations, pending turns, and another slot cannot remove an answer',()=>{

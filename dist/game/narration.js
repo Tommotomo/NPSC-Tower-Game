@@ -44,13 +44,14 @@ function campaignResponse(aftermath) {
   return aftermath.find(line=>narrativeRole(line.role) && line.topic?.startsWith('campaign.') && line.topic!==CAMPAIGN_OPENING.topic);
 }
 
-function activeTurn(state, id) {
+function activeTurn(state, id, proseOnly=false) {
   const index = state.log.findLastIndex(entry => entry.role === 'player' && entry.id === id);
   const player = state.log[index];
   if (!player || player.answerDeleted || player.turn !== state.turn || player.place !== state.place) return null;
   const aftermath = state.log.slice(index + 1);
   const isStale = aftermath.some(entry =>
-    entry.turn !== player.turn || entry.role === 'player' || entry.source === 'ai' && entry.replyTo === id
+    entry.turn !== player.turn || entry.role === 'player' ||
+    entry.source === 'ai' && entry.replyTo === id && (!proseOnly || narrativeRole(entry.role))
   );
   return isStale ? null : { index, player, aftermath };
 }
@@ -309,7 +310,7 @@ function fitLongText(scene, systemLength, prompt) {
 }
 
 export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
-  const current = activeTurn(state, playerEntryId);
+  const current = activeTurn(state, playerEntryId, proseOnly);
   if (!current) throw new Error('이 행동은 이미 처리됐거나 다음 턴으로 넘어갔어.');
   const expeditionRecord=current.aftermath.find(line=>line.expeditionBackground);
   if (expeditionRecord) return {system:'직접 확인한 원정 인물 기록을 그대로 전달한다.',
@@ -574,7 +575,7 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
       declaration:player.text, gm:gmText, updates,
       turn:player.turn, id:player.id, source,
     });
-    if ((!player.sceneAction || player.sceneAction==='act') && !isCastRecordLookup(current)) {
+    if ((!player.sceneAction || player.sceneAction==='act') && !current.aftermath.some(line=>isCastRecordLookup(player,line))) {
       const outcome={player,aftermath:current.aftermath,gm:gmText,source,discoveries};
       applyRpResources(confirmed,outcome);
       recordRpDiscovery(confirmed,outcome);
@@ -694,25 +695,29 @@ export function commitLocalTurnUpdates(state, id) {
   commitProjection(state,next);
 }
 
-function isCastRecordLookup(current) {
-  const readingDossier = /도시록|설정집|인물\s*기록|원래\s*세계|원작/u.test(current.player.text);
-  return current.aftermath.some(line=>line.topic==='cast.testimony' || (readingDossier && line.topic==='cast.record'));
+function isCastRecordLookup(action,line) {
+  return line.topic==='cast.testimony' ||
+    line.topic==='cast.record' && /도시록|설정집|인물\s*기록|원래\s*세계|원작/u.test(action.text);
+}
+
+export function isRecordedAnswer(action,line) {
+  return Boolean(line.expeditionBackground || line.affinityLookup || line.topic==='atlas.record' ||
+    line.topic==='player.sheet' || isCastRecordLookup(action,line));
 }
 
 export function hasRecordedTurnAnswer(state,id) {
   const current = activeTurn(state,id);
   if (!current) throw new Error('이 행동은 이미 처리됐거나 다음 턴으로 넘어갔어.');
-  return current.aftermath.some(line=>line.expeditionBackground || line.topic==='atlas.record' || line.topic==='player.sheet') ||
-    isCastRecordLookup(current);
+  return current.aftermath.some(line=>isRecordedAnswer(current.player,line));
 }
 
 export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixedLocation=false}={}) {
-  const current = activeTurn(state, playerEntryId);
+  const current = activeTurn(state, playerEntryId, proseOnly);
   if (!current) return false;
   if (current.aftermath.some(line=>line.expeditionBackground)) return true;
   if (current.aftermath.some(line=>line.topic==='atlas.record')) return true;
   const parsed = parseReply(text);
-  if (isCastRecordLookup(current)) {
+  if (current.aftermath.some(line=>isCastRecordLookup(current.player,line))) {
     commitLocalTurnUpdates(state,playerEntryId);
     return true;
   }
@@ -720,9 +725,10 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   const rpFocus = isRpFocusMode(state);
   const initialBefore = partyRoster(state);
   let gmLines=parsed.lines.filter(line=>line.role==='gm');
-  if (gmLines.length && current.aftermath.some(line=>line.combatHit || line.enemyStrike)) {
+  const combatGm=current.aftermath.some(line=>line.combatHit || line.enemyStrike) && current.aftermath.find(line=>line.role==='gm');
+  if (gmLines.length && combatGm) {
     const first=gmLines[0];
-    first.text=current.aftermath.find(line=>line.role==='gm').text;
+    first.text=combatGm.text;
     gmLines=[first];
     parsed.lines=parsed.lines.filter(line=>line.role!=='gm' || line===first);
   }

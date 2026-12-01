@@ -426,22 +426,22 @@ function fieldInquiry(state,words) {
   return null;
 }
 
-export function interpret(state, words, target, {stay = state.ui.stay === true} = {}) {
+export function interpret(state, words, target, {stay = state.ui.stay === true, recordsOnly = false} = {}) {
   const addressee = addressedPartyName(state, words);
   const present = addressee && (partyRoster(state).present.includes(addressee) || localShopkeepers(state.place).includes(addressee));
   const context = present ? {...state,encounter:addressee} : state;
-  const reply = interpretHere(context, words, target, stay, present ? null : addressee);
-  return present && reply.role === 'companion' ? {...reply,speaker:addressee} : reply;
+  const reply = interpretHere(context, words, target, stay, present ? null : addressee, recordsOnly);
+  return present && reply?.role === 'companion' ? {...reply,speaker:addressee} : reply;
 }
 
-function interpretHere(state, words, target, stay, absentAddressee) {
+function interpretHere(state, words, target, stay, absentAddressee, recordsOnly) {
   const atlasAnswer = discoveryInquiry(words,state);
   if (atlasAnswer) return atlasAnswer;
   const person = scenePerson(state);
   const inquiry = playerSheetInquiry(words,state.player,person?.name,state) ||
     (!absentAddressee && person && castTestimony(words,person.name,partyRoster(state).present)) ||
     castInquiry(words,state.player.name,person?.name,state);
-  if (inquiry) return inquiry;
+  if (inquiry || recordsOnly) return inquiry;
   const report = fieldInquiry(state,words);
   if (report) return {role:'gm',topic:'floor.report',text:report};
   if (absentAddressee) return {role:'gm',topic:'party.address',text:'주위를 돌아보지만 '+absentAddressee+'의 모습은 보이지 않는다.'};

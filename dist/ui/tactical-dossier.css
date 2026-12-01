@@ -3706,7 +3706,11 @@ html[data-skin="field"] .stage-companion-entry blockquote {
 }
 html[data-skin="field"] .stage-companion-entry.is-editable blockquote > span {
   display: block;
-  padding-right: 112px;
+  padding-inline-end: 24px;
+}
+html[data-skin="field"] .stage-companion-entry:has(.log-edited-badge) blockquote > span,
+.journal-line.is-editable:has(.is-journal-tools .log-edited-badge) > strong {
+  padding-inline-end: 70px;
 }
 html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
   padding-right: 0;
@@ -3715,6 +3719,16 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.stage-player-head:has(.log-edit-trigger) {
+  position: relative;
+  padding-inline-end: 22px;
+}
+.stage-player-head .log-edit-trigger {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .log-entry-tools {
   display: inline-flex;
@@ -3729,15 +3743,21 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
   z-index: 1;
 }
 .log-entry-tools.is-gm-tools {
-  display: flex;
-  justify-content: flex-end;
-  margin: -4px 0 10px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
 }
 .stage-gm-entry {
-  margin: 0;
+  position: relative;
 }
-.stage-gm-entry.is-editable > .stage-gm-block {
-  margin-bottom: 6px;
+.stage-gm-entry.is-editable > .stage-gm-block > p:first-child::before {
+  content: "";
+  float: inline-end;
+  width: 22px;
+  height: 1em;
+}
+.stage-gm-entry:has(.log-edited-badge) > .stage-gm-block > p:first-child::before {
+  width: 70px;
 }
 .log-entry-tools.is-journal-tools {
   position: absolute;
@@ -3750,7 +3770,7 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
 }
 .journal-line.is-editable > strong {
   display: block;
-  padding-right: 112px;
+  padding-inline-end: 24px;
 }
 .journal-line.is-editing > strong {
   padding-right: 0;
@@ -3770,49 +3790,35 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
   line-height: 1;
 }
 .log-edit-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 7px;
-  border: 1px solid var(--border-hair);
-  border-radius: 0;
-  background: var(--bg-panel);
-  color: var(--ink-muted);
-  font-family: var(--dossier-font);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
   cursor: pointer;
-  opacity: 0.54;
-  transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease, background 120ms ease;
+  opacity: 0;
+  transition: opacity 160ms ease;
 }
-.log-edit-trigger .scene-icon {
-  width: 11px;
-  height: 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
+.log-edit-trigger .scene-icon,
 .log-edit-trigger .scene-icon svg {
-  width: 11px;
-  height: 11px;
+  display: block;
+  width: 12px;
+  height: 12px;
 }
-:is(.stage-companion-entry, .stage-gm-entry, .stage-gm-block, .stage-player-line, .journal-line):is(:hover, :focus-within) .log-edit-trigger {
-  opacity: 1;
+:where(.is-editable:hover, .is-editable:focus-within) .log-edit-trigger {
+  opacity: .4;
 }
 .log-edit-trigger:hover:not(:disabled),
+.log-edit-trigger:active,
 .log-edit-trigger:focus-visible {
   opacity: 1;
-  color: var(--sub);
-  border-color: var(--sub-border);
-  background: var(--sub-soft);
   outline: none;
 }
-.log-edit-trigger:focus-visible {
-  outline: 2px solid var(--sub);
-  outline-offset: 1px;
+.log-edit-trigger:focus-visible .scene-icon {
+  box-shadow: 0 2px currentColor;
 }
 .log-edit-trigger:disabled {
   opacity: 0.28;
@@ -3820,8 +3826,11 @@ html[data-skin="field"] .stage-companion-entry.is-editing blockquote > span {
 }
 @media (hover: none) {
   .log-edit-trigger {
-    opacity: 0.88;
+    opacity: .48;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .log-edit-trigger { transition: none; }
 }
 .log-edit-form {
   display: flex;

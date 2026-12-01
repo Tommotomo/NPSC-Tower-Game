@@ -1,4 +1,5 @@
-import {applyTurnReply,buildTurnRequest,hasRecordedTurnAnswer} from './narration.js';
+import {applyTurnReply,buildTurnRequest,hasRecordedTurnAnswer,isRecordedAnswer} from './narration.js';
+import {localDeletedAnswer,localDeletedAnswerIsRecord} from './deleted-answer-local.js';
 import {settleBondEvent} from './bond-events.js';
 import {validateRecord} from './engine.js';
 
@@ -71,7 +72,15 @@ export function rememberCompletedScene(state,stage) {
 }
 
 const stale=()=>Error('장면이나 등반 기록이 바뀌었어. 현재 장면에서 다시 요청해 줘.');
-const unavailable=line=>line.expeditionBackground || line.affinityLookup || ['atlas.record','player.sheet','cast.testimony'].includes(line.topic);
+const legacyLookup=new WeakMap();
+function missingRecord(state,action) {
+  if (!action.edited && typeof action.answerRetry?.localOnly==='boolean') return action.answerRetry.localOnly;
+  const prev=legacyLookup.get(state);
+  if (prev?.action===action && prev.log===state.log && prev.text===action.text) return prev.localOnly;
+  const localOnly=localDeletedAnswerIsRecord(state,action);
+  legacyLookup.set(state,{action,log:state.log,text:action.text,localOnly});
+  return localOnly;
+}
 function responseIds(after,id,record) {
   if (record?.id===id && Array.isArray(record.body)) {
     const saved=new Set(record.body);
@@ -95,10 +104,15 @@ export function completedSceneTarget(state) {
   if (!state || state.pendingReply || !state.turn) return null;
   const index=state.log.findLastIndex(line=>line.role==='player');
   const action=state.log[index];
-  if (action?.turn!==state.turn || action.answerDeleted || action.place!==state.place) return null;
+  if (action?.turn!==state.turn || action.place!==state.place) return null;
   const after=state.log.slice(index+1);
-  if (!responseIds(after,action.id,state.completedScene).size || after.some(line=>line.turn!==state.turn || unavailable(line)) ||
-      after.some(line=>line.topic==='cast.record') && /도시록|설정집|인물\s*기록|원래\s*세계|원작/u.test(action.text)) return null;
+  if (after.some(line=>line.turn!==state.turn)) return null;
+  if (action.answerDeleted) {
+    if (after.some(line=>narrative(line) && !line.bondId && line.source!=='menu' && (!line.replyTo || line.replyTo===action.id))) return null;
+    return {id:action.id,turn:state.turn,mode:'missing',localOnly:missingRecord(state,action),
+      token:(action.answerRetry?.generation || action.id)+'/'+currentStamp(state,index)};
+  }
+  if (!responseIds(after,action.id,state.completedScene).size || after.some(line=>isRecordedAnswer(action,line))) return null;
   const stamp=currentStamp(state,index);
   const record=state.completedScene;
   const matches=record?.id===action.id && record.turn===state.turn;
@@ -108,7 +122,7 @@ export function completedSceneTarget(state) {
 
 function prepare(state,target) {
   const current=completedSceneTarget(state);
-  if (!current || !target || ['id','turn','token','mode'].some(key=>target[key]!==current[key])) throw stale();
+  if (!current || !target || ['id','turn','token','mode','localOnly'].some(key=>target[key]!==current[key])) throw stale();
   const {id,mode}=current;
   const index=state.log.findLastIndex(line=>line.id===id && line.role==='player');
   const next={...state,...structuredClone(domain(state)),ui:{...state.ui,replyMode:'ai'}};
@@ -123,12 +137,20 @@ function prepare(state,target) {
   } else {
     // Old slots have the answer and its settled receipts but no pre-reply values.
     // Feed those receipts to the narrator and preserve them verbatim when substituting text.
-    body=responseIds(state.log.slice(index+1),id,state.completedScene);
+    body=mode==='missing' ? new Set() : responseIds(state.log.slice(index+1),id,state.completedScene);
     const tail=state.log.slice(index).filter(line=>!narrative(line) || body.has(line.id)).map(line=>{
-      if (!narrative(line) && (line.source!=='ai' || line.replyTo!==id)) return line;
+      if (!narrative(line)) return line;
       const {replyTo,source,...original}=line;
       return original;
     });
+    if (mode==='missing') {
+      const {answerDeleted,answerRetry,...action}=tail[0];
+      // The original respondent earned the award even when the replacement has
+      // different speakers. An explicit null freezes a turn that earned none.
+      action.dialogueAffinity ??= null;
+      if (!current.localOnly) delete action.audience;
+      tail[0]=action;
+    }
     next.log=state.log.slice(0,index).concat(tail);
   }
   return {next,index,body};
@@ -158,32 +180,43 @@ export function restoreCompletedSceneState(state,restore) {
 
 export function buildCompletedSceneRequest(state,target) {
   const {next}=prepare(state,target);
-  return buildTurnRequest(next,target.id,{proseOnly:target.mode==='prose'});
+  if (target.localOnly) throw Error('이 조회는 게임 기록에서 직접 답해.');
+  return buildTurnRequest(next,target.id,{proseOnly:target.mode!=='replay'});
 }
 
 export function replaceCompletedScene(state,target,result) {
   const {next,index,body}=prepare(state,target);
   const {id,mode}=target;
   const stage=mode==='replay' ? captureStagedScene(next,id) : null;
-  if (!applyTurnReply(next,id,result?.text,{proseOnly:mode==='prose',fixedLocation:true})) throw stale();
-  const generated=next.log.slice(index+1).filter(line=>narrative(line) && line.replyTo===id && line.source==='ai');
-  if (!generated.length) throw Error('새 장면의 본문이 비어 있어. 기존 장면은 저장돼 있어.');
-  for (const line of generated) {
-    line.provider=result.provider;
-    line.model=result.model;
+  let generated;
+  if (mode==='missing' && (result===undefined || target.localOnly)) {
+    generated=localDeletedAnswer(next,next.log[index]);
+  } else {
+    if (!applyTurnReply(next,id,result?.text,{proseOnly:mode!=='replay',fixedLocation:true})) throw stale();
+    generated=next.log.slice(index+1).filter(line=>narrative(line) && line.replyTo===id && line.source==='ai');
+    for (const line of generated) {
+      line.provider=result.provider;
+      line.model=result.model;
+    }
   }
+  if (!generated.length) throw Error('새 장면의 본문이 비어 있어. 다시 요청해 줘.');
   if (stage) {
     settleBondEvent(next,id);
     rememberCompletedScene(next,stage);
   } else {
     // Keep all mechanical and later same-turn entries at their original positions.
-    let inserted=false;
-    next.log=state.log.slice(0,index+1).concat(state.log.slice(index+1).flatMap(line=>{
-      if (!body.has(line.id)) return [line];
-      if (inserted) return [];
-      inserted=true;
-      return generated;
-    }));
+    const tail=state.log.slice(index+1);
+    let insertAt=tail.findIndex(line=>body.has(line.id));
+    if (mode==='missing') {
+      const anchor=state.log[index].answerRetry?.after;
+      const anchorOffset=state.log.slice(index).findIndex(line=>line.id===anchor);
+      // Earlier deleted saves lack a position. Keep the rolls and receipts
+      // ahead of the result and the independent NPC/menu exchanges after it.
+      const later=tail.findIndex(line=>narrative(line) || line.source==='menu' || line.bondId);
+      insertAt=anchorOffset>=0 ? anchorOffset : later>=0 ? later : tail.length;
+    }
+    next.log=state.log.slice(0,index).concat(next.log[index],tail.slice(0,insertAt),generated,
+      tail.slice(insertAt).filter(line=>!body.has(line.id)));
     next.completedScene={id,turn:state.turn,generation:crypto.randomUUID(),body:generated.map(line=>line.id)};
   }
   validateRecord(next);

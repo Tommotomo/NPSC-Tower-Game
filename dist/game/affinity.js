@@ -93,13 +93,16 @@ function dialoguePartner(state,action,lines) {
 }
 
 function turnDialogue(state,action,lines) {
-  if (!action || action.sceneAction && action.sceneAction!=='act' || isNonSceneLookup(action) ||
+  if (!action) return null;
+  if (action.answerDeleted || Object.hasOwn(action,'dialogueAffinity')) {
+    const credit=action.dialogueAffinity;
+    if (!credit || !validPartyName(credit.person) || ![1,2].includes(credit.points)) return null;
+    const reply=lines.find(line=>line.id===credit.after);
+    return reply ? {name:credit.person,points:credit.points,reply} : null;
+  }
+  if (action.sceneAction && action.sceneAction!=='act' || isNonSceneLookup(action) ||
       lines.some(line=>line.audience==='player' || ['player.sheet','cast.record','floor.report'].includes(line.topic))) return null;
-  if (!action.answerDeleted) return dialoguePartner(state,action,lines);
-  const credit=action.dialogueAffinity;
-  if (!credit || !validPartyName(credit.person) || ![1,2].includes(credit.points)) return null;
-  const reply=lines.find(line=>line.id===credit.after);
-  return reply ? {name:credit.person,points:credit.points,reply} : null;
+  return dialoguePartner(state,action,lines);
 }
 
 export function retainedDialogueAffinity(state,action,deleted) {

@@ -355,9 +355,9 @@ function paintReplyControls() {
       sending || switching || savingProfile || changingParty ? '현재 작업을 마친 뒤 다시 받을 수 있어.' :
       designPreview ? '플레이 중인 등반 기록에서 사용할 수 있어.' :
       !pending && !target ? '이 장면은 게임에서 확정한 기록이야.' :
-      !cachedAnswer && ((practice && !pending) || link.phase!=='ready') ? '다시 받을 롤플레잉 모델을 선택해 줘.' : '';
+      !cachedAnswer && target?.mode!=='missing' && ((practice && !pending) || link.phase!=='ready') ? '다시 받을 롤플레잉 모델을 선택해 줘.' : '';
     regenerate.disabled=Boolean(reason);
-    regenerate.title=reason || (cachedAnswer ? '받은 장면 저장 다시 시도' : '장면 다시 받기');
+    regenerate.title=reason || (cachedAnswer ? '받은 장면 저장 다시 시도' : target?.mode==='missing' ? '같은 입력으로 답변 다시 받기' : '장면 다시 받기');
     regenerate.setAttribute('aria-busy',String(activeReplyKind === 'regenerate'));
   }
   for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
@@ -448,10 +448,13 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
   replyError = '';
   paintReplyControls();
   try {
-    const requestModel = !basic && !cached && (Boolean(target) || needsSceneModel(state,id));
+    const missing=target?.mode==='missing';
+    let localReplacement=!cached && missing && (target.localOnly || state.ui.replyMode!=='ai' || modelClient.status.phase==='needs-settings');
+    const requestModel = !basic && !localReplacement && !cached && (Boolean(target) || needsSceneModel(state,id));
     if (requestModel && modelClient.status.phase !== 'ready') {
       await modelClient.getSettings();
-      if (modelClient.status.phase !== 'ready') {
+      if (missing && modelClient.status.phase==='needs-settings') localReplacement=true;
+      else if (modelClient.status.phase !== 'ready') {
         replyError = '게임 설정에서 모델과 API 키를 저장한 뒤 이 장면을 다시 받아 줘.';
         sfx.play('fail');
         return;
@@ -465,7 +468,7 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
     await store.reply(slot,id,async()=>{
       let reply = cached;
       const opening=target?.mode==='opening' ? buildRegenerateOpeningRequest(state) : null;
-      if (requestModel) {
+      if (requestModel && !localReplacement) {
         const request=opening || (target ? buildCompletedSceneRequest(state,target) : buildSceneRequest(state,id));
         reply=await modelClient.generate(request,{context:{...(opening ? {kind:'opening'} : {}),turn,playerName:state.player.name}});
         if (opening) reply={...reply,openingRequest:opening};
@@ -476,9 +479,13 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
         else if (target) replaceCompletedScene(next,target,result);
         else finishScene(next,replyId,result);
       };
-      const saved = await update(next => reply ? answerCache.apply(next,id,reply,commit) : finishScene(next,id), message => {
+      const saved = await update(next => {
+        if (localReplacement) return replaceCompletedScene(next,target);
+        if (reply) return answerCache.apply(next,id,reply,commit);
+        return finishScene(next,id);
+      }, message => {
         // Valid prose survives a storage failure. Rejected prose leaves the paid retry to the player.
-        if (answerCache.read(slot,id)) notice(message);
+        if (localReplacement || answerCache.read(slot,id)) notice(message);
         else { replyError = message; sfx.play('fail'); }
       });
       if (saved) {
@@ -1288,7 +1295,10 @@ async function removeTurnAnswer(button) {
   if (fromJournal) {
     const journal=$('window-journal');
     (journal?.querySelector(`[data-exchange="${target.turn}"] summary`) || journal?.querySelector('[data-journal-search]'))?.focus({preventScroll:true});
-  } else $('scene-reading-scroll')?.focus({preventScroll:true});
+  } else {
+    const reroll=$('regenerate-scene');
+    (reroll && !reroll.disabled ? reroll : $('scene-reading-scroll'))?.focus({preventScroll:true});
+  }
 }
 
 function logEditRoot(surface) {
@@ -1825,7 +1835,7 @@ document.addEventListener('click',async event => {
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
   if (action === 'regenerate-scene' || action === 'retry-ai') {
     sfx.play('send');
-    return void fetchSceneReply({regenerate:action==='regenerate-scene'});
+    return void fetchSceneReply({regenerate:action==='regenerate-scene' || !state.pendingReply});
   }
   if (action === 'finish-practice' && !switching) return void fetchSceneReply({basic:true});
 });
