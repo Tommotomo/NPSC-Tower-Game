@@ -8,7 +8,20 @@ if (!source) throw Error('탑의 도시록 dist/data 폴더를 지정해 줘.');
 const read = async name => JSON.parse(await readFile(join(source,name+'.json'),'utf8'));
 const [cast, context, {jobs}] = await Promise.all([read('cast'),read('cast-context'),read('jobs')]);
 const branchesByJob = new Map(jobs.map(job => [job.id, new Set(job.branches.map(branch => branch.id))]));
-for (const {name, progression} of cast) {
+const castByName = new Map(cast.map(person => [person.name, person]));
+for (const {name, progression, relationships = []} of cast) {
+  const contacts = new Set();
+  for (const {name:other, note, paragraphs} of relationships) {
+    const counterpart = castByName.get(other);
+    if (other === name || contacts.has(other) || !counterpart?.relationships?.some(r => r.name === name)) {
+      throw Error(name + ' · ' + other + '의 인물 명부와 양쪽 인연 기록을 확인해 줘.');
+    }
+    if (typeof note !== 'string' || !note.trim() || !Array.isArray(paragraphs) || !paragraphs.length ||
+        !paragraphs.every(line => typeof line === 'string' && line.trim())) {
+      throw Error(name + ' · ' + other + '의 인연 요약과 본문을 확인해 줘.');
+    }
+    contacts.add(other);
+  }
   if (!progression || !Number.isInteger(progression.level) || progression.level < 1 || progression.level > 200 ||
       typeof progression.note !== 'string' || !progression.note.trim()) {
     throw Error(name + '의 원정 레벨과 배치 기록을 확인해 줘.');

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createGame,restoreRecord} from '../dist/game/engine.js';
 import {changeParty,partyPerson} from '../dist/game/party.js';
+import {castPerson} from '../dist/game/cast-library.js';
 import {advanceScene,beginReplyTurn,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
 import {createAnswerCache} from '../dist/game/answer-cache.js';
 import {sceneSpeaker} from '../dist/game/scene-memory.js';
@@ -13,6 +14,21 @@ function stage(state,text) {
 const packet = state => JSON.parse(buildSceneRequest(state,state.pendingReply.id).prompt);
 const restore = state => restoreRecord(JSON.parse(JSON.stringify(state)));
 const reply = (gm,companion='',updates) => ({provider:'test',model:'test',text:JSON.stringify({gm,companion,updates})});
+
+test('the model receives each established tie once and only for people actually together', () => {
+  const state = createGame({name:'단비'}, {firstMeeting:'남라온',travelTogether:true});
+  changeParty(state,'join','권파도');
+  changeParty(state,'join','명이한');
+  stage(state,'한쪽으로 비켜서서 복도를 살펴본다.');
+  const scene = packet(state);
+  const note = castPerson('권파도').relationships.find(r=>r.name==='명이한').note;
+  assert.deepEqual(scene.roster.priorTies,[{people:['권파도','명이한'],note}]);
+  assert.deepEqual(scene.confirmedRelationships,[]);
+  finishScene(state,state.pendingReply.id);
+  changeParty(state,'leave','명이한');
+  stage(state,'복도에서 들리는 소리에 귀를 기울인다.');
+  assert.deepEqual(packet(state).roster.priorTies,[]);
+});
 
 test('the chosen speaker, current party and past speakers stay separate across switches and movement', () => {
   const state = createGame({name:'단비'});

@@ -7,6 +7,15 @@ const ordinaryWords = new Set(['하늘','사랑','파도','새벽','나비','우
 const humanContext = /^(?:\s*(?:씨|님|선생|이?라는\s*(?:사람|인물)|에\s*(?:대해|관해)|한테|에게)|(?:은|는|이|가|의|을|를)?\s*(?:누구|어떤 사람|어떤 분|몇\s*(?:레벨|렙)|(?:어떤|무슨)\s*(?:직업|전문직|기본직)|말투|역할|직업|레벨|전직|전문직|기본직|행동|인물|프로필|동료|설정|외모|생김새|외견|배경|과거|관계|인연|성격|사람))/u;
 const continuesTopic = /그\s*(?:사람|분|둘|둘이|이야기|얘기|인물|선장|장인|수장|때|동안|친구)|(?:둘|두 사람)(?:의|이|은|은요|에게)|좀 더|더 (?:말해|들려)|그다음|그다음엔|그랬구나/u;
 
+function shortName(name) {
+  return name.length === 3 && !canaan.has(name) && !name.startsWith('남궁') && !name.startsWith('사공') ? name.slice(1) : '';
+}
+
+// In a relationship question, even common words such as 하늘 or 새벽 can be
+// personal names when paired directly with a second name from the roster.
+const rosterNames = castCanon.flatMap(({name}) => [name,shortName(name)]).filter(Boolean).sort((a,b)=>b.length-a.length).join('|');
+const namedPair = new RegExp('(?<![가-힣])('+rosterNames+')\\s*(?:이랑|하고|랑|과|와|은|는)\\s*('+rosterNames+')(?=$|[\\s,.?!？]|(?:이랑|하고|랑|과|와|은|는|이|가|의|도)(?=$|[\\s,.?!？]))','gu');
+
 export function castPerson(name) {
   return people.get(name);
 }
@@ -90,12 +99,13 @@ function mentions(text, name) {
     text.split(name).slice(1).some(tail => humanContext.test(tail));
 }
 
-export function mentionedPeople(text, actorName, {includeCompanion = false} = {}) {
+export function mentionedPeople(text, actorName, {includeCompanion = false, relationshipQuestion = false} = {}) {
+  if (relationshipQuestion) text = text.replace(namedPair, '인물 $1 인물 $2');
   const candidates = [];
   for (const person of castCanon) {
     if (person.name === actorName || (person.name === '남라온' && !includeCompanion)) continue;
     const name = person.name;
-    const short = name.length === 3 && !canaan.has(name) && !name.startsWith('남궁') && !name.startsWith('사공') ? name.slice(1) : '';
+    const short = shortName(name);
     const full = mentions(text,name);
     if (full || (short && mentions(text,short))) {
       candidates.push({person,index:text.indexOf(full ? name : short)});

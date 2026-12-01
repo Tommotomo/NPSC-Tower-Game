@@ -54,6 +54,30 @@ test('a question about two named people uses only their recorded connection, in 
   assert.doesNotMatch(castInquiry('사현서와 남라온의 사전 관계', '이솔').text, /차무연|백해든/);
 });
 
+test('acquaintance and coworker questions return only the requested pair’s own record', () => {
+  const queries = [
+    ['차무연','백해든','차무연과 백해든은 서로 아는 사이야?'],
+    ['차무연','백해든','차무연과 백해든이 직장 동료인지 남라온에게 물어본다.'],
+    ['하늘','단우주','하늘과 단우주는 어떻게 알게 됐어?'],
+    ['단우주','하늘','남라온에게 단우주와 하늘은 어떻게 알게 됐는지 묻는다.'],
+    ['백해든','남라온','너랑 백해든은 어떤 사이야?'],
+    ['백해든','남라온','라온에게 해든이랑 무슨 사이인지 물어본다.'],
+  ];
+  for (const [first,second,words] of queries) {
+    const {paragraphs} = castPerson(first).relationships.find(r=>r.name===second);
+    const reply = castInquiry(words,'이솔','남라온');
+    assert.equal(reply?.text, `도시록에서 ${first} · ${second}의 인연을 읽는다.\n\n${paragraphs.join('\n\n')}`, words);
+  }
+  const state = createGame({name:'이솔'});
+  advanceScene(state,{kind:'act',expectedTurn:state.turn,text:queries[2][2]},false);
+  assert.equal(state.log.at(-1).topic,'cast.record');
+  for (const words of ['하늘을 본다.','하늘과 별은 아는 사이야?','두 동료와 함께 일하러 간다.','나랑 남라온은 아는 사이야?','남라온과 나는 어떤 사이야?',
+    '이솔과 남라온은 어떤 사이야?','남라온과 이솔은 어떤 사이야?','차무연과 같이 일하러 갈까?','백해든과 남라온은 같이 일하자고 했어?','차무연과 같이 일해 볼까?']) {
+    assert.equal(castInquiry(words,'이솔','남라온'),null,words);
+  }
+  assert.equal(castInquiry('사현서와 남라온은 어떤 사이야?','사현서','백해든'),null);
+});
+
 test('missing sections retain their boundaries, including both possible owners of the unsigned passage', () => {
   for (const words of ['하늘의 말투', '단우주의 행동 양식', '명이한의 대사 샘플']) {
     const response = castInquiry(words, '이솔');
