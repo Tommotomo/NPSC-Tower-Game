@@ -329,6 +329,7 @@ function paintReplyControls() {
     sourceMarkup.set(host,markup);
   }
   status.hidden = !footerMarkup;
+  for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"]')) {
     button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct();
@@ -387,18 +388,19 @@ function notifyTurnFieldChanges(beforeIds, turnId) {
   return sounded;
 }
 
-async function fetchPendingScene() {
+async function fetchPendingScene({basic=false} = {}) {
   const pending = state?.pendingReply;
-  if (!pending || generating || changingModel || designPreview) return;
+  if (!pending || generating || sending || changingModel || designPreview) return;
   const slot = state.id;
   const beforePlace = state.place;
-  const cached = answerCache.read(slot,pending.id);
+  const cached = !basic && answerCache.read(slot,pending.id);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
-  generating = true;
+  if (basic) sending = true;
+  else generating = true;
   replyError = '';
   paintReplyControls();
   try {
-    const requestModel = !cached && needsSceneModel(state,pending.id);
+    const requestModel = !basic && !cached && needsSceneModel(state,pending.id);
     if (requestModel && modelClient.status.phase !== 'ready') {
       await modelClient.getSettings();
       if (modelClient.status.phase !== 'ready') {
@@ -421,8 +423,9 @@ async function fetchPendingScene() {
       });
       if (saved) {
         answerCache.clear(slot);
-        announce(state.turn + '턴 장면이 도착했어.');
+        announce(state.turn + (basic ? '턴 장면을 기본 서술로 마쳤어.' : '턴 장면이 도착했어.'));
         show();
+        if (basic) content.focus({preventScroll:true});
         const changePinged = notifyTurnFieldChanges(readyBefore, pending.id);
         if (!changePinged) {
           const turnRoll = state.log.findLast(entry => entry.turn === state.turn && entry.role === 'roll');
@@ -436,7 +439,8 @@ async function fetchPendingScene() {
     replyError = error.message || '장면을 받지 못했어. 같은 턴으로 다시 시도할 수 있어.';
     sfx.play('fail');
   } finally {
-    generating = false;
+    if (basic) sending = false;
+    else generating = false;
     paintReplyControls();
   }
 }
@@ -1521,17 +1525,8 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
-  if (action === 'retry-ai') {sfx.play('send'); return void fetchPendingScene();}
-  if (action === 'finish-practice' && state.pendingReply && !generating) {
-    const id = state.pendingReply.id;
-    if (await update(next => finishScene(next,id))) {
-      sfx.play('arrive');
-      answerCache.clear(state.id);
-      replyError = ''; show(); announce(state.turn + '턴 장면을 마쳤어.');
-      content.focus({preventScroll:true});
-    }
-    return;
-  }
+  if (action === 'retry-ai' && !switching) {sfx.play('send'); return void fetchPendingScene();}
+  if (action === 'finish-practice' && !switching) return void fetchPendingScene({basic:true});
 });
 document.addEventListener('click',event => {
   if (!event.target.closest?.('[data-act="theme-toggle"]')) return;

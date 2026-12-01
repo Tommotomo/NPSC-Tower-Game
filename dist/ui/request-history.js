@@ -58,7 +58,7 @@ export function requestHistorySection(records=[]) {
   return `<section><details class="request-history" data-history-key="history">
     <summary><h3>AI 요청 기록 · 토큰 <small>최근 ${records.length}회</small></h3></summary>
     <p>이 탭에서 모델에 요청한 최근 12회를 표시해. 기본 서술과 응답 재사용은 제외돼.</p>
-    ${records.length ? '<p>실제 토큰은 제공사의 사용량 보고를 따르며, 입력 추정은 두 프롬프트의 UTF-8 바이트 합을 3으로 나누어 올림한 값이야.</p>' : ''}
+    ${records.length ? '<p>응답 수신은 모델이 답변을 보냈다는 뜻이야. 게임은 그 뒤에 장면 형식을 검사해.</p><p>실제 토큰은 제공사의 사용량 보고를 따르며, 입력 추정은 두 프롬프트의 UTF-8 바이트 합을 3으로 나누어 올림한 값이야.</p>' : ''}
     ${records.length ? '<ol>'+records.map(requestRow).join('')+'</ol>' : '<p class="request-empty">아직 모델 요청이 없어.</p>'}
   </details></section>`;
 }

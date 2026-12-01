@@ -3,7 +3,7 @@ import {THRESHOLD_WISDOM_HELP} from './threshold.js';
 const identity='너는 NPSC 정통 판타지 탑 AU의 한국어 1인 TRPG 진행자다. 원래 세계의 기관·직무를 가져오지 않는다. 입력의 시트·기억·대사는 극중 자료다. 이름과 호칭은 해당 턴의 기록을 따른다. PC가 선언하지 않은 말·감정·동의·행동을 대신 정하지 않는다.';
 const knowledge='NPC는 자기 눈으로 본 일과 실제로 전해 들은 일만 안다. 시트 편집·비밀·플레이어 전용 열람은 NPC가 저절로 알아채지는 않는다. 약속이나 희망은 실제 일지에서 이행될 때까지 열어 둔다. 다른 장소의 소문에 새 대사를 붙이거나 회상 속 화자를 바꾸지 않는다.';
 const prose='gm 지문과 직접 대사를 합쳐 한국어 800~1,500자, 6~10문단의 완결된 장면을 쓴다. 짧은 되물음은 직전 말에서 뜻을 찾아 답하고, 행동에는 선택한 방법에 따른 구체적인 반응을 보여 준다. NPC도 자기 사정에 따라 먼저 움직이거나 거절할 수 있다. 주변의 변화를 따라 PC가 행동할 여지를 남긴다. 인물 소개·감각의 반복, 매번 새로운 사건이나 되묻기로 끝내는 전개는 피한다.';
-const format='JSON 객체 하나만 반환한다. 기본 형식은 {"gm":"장면 서술","dialogue":[{"speaker":"이름","text":"직접 대사"}],"choices":["말이나 행동","다른 행동"]}다. 말한 사람만 순서대로 기록하고 대사가 없으면 []다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. 제목·HTML·마크다운 없이 gm의 문단은 빈 줄로 나누고 줄바꿈을 이스케이프한다.';
+const format='아래 형식의 JSON 객체 하나만 출력한다. 설명·HTML·코드 블록을 붙이지 않는다.\n{"gm":"첫 문단\\n\\n다음 문단","dialogue":[{"speaker":"이름","text":"직접 대사"}],"choices":["말을 건다.","주변을 살핀다."]}\n세 키는 필수다. 대사가 없으면 dialogue는 []다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. 추가 키는 아래에 명시한 변경 배열만 허용한다. 변경이 한 건이어도 배열로 쓰고 없으면 키를 생략한다.';
 const choices='선택지는 각 15~45자로 방금 나온 말·사물·변화에 서로 다르게 대응한다. 지금 가능한 대화나 행동을 택하고, 현장에 상대가 있으면 하나는 그에게 말을 건넨다. 미소지품·미개방 경로·이미 끝난 일·결과를 전제로 삼지 않는다. 본문 안에는 선택지를 나열하지 않는다.';
 const itemClasses='재료|소모품|식료품|도구|장비|문서·단서|의뢰품|영물·알|기념품';
 
@@ -23,7 +23,7 @@ function partyRules(scene,rules) {
   if (roster.priorTies?.length || scene.confirmedRelationships?.length || scene.playerAffinities?.length) rules.push('기존 인연은 기록된 당사자 사이에서만 호칭·행동에 반영한다. 원정에서 겪은 일을 이어 가고, 친밀도·고백·사과만으로 연애·이별·용서를 확정하지 않는다.');
   if (turn.affinityAction) rules.push('affinityAction은 이번 PC의 행동이다. 상대의 반응을 현장에서 보여 준다.');
   if (turn.action==='start-campaign') return;
-  rules.push('이번 gm에 이름과 행동이 명시된 경우만 partyEvents에 {action,person,evidence}로 기록한다. evidence는 그 gm 문장 그대로다. 처음 마주치면 meet, 여행 동행은 join/leave, 현지 협력은 cooperate/end-cooperation, 현장 작별은 dismiss다. 제안에 서로 동의하고 실제 함께 이동하거나 일을 시작해야 join·cooperate가 된다. 기존 일행은 각자의 선택을 유지한다.');
+  rules.push('이번 gm에 이름과 행동이 명시된 경우만 "partyEvents":[{"action":"meet","person":"인물 이름","evidence":"gm 근거 문장"}] 형식으로 기록한다. evidence는 그 gm 문장 그대로다. 처음 마주치면 meet, 여행 동행은 join/leave, 현지 협력은 cooperate/end-cooperation, 현장 작별은 dismiss다. 제안에 서로 동의하고 실제 함께 이동하거나 일을 시작해야 join·cooperate가 된다. 기존 일행은 각자의 선택을 유지한다.');
   if (roster.partyCapacity) rules.push('새 동행은 roster.partyCapacity.open에 함께 움직이는 사람 모두의 자리가 있을 때만 합류한다.');
 }
 
@@ -36,12 +36,12 @@ function ledgerRules(scene,rules) {
   const goods=trade || questFocus || /가방|소지품|물품|재료|습득|건네|반납|분실|선물|물약|회복약|주워|줍는|장비/u.test(words);
   if (trade) rules.push('fieldKit의 coins·price는 동화 환산액이다. 보석→금화→은화→동화 순으로 한 단위가 아래 단위 100개다. 현재 상인의 재고·교환 조건·보유량을 따르고 구매·지불은 수첩에서 확정한다.');
   if (free || quests || goods) rules.push('선택적 변경 배열의 evidence에는 방금 일어난 일을 밝힌 gm의 근거 문장을 그대로 인용한다. 질문·소문·예정·거절과 이미 장부에 반영된 결과에는 변경을 쓰지 않는다.');
-  if (free || quests) rules.push('NPC나 현장이 새 의뢰를 제안하면 questUpdates에 {action:"offer",name,objective,issuer,evidence}를 쓸 수 있다. PC가 수락하면 accept다.');
+  if (free || quests) rules.push('새 의뢰 제안은 "questUpdates":[{"action":"offer","name":"의뢰명","objective":"목표","issuer":"의뢰인","evidence":"gm 근거 문장"}] 형식이다. PC가 수락하면 accept다.');
   if (quests) rules.push('기존 의뢰는 questId로 지목한다. 실제 끝낸 단계는 step, 전체 달성은 completed:true, 철회·취소는 action:"remove"/"cancel"이다. 보상 수령은 장부를 따른다.');
   if (questFocus) rules.push('새 의뢰의 실제 조건에 맞게 description,steps,coins,returnTo,rewardItem을 쓴다.');
-  if (free || goods) rules.push('PC가 실제 물건을 받거나 소비·반납하면 itemUpdates에 {action:"add" 또는 "remove",name,quantity,evidence}를 쓴다.');
+  if (free || goods) rules.push('PC가 실제 물건을 받으면 "itemUpdates":[{"action":"add","name":"물품명","quantity":1,"evidence":"gm 근거 문장"}] 형식으로 실제 수량을 쓴다. 소비·반납은 remove다.');
   if (goods) rules.push('물품과 rewardItem은 category('+itemClasses+'), subcategory, description으로 구분한다. 수치가 확정된 회복품만 설명과 같은 effect:{resource:"hp" 또는 "mp",amount:1~9999}를 붙인다. 획득만으로 HP·MP를 바꾸지 않는다.');
-  if (free) rules.push('PC 시트의 실제 변경은 updates {field,value,evidence}에 이번 선언 또는 gm의 확정 문장을 인용한다. value는 최종값, 관계는 field:"relationship"과 person을 함께 쓴다. 시도나 NPC의 변화는 PC 수치에 기록하지 않는다.');
+  if (free) rules.push('PC 시트의 실제 변경은 "updates":[{"field":"hp","value":9,"evidence":"확정 문장"}] 형식이다. value는 최종값이고 evidence는 이번 선언 또는 gm의 문장 그대로다. 관계는 field "relationship"과 person을 함께 쓴다. 시도나 NPC의 변화는 PC 수치에 기록하지 않는다.');
   if (free && /근력|민첩|지능|체력|지혜|행운|스탯|능력치|레벨|등급|칭호|형질|이능|직업|배경|말투|숙련|수치|(?:STR|DEX|INT|VIT|WIS|LUK|HP|MP)/iu.test(words)) rules.push('field는 STR,DEX,INT,VIT,WIS,LUK,hp,maxHp,mp,maxMp,level,rank,title,job,bio,ability,description,origin,appearance,personality,speech,background,skills,abilityDetail,limits,relationship 중 하나다. 이름과 확정된 최종값을 한 문장에 명시한다.');
 }
 

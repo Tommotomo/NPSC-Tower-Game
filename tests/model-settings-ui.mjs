@@ -44,6 +44,18 @@ test('the composer offers available models and local narration while protecting 
   assert.match(replyControls({pending:true,link}),/기본 서술로 마치기/);
 });
 
+test('실패와 새로고침 뒤에 저장한 턴의 두 복구 경로를 표시한다',()=>{
+  const pending={id:'declaration',turn:7}, link={phase:'ready',model:'test'};
+  for (const failure of ['', '장면 형식 오류 <응답>']) {
+    const controls=replyControls({pending,link,failure});
+    assert.match(controls,/7턴 행동은 저장돼 있어/);
+    assert.match(controls,/추가 모델 요청 없이 기본 서술/);
+    assert.match(controls,/data-act="retry-ai"/);
+    assert.match(controls,/data-act="finish-practice"/);
+    if (failure) assert.match(controls,/장면 형식 오류 &lt;응답&gt;/);
+  }
+});
+
 test('the guide uses the production form with a non-editable sample key and isolated state',async()=>{
   const guide=gameSettingsView({state:null,modelOpen:true,preview:true});
   assert.ok(guide.includes(modelSettingsForm(true)));

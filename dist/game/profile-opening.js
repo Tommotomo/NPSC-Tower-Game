@@ -5,12 +5,15 @@ import {placeById} from './data.js';
 import {getJobView} from './job-system.js';
 import {characterCount,SCENE_LIMIT} from './model-limits.js';
 import {parseReply,playerContext} from './narration.js';
+import {readSceneObject} from './scene-response.js';
 import {listPartyNames,scenePerson,travelPartner} from './party.js';
 import {narratedArrival} from './scene-travel.js';
 import {formatWorldClock} from './world-clock.js';
 
 const openingRules = `NPSC 정통 판타지 탑 AU, 한국어 1인 TRPG의 0턴이다. 탑문 바깥 종문성에서 시작해 입탑 전에 장면을 끝낸다. player의 등반 동기·생업·기술·한계 중 실제 적힌 한두 가지를 지금 선택할 수 있는 구체적 사건으로 보여 준다. 공란은 미정이다. PC의 감정·대사·결정을 대신 쓰거나 친분·보상·장비·능력을 새로 확정하지 않는다. NPC는 사적인 시트 내용을 모른다.
-JSON은 title(사건을 짚는 제목 2~40자), gm(종문성과 PC 이름을 넣은 3인칭 지문), companion(첫 상대의 직접 대사), choices(방금 벌어진 일에 대응하는 서로 다른 행동 두 개)만 담는다. 지문과 대사를 합쳐 한국어 800~1,500자, 6~10문단으로 쓴다.`;
+아래 네 키만 담은 JSON 객체 하나를 출력한다. 설명·코드 블록을 붙이지 않는다.
+{"title":"사건을 짚는 제목","gm":"첫 문단\\n\\n다음 문단","companion":"첫 상대의 직접 대사","choices":["말을 건다.","주변을 살핀다."]}
+제목은 2~40자다. gm은 종문성과 PC 이름을 넣은 3인칭 지문, choices는 방금 벌어진 일에 대응하는 서로 다른 행동 두 개다. 지문과 대사를 합쳐 한국어 800~1,500자, 6~10문단으로 쓴다.`;
 
 function requestFor(state) {
   const here = placeById.bellgate;
@@ -46,10 +49,9 @@ function requestFor(state) {
 
 function readOpening(result,state) {
   const invalid = () => Error('모델이 첫 장면의 제목·본문·선택지를 완성하지 못했어. 등반자 설정은 남아 있어.');
-  if (typeof result?.text !== 'string' || result.text.length>16_000) throw invalid();
   let doc;
-  try { doc = JSON.parse(result.text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/iu,'$1')); } catch { throw invalid(); }
-  if (!doc || typeof doc !== 'object' || Array.isArray(doc) || typeof doc.title!=='string' ||
+  try { doc=readSceneObject(result?.text); } catch { throw invalid(); }
+  if (typeof doc.title!=='string' ||
       Object.keys(doc).some(key=>!['title','gm','companion','choices'].includes(key))) throw invalid();
   const title=doc.title.trim();
   if (title.length<2 || title.length>40 || /[<>\u0000-\u001f\u007f]/u.test(title)) throw invalid();

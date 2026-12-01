@@ -26,6 +26,7 @@ import { recallScenes, sceneSpeaker } from './scene-memory.js';
 import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './player-profile.js';
 import { cityLoreForScene, cityName } from './city-lore.js';
 import {buildSceneInstructions} from './scene-instructions.js';
+import {readSceneObject} from './scene-response.js';
 import {formatWorldClock} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
@@ -485,44 +486,48 @@ export function buildTurnRequest(state, playerEntryId) {
 }
 
 export function parseReply(text) {
-  const invalid = () => new Error('AI 장면 응답의 형식이 맞지 않아.');
-  if (typeof text !== 'string' || text.length > 16000) throw invalid();
-  let raw = text.trim();
-  const fence = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  if (fence) raw = fence[1];
-  let reply;
-  try { reply = JSON.parse(raw); } catch { throw invalid(); }
-  if (!reply || typeof reply !== 'object' || Array.isArray(reply) ||
-      Object.keys(reply).some(key => !['gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates'].includes(key)) ||
-      typeof reply.gm !== 'string' || (reply.companion !== undefined && typeof reply.companion !== 'string') ||
-      (reply.dialogue !== undefined && (!Array.isArray(reply.dialogue) || reply.dialogue.length>16)) ||
-      (reply.questUpdates !== undefined && (!Array.isArray(reply.questUpdates) || reply.questUpdates.length>16)) ||
-      (reply.itemUpdates !== undefined && (!Array.isArray(reply.itemUpdates) || reply.itemUpdates.length>16)) ||
-      (reply.companion === undefined && reply.dialogue === undefined)) throw invalid();
+  const reply = readSceneObject(text);
+  const invalid = reason => new Error('AI 장면 응답 형식 오류 · '+reason);
+  if (Object.keys(reply).some(key => !['gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates'].includes(key))) {
+    throw invalid('장면에 지원하지 않는 항목이 있어.');
+  }
+  function records(key,limit) {
+    const value=reply[key];
+    if (value==null) return [];
+    if (Array.isArray(value) && value.length<=limit) return value;
+    if (typeof value==='object' && !Array.isArray(value)) return [value];
+    throw invalid(key+' 항목은 한 건 또는 최대 '+limit+'건의 목록이어야 해.');
+  }
   const lines = [];
   function add(role, input, speaker) {
-    if (typeof input !== 'string') throw invalid();
+    if (typeof input !== 'string') throw invalid('서술과 대사는 텍스트여야 해.');
     const value = input.replace(/\r\n?/g, '\n').trim();
     if (!value) return;
-    if (value.length > 3500 || !/[\p{L}\p{N}]/u.test(value) ||
-        /[\u0000-\u0008\u000b-\u001f\u007f]|<\/?[a-zA-Z][\s\S]*?>|\[\[\/?SCENE_|^\s*\[(?:SYSTEM|OOC)\s*:/i.test(value)) throw invalid();
+    if (value.length > 3500) throw invalid('서술 또는 개별 대사가 3,500자를 넘었어.');
+    const pause = role==='companion' && /^[…⋯.!?！？。\s]+$/u.test(value);
+    if ((!pause && !/[\p{L}\p{N}]/u.test(value)) ||
+        /[\u0000-\u0008\u000b-\u001f\u007f]|<\/?[a-zA-Z][\s\S]*?>|\[\[\/?SCENE_|^\s*\[(?:SYSTEM|OOC)\s*:/i.test(value)) throw invalid('서술 또는 대사에 표시할 수 없는 내용이 있어.');
     lines.push({role,text:value,...(speaker ? {speaker} : {})});
   }
-  add('gm',reply.gm);
-  for (const entry of reply.dialogue || []) {
+  // A paragraph list carries the same narration as a string with blank lines.
+  const gm = Array.isArray(reply.gm) && reply.gm.every(paragraph=>typeof paragraph==='string')
+    ? reply.gm.join('\n\n') : reply.gm;
+  add('gm',gm);
+  for (const entry of records('dialogue',16)) {
     const speaker = typeof entry?.speaker === 'string' ? entry.speaker.trim() : '';
     if (!entry || typeof entry !== 'object' || !speaker || !validPartyName(speaker)) continue;
     add('companion',entry.text,speaker);
   }
+  if (reply.companion!=null && typeof reply.companion!=='string') throw invalid('companion 대사는 텍스트여야 해.');
   if (reply.companion && !lines.some(line=>line.role==='companion' && line.text===reply.companion.trim())) {
     add('companion',reply.companion);
   }
-  if (!lines.length) throw invalid();
-  if (reply.updates !== undefined && (!Array.isArray(reply.updates) || reply.updates.length > 32)) throw invalid();
-  return {lines, choices:readChoicePair(reply.choices), updates:reply.updates,
-    partyEvents:Array.isArray(reply.partyEvents) ? reply.partyEvents.slice(0,16) : [],
-    questUpdates:Array.isArray(reply.questUpdates) ? reply.questUpdates.slice(0,16) : [],
-    itemUpdates:Array.isArray(reply.itemUpdates) ? reply.itemUpdates.slice(0,16) : []};
+  if (!lines.some(line=>/[\p{L}\p{N}]/u.test(line.text))) throw invalid('표시할 서술이나 대사가 비어 있어.');
+  // Older replies already ignored excess or unrecognized party event proposals.
+  const partyEvents = Array.isArray(reply.partyEvents) ? reply.partyEvents.slice(0,16)
+    : reply.partyEvents && typeof reply.partyEvents==='object' ? [reply.partyEvents] : [];
+  return {lines, choices:readChoicePair(reply.choices), updates:records('updates',32),
+    partyEvents,questUpdates:records('questUpdates',16),itemUpdates:records('itemUpdates',16)};
 }
 
 // Evaluate only this turn's declaration and committed GM text. A copy keeps a

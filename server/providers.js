@@ -183,12 +183,12 @@ function sceneDelta(provider, packet) {
     const candidate = packet.candidates?.[0];
     const parts = candidate?.content?.parts;
     return {text:Array.isArray(parts) ? parts.filter(part=>!part.thought && typeof part.text === 'string').map(part=>part.text).join('') : '',
-      finish:candidate?.finishReason || packet.promptFeedback?.blockReason};
+      finish:candidate?.finishReason, refused:Boolean(packet.promptFeedback?.blockReason)};
   }
   const choice = packet.choices?.[0];
   const content = choice?.delta?.content;
   return {text:Array.isArray(content) ? content.filter(part=>part?.type === 'text' && typeof part.text === 'string').map(part=>part.text).join('') : content,
-    finish:choice?.finish_reason};
+    finish:choice?.finish_reason, refused:Boolean(choice?.delta?.refusal)};
 }
 
 async function readScene(provider, response, signal, observer) {
@@ -197,7 +197,7 @@ async function readScene(provider, response, signal, observer) {
   const cancel = () => { void reader.cancel().catch(()=>{}); };
   signal.addEventListener('abort', cancel, {once:true});
   const decoder = new TextDecoder();
-  let buffer = '', answer = '', finish = '';
+  let buffer = '', answer = '', finish = '', refused = false;
   function consume(block) {
     const data = block.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');
     if (!data || data === '[DONE]') return;
@@ -206,6 +206,7 @@ async function readScene(provider, response, signal, observer) {
     observer?.receive(packet,{complete:Boolean(finish)});
     signal.throwIfAborted();
     const delta = sceneDelta(provider, packet);
+    if (delta.refused) refused = true;
     if (typeof delta.text === 'string') answer += delta.text;
     if (answer.length > answerLimit) throw incomplete();
     if (delta.finish) finish = delta.finish;
@@ -225,7 +226,7 @@ async function readScene(provider, response, signal, observer) {
       if (chunk.done) break;
     }
     if (buffer) consume(buffer);
-    if (!answer.trim() || typeof finish !== 'string' || !normalEnds.has(finish.toLowerCase())) throw incomplete();
+    if (refused || !answer.trim() || typeof finish !== 'string' || !normalEnds.has(finish.toLowerCase())) throw incomplete();
     return answer.trim();
   } catch {
     await reader.cancel().catch(()=>{});

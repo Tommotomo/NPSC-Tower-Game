@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,createTrainingGame} from '../dist/game/engine.js';
 import {advanceScene,buildSceneRequest} from '../dist/game/reply-turn.js';
+import {parseReply} from '../dist/game/narration.js';
 import {buildSceneInstructions} from '../dist/game/scene-instructions.js';
 import {THRESHOLD_WISDOM_HELP} from '../dist/game/threshold.js';
 
@@ -10,6 +11,27 @@ function request(state,command) {
   const {system,prompt}=buildSceneRequest(state,state.pendingReply.id);
   return {system,scene:JSON.parse(prompt)};
 }
+
+test('the response and optional change examples from a real scene request match the game parser',()=>{
+  const s=createGame({name:'여울'},{firstMeeting:'백해든'});
+  const {system}=request(s,{kind:'act',text:'백해든, 의뢰 물건을 반납하고 내 HP도 살펴볼게.'});
+  const sample=system.split('\n').find(line=>line.startsWith('{"gm":'));
+  const example=JSON.parse(sample);
+  const {lines,choices}=parseReply(sample);
+  assert.deepEqual(Object.keys(example),['gm','dialogue','choices']);
+  assert.match(lines[0].text,/\n\n/);
+  assert.equal(lines[1].speaker,example.dialogue[0].speaker);
+  assert.deepEqual(choices,example.choices);
+  for (const key of ['updates','partyEvents','questUpdates','itemUpdates']) {
+    const fragment=system.match(new RegExp('"'+key+'":\\[\\{[^}]+\\}\\]'))?.[0];
+    assert.ok(fragment,key);
+    const change=JSON.parse('{'+fragment+'}');
+    const result=parseReply(JSON.stringify({...example,...change}));
+    assert.deepEqual(result[key],change[key]);
+    assert.equal(result[key].length,1);
+  }
+  assert.deepEqual(parseReply(JSON.stringify({...example,dialogue:[]})).lines,[lines[0]]);
+});
 
 test('평범한 대화에는 서술·동의·지식·화자·두 선택지와 자발적 RP 결과의 형식을 보존한다',()=>{
   const s=createGame({name:'연우'},{firstMeeting:'백해든'});

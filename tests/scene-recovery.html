@@ -1,0 +1,102 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>장면 오류 복구 검사</title>
+<h1>장면 오류 복구 검사</h1><output id="result">검사 중…</output>
+<iframe title="격리된 등반 기록" style="width:390px;height:844px"></iframe>
+<script type="module">
+import {createTrainingGame} from '../dist/game/engine.js';
+
+const app=new URL('../dist/',location.href), frame=document.querySelector('iframe');
+const db='npsc-recovery-test-'+crypto.randomUUID();
+const player=createTrainingGame({name:'장면 복구 검사'});
+player.ui.replyMode='ai';
+const provider='openai', model='local-fixture', calls=[];
+let valid=false;
+function storage(entries=[]) {
+  const map=new Map(entries);
+  return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,
+    getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)};
+}
+const local=storage([['npsc:tower:training:active',player.id],['npsc:tower:training:save:'+player.id,JSON.stringify(player)]]);
+const session=storage();
+window.setupRecoveryTest=w=>{
+  Object.defineProperty(w,'localStorage',{value:local});
+  Object.defineProperty(w,'sessionStorage',{value:session});
+  const open=w.indexedDB.open.bind(w.indexedDB);
+  Object.defineProperty(w.indexedDB,'open',{value:(_,version)=>open(db,version)});
+  const fetchResource=w.fetch.bind(w);
+  w.fetch=async(url,options)=>{
+    if (url==='/api/game-model/settings') return Response.json({provider,model,configuredProviders:[provider]});
+    if (url==='/api/game-model/scene') {
+      calls.push(JSON.parse(options.body));
+      const text=valid ? JSON.stringify({gm:'남라온이 홀의 의자를 두드리며 자리를 권했다.',companion:'잠깐 쉬어 가자.'})
+        : JSON.stringify({gm:37});
+      return Response.json({provider,model,text});
+    }
+    if (new URL(url,w.document.baseURI).origin!==location.origin) throw Error('외부 주소는 검사 범위를 벗어남');
+    return fetchResource(url,options);
+  };
+};
+const find=s=>frame.contentDocument.querySelector(s);
+const button=a=>find('[data-act="'+a+'"]');
+const footer=()=>find('#reply-controls')?.textContent || '';
+const check=(ok,message)=>{if (!ok) throw Error(message);};
+async function wait(test,message) {
+  for (let i=0;i<300;i++) {
+    if (test()) return;
+    await new Promise(resolve=>setTimeout(resolve,20));
+  }
+  throw Error(message);
+}
+function send(words) {
+  const draft=find('#draft');
+  draft.value=words;
+  draft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  find('#action-form').requestSubmit();
+}
+const output=document.querySelector('#result');
+try {
+  const page=new DOMParser().parseFromString(await (await fetch(new URL('index.html',app))).text(),'text/html');
+  const base=page.createElement('base');base.href=app.href;
+  const script=page.createElement('script');script.textContent='parent.setupRecoveryTest(window)';
+  page.head.prepend(base,script);
+  const reader=page.createElement('script');reader.type='module';
+  reader.textContent="import {openGameStore} from './game/game-store.js';const store=await openGameStore();window.readSlot=()=>store.load();";
+  page.body.append(reader);
+  async function reload() {
+    const old=frame.contentDocument;
+    frame.srcdoc='<!doctype html>'+page.documentElement.outerHTML;
+    await wait(()=>frame.contentDocument!==old && frame.contentWindow.readSlot && find('#draft'),'게임을 다시 열지 못함');
+  }
+  await reload();
+  send('남라온의 옆에 의자가 있는지 살펴본다.');
+  await wait(()=>footer().includes('1턴 행동은 저장돼 있어') && /형식/.test(footer()),'1턴 형식 오류와 복구 안내');
+  const failed=await frame.contentWindow.readSlot();
+  check(failed.turn===0 && failed.pendingReply.turn===1 && calls.length===1,'예약을 보존하고 요청은 한 번만 전송');
+  check(session.getItem('npsc:tower:answer:'+player.id)===null,'거절된 응답을 재사용하지 않음');
+  check(JSON.parse(session.getItem('npsc:tower:model-requests:v1'))[0].status==='received','모델 응답 수신 기록');
+  await reload();
+  await wait(()=>button('retry-ai') && !button('retry-ai').disabled,'저장한 행동 재시도');
+  const restored=await frame.contentWindow.readSlot();
+  check(JSON.stringify(failed.pendingReply)===JSON.stringify(restored.pendingReply) && calls.length===1,'새로고침 때 같은 판정과 선언 보존');
+  valid=true;
+  button('retry-ai').click();
+  await wait(()=>find('.stage-turn-pill')?.textContent==='T-01','AI 재시도로 1턴 완료');
+  const finished=await frame.contentWindow.readSlot();
+  check(!finished.pendingReply && finished.log.filter(l=>l.id===failed.pendingReply.id).length===1 && calls.length===2,'AI 재시도에서 한 번만 행동 확정');
+  valid=false;
+  send('말없이 의자에 기대 눈을 감는다.');
+  await wait(()=>footer().includes('2턴 행동은 저장돼 있어') && /형식/.test(footer()),'2턴 형식 오류');
+  const pending=(await frame.contentWindow.readSlot()).pendingReply;
+  await navigator.locks.request('npsc:tower:reply:'+player.id,async()=>{
+    button('finish-practice').click();
+    await wait(()=>footer().includes('다른 탭'),'다른 탭의 수신 중 기본 서술 커밋 차단');
+    check((await frame.contentWindow.readSlot()).pendingReply.id===pending.id,'경합 중 예약 유지');
+  });
+  const fallback=button('finish-practice'), retry=button('retry-ai');
+  fallback.click();retry.click();fallback.click();
+  await wait(()=>find('.stage-turn-pill')?.textContent==='T-02','기본 서술 2턴 완료');
+  const basic=await frame.contentWindow.readSlot();
+  check(!basic.pendingReply && basic.log.filter(l=>l.id===pending.id).length===1 && calls.length===3,'기본 서술 연속 클릭 시 추가 모델 요청과 중복 선언 없음');
+  output.textContent='PASS · 형식 오류, 예약 복원, 같은 턴 AI 재시도, 다른 탭 잠금, 기본 서술 단일 확정';
+} catch(error) {output.textContent='FAIL · '+error.message;throw error;}
+finally {frame.remove();indexedDB.deleteDatabase(db);}
+</script></html>

@@ -97,6 +97,48 @@ test('usage 누락은 null이고 실제 0과 일부 응답은 보존되며 인�
     err.code==='incomplete_scene' && err.telemetry.usageFinal && err.telemetry.usage.total===62);
 });
 
+test('브라우저 직접 연결도 종료 사유가 누락되거나 토큰이 소진되면 일부 장면을 반환하지 않는다',async()=>{
+  for (const provider of ['openai','openrouter','anthropic','gemini']) {
+    const body=jsonReply(provider);
+    const client=local(async()=>Response.json(body));
+    await client.saveSettings({provider,model,key});
+    const partial='{"gm":"미완성';
+    for (const truncated of [false,true]) {
+      if (provider==='gemini') {
+        body.candidates[0].content.parts=[{text:partial}];
+        body.candidates[0].finishReason=truncated ? 'MAX_TOKENS' : undefined;
+      } else if (provider==='anthropic') {
+        body.content=[{type:'text',text:partial}];
+        body.stop_reason=truncated ? 'max_tokens' : null;
+      } else {
+        body.choices=[{message:{content:partial},finish_reason:truncated ? 'length' : null}];
+      }
+      await assert.rejects(client.generate({system,prompt},{onTelemetry:()=>{}}),err=>
+        err.code==='incomplete_scene' && err.telemetry.usage.total===62);
+    }
+  }
+});
+
+test('정상 종료 표시와 일부 본문이 있어도 공급자가 거절하면 양쪽 경로가 장면을 반환하지 않는다',async()=>{
+  for (const provider of ['openai','openrouter','gemini']) {
+    const body=jsonReply(provider);
+    const chunks=packets(provider);
+    if (provider==='gemini') {
+      body.promptFeedback={blockReason:'SAFETY'};
+      chunks.unshift({promptFeedback:body.promptFeedback});
+    } else {
+      body.choices[0].message.refusal='fixture refusal';
+      chunks.unshift({choices:[{delta:{refusal:'fixture refusal'},finish_reason:null}]});
+    }
+    const input={provider,model,key,system,prompt,onTelemetry:()=>{}};
+    const client=local(async()=>Response.json(body));
+    await client.saveSettings(input);
+    for (const operation of [()=>client.generate({system,prompt},input),()=>generateModelScene(input,async()=>stream(chunks))]) {
+      await assert.rejects(operation,err=>err.code==='incomplete_scene' && err.telemetry.usage.total===62);
+    }
+  }
+});
+
 test('공급자 호출 이전 취소는 발신 영수증이 없고 호출 이후 취소에는 마지막 관측값만 남는다',async()=>{
   const events=[];
   const client=local((_url,options)=>new Promise((_resolve,reject)=>{

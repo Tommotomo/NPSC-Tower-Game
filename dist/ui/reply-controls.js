@@ -88,14 +88,20 @@ export function replyControls({practice, pending, busy, link, failure, cachedAns
     actions = actionButton('받은 장면 저장','retry-ai');
   } else if (!practice || pending) {
     if (link.phase==='ready') {
-      text = failure || (pending ? '저장한 장면이 답변을 기다리고 있어.' : '');
+      text = failure || '';
       if (pending) actions = actionButton('장면 다시 받기','retry-ai');
     } else {
       text = failure || link.message || (link.phase==='connecting' ? '모델 연결을 확인하는 중…' : '게임 설정에서 모델과 API 키를 등록해 줘.');
       if (link.phase==='error') actions = actionButton('연결 다시 확인','connect-ai');
     }
   }
-  if (pending && !busy && !changingModel) actions += actionButton('기본 서술로 마치기','finish-practice');
+  if (pending && !busy && !changingModel) {
+    if (!cachedAnswer) {
+      const turn = Number.isInteger(pending.turn) ? pending.turn+'턴' : '이 턴';
+      text = [text, turn+' 행동은 저장돼 있어. 같은 행동으로 장면을 다시 받거나 추가 모델 요청 없이 기본 서술로 마칠 수 있어.'].filter(Boolean).join(' ');
+    }
+    actions += actionButton('기본 서술로 마치기','finish-practice');
+  }
   if (!text && !actions) return '';
   return '<span role="status">'+escapeHTML(text)+'</span>'+(actions ? '<div class="reply-actions">'+actions+'</div>' : '');
 }

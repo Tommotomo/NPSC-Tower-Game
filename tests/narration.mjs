@@ -1,9 +1,48 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTrainingGame, act, moveTo, COMPANION, PRACTICE } from '../dist/game/engine.js';
-import { buildTurnRequest, applyTurnReply } from '../dist/game/narration.js';
+import { buildTurnRequest, applyTurnReply, parseReply } from '../dist/game/narration.js';
 
 const playerId = state => state.log.findLast(line => line.role === 'player').id;
+
+test('preserves a silent scene, quoted speech and literal paragraph breaks without accepting partial JSON', () => {
+  const paragraphs=['문에는 "안쪽"이라는 팻말이 걸렸다.', '빗소리가 기왓장을 타고 흘렀다.'];
+  const gm=paragraphs.join('\n\n');
+  const raw=JSON.stringify({gm,dialogue:null,updates:null},null,2).replace('\\n\\n','\r\n\r\n');
+  const expected=[{role:'gm',text:gm}];
+  assert.deepEqual(parseReply(raw).lines,expected);
+  assert.deepEqual(parseReply(JSON.stringify({gm:paragraphs})).lines,expected);
+  assert.deepEqual(parseReply(JSON.stringify({gm})).lines,expected);
+  assert.deepEqual(parseReply(JSON.stringify({gm,companion:'……?'})).lines,
+    [...expected,{role:'companion',text:'……?'}]);
+  assert.throws(()=>parseReply(raw.slice(0,-1)),/JSON/);
+  assert.throws(()=>parseReply(raw+' {}'),/JSON/);
+  assert.throws(()=>parseReply(JSON.stringify({gm:['글',{text:'다른 구조'}]})),/텍스트/);
+});
+
+test('single proposals follow the same evidence checks as lists when committing a scene', () => {
+  const state=createTrainingGame({name:'연습자',sheet:{stats:{STR:10}}});
+  act(state,'표식을 살펴본다.','hall');
+  const id=playerId(state);
+  const gm='축축한 돌바닥 위로 발소리가 울린다.';
+  const dialogue={speaker:COMPANION.name,text:'들었어?'};
+  const updates={field:'STR',value:18,evidence:'여기에 없는 근거 문장.'};
+  const proposed={gm,dialogue,updates,
+    itemUpdates:{action:'add',name:'은잔',quantity:1,evidence:'여기에 없는 물건.'},
+    partyEvents:{action:'join',person:'새 등반자',evidence:'여기에 없는 만남.'},
+    questUpdates:{action:'offer',name:'은잔을 찾아라',evidence:'여기에 없는 제안.'}};
+  const packed=JSON.stringify(proposed);
+  const asLists=Object.fromEntries(Object.entries(proposed).map(([key,value])=>[key,key==='gm' ? value : [value]]));
+  assert.deepEqual(parseReply(packed),parseReply(JSON.stringify(asLists)));
+  const items=structuredClone(state.items);
+  const party=[...state.partyMembers];
+  assert.equal(applyTurnReply(state,id,packed),true);
+  assert.deepEqual(state.log.filter(line=>line.replyTo===id).map(line=>line.text),[gm,dialogue.text]);
+  assert.equal(state.player.sheet.stats.STR,10);
+  assert.deepEqual(state.items,items);
+  assert.deepEqual(state.partyMembers,party);
+  assert.equal(applyTurnReply(state,id,packed),false);
+});
 
 test('one action sends only bounded past turns, the selected declaration and canonical events', () => {
   const state = createTrainingGame({name:'연습자',ability:'비각성',bio:'베타'});

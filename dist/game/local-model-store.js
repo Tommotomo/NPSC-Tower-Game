@@ -287,9 +287,13 @@ export function createLocalModelClient({
       controller.signal.throwIfAborted();
       observer?.receive(payload,{complete:true});
       const text = extractText(provider, payload);
-      const finish=payload?.candidates?.[0]?.finishReason ?? payload?.stop_reason ?? payload?.choices?.[0]?.finish_reason;
-      if (!text || text.length > answerLimit || finish && !['stop','end_turn','stop_sequence'].includes(String(finish).toLowerCase())) {
-        throw new Error(guide ? '모델이 캐릭터 가이드를 완성하지 못했어. 같은 답변으로 다시 시도해 줘.' : '모델이 완성된 장면을 보내지 못했어. 같은 장면을 다시 받을 수 있어.');
+      const choice = payload?.choices?.[0];
+      const finish = provider === 'gemini' ? payload?.candidates?.[0]?.finishReason
+        : provider === 'anthropic' ? payload?.stop_reason : choice?.finish_reason;
+      if (!text || text.length > answerLimit || payload?.error || payload?.promptFeedback?.blockReason ||
+          choice?.message?.refusal || !['stop','end_turn','stop_sequence'].includes(String(finish).toLowerCase())) {
+        const message = guide ? '모델이 캐릭터 가이드를 완성하지 못했어. 같은 답변으로 다시 시도해 줘.' : '모델이 완성된 장면을 보내지 못했어. 같은 장면을 다시 받을 수 있어.';
+        throw Object.assign(new Error(message), {code:'incomplete_scene'});
       }
       return {text,provider,model,...(observer ? {telemetry:observer.latest} : {})};
     } catch (error) {

@@ -36,6 +36,25 @@ function modelReply(fields) {
     provider:'openai',model:'mock'})};
 }
 
+test('the opening example uses the accepted solo and companion shapes, including literal paragraph breaks',async()=>{
+  for (const actor of [null,'가람']) {
+    const state=createGame({name:'봄'},{firstMeeting:actor});
+    const paragraph=makeScene('종문성에서 봄이 봉투를 살핀다.'+(actor?' 가람이 손을 든다.':''),300);
+    const gm=paragraph+'\n\n'+filler.trim();
+    await generateProfileOpening(state,{async generate({system}){
+      const sample=system.split('\n').find(line=>line.startsWith('{"title":'));
+      const doc=JSON.parse(sample);
+      assert.deepEqual(Object.keys(doc),['title','gm','companion','choices']);
+      assert.match(doc.gm,/\n\n/);
+      assert.equal(typeof doc.companion,'string');
+      const wire=JSON.stringify({...doc,gm,companion:actor?'발자국이 여기서 멎었네요.':''});
+      return {text:wire.replace('\\n\\n','\r\n\r\n'),provider:'test',model:'mock'};
+    }});
+    assert.equal(state.log.find(line=>line.profileOpening==='model').text,gm);
+    assert.deepEqual(getSceneChoices(state),['말을 건다.','주변을 살핀다.']);
+  }
+});
+
 test('the accepted profile picks a different witnessed scene in new and returning campaigns',()=>{
   const builds=['baek-youngwon','yeon-woojin','baek-eunjae'].map(presetId=>createGame({presetId}));
   assert.equal(new Set(builds.map(game=>game.log[0].text)).size,3);

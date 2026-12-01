@@ -12,6 +12,7 @@ test('게임 설정은 첫 장면과 실제·추정 토큰, 원문과 크기, �
   assert.match(html,/AI 요청 기록 · 토큰/);
   assert.match(html,/0턴 · 첫 장면 · 누리/);
   assert.match(html,/응답 수신/);
+  assert.match(html,/모델이 답변을 보냈다는 뜻.*그 뒤에 장면 형식을 검사/);
   assert.match(html,/OpenAI · scene-test · 실제 합계 15 토큰/);
   for (const [label,value] of [['실제 입력',15],['실제 출력',0],['실제 합계',15],['입력 추정',26]]) {
     assert.ok(html.includes('<dt>'+label+'</dt><dd>'+value+'</dd>'));
