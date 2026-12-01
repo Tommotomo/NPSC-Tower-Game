@@ -3,6 +3,7 @@ import {changePlayResource,playResource,playResourceValues} from './play-resourc
 import {partyRoster,resolveSpeakerAlias} from './party.js';
 import {getJobView} from './job-system.js';
 import {effectiveStat} from './stat-growth.js';
+import {turnVitalGrowth} from './rp-resources.js';
 
 const numericFields = new Map([...STAT_FIELDS, ...RESOURCE_FIELDS,
   {key:'level',label:'레벨',min:0,max:9999}].map(field => [field.key,field]));
@@ -219,6 +220,7 @@ function offeredRelationship(state,person,value,declarations,known) {
 
 function collectChanges(state,declarations,narration,updates) {
   const proposals = new Map();
+  const growth=turnVitalGrowth(state);
   const resolved=new Set(state.log.filter(line=>line.turn===state.turn && line.role==='system' && line.cityEvent)
     .flatMap(line=>line.settledResources || []));
   const remember = (change,evidence,gm) => {
@@ -256,6 +258,11 @@ function collectChanges(state,declarations,narration,updates) {
       if (!parsed) {
         for (const update of candidates) remember(modelFact(state,update,line,gm),line,gm);
         continue;
+      }
+      if (growth[parsed.field]) {
+        // Direct sheet facts can repeat a reward already applied in the staged scene.
+        if (parsed.delta===growth[parsed.field] && /\+|올랐|늘었|증가했|상승했/u.test(line)) continue;
+        if (parsed.delta===undefined && parsed.value===currentValue(state,parsed.field) && !proposals.has(parsed.field+'\n')) continue;
       }
       if (parsed.delta!==undefined) {
         const deltas=declarationDeltas.get(parsed.field) || [];

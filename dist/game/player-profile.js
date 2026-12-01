@@ -26,9 +26,10 @@ export const SHEET_FIELDS = [
   {key:'skills', label:'기술·숙련', maxLength:500},
   {key:'notes', label:'기타 설정', maxLength:600},
 ];
+export const MAX_RESOURCE_VALUE = 9999;
 export const RESOURCE_FIELDS = [
   ['hp','현재 HP'],['maxHp','최대 HP'],['mp','현재 MP'],['maxMp','최대 MP'],
-].map(([key,label])=>({key,label,min:0,max:9999}));
+].map(([key,label])=>({key,label,min:0,max:MAX_RESOURCE_VALUE}));
 
 const AVATAR_URL_MAX = 2048;
 const AVATAR_DATA_MAX = 350_000;

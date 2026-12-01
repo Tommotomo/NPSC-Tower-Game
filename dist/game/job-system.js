@@ -1,9 +1,9 @@
 import {JOB_CATALOG} from './job-catalog.js';
-import {changePlayResource,playResource} from './play-resources.js';
+import {changePlayResource,growPlayResources,playResource} from './play-resources.js';
 import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
 import {expeditionEncounter, nearestScoutTrace, recordExpeditionEncounter} from './expedition.js';
 import {matchSkillProfile,traitProfile} from './job-aptitude.js';
-import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,validStatGrowth} from './stat-growth.js';
+import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,unpaidVitalMilestones,validStatGrowth} from './stat-growth.js';
 import {FIRST_VISIT_XP,RP_DISCOVERY_XP} from './rp-exploration.js';
 import {BASE_LEVEL_XP,flatCurve,growingCurve,MAX_LEVEL,xpToNextLevel} from './level-xp.js';
 
@@ -17,6 +17,7 @@ for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
 }
 export const JOB_WEAPONS = [...arms.values()];
 const masteryStep = 1000;
+const VITAL_GAIN_PER_MILESTONE = 5;
 
 function currentWeapon(state, defaultWeapon) {
   const worn = state.field?.equipped;
@@ -118,7 +119,7 @@ function historicalGrowth(state,{receipts,offset,level,curve}) {
   return Math.min(xpLimit,confirmed);
 }
 
-function recordGrowth(state,progress,announce) {
+function recordGrowth(state,progress,{announce=true,grantVitals=true}) {
   const {career}=state;
   const {receipts,offset,curve}=progress;
   if (!career.statGrowth) {
@@ -136,20 +137,41 @@ function recordGrowth(state,progress,announce) {
   const gain=Math.min(to-from,MAX_GROWTH_POINTS-growth.earned);
   growth.receiptXp=receipts;
   growth.earned+=gain;
-  if (!gain || !announce) return;
-  const notice='Lv.'+from+' → Lv.'+to+' · 능력치 포인트 +'+gain+'P';
-  const index=state.log.findLastIndex(line=>line.turn===state.turn && line.role==='system');
-  if (index>=0) {
-    const entry=state.log[index];
-    state.log[index]={...entry,text:entry.text+' · '+notice,statPointsGained:(entry.statPointsGained || 0)+gain};
-  } else state.log.push({id:crypto.randomUUID(),place:state.place,turn:state.turn,role:'system',text:notice,statPointsGained:gain});
+  const milestones=grantVitals ? unpaidVitalMilestones(from,to,growth.vitalMilestones) : [];
+  let vitals={};
+  if (milestones.length) {
+    growth.vitalMilestones=[...(growth.vitalMilestones ?? []),...milestones].sort((a,b)=>a-b);
+    vitals=growPlayResources(state,VITAL_GAIN_PER_MILESTONE*milestones.length);
+  }
+  if (announce) appendGrowthReceipt(state,from,to,gain,vitals);
 }
 
-export function syncCharacterLevel(state,{announce=true}={}) {
+function appendGrowthReceipt(state,from,to,gain,vitals) {
+  const increases=Object.entries(vitals);
+  if (!gain && !increases.length) return;
+  const index=state.log.findLastIndex(line=>line.turn===state.turn && line.role==='system');
+  const entry=index>=0 ? {...state.log[index]} : {id:crypto.randomUUID(),place:state.place,turn:state.turn,role:'system'};
+  const notice=['Lv.'+from+' → Lv.'+to];
+  if (gain) {
+    notice.push('능력치 포인트 +'+gain+'P');
+    entry.statPointsGained=(entry.statPointsGained ?? 0)+gain;
+  }
+  if (increases.length) entry.vitalGrowth={...entry.vitalGrowth};
+  for (const [key,amount] of increases) {
+    entry.vitalGrowth[key]=(entry.vitalGrowth[key] ?? 0)+amount;
+    const values=playResource(state,key).maximum===null ? '현재' : '현재·최대';
+    notice.push(key.toUpperCase()+' +'+amount+' ('+values+')');
+  }
+  entry.text=[entry.text,...notice].filter(Boolean).join(' · ');
+  if (index>=0) state.log[index]=entry;
+  else state.log.push(entry);
+}
+
+export function syncCharacterLevel(state,options={}) {
   if (!state.career) return;
   const progress=progression(state,state.career);
   const {offset,level,entered}=progress;
-  recordGrowth(state,progress,announce);
+  recordGrowth(state,progress,options);
   state.career.xpOffset = offset;
   state.career.syncedSheetLevel = entered === null ? null : level;
   if (entered !== null && entered !== level) {
@@ -164,11 +186,20 @@ export function validStagedGrowth(state,scene) {
   if (!before || !after) return true; // Older snapshots inherit the committed ledger on restore.
   if (after.receiptXp<before.receiptXp || after.earned<before.earned ||
       Object.keys(before.allocated).some(key=>before.allocated[key]!==after.allocated[key])) return false;
-  if (after.receiptXp===before.receiptXp) return after.earned===before.earned;
+  const paid=before.vitalMilestones ?? [];
+  const stagedPaid=after.vitalMilestones ?? [];
+  if (!paid.every(level=>stagedPaid.includes(level))) return false;
+  if (after.receiptXp===before.receiptXp) return after.earned===before.earned && stagedPaid.length===paid.length;
   const staged={...state,...scene,log:state.log.concat(scene.log)};
   const progress=progression(staged,scene.career);
   const offset=state.career.syncedSheetLevel===undefined ? progression(state,state.career).offset : state.career.xpOffset;
-  const gainedLevels=curve.levelAt(after.receiptXp+offset)-curve.levelAt(before.receiptXp+offset);
+  const from=curve.levelAt(before.receiptXp+offset), to=curve.levelAt(after.receiptXp+offset);
+  // Both ledgers can predate resource growth in a saved pending scene.
+  if (before.vitalMilestones || after.vitalMilestones) {
+    const added=unpaidVitalMilestones(from,to,paid);
+    if (stagedPaid.length!==paid.length+added.length || !added.every(level=>stagedPaid.includes(level))) return false;
+  }
+  const gainedLevels=to-from;
   return after.receiptXp===progress.receipts && after.earned===Math.min(MAX_GROWTH_POINTS,before.earned+gainedLevels);
 }
 

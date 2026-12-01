@@ -221,7 +221,8 @@ function restoreState(state) {
   if (state?.version !== VERSION || !isValidState(state) || !isValidPending(state)) throw new Error('저장 기록을 읽을 수 없어. 기존 기록은 보관돼 있어.');
   recoverSavedTravel(state, setLocation);
   restoreLocalPresence(state);
-  syncCharacterLevel(state,{announce:false});
+  // Reconcile historical level and point receipts without changing saved vitals.
+  syncCharacterLevel(state,{announce:false,grantVitals:false});
   for (const place of placeById[state.place].exits) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
   }

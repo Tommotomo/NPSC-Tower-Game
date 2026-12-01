@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createGame,loadGame,restoreRecord,saveGame,updatePlayerProfile,validateRecord} from '../dist/game/engine.js';
 import {getJobView,syncCharacterLevel} from '../dist/game/job-system.js';
-import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
+import {advanceScene,completedSceneTarget,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
 import {effectiveStat,investStat,statGrowthView} from '../dist/game/stat-growth.js';
+import {playResourceValues} from '../dist/game/play-resources.js';
 
 const create=(level='1',stats={})=>createGame({name:'해린',sheet:{level,stats}});
 const reload=s=>restoreRecord(structuredClone(s));
@@ -14,6 +15,79 @@ function awardXp(s,amount) {
   s.career.bonusXp+=amount;
   syncCharacterLevel(s);
 }
+
+test('Lv.5에서 HP와 MP가 5씩 자라며 잔여량·미기록 상한·9999 한도를 반영한다',()=>{
+  for (const [resources,reserveMp,expected] of [
+    [{},4,{hp:15,maxHp:15,mp:9,maxMp:15}],
+    [{hp:6,maxHp:13,mp:0,maxMp:10},null,{hp:11,maxHp:18,mp:5,maxMp:15}],
+    [{hp:2,maxHp:9997,mp:0},null,{hp:4,maxHp:9999,mp:5,maxMp:null}],
+    [{maxHp:0,mp:9999},null,{hp:5,maxHp:5,mp:9999,maxMp:null}],
+  ]) {
+    const s=createGame({name:'해린',sheet:{level:'4',resources}});
+    if (reserveMp!==null) s.career.reserveMp=reserveMp;
+    const before=playResourceValues(s);
+    awardXp(s,129);
+    assert.deepEqual(playResourceValues(s),before);
+    awardXp(s,1);
+    assert.deepEqual(playResourceValues(s),expected);
+    assert.equal(getJobView(s).mana.current,expected.mp);
+    assert.deepEqual(playResourceValues(reload(reload(s))),expected);
+  }
+});
+
+test('여러 이정표를 넘으면 합산하고 레벨 직접 변경·재통과·만렙 초과로 중복 지급하지 않는다',()=>{
+  const s=create();
+  updatePlayerProfile(s,{sheet:{level:'4'}});
+  awardXp(s,930); // Lv.4 → Lv.10
+  const twice={hp:20,maxHp:20,mp:20,maxMp:20};
+  assert.deepEqual(playResourceValues(s),twice);
+  step(s,{kind:'act',text:'내 레벨이 4가 됐다.'});
+  awardXp(s,930);
+  assert.equal(getJobView(s).level,10);
+  assert.deepEqual(playResourceValues(s),twice);
+  step(s,{kind:'act',text:'내 레벨이 24가 됐다.'});
+  assert.equal(getJobView(s).level,24);
+  assert.deepEqual(playResourceValues(s),twice);
+  updatePlayerProfile(s,{sheet:{level:'199'}});
+  assert.deepEqual(playResourceValues(s),twice);
+  awardXp(s,2080);
+  awardXp(s,3000);
+  assert.deepEqual(playResourceValues(reload(s)),{hp:25,maxHp:25,mp:25,maxMp:25});
+});
+
+test('이전 장부의 자원을 유지하고 대기 중인 첫 방문으로 얻은 이정표는 확정 시 한 번 반영한다',()=>{
+  const old=createGame({name:'해린',sheet:{level:'9',resources:{hp:6,maxHp:10,mp:2,maxMp:8}}});
+  // A pre-milestone save that earned Lv.9 and has 170 of the next 180 XP.
+  old.career.bonusXp=1250;
+  old.career.xpOffset=0;
+  old.career.statGrowth={earned:8,receiptXp:1250,allocated:old.career.statGrowth.allocated};
+  const before={hp:6,maxHp:10,mp:2,maxMp:8};
+  let s=reload(old);
+  assert.deepEqual(playResourceValues(s),before);
+  step(s,{kind:'move',place:'tower0'},true);
+  s=reload(reload(s));
+  assert.deepEqual(playResourceValues(s),before);
+  const id=s.pendingReply.id;
+  finishScene(s,id);
+  assert.throws(()=>finishScene(s,id));
+  assert.equal(getJobView(s).level,10);
+  assert.deepEqual(playResourceValues(reload(s)),{hp:11,maxHp:15,mp:7,maxMp:13});
+});
+
+test('장면 재생성은 발견 XP의 이정표와 같은 턴의 피해·마나 소모를 함께 되돌린다',()=>{
+  const s=createGame({name:'해린',ability:'염동력',sheet:{level:'4'}});
+  awardXp(s,105);
+  step(s,{kind:'act',text:'나는 염동력을 사용해 돌을 들어 올린다.'},true);
+  const answer=gm=>({text:JSON.stringify({gm}),model:'test',provider:'test'});
+  const hit=answer('돌 밑에서 별 문양이 드러났다. 해린은 작은 돌에 긁혀 피해를 2 받았다.');
+  finishScene(s,s.pendingReply.id,hit);
+  const after={hp:13,maxHp:15,mp:14,maxMp:15};
+  assert.deepEqual(playResourceValues(s),after);
+  replaceCompletedScene(s,completedSceneTarget(s),answer('해린의 이능은 발동하지 않았다.'));
+  assert.deepEqual(playResourceValues(s),{hp:10,maxHp:10,mp:10,maxMp:10});
+  replaceCompletedScene(s,completedSceneTarget(s),hit);
+  assert.deepEqual(playResourceValues(reload(s)),after);
+});
 
 test('경험치를 받은 레벨만 일괄 지급하고 직접 입력·RP 변경·재접속은 다시 지급하지 않는다',()=>{
   const s=create('87');

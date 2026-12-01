@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,restoreRecord} from '../dist/game/engine.js';
+import {createGame,moveTo,restoreRecord} from '../dist/game/engine.js';
 import {applyConfirmedUpdates} from '../dist/game/rp-updates.js';
+import {applyRpResources} from '../dist/game/rp-resources.js';
+import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
 
 function setup() {
   return createGame({name:'백영원',sheet:{job:'기록관',skills:'응급 처치',relationships:'처음에는 경계를 늦추지 않는다.',
@@ -10,6 +12,45 @@ function setup() {
 function commit(state,declaration,extra={}) {
   return applyConfirmedUpdates(state,{id:crypto.randomUUID(),declaration,...extra});
 }
+
+test('a staged vital milestone cannot be echoed as new growth, while damage and casting still cost resources',()=>{
+  const state=setup();
+  state.log.push({turn:state.turn,role:'system',vitalGrowth:{hp:5,mp:5}});
+  const player={id:'growth-turn',turn:state.turn,sceneAction:'act',text:'내 최대 HP +5. 내 HP가 5 늘었다. 이능을 사용한다.'};
+  const gm='백영원의 최대 MP가 5 올랐다. 백영원의 MP가 5 증가했다. 백영원의 MP가 8이 됐다. 백영원은 낙석에 3의 피해를 입었다.';
+  assert.deepEqual(applyConfirmedUpdates(state,{id:player.id,declaration:player.text,gm}),[]);
+  applyRpResources(state,{player,gm});
+  assert.deepEqual(state.player.sheet.resources,{hp:47,maxHp:60,mp:7,maxMp:12});
+  assert.deepEqual(applyRpResources(state,{player,gm}),[]);
+});
+
+test('a same-sized recovery from another source still applies on a milestone turn',()=>{
+  const state=setup();
+  state.log.push({turn:state.turn,role:'system',vitalGrowth:{hp:5,mp:5}});
+  const player={id:'recovery-turn',turn:state.turn,sceneAction:'act',text:'물약으로 HP가 5 증가했다.'};
+  const gm='백영원의 HP가 5 증가했다. 백영원의 MP가 2 회복했다.';
+  applyConfirmedUpdates(state,{id:player.id,declaration:player.text,gm});
+  applyRpResources(state,{player,gm});
+  assert.deepEqual(state.player.sheet.resources,{hp:55,maxHp:60,mp:10,maxMp:12});
+  state.turn++;
+  commit(state,'내 최대 HP +5.');
+  assert.equal(state.player.sheet.resources.maxHp,65);
+});
+
+test('staged discovery keeps its milestone once when the GM repeats the resource reward',()=>{
+  let state=createGame({name:'백영원',sheet:{level:'4',resources:{hp:4,maxHp:20,mp:3,maxMp:10}}});
+  state.career.bonusXp=30;
+  moveTo(state,'tower0');
+  advanceScene(state,{kind:'discover',discovery:'tower0-register',expectedTurn:state.turn},true);
+  assert.equal(state.player.sheet.resources.hp,4);
+  state=restoreRecord(structuredClone(state));
+  const id=state.pendingReply.id;
+  const gm='백영원의 HP가 5 늘었다. 백영원의 최대 HP가 5 올랐다. 백영원의 MP가 5 증가했다. 백영원의 최대 MP가 5 올랐다.';
+  finishScene(state,id,{text:JSON.stringify({gm,dialogue:[]})});
+  assert.equal(state.player.sheet.level,'5');
+  assert.deepEqual(state.player.sheet.resources,{hp:9,maxHp:25,mp:8,maxMp:15});
+  assert.throws(()=>finishScene(state,id));
+});
 
 test('confirmed player numeric changes use the right fields, validated bounds and replay protection',()=>{
   const state=setup(), id=crypto.randomUUID();

@@ -1,4 +1,4 @@
-import {emptyPlayerSheet} from './player-profile.js';
+import {emptyPlayerSheet,MAX_RESOURCE_VALUE} from './player-profile.js';
 
 const maxKeys = {hp:'maxHp',mp:'maxMp'};
 
@@ -16,6 +16,24 @@ export function playResource(state,key) {
 export function playResourceValues(state) {
   const hp=playResource(state,'hp'), mp=playResource(state,'mp');
   return {hp:hp.current,maxHp:hp.maximum,mp:mp.current,maxMp:mp.maximum};
+}
+
+export function growPlayResources(state,amount) {
+  const previous=state.player.sheet ?? emptyPlayerSheet();
+  const resources={...previous.resources};
+  const gains={};
+  for (const [key,maxKey] of Object.entries(maxKeys)) {
+    const {current,maximum,sheet}=playResource(state,key);
+    // Raising both by the same amount preserves damage and spent mana even at the cap.
+    const gain=Math.min(amount,MAX_RESOURCE_VALUE-(maximum ?? current));
+    if (!gain) continue;
+    gains[key]=gain;
+    if (maximum!==null) resources[maxKey]=maximum+gain;
+    if (sheet) resources[key]=current+gain;
+    else if (key==='mp' && state.career.reserveMp!==undefined) state.career.reserveMp=current+gain;
+  }
+  if (Object.keys(gains).length) state.player={...state.player,sheet:{...previous,resources}};
+  return gains;
 }
 
 export function changePlayResource(state,key,delta) {

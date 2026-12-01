@@ -8,9 +8,31 @@ const ending='(?:한다|했다|된다|됐다|되었다|해(?:서|요)?|하(?:고
 const change=new RegExp('(?:('+resource+')(?:이|가|은|는|을|를)?\\s*('+amount+')|('+amount+')\\s*('+resource+'))\\s*(?:포인트|만큼|점|씩)?(?:이|가|을|를)?\\s*('+changeVerb+')'+ending+'(?=\\s|$|[,，])','giu');
 const listedCost=new RegExp('(?:MP|마나|마력)\\s*(?:소모|소비)(?:량)?\\s*[:=]?\\s*('+amount+')(?=\\s|$|[),，])','giu');
 const damage=new RegExp('(?:('+amount+')\\s*(?:점|만큼)?(?:의)?\\s*(?:피해|대미지|데미지)|(?:피해|대미지|데미지)(?:를)?\\s*('+amount+'))\\s*(?:점|만큼|씩)?(?:을|를)?\\s*(?:(입혔|입힌|주었|줬|준다)|입(?:었|는|고)|받(?:았|는|고)|당(?:했|한))','giu');
-const finalValue=new RegExp('('+resource+')(?:이|가|은|는)?\\s*[:=]?\\s*'+amount+'(?:\\s*\\/\\s*'+amount+')?\\s*(?:[.。]?$|(?:점)?(?:이|가)\\s*(?:됐다|되었다)|(?:으?로|까지)\\s*(?:됐|되었|줄|늘|회복|떨어)|남았|이다|입니다)','giu');
+const finalValue=new RegExp('('+resource+')(?:이|가|은|는)?\\s*[:=]?\\s*('+amount+')(?:\\s*\\/\\s*'+amount+')?\\s*(?:[.。]?$|(?:점)?(?:이|가)\\s*(?:됐다|되었다)|(?:으?로|까지)\\s*(?:됐|되었|줄|늘|회복|떨어)|남았|이다|입니다)','giu');
 const identifier=word=>word.replace(/[.*+?^$()|[\]{}\\]/g,'\\$&');
 const keyOf=word=>/^(?:MP|마나|마력)$/iu.test(word) ? 'mp' : 'hp';
+
+export function turnVitalGrowth(state) {
+  const gains={};
+  for (const line of state.log) {
+    if (line.turn!==state.turn || line.role!=='system' || !line.vitalGrowth) continue;
+    for (const [key,max] of [['hp','maxHp'],['mp','maxMp']]) {
+      const gain=line.vitalGrowth[key];
+      if (!(gain>0)) continue;
+      gains[key]=(gains[key] || 0)+gain;
+      if (playResource(state,key).maximum!==null) gains[max]=gains[key];
+    }
+  }
+  return gains;
+}
+
+// A separately attributed effect (such as drinking a potion) still applies on a milestone turn.
+function growthContext(state,prefix) {
+  const subject=prefix.trim().replace(/현재$/u,'').trim();
+  return !subject || /레벨\s*(?:업|상승)|성장\s*(?:보상|효과)/u.test(subject) ||
+    /^(?:내|제|네)$/u.test(subject) ||
+    new RegExp('^(?:'+identifier(state.player.name)+'|등반자|플레이어|당신|너|나|저)(?:은|는|이|가|의)?$','u').test(subject);
+}
 
 function abilityNames(player) {
   const label=player.ability?.trim() || '';
@@ -65,7 +87,7 @@ function abilityUse(state,line,names) {
   return !!match && selfAction(state,line.slice(0,match.index),true);
 }
 
-function facts(state,lines,implicit) {
+function facts(state,lines,implicit,growth={}) {
   const deltas=[], finals=new Set();
   function beneficiary(prefix) {
     const to=/(?:^|\s)([\p{L}\d·]+?)(?:에게|한테)\s*$|(?:^|\s)(내게|제게|네게)\s*$/u.exec(prefix);
@@ -76,14 +98,16 @@ function facts(state,lines,implicit) {
   for (const line of lines) {
     if (uncertain.test(line)) continue;
     for (const match of line.matchAll(finalValue)) {
-      const prefix=line.slice(0,match.index);
-      if (!/최대\s*$/u.test(prefix) && selfAction(state,prefix,implicit)) finals.add(keyOf(match[1]));
+      const prefix=line.slice(0,match.index), key=keyOf(match[1]);
+      if (growth[key] && Number(match[2])===playResource(state,key).current && growthContext(state,prefix)) continue;
+      if (!/최대\s*$/u.test(prefix) && selfAction(state,prefix,implicit)) finals.add(key);
     }
     for (const match of line.matchAll(change)) {
       const prefix=line.slice(0,match.index);
       if (/최대\s*$/u.test(prefix)) continue;
       const key=keyOf(match[1] || match[4]), value=Number(match[2] || match[3]);
       const sign=/^(?:회복|재생|충전|복구|증가|되찾|늘)/u.test(match[5]) ? 1 : -1;
+      if (growth[key]===value && /^(?:증가|늘)$/u.test(match[5]) && growthContext(state,prefix)) continue;
       // A bare noun is a result only at the end ("HP 3 회복"), not a
       // description such as "HP 3 회복 물약의 가격을 본다".
       if (match[0].endsWith(match[5]) && !/^(?:써서|쓴다|썼다)$/u.test(match[5]) &&
@@ -117,7 +141,8 @@ export function applyRpResources(state,{player,gm='',aftermath=[],source='local'
         /^(?:player\.sheet|atlas\.record|cast\.record)$/u.test(line.topic)) ||
       state.log.some(line=>line.rpResourceOf===player.id)) return [];
   const names=abilityNames(state.player), declarations=sentences(player.text,names), narration=sentences(gm,names);
-  const authored=facts(state,declarations,true), narrated=facts(state,narration,false);
+  const growth=turnVitalGrowth(state);
+  const authored=facts(state,declarations,true,growth), narrated=facts(state,narration,false,growth);
   const settled=new Set([...authored.finals,...narrated.finals,...state.log.filter(line=>line.rpUpdateOf===player.id).map(line=>line.rpChange?.field)]);
   // An explicit GM result supersedes the same kind of declared effect, even
   // when it resolves a different amount of damage or cost.

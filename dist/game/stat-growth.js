@@ -5,6 +5,16 @@ const statNames = new Map(STAT_FIELDS.map(({key,label})=>[key,label]));
 const emptyAllocation = ()=>Object.fromEntries(STAT_FIELDS.map(({key})=>[key,0]));
 const whole = value=>Number.isSafeInteger(value) && value>=0;
 export const MAX_GROWTH_POINTS=MAX_LEVEL-1;
+const VITAL_LEVEL_INTERVAL=5;
+
+export function unpaidVitalMilestones(from,to,paid=[]) {
+  const levels=[];
+  const first=from-(from%VITAL_LEVEL_INTERVAL)+VITAL_LEVEL_INTERVAL;
+  for (let level=first;level<=to;level+=VITAL_LEVEL_INTERVAL) {
+    if (!paid.includes(level)) levels.push(level);
+  }
+  return levels;
+}
 
 export function initialStatGrowth(receiptXp=0,earned=0) {
   return {earned,receiptXp,allocated:emptyAllocation()};
@@ -14,6 +24,9 @@ export function validStatGrowth(growth) {
   if (!growth || !whole(growth.earned) || !whole(growth.receiptXp) ||
       growth.earned>Math.min(MAX_GROWTH_POINTS,Math.floor(growth.receiptXp/BASE_LEVEL_XP)) || !growth.allocated ||
       typeof growth.allocated!=='object' || Array.isArray(growth.allocated)) return false;
+  const paid=growth.vitalMilestones;
+  if (paid!==undefined && (!Array.isArray(paid) || !paid.every((level,i)=>Number.isInteger(level) &&
+      level>=VITAL_LEVEL_INTERVAL && level<=MAX_LEVEL && level%VITAL_LEVEL_INTERVAL===0 && (!i || level>paid[i-1])))) return false;
   const entries=Object.entries(growth.allocated);
   return entries.length===statNames.size && entries.every(([key,n])=>statNames.has(key) && whole(n)) &&
     entries.reduce((total,[,n])=>total+n,0)<=growth.earned;
