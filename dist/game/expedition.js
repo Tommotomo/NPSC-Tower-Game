@@ -10,8 +10,8 @@ const plaza = floorByNumber(0);
 const trail = floorByNumber(1);
 const horn = towerItemSpec(trail.reward);
 
-const rope = {id:'item.tower.rope', name:'로프', category:'도구', subcategory:'현장 도구', description:'문턱도시 길드에서 받은 초행자용 등반 로프.'};
-const chalk = {id:'item.tower.chalk', name:'분필', category:'도구', subcategory:'현장 도구', description:'문턱도시 길드에서 받은 길 표시용 분필.'};
+const rope = {id:'item.tower.rope', name:'로프', category:'도구', subcategory:'현장 도구', description:'문턱도시의 연습 기둥에 거는 등반 로프. 내려올 발판을 표시할 분필도 함께 챙긴다.'};
+const chalk = {id:'item.tower.chalk', name:'분필', category:'도구', subcategory:'현장 도구', description:'문턱도시의 연습 기둥에서 내려올 발판에 길표를 남긴다. 기둥을 오를 로프가 필요하다.'};
 const forestFloors = floorsInZone('Z01');
 const forestLoot = lootInZone('Z01');
 const forestMonsters = monstersInZone('Z01');

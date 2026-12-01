@@ -46,7 +46,7 @@ test('travelling through all four cities changes the available work and merchand
     const market=request(browsing);
     assert.deepEqual(market.fieldKit.shop.items.map(i=>[i.name,i.price]),kit.shop.map(i=>[i.name,i.price]));
     assert.deepEqual(market.fieldKit.offers.map(q=>q.name),offered.map(q=>q.name));
-    const shop=fieldKitPanel(state,'shop'), board=fieldKitPanel(state,'quests');
+    const shop=fieldKitPanel(state,'shop',{shopId:'local'}), board=fieldKitPanel(state,'quests');
     assert.ok(shop.includes(kit.merchant) && shop.includes(name));
     for (const item of kit.shop) assert.ok(shop.includes(item.name));
     for (const q of offered) assert.ok(board.includes(q.name));

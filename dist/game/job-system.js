@@ -13,7 +13,7 @@ const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
 const arms = new Map();
 for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
   for (const name of [entry.weapon,entry.sidearm]) {
-    arms.set(name,{id:'item.job.weapon.'+name.replaceAll(' ','-'),name,category:'장비',subcategory:'무기',description:'전직 시 지급되는 원정 무기. 등반 수첩의 직업란에서 교체한다.'});
+    arms.set(name,{id:'item.job.weapon.'+name.replaceAll(' ','-'),name,category:'장비',subcategory:'무기',description:'가방에서 장착할 수 있는 원정 무기. 현재 직업의 주무기와 보조 무기는 등반 수첩에서도 교체할 수 있다.'});
   }
 }
 export const JOB_WEAPONS = [...arms.values()];
@@ -308,7 +308,8 @@ export function getJobView(state) {
   return {level,xp:level===MAX_LEVEL ? 0 : withinLevel,nextXp:xpToNextLevel(level),totalXp:growingCurve.xpAt(level)+withinLevel,surplusXp,masteryBonus,masteryStep,
     mana,traits,training:discipline,stage:c.stage,job,branch,title,weapon,sidearm,
     equippedWeapon:equipped?.name || null,activeWeaponSlot,weaponSlot:c.weaponSlot,
-    canClaimWeapons:c.stage===0 && !state.items?.[primary.id] && !state.items?.[secondary.id],
+    ownedWeaponSlots:{main:state.items?.[primary.id]>0,side:state.items?.[secondary.id]>0},
+    canClaimWeapons:c.stage===0 && !Object.hasOwn(state.items || {},primary.id) && !Object.hasOwn(state.items || {},secondary.id),
     skills,options,nextLevel,canAdvance:!reason,reason,
     affinities:available,lastUse:c.lastUse,prepared:c.prepared};
 }
@@ -362,7 +363,7 @@ export function equipJobWeapon(state,slot) {
   if (state.pendingReply || !['main','side'].includes(slot) || view.activeWeaponSlot === slot) return rejected(state,'지금 교체할 수 있는 무기를 선택해 주세요.');
   const next = structuredClone(state);
   const targetId = arms.get(slot === 'main' ? view.weapon : view.sidearm).id;
-  if (view.stage===0 && !next.items[targetId]) {
+  if (view.canClaimWeapons) {
     for (const name of [view.weapon,view.sidearm]) next.items[arms.get(name).id] = Math.max(1,next.items[arms.get(name).id] || 0);
   }
   if (!(next.items[targetId] > 0)) return rejected(state,'가방에 해당 무기가 없습니다.');

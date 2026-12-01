@@ -18,10 +18,10 @@ test('the game panels show only the current merchant and local board after each 
   for (const place of ['bellgate','redforge','sailport','floodgarden']) {
     if (state.place!==place) move(state,place);
     const field=fieldView(state);
-    const shop=fieldKitPanel(state,'shop');
+    const shop=fieldKitPanel(state,'shop',{shopId:'local'});
     const board=fieldKitPanel(state,'quests');
     assert.ok(shop.includes(field.merchant));
-    assert.ok(shop.includes('거래 가능 · '+placeById[place].name));
+    assert.ok(shop.includes(placeById[place].name+' · 등반 '+field.tradeDay+'일차'));
     assert.ok(!shop.includes('거래 장소 · 준비실'));
     assert.ok(!shop.includes('data-act="show-place"'));
     assert.ok(field.shop.length && field.shop.every(item=>shop.includes(item.name)));

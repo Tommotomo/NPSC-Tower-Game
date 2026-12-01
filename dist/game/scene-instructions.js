@@ -36,6 +36,7 @@ function ledgerRules(scene,rules) {
   const quests=questFocus || Boolean(kit.quests?.length);
   const goods=trade || questFocus || /가방|소지품|물품|재료|습득|건네|반납|분실|선물|물약|회복약|주워|줍는|장비/u.test(words);
   if (trade) rules.push('fieldKit의 coins·price는 동화 환산액이다. 보석→금화→은화→동화 순으로 한 단위가 아래 단위 100개다. 현재 상인의 재고·교환 조건·보유량을 따르고 구매·지불은 수첩에서 확정한다.');
+  if (kit.shop?.stores) rules.push('마을 매장은 오늘의 가격표를 따른다. 가방의 sellPrice는 한 개를 팔 때 받는 동화다. 매입도 수첩에서 확정하며 거래를 묘사한 대가로 itemUpdates를 생성하지 않는다.');
   if (free || quests || goods) rules.push('선택적 변경 배열의 evidence에는 방금 일어난 일을 밝힌 gm의 근거 문장을 그대로 인용한다. 질문·소문·예정·거절과 이미 장부에 반영된 결과에는 변경을 쓰지 않는다.');
   if (free || quests) rules.push('새 의뢰 제안은 "questUpdates":[{"action":"offer","name":"의뢰명","objective":"목표","issuer":"의뢰인","evidence":"gm 근거 문장"}] 형식이다. PC가 수락하면 accept다.');
   if (quests) rules.push('기존 의뢰는 questId로 지목한다. 실제 끝낸 단계는 step, 전체 달성은 completed:true, 철회·취소는 action:"remove"/"cancel"이다. 보상 수령은 장부를 따른다.');

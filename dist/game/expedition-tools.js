@@ -8,9 +8,9 @@ import {floorRewardAction,applyFloorReward} from './floor-reward-actions.js';
 // Each row follows the two materials in the corresponding zone's loot table.
 const workshop = [
   [['유인 방울','lure'],['송진 덧댄 등반화','armor']],
-  [['방수 밧줄','trail'],['수위계 부표','trail']],
+  [['방수 밧줄','trail','물레방앗골의 물길에 걸고 건너편 공략 단서를 살핀다.'],['수위계 부표','trail','물레방앗골의 수로에 띄워 수위를 읽고 공략 단서를 찾는다.']],
   [['소금 절임 보존식','food'],['완충 안장 내피','trail']],
-  [['탐굴등','trail'],['균사 덧신','armor']],
+  [['탐굴등','trail','등불버섯 굴에서 아직 조사하지 않은 층을 비추어 공략 단서를 찾는다.'],['균사 덧신','armor']],
   [['내열 장갑','armor'],['휴대 송풍기','trail']],
   [['수중 신호피리','scout'],['방수 심지 등잔','trail']],
   [['절연 안감','armor'],['풍향 주머니','trail']],
@@ -34,13 +34,13 @@ export const workshopItems = [];
 for (const [index,pair] of workshop.entries()) {
   const zoneId = 'Z'+String(index+1).padStart(2,'0');
   const materials = TOWER_LOOT.filter(item=>item.zoneId === zoneId && item.acquisitionType === '지역 재료');
-  for (const [i,[name,kind]] of pair.entries()) {
+  for (const [i,[name,kind,description]] of pair.entries()) {
     const source = materials[i];
     const wearable = kind === 'armor' || kind === 'accessory';
     const item = kind === 'lure' ? magoBell : {
       id:'item.workshop.'+source.id, name, zoneId, category:wearable ? '장비' : kind === 'food' ? '식품' : kind === 'camp' ? '소모품' : '도구',
       subcategory:kind === 'armor' ? '방어구' : kind === 'accessory' ? '장신구·부적' : kind === 'food' ? '보존식·간식' : kind === 'camp' ? '응급·치료' : '현장 도구',
-      description:source.name+'을 가공한 '+name+'. '+source.zoneName+' 원정에서 사용한다.',
+      description:description || source.name+'을 가공한 '+name+'. '+source.zoneName+' 원정에서 사용한다.',
     };
     recipes.set(source.id,item);
     tools.set(item.id,{kind,zoneId});
@@ -48,7 +48,7 @@ for (const [index,pair] of workshop.entries()) {
   }
 }
 
-const rainId = 'loot.Z20.3';
+export const firstRainItemId = 'loot.Z20.3';
 const hornId = 'loot.Z01.3';
 const ropeId = 'item.tower.rope';
 const chalkId = 'item.tower.chalk';
@@ -62,7 +62,7 @@ function targetFloor(s) {
 }
 
 export function rainChoices(s) {
-  if (!s.items[rainId] || s.tower?.firstRainZone || !s.tower?.clearedFloors.includes(200) || s.place !== 'tower200') return [];
+  if (!s.items[firstRainItemId] || s.tower?.firstRainZone || !s.tower?.clearedFloors.includes(200) || s.place !== 'tower200') return [];
   return TOWER_ZONES.filter(zone=>zone.startFloor>0).map(zone=>({id:zone.id,label:zone.name,blocked:s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : ''}));
 }
 
@@ -80,7 +80,7 @@ export function expeditionUse(s,item) {
   const made = recipes.get(item.id);
   if (made) return {label:made.name+' 만들기',blocked:(s.items[made.id] || 0) >= Number.MAX_SAFE_INTEGER ? '수량 한도에 도달했어.' : ''};
   const floor = targetFloor(s);
-  if (item.id === rainId) return {label:'첫비를 내릴 구역 선택',choices:rainChoices(s),
+  if (item.id === firstRainItemId) return {label:'첫비를 내릴 구역 선택',choices:rainChoices(s),
     blocked:s.tower?.firstRainZone ? '첫비를 돌려준 구역 · '+TOWER_ZONES.find(z=>z.id === s.tower.firstRainZone)?.name : '200층 정상에서 구역을 골라 줘.'};
   if (item.id === hornId) return {label:'안개 속 발소리 방향 듣기',blocked:floor?.zoneId !== 'Z01' ? '녹종의 숲에서 발소리를 들을 수 있어.' : ''};
   if (item.id === ropeId || item.id === chalkId) return {label:'로프와 분필로 연습 기둥 오르기',blocked:s.place !== 'tower0' ? '문턱도시의 연습 기둥으로 가 줘.'

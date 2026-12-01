@@ -33,7 +33,7 @@ import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, rep
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
 import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
-import {bindItemIconFallback,fieldKitPanel} from './ui/field-kit.js';
+import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {rememberRequestHistory} from './ui/request-history.js';
 import {bindPlayMotion} from './ui/play-motion.js';
@@ -86,6 +86,7 @@ const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','shop','bag']);
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {shop:'all', bag:'all'}, fieldBagItem = null;
+let fieldShopId = 'general', fieldTradeMode = 'buy';
 let store, saving=Promise.resolve(true), draftVersion=0, switching=false, sending=false;
 const draftKey=id=>'npsc:tower:draft:'+id;
 function draftStamp(s) {
@@ -768,7 +769,8 @@ function renderInfoWindow(id,host,selectedCompanion) {
   const ctx = {state,places:PLACES,companion:scenePerson(state),search:journalSearch.options()};
   let body;
   switch (id) {
-    case 'field': body = fieldKitPanel(state,fieldTab,{feedback:fieldFeedback,id:'modal-field-kit',category:fieldCategories[fieldTab] || 'all',selectedItem:fieldTab === 'bag' ? fieldBagItem : null}); break;
+    case 'field': body = fieldKitPanel(state,fieldTab,{feedback:fieldFeedback,id:'modal-field-kit',category:fieldCategories[fieldTab] || 'all',
+      selectedItem:fieldTab === 'bag' ? fieldBagItem : null,shopId:fieldShopId,tradeMode:fieldTradeMode}); break;
     case 'journal':
       body = journalView(ctx);
       if (refreshOpenJournal(host,body)) return;
@@ -856,6 +858,16 @@ function changeFieldCategory(category,host) {
   host.querySelector(`[data-act="kit-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
 }
 
+function changeShopControl(action,id,host) {
+  if (action === 'kit-shop') fieldShopId = id;
+  else fieldTradeMode = id;
+  fieldCategories.shop = 'all';
+  fieldFeedback = '';
+  sfx.play('click');
+  renderInfoWindow('field',host);
+  host.querySelector(`[data-act="${action}"][aria-pressed="true"]`)?.focus({preventScroll:true});
+}
+
 function selectFieldBagItem(id,host) {
   if (fieldTab !== 'bag') return;
   const next = id && fieldBagItem !== id ? id : null;
@@ -868,15 +880,17 @@ function selectFieldBagItem(id,host) {
 
 async function transactField(button) {
   if (!canAct()) return;
-  const {command:type, id, revision, tradeDay} = button.dataset;
+  const command = fieldCommand(button.dataset);
+  const {type,id} = command;
   const magoTrade = type.startsWith('mago-');
+  const townTrade = type === 'town-buy' || type === 'town-sell';
   const host = button.closest('.play-window');
   let receipt;
-  if (!await update(next => { receipt = performFieldAction(next,{type,id,expectedRevision:Number(revision),tradeDay}); })) {
-    if (magoTrade && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
+  if (!await update(next => { receipt = performFieldAction(next,command); })) {
+    if ((magoTrade || townTrade) && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
     return;
   }
-  if (type === 'use') {
+  if (type === 'use' || type === 'town-sell') {
     const stillOwned = fieldView(state).bag.some(item => item.id === id);
     if (!stillOwned) {
       if (bagItem === id) bagItem = null;
@@ -886,19 +900,20 @@ async function transactField(button) {
   if (type === 'accept') sfx.play('questAccept');
   else if (type === 'cancel') sfx.play('questCancel');
   else if (type === 'claim') sfx.play('questClaim');
-  else if (type === 'buy' || magoTrade) sfx.play('buy');
+  else if (type === 'buy' || magoTrade || townTrade) sfx.play('buy');
   else if (type === 'use') sfx.play('use', {itemId: id});
   const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
-  const gearLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개'}[type];
-  showToast(gearLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
+  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 판매'}[type];
+  showToast(actionLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (!retainFocus) return;
   if (host) {
     if (!host.isConnected || host.dataset.folded === 'true' || dialog.open) return;
     if (focusAfterEquipmentAction(host,button)) return;
     const next = [...host.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && (!magoTrade || node.dataset.command === type));
-    (next || host.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || host.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
+    (next || (townTrade && host.querySelector('[data-act="kit-trade-mode"][aria-pressed="true"]')) ||
+      host.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || host.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
   } else focusAfterEquipmentAction($('play-status-rail'),button);
 }
 
@@ -1199,6 +1214,7 @@ function setGame(next) {
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null;
+  fieldShopId = 'general'; fieldTradeMode = 'buy';
   statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null;
   journalSearch.reset();
   playWindows.clear();
@@ -1592,6 +1608,7 @@ document.addEventListener('click',async event => {
   }
   const fieldHost = button.closest('#window-field');
   if (fieldHost && action === 'field-tab') return changeFieldTab(id,fieldHost);
+  if (fieldHost && (action === 'kit-shop' || action === 'kit-trade-mode')) return changeShopControl(action,id,fieldHost);
   if (fieldHost && action === 'kit-category') return changeFieldCategory(id,fieldHost);
   if (fieldHost && (action === 'kit-item' || action === 'kit-item-close')) {
     return selectFieldBagItem(action === 'kit-item' ? id : null,fieldHost);

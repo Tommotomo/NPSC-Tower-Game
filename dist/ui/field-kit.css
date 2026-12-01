@@ -103,6 +103,22 @@ html[data-theme="day"] .field-kit .kit-cover p { color: var(--ink-secondary, #47
 .field-kit .kit-cancel:hover:not(:disabled) { border-color: var(--console-accent-text); color: var(--console-accent-text); }
 .field-kit .kit-hint { margin: 5px 0 0; font: 500 var(--ui-type-meta)/1.5 var(--field-type); color: var(--field-muted); }
 .field-kit .kit-item-list { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--kit-gap); margin-top: var(--kit-gap); }
+.field-kit .kit-stores { display: flex; flex-wrap: wrap; margin-top: var(--kit-gap); gap: 5px; }
+.field-kit .kit-store, .field-kit .kit-trade-switch {
+  min-height: 38px; padding: 6px 12px; border-radius: 0; cursor: pointer;
+  color: var(--console-secondary); font: 650 var(--ui-type-label)/1.4 var(--field-type);
+}
+.field-kit .kit-store { flex: 1 1 auto; border: 1px solid var(--field-line); background: var(--field-panel); }
+.field-kit .kit-store[aria-pressed="true"] {
+  color: var(--console-accent-text); border-color: var(--field-accent); background: var(--console-selected);
+}
+.field-kit .kit-trade-modes { display: flex; margin-top: var(--kit-gap); border-bottom: 1px solid var(--field-line); }
+.field-kit .kit-trade-switch { background: transparent; border: 0; border-bottom: 2px solid transparent; }
+.field-kit .kit-trade-switch[aria-pressed="true"] { color: var(--field-ink); border-bottom-color: var(--field-accent); }
+.field-kit :is(.kit-store,.kit-trade-switch):hover { color: var(--field-ink); background: var(--field-faint); }
+.field-kit :is(.kit-store,.kit-trade-switch):focus-visible { outline: 2px solid var(--field-accent); outline-offset: -3px; }
+.field-kit .kit-daily { display: inline-block; margin-inline-start: 6px; color: var(--console-accent-text); }
+.field-kit .kit-town-item .kit-item-head > div { flex: 1; }
 .field-kit .kit-item { display: flex; flex-direction: column; }
 .field-kit .kit-item[data-cat-tone="point"] { border-inline-start: 2px solid var(--point-border, var(--field-accent)); }
 .field-kit .kit-item[data-cat-tone="sub"] { border-inline-start: 2px solid var(--sub-border, var(--field-line)); }

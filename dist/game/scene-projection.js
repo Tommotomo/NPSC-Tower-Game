@@ -4,7 +4,7 @@ import {mentionedPeople} from './cast-library.js';
 
 // A shop and board can be present without the conversation being about them.
 // Name matches also cover player-created goods and quests outside this vocabulary.
-const shopping=/상점|상인|매대|좌판|상회|가격|얼마|가격표|값|흥정|장보기|장바구니|거래|물물교환|사고\s*싶|사고팔|살\s*(?:수|만한|것|물건)|구매|구입|판매|팔[아고릴]|파는|진열|상품|재고|품목|시세|골라\s*(?:줘|볼)|가게/u;
+const shopping=/상점|잡화점|무기점|방어구점|장비점|무구점|특산품점|상인|매대|좌판|상회|가격|얼마|가격표|값|흥정|장보기|장바구니|거래|물물교환|사고\s*싶|사고팔|살\s*(?:수|만한|것|물건)|구매|구입|판매|매입|되팔|팔[아고릴]|파는|진열|상품|재고|품목|시세|골라\s*(?:줘|볼)|가게/u;
 const questBoard=/게시판|의뢰|퀘스트|일거리|일감|공고|접수|청부|수주|구인|보상금|부탁할\s*일/u;
 const inventory=/가방|소지품|인벤토리|짐꾸러미|장비|무기|도구|회복|물약|약초|재료|아이템|꺼내|챙겨|착용|장착|입고\s*있|들고\s*있|가지고\s*있/u;
 const followup=/그거|그것|그건|그걸|그게|요거|그럼|그러면|얼마|하나|한\s*개|몇\s*개|계속|더\s*(?:보|알|들|설명)|그\s*(?:물건|일|부탁)|^(?:그래|좋아|네|응|알겠|할게|하자|주세요|줘)/u;
@@ -20,7 +20,10 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
   const words=player.text+' '+prior;
   const quests=field.quests.filter(q=>q.status==='active' || q.status==='ready');
   const offered=field.quests.filter(q=>q.status==='offered');
-  const trade=!privateLookup && field.atShop && (shopping.test(words) || words.includes(field.merchant) || mentions(words,field.shop));
+  const townShops=field.townShops || [];
+  const trade=!privateLookup && field.atShop && (shopping.test(words) || words.includes(field.merchant) || mentions(words,field.shop)
+    || townShops.some(shop=>words.includes(shop.name) || mentions(words,shop.offers)));
+  const sellPrices=trade ? new Map((field.sellOffers || []).map(item=>[item.id,item])) : new Map();
   const board=!privateLookup && (questBoard.test(words) || mentions(words,offered));
   const bag=!privateLookup && (inventory.test(words) || trade);
   const equipped=field.equipment.filter(slot=>slot.item).map(slot=>({slot:slot.label,item:slot.item.name}));
@@ -29,7 +32,9 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
     items:field.bag.map(item=>{
       const basic={name:item.name,quantity:item.quantity};
       if (!bag && !words.includes(item.name)) return basic;
-      return {...basic,category:item.category,subcategory:item.subcategory,...(item.effect ? {effect:item.effect} : {})};
+      const sale=sellPrices.get(item.id);
+      return {...basic,category:item.category,subcategory:item.subcategory,...(item.effect ? {effect:item.effect} : {}),
+        ...(sale ? (sale.blocked ? {sellBlocked:sale.blocked} : {sellPrice:sale.price}) : {})};
     }),
     quests:quests.map(q=>{
       const pending=q.steps.filter(step=>!step.done).map(step=>step.label);
@@ -43,6 +48,10 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
         ...(item.blocked ? {blocked:item.blocked} : {}),
         ...(field.mago ? {stock:item.stock,barterCost:item.id===field.mago.requested.id ? null : item.barterCost} : {})})),
       ...(field.mago ? {day:field.mago.day,requestedMaterial:field.mago.requested.name} : {}),
+      ...(townShops.length ? {gameDay:field.tradeDay,stores:townShops.filter(shop=>shop.name!==field.merchant).map(shop=>({
+        name:shop.name,items:shop.offers.map(item=>({name:item.name,price:item.price,subcategory:item.subcategory,
+          ...(item.daily ? {daily:true} : {})})),
+      }))} : {}),
     } : {})} : null,
   };
 }

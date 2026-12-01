@@ -1,3 +1,5 @@
+import {elapsedWorldDays} from './world-clock.js';
+
 // The city jobs follow encounters that are already playable at the oven, workshop,
 // docks and garden. Completing a field purchase never completes a story encounter.
 export const cityMarkets = {
@@ -74,3 +76,104 @@ export const cityMarkets = {
       objective:'물버들뜰에서 수심 막대와 표식용 점토를 사용한 뒤 뱃전 장터에서 장부를 돌려준다.'},
   },
 };
+
+// Offers reference the canonical bag item so tools retain their field actions
+// and weapons are recognized by the character's job after purchase.
+export const townShopItems = [];
+const townPrices = new Map();
+
+function offer(id,price) {
+  townPrices.set(id,price);
+  return {id,price};
+}
+
+function localItem(key,name,price,category,subcategory,description,effect) {
+  const entry = offer('item.town.'+key,price);
+  townShopItems.push({...entry,name,category,subcategory,description,...(effect && {effect})});
+  return entry;
+}
+
+function potion(key,name,price,resource,amount) {
+  return localItem(key,name,price,'소모품','물약·비약',resource.toUpperCase()+' '+amount+' 회복.',{resource,amount});
+}
+
+const armor = (key,name,price,description)=>localItem(key,name,price,'장비','방어구',description);
+const charm = (key,name,price,description)=>localItem(key,name,price,'장비','장신구·부적',description);
+const weapon = (name,price)=>offer('item.job.weapon.'+name.replaceAll(' ','-'),price);
+
+const health = potion('health','작은 체력 포션',3,'hp',4);
+const mana = potion('mana','작은 마력 포션',3,'mp',4);
+const bandage = offer('item.npc.bandage',2);
+const bell = offer('item.field.bell',4);
+const hammer = offer('item.field.hammer',5);
+const rope = offer('item.tower.rope',3);
+const chalk = offer('item.tower.chalk',2);
+const float = offer('item.workshop.loot.Z02.2',6);
+const waterRope = offer('item.workshop.loot.Z02.1',6);
+
+function general(name,tool,localPotion,extraTool) {
+  return {id:'general',name,regular:[health,mana,tool],rotation:[localPotion,extraTool,bandage]};
+}
+
+function equipment(name,regular,rotation) {
+  return {id:'equipment',name,regular,rotation};
+}
+
+const townStores = {
+  bellgate:[
+    general('맷돌골 길손 잡화점',bell,potion('malt','겨울맥아 포션',5,'hp',8),chalk),
+    equipment('황동장 무기점',[
+      weapon('한손검',7),
+      armor('gate-vest','성문 누비 조끼',6,'겨울 아침 성문을 지키는 파수꾼의 솜 누비 조끼.'),
+      charm('gate-charm','황동 종 목걸이',4,'작은 황동 종 안에 맷돌골의 밀 이삭을 새겼다.'),
+    ],[weapon('단궁',8),weapon('철퇴',9),weapon('장창',8)]),
+  ],
+  redforge:[
+    general('대장간 골목 잡화점',hammer,potion('ember','잔불빛 포션',5,'mp',8),offer('item.workshop.loot.Z04.1',6)),
+    equipment('노을쇠 대장간',[
+      weapon('전투망치',8),
+      armor('forge-guard','노을쇠 팔보호대',7,'얇은 철편을 포개어 손목 너비에 맞춰 조이는 팔보호대.'),
+      charm('forge-ring','담금질 강철 반지',5,'쇠를 식힐 때 번진 푸른 띠가 마디를 두른다.'),
+    ],[weapon('양손도끼',10),weapon('대검',10),weapon('건틀릿',8)]),
+  ],
+  sailport:[
+    general('돛나루 선구 잡화점',waterRope,potion('seafoam','바다거품 포션',5,'hp',8),float),
+    equipment('푸른 돛 무구점',[
+      weapon('세이버',8),
+      armor('dock-coat','잔교 방수 외투',7,'갑판에 물이 들이쳐도 안감이 젖지 않도록 밀랍을 먹인 외투.'),
+      charm('dock-bracelet','뱃사람의 매듭 팔찌',4,'끊어진 돛줄에서 성한 가닥만 골라 엮은 팔찌.'),
+    ],[weapon('손쇠뇌',9),weapon('레이피어',9),weapon('투척 단검',7)]),
+  ],
+  floodgarden:[
+    general('물버들 약초 잡화점',float,potion('willow','버들이슬 포션',5,'mp',8),waterRope),
+    equipment('돌담 아래 무구점',[
+      weapon('지팡이',7),
+      armor('garden-boots','버들껍질 장화',6,'물에 잠긴 징검돌을 디딜 때 신는 질긴 장화.'),
+      charm('garden-brooch','수련잎 브로치',5,'수련잎의 잎맥을 초록 유리 안에 새겼다.'),
+    ],[weapon('낫',7),weapon('장궁',9),weapon('치유 지팡이',9)]),
+  ],
+  tower0:[
+    general('마른 우물 원정 잡화점',rope,potion('first-step','첫걸음 포션',5,'hp',8),chalk),
+    equipment('길드 앞 장비점',[
+      weapon('창',7),
+      armor('trail-cape','초행길 어깨망토',5,'짐끈이 어깨를 누르는 자리에 가죽을 한 겹 덧댔다.'),
+      charm('trail-pendant','층계표 목걸이',4,'첫 계단을 본뜬 작은 나무패를 목에 건다.'),
+    ],[weapon('봉',6),weapon('석궁',9),weapon('한손도끼',8)]),
+  ],
+};
+
+export function hasTownShops(place) {
+  return Object.hasOwn(townStores,place);
+}
+
+export function townShopPrice(id) {
+  return townPrices.get(id);
+}
+
+export function townShops(state) {
+  if (!hasTownShops(state.place)) return [];
+  const day = elapsedWorldDays(state.clock.elapsedMinutes);
+  return townStores[state.place].map(({id,name,regular,rotation})=>({
+    id,name,items:[...regular.map(item=>({...item,daily:false})),{...rotation[day % rotation.length],daily:true}],
+  }));
+}

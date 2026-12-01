@@ -178,18 +178,19 @@ function weaponStanceGrid(state, view) {
   ];
   return `<div class="weapon-stance-grid" role="group" aria-label="전직 무기 스탠스 교체">${slots.map(([slot, role, name, ico, buff, cls]) => {
     const active = view.activeWeaponSlot === slot;
+    const owned = view.ownedWeaponSlots[slot];
     const inner = `
       <div class="weapon-stance-ico">${ico ? `<img class="px" src="${h(ico)}" width="16" height="16" alt="" loading="lazy">` : ''}</div>
       <div class="weapon-stance-info">
-        <div class="weapon-stance-role dossier-mono"><span>${h(role)}</span><span>${active ? '● 장착' : '교체'}</span></div>
+        <div class="weapon-stance-role dossier-mono"><span>${h(role)}</span><span>${active ? '● 장착' : owned ? '교체' : '미보유'}</span></div>
         <span class="weapon-stance-name">${h(name)}</span>
         <span class="weapon-stance-buff">${h(buff)}</span>
       </div>`;
     if (active) {
       return `<div class="weapon-stance-btn ${cls} is-active" aria-current="true">${inner}</div>`;
     }
-    const disabled = state.pendingReply ? ' disabled' : '';
-    return `<button type="button" class="weapon-stance-btn ${cls}" data-act="job-equip" data-id="${slot}" data-turn="${h(state.turn)}" data-job-stage="${h(view.stage)}" aria-label="${h(role + ' ' + name + '로 교체')}"${disabled}>${inner}</button>`;
+    const disabled = !owned || state.pendingReply ? ' disabled' : '';
+    return `<button type="button" class="weapon-stance-btn ${cls}" data-act="job-equip" data-id="${slot}" data-turn="${h(state.turn)}" data-job-stage="${h(view.stage)}" aria-label="${h(role + ' ' + name + (owned ? '로 교체' : ' 미보유'))}"${disabled}>${inner}</button>`;
   }).join('')}</div>`;
 }
 

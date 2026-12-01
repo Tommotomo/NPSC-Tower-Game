@@ -9,13 +9,13 @@ import {changeParty, scenePerson} from '../game/party.js';
 import {campaignStartView, focusPartyMember, readPartyAction, readPartyStart, selectedCompanionName, syncPartyPicker} from './party-controls.js';
 import {playerEdits} from '../game/player-profile.js';
 import {fieldView, performFieldAction} from '../game/field-kit.js';
-import {bindItemIconFallback,fieldKitPanel} from './field-kit.js';
+import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './field-kit.js';
 import {renderStatusNotebook, selectStatusTab} from './status-notebook.js';
 import {applyNotebookJobAction} from './job-notebook.js';
 import {applyStatInvestment,focusInvestedStat} from './stat-allocation.js';
 import {gameSettingsView} from './game-settings.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './model-settings.js';
-import {createView, characterView, companionView, journalView, stayButton, cityDiscoveryControls,
+import {createView, characterView, companionView, journalView, stayButton, townShopButton, cityDiscoveryControls,
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, refreshOpenJournal} from './scene-archive.js';
@@ -44,6 +44,7 @@ const modelExample = requested === 'model-settings';
 const demoModel = createDemoModelClient();
 let modelOpen = modelExample;
 let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
+let shopId = 'general', tradeMode = 'buy';
 let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
 let editDraft = null, editStart = null;
 let feedback = '', sceneNote = '';
@@ -136,7 +137,7 @@ function renderScene() {
   }
   const here = chartedPlace(state,placeById[state.place]);
   const inspect = sceneAction(state);
-  const controls = [stayButton(state)];
+  const controls = [townShopButton(state),stayButton(state)];
   const places = routeMap ? mapPlaces(state) : [];
   const plan = routeMap ? mapTravelPlan(state,places,routeMap.selected) : null;
   const route = routeMap ? renderMap({places,current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,zoom:state.ui.peekZoom,state,...routeMap}) : '';
@@ -177,7 +178,8 @@ function renderKit(force=false,selectedCompanion) {
   kit.classList.toggle('play-tool',tool !== 'field');
   if (tool === 'field') {
     kit.setAttribute('aria-label','현장 수첩');
-    kit.innerHTML = fieldKitPanel(state,tab,{feedback,id:'preview-kit-panel',category:kitCategories[tab] || 'all',selectedItem:tab === 'bag' ? kitBagItem : null});
+    kit.innerHTML = fieldKitPanel(state,tab,{feedback,id:'preview-kit-panel',category:kitCategories[tab] || 'all',
+      selectedItem:tab === 'bag' ? kitBagItem : null,shopId,tradeMode});
     if (changedView) motion.reveal(kit.querySelector('.kit-page'));
     return;
   }
@@ -241,6 +243,8 @@ function refocus(button) {
 
 function showRecord(next) {
   state = next;
+  shopId = 'general';
+  tradeMode = 'buy';
   records.set(state.id,state);
   training = Boolean(campaignEntry(state));
   setup = '';
@@ -258,7 +262,7 @@ function showRecord(next) {
 async function onClick(event) {
   const button = event.target.closest('button[data-act]');
   if (!button || button.disabled) return;
-  const {act,id,command,revision} = button.dataset;
+  const {act,id,command} = button.dataset;
   if (act==='campfire-open') {
     const turn=Number(button.dataset.turn), slot=state.id;
     try {
@@ -366,7 +370,7 @@ async function onClick(event) {
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
+  if (!['toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map'].includes(act)) return;
   errorBox.hidden = true;
   try {
     if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(act)) {
@@ -456,10 +460,16 @@ async function onClick(event) {
       tab = id;
       feedback = '';
       renderKit();
+    } else if (act === 'kit-shop' || act === 'kit-trade-mode') {
+      if (act === 'kit-shop') shopId = id;
+      else tradeMode = id;
+      kitCategories.shop = 'all';
+      feedback = '';
+      renderKit();
     } else if (act === 'field-action') {
       const source = notebook.contains(button) ? notebook : kit;
-      feedback = performFieldAction(state,{type:command,id,expectedRevision:Number(revision),tradeDay:button.dataset.tradeDay});
-      if (command === 'use' && !fieldView(state).bag.some(item => item.id === id)) {
+      feedback = performFieldAction(state,fieldCommand(button.dataset));
+      if ((command === 'use' || command === 'town-sell') && !fieldView(state).bag.some(item => item.id === id)) {
         if (bagItem === id) bagItem = null;
         if (kitBagItem === id) kitBagItem = null;
       }

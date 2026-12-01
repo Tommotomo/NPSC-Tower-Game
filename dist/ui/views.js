@@ -13,6 +13,7 @@ import { equipmentPanel } from './equipment.js';
 import { chartedPlace } from './map.js';
 import { renderStatusNotebook } from './status-notebook.js';
 import { cityActions, cityObjective } from '../game/city-exploration.js';
+import { hasTownShops } from '../game/city-markets.js';
 import { floorActions, floorSceneContext } from '../game/floor-world.js';
 import { canEnterFloor, floorByNumber } from '../game/tower-db.js';
 import { magoAtFloor } from '../game/tower-npc.js';
@@ -207,6 +208,13 @@ export function stayButton(state) {
   });
 }
 
+export function townShopButton(state) {
+  return hasTownShops(state.place)
+    ? actionButton('마을 상점','open-panel','coins','tower-btn secondary linked-action-btn',
+      'data-id="field" data-field-tab="shop" data-town-shops')
+    : '';
+}
+
 function sceneDiscoveries(state, action) {
   const discoveries = cityActions(state);
   const mago = magoAtFloor(state);
@@ -301,7 +309,7 @@ function sceneLinkedActions(state) {
     attrs:`data-turn="${state.turn}" aria-haspopup="dialog" title="모닥불에서 시간 보내기 · 다음 날까지 쉬기"${disabled}`,
     contentHTML:`${icon('flame')}<span>모닥불</span>`,
   });
-  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${campfireBtn}${stayButton(state)}</div>`;
+  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townShopButton(state)}${campfireBtn}${stayButton(state)}</div>`;
 }
 
 export function sceneArtwork(state,{controls=true}={}) {
