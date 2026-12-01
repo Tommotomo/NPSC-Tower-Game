@@ -2,6 +2,7 @@ import {towerSetting} from './city-lore.js';
 import {CAMPAIGN_OPENING} from './campaign-opening.js';
 import {characterSpeechSamples} from './cast-library.js';
 import {placeById} from './data.js';
+import {getJobView} from './job-system.js';
 import {characterCount,SCENE_LIMIT} from './model-limits.js';
 import {parseReply,playerContext} from './narration.js';
 import {listPartyNames,scenePerson} from './party.js';
@@ -19,7 +20,7 @@ function requestFor(state) {
   const speech = person?.canon ? characterSpeechSamples(person) : [];
   const companion = person?.canon ? {name:person.name,role:person.role,progression:person.progression,appearance:person.appearance.slice(0,500),
     manner:person.manner.slice(0,500),speech} : null;
-  const player = playerContext(state.player);
+  const player = playerContext(state.player,getJobView(state).level);
   const context = {location:{name:here.name,region:here.region,description:here.description},
     party:{meeting:state.encounter,travellingWith:state.companion},companion,player};
   // Control characters in imported profile text have no narrative meaning and

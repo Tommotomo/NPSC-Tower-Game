@@ -415,7 +415,7 @@ export function interpret(state, words, target, {stay = state.ui.stay === true} 
 
 function interpretHere(state, words, target, stay, absentAddressee) {
   const person = scenePerson(state);
-  const inquiry = playerSheetInquiry(words,state.player,person?.name,state.career?.stage ? state : null) || castInquiry(words,state.player.name,person?.name);
+  const inquiry = playerSheetInquiry(words,state.player,person?.name,state) || castInquiry(words,state.player.name,person?.name);
   if (inquiry) return inquiry;
   const report = fieldInquiry(state,words);
   if (report) return {role:'gm',topic:'floor.report',text:report};

@@ -143,7 +143,7 @@ function cover(state, model) {
       <div class="sb-unit-row">
         <div class="sb-portrait-box">
           ${operatorPortrait(state?.player)}
-          <span class="sb-lv-badge dossier-mono" title="원정 레벨">${h(lvLabel)}</span>
+          <span class="sb-lv-badge dossier-mono" title="등반자 레벨">${h(lvLabel)}</span>
         </div>
         <div class="sb-unit-info">
           <div class="sb-id-head">
@@ -192,7 +192,7 @@ function statusSheet(model) {
     `<span class="split-tag"><span class="split-tag-k">ENV</span><span class="split-tag-v">${h(model.place.environment)}</span></span>`,
   ].join('');
 
-  const secondary = model.identity.fields.filter(([id]) => id !== 'bio' && id !== 'ability' && id !== 'rank').map(([id, label, text]) => [id === 'level' ? '시트 레벨' : label, text]);
+  const secondary = model.identity.fields.filter(([id]) => id !== 'bio' && id !== 'ability' && id !== 'rank').map(([, label, text]) => [label, text]);
   const identityDetail = renderDisclosure({
     className: 'sb-detail',
     attrs: 'data-notebook-detail="dossier-identity"',

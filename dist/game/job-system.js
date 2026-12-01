@@ -36,21 +36,45 @@ function earnedXp(state) {
 }
 
 function sheetLevel(sheet) {
-  const match = /^(?:lv\.?\s*)?(\d{1,4})(?:\s*레벨)?$/iu.exec(String(sheet?.level || '').trim());
-  return match ? Math.min(200,Math.max(1,Number(match[1]))) : null;
+  const match = /^(?:(?:lv\.?|level|레벨)\s*)?(\d+)(?:\s*레벨)?$/iu.exec(String(sheet?.level ?? '').trim());
+  return match ? Number(match[1]) : null;
 }
 
+const supportedLevel = value=>value === null ? null : Math.min(200,Math.max(1,value));
+
 export function initialCareer(state) {
-  const start = sheetLevel(state.player?.sheet) || 1;
-  return {stage:0,jobId:null,branchId:null,weaponSlot:'main',xpOffset:Math.max(0,(start-1)*100-earnedXp(state)),
+  const start = supportedLevel(sheetLevel(state.player?.sheet));
+  return {stage:0,jobId:null,branchId:null,weaponSlot:'main',syncedSheetLevel:start,xpOffset:start===null ? 0 : (start-1)*100-earnedXp(state),
     bonusXp:0,prepared:null,readyAt:{},lastUse:null,masteredId:null};
 }
 
-export function applyEditedLevel(state,priorSheet) {
-  const updated = sheetLevel(state.player.sheet);
-  if (updated !== null && updated !== sheetLevel(priorSheet)) {
-    const career = state.career;
-    career.xpOffset = (updated-1)*100-earnedXp(state)-career.bonusXp;
+const levelAt = xp=>Math.min(200,1+Math.floor(xp/100));
+
+function progression(state,career) {
+  const earned = earnedXp(state)+career.bonusXp;
+  let offset = career.xpOffset;
+  const raw = Math.max(0,earned+offset);
+  const entered = sheetLevel(state.player?.sheet);
+  const recorded = supportedLevel(entered);
+  const legacy = career.syncedSheetLevel === undefined;
+  if (recorded !== null && recorded !== career.syncedSheetLevel && (!legacy || levelAt(raw) !== recorded)) {
+    // A numeric setting is the player's chosen level, even after advancement.
+    offset = (recorded-1)*100-earned;
+  } else if (legacy && recorded === null && levelAt(raw)<levels[career.stage]) {
+    // An unnumbered old sheet keeps its previously displayed career level.
+    offset = (levels[career.stage]-1)*100+raw%100-earned;
+  }
+  const xp = Math.max(0,earned+offset);
+  return {offset,xp,level:levelAt(xp),entered};
+}
+
+export function syncCharacterLevel(state) {
+  if (!state.career) return;
+  const {offset,level,entered} = progression(state,state.career);
+  state.career.xpOffset = offset;
+  state.career.syncedSheetLevel = entered === null ? null : level;
+  if (entered !== null && entered !== level) {
+    state.player = {...state.player,sheet:{...state.player.sheet,level:String(level)}};
   }
 }
 
@@ -70,6 +94,7 @@ export function validCareer(state) {
   const c = state.career;
   if (!c || !Number.isInteger(c.stage) || c.stage<0 || c.stage>=levels.length ||
       !Number.isSafeInteger(c.xpOffset) || !Number.isSafeInteger(c.bonusXp) || c.bonusXp<0 ||
+      (c.syncedSheetLevel != null && (!Number.isInteger(c.syncedSheetLevel) || c.syncedSheetLevel<1 || c.syncedSheetLevel>200)) ||
       !['main','side'].includes(c.weaponSlot) || !c.readyAt || typeof c.readyAt !== 'object' || Array.isArray(c.readyAt)) return false;
   const job = byId.get(c.jobId);
   const branch = job?.branches.find(b=>b.id===c.branchId);
@@ -107,8 +132,7 @@ function unavailable(state,level,target,stage) {
 
 export function getJobView(state) {
   const c = state.career || initialCareer(state);
-  const rawXp = Math.max(0,earnedXp(state)+c.xpOffset+c.bonusXp);
-  const level = Math.min(200,Math.max(levels[c.stage],1+Math.floor(rawXp/100)));
+  const {xp:rawXp,level} = progression(state,c);
   const job = byId.get(c.jobId) || null;
   const branch = job?.branches.find(b=>b.id===c.branchId) || null;
   const active = branch || job;
@@ -150,6 +174,7 @@ export function getJobView(state) {
 
 function receipt(state,text,extra={}) {
   state.log.push({id:crypto.randomUUID(),place:state.place,turn:state.turn,role:'system',text,...extra});
+  syncCharacterLevel(state);
   return {ok:true,state,text};
 }
 const rejected = (state,reason) => ({ok:false,state,reason});

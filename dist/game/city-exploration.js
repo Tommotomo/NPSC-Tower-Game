@@ -2,7 +2,7 @@ import {floorEncounters} from './floor-world.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
 import {recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
 import {includeScenePeople,scenePerson} from './party.js';
-import {spendJobPreparation} from './job-system.js';
+import {spendJobPreparation,syncCharacterLevel} from './job-system.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -155,4 +155,5 @@ export function stageCityEncounter(state,id) {
       ...(encounter.npcService ? {npcService:encounter.npcService} : {}),
       ...(encounter.rewards ? {towerRewards:encounter.rewards.map(item=>({id:item.id,name:item.name,quantity:1}))} : {})},
   );
+  syncCharacterLevel(state);
 }

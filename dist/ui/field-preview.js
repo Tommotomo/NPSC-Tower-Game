@@ -18,7 +18,7 @@ import {createView, characterView, companionView, journalView, stayButton, cityD
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, refreshOpenJournal} from './scene-archive.js';
-import {chartedPlace, mapPlaces, renderMap, restoredRouteNote, revealMapSelection} from './map.js';
+import {chartedPlace, mapPlaces, mapZoomLevels, renderMap, restoredRouteNote, revealMapSelection} from './map.js';
 import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {themeButton} from './theme.js';
 import {objectiveTargetRoom, showToast} from './tactical-intel.js';
@@ -132,7 +132,7 @@ function renderScene() {
   const here = chartedPlace(state,placeById[state.place]);
   const inspect = sceneAction(state);
   const controls = [stayButton(state)];
-  const route = routeMap ? renderMap({places:mapPlaces(state),current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,...routeMap}) : '';
+  const route = routeMap ? renderMap({places:mapPlaces(state),current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,zoom:state.ui.peekZoom,...routeMap}) : '';
   const restored = routeMap ? restoredRouteNote(state,placeById[routeMap.selected]) : '';
   if (inspect) controls.push(actionButton(inspect.label,'preview-inspect','search','tower-btn'));
   controls.push(sceneExitButtons(state,'preview-move'));
@@ -217,6 +217,12 @@ function playWords(words,turn) {
 function refocus(button) {
   const scope = ['pick','map-view','zoom','show-place'].includes(button.dataset.act) || (button.dataset.act.startsWith('preview-') || button.dataset.act === 'toggle-stay') ? scene : kit;
   const matches = [...scope.querySelectorAll('button[data-act]:enabled')];
+  if (button.dataset.act === 'zoom') {
+    const zooms = matches.filter(b=>b.dataset.act === 'zoom');
+    const control = zooms.find(b=>b.getAttribute('aria-label') === button.getAttribute('aria-label')) || zooms[0];
+    control?.focus({preventScroll:true});
+    return;
+  }
   const same = matches.find(b => b.dataset.act === button.dataset.act && b.dataset.id === button.dataset.id && b.dataset.command === button.dataset.command);
   const next = same || matches.find(b => !button.dataset.tradeDay && button.dataset.id && b.dataset.id === button.dataset.id) ||
     matches.find(b => b.getAttribute('aria-selected') === 'true') || matches[0];
@@ -345,7 +351,7 @@ function onClick(event) {
   }
   if (act === 'focus-objective') {
     const target = objectiveTargetRoom(state);
-    routeMap = {selected: target, view: 'map', zoom: 1};
+    routeMap = {selected: target, view: 'map'};
     renderScene();
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
@@ -456,7 +462,7 @@ function onClick(event) {
       const previousView = routeMap.view;
       if (act === 'pick' && Object.hasOwn(placeById,id)) routeMap.selected = id;
       if (act === 'map-view') routeMap.view = id === 'list' ? 'list' : 'map';
-      if (act === 'zoom' && [1,1.5,2].includes(Number(id))) routeMap.zoom = Number(id);
+      if (act === 'zoom' && mapZoomLevels.includes(Number(id))) state.ui.peekZoom = Number(id);
       renderScene();
       if (previousView !== routeMap.view) motion.reveal(scene.querySelector('.floor-map__panel:not([hidden])'));
     } else if (act === 'preview-close-map') {
@@ -468,7 +474,7 @@ function onClick(event) {
       mapTrigger = button;
       const known = state.discovered.includes(id) || placeById[state.place].exits.includes(id);
       const selected = act === 'show-place' && known ? id : state.place;
-      routeMap = {selected,view:'map',zoom:1};
+      routeMap = {selected,view:'map'};
       if (kit.contains(button) && act === 'show-place' && tool === 'field') {
         sceneNote = known ? chartedPlace(state,placeById[id]).name+'의 상점 위치를 표시했어.' : '현재 위치에서 발견한 지점까지 표시돼.';
       }

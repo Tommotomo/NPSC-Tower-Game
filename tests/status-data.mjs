@@ -1,14 +1,42 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createTrainingGame, loadGame, saveGame, updatePlayerProfile} from '../dist/game/engine.js';
+import {createGame, createTrainingGame, loadGame, restoreRecord, saveGame, updatePlayerProfile} from '../dist/game/engine.js';
 import {performFieldAction} from '../dist/game/field-kit.js';
-import {advanceScene, beginReplyTurn, finishScene} from '../dist/game/reply-turn.js';
+import {advanceScene, beginReplyTurn, buildSceneRequest, finishScene} from '../dist/game/reply-turn.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {gameNumber} from '../dist/ui/play-motion.js';
+import {characterView} from '../dist/ui/views.js';
+import {gameSettingsView} from '../dist/ui/game-settings.js';
 
 const go = (state,place,useAI=false) => advanceScene(state,{kind:'move',place,expectedTurn:state.turn},useAI);
 const field = (state,type,id) => performFieldAction(state,{type,id,expectedRevision:state.field.revision});
+
+test('INFO, notebook, profile editor and replies agree after restoring a level-one climber with old XP',()=>{
+  const old=createGame({name:'혜원',sheet:{level:'1'}});
+  delete old.career.syncedSheetLevel;
+  old.career.bonusXp=1500;
+  const state=restoreRecord(structuredClone(old));
+  const check=level=>{
+    assert.equal(statusData(state).identity.fields.find(([key])=>key==='level')[2],String(level));
+    assert.ok(renderStatusNotebook(state).includes('LV.'+String(level).padStart(2,'0')+'</span>'));
+    assert.ok(renderStatusNotebook(state,'gear').includes('원정 직업 · Lv.'+level+'</small>'));
+    assert.ok(characterView({state}).includes('<dt>레벨</dt><dd>'+level+'</dd>'));
+    const settings=gameSettingsView({state,editDraft:state.player});
+    assert.ok(new RegExp('name="level"[^>]*value="'+level+'"').test(settings));
+    advanceScene(state,{kind:'act',text:'내 레벨을 알려 줘.',expectedTurn:state.turn},true);
+    const id=state.pendingReply.id;
+    const packet=JSON.parse(buildSceneRequest(state,id).prompt);
+    assert.equal(packet.player.level,level);
+    assert.equal(packet.player.sheet.level,String(level));
+    finishScene(state,id);
+    assert.match(state.log.findLast(line=>line.topic==='player.sheet').text,new RegExp('레벨 · '+level+'$'));
+  };
+  check(1);
+  go(state,'tower0');
+  advanceScene(state,{kind:'discover',discovery:'tower0-register',expectedTurn:state.turn},false);
+  check(2);
+});
 
 test('the status notebook reads only disclosed locations, actual party, and available or owned goods', () => {
   const state=createTrainingGame({name:'테스트',origin:'도면을 찾으러 왔다.'});
@@ -71,7 +99,7 @@ test('the sheet projects entered text, real zeroes and partial resource pairs in
   assert.deepEqual(book.attributes.map(([key,,n])=>[key,n]),[['STR',0],['DEX',20],['INT',null],['VIT',null],['WIS',null],['LUK',null]]);
   const fields=Object.fromEntries(book.identity.fields.map(([key,,text])=>[key,text]));
   for (const key of ['job','appearance','personality','speech','background','notes']) assert.equal(fields[key],state.player.sheet[key]);
-  assert.deepEqual([fields.level,fields.rank,fields.title,book.progress.current,book.progress.max],[null,null,null,0,100]);
+  assert.deepEqual([fields.level,fields.rank,fields.title,book.progress.current,book.progress.max],['1',null,null,0,100]);
   assert.equal(book.relationships,'옛 친구 <윤>');
   assert.equal(book.skills,'매듭 묶기\n간단한 수선');
   assert.deepEqual(book.abilityDetails.map(([key,,text])=>[key,text]),[['abilityDetail','물결 읽기'],['limits','밤에만']]);

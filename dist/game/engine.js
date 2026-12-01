@@ -2,7 +2,7 @@ import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
 import { firstOpening } from './campaign-opening.js';
 import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster} from './party.js';
 import { thresholdModifiers } from './threshold.js';
-import {applyEditedLevel,initialCareer,spendJobPreparation,validCareer} from './job-system.js';
+import {syncCharacterLevel,initialCareer,spendJobPreparation,validCareer} from './job-system.js';
 import {recoverSavedTravel} from './recover-travel.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
@@ -45,7 +45,7 @@ function newSlot(profile, place, discovered, explorePick=place) {
   const player = createPlayerProfile(profile,uid());
   const now = new Date().toISOString();
   const id = uid();
-  return {
+  const state = {
     version: VERSION, id, revision: 0, createdAt: now, updatedAt: now,
     player, place, visited: [place], discovered, career:initialCareer({player}),
     encounter:null, companion:null, partyMembers:[], scenePeople:[], collaborators:[], items: { [PRACTICE.rewardId]: 0 }, turn: 0, completed: false,
@@ -55,6 +55,8 @@ function newSlot(profile, place, discovered, explorePick=place) {
       mapView: 'map', scrollTop: 0, cursorStart: 0, cursorEnd: 0,
     },
   };
+  syncCharacterLevel(state);
+  return state;
 }
 
 export function createGame(profile = {}, {firstMeeting=null,travelTogether=false} = {}) {
@@ -90,10 +92,9 @@ export function updatePlayerProfile(state,patch) {
   if (next.name !== state.player.name && (state.partyMembers.includes(next.name) || state.scenePeople.includes(next.name))) {
     throw Error('현재 만나거나 동행 중인 인물과 다른 등반자 이름을 적어 줘.');
   }
-  const priorSheet=state.player.sheet;
   state.player=next;
-  applyEditedLevel(state,priorSheet);
-  return next;
+  syncCharacterLevel(state);
+  return state.player;
 }
 
 function isValidState(s) {
@@ -173,12 +174,23 @@ export function restoreRecord(state) {
   }
   if (state?.version !== VERSION || !isValidState(state) || !isValidPending(state)) throw new Error('저장 기록을 읽을 수 없어. 기존 기록은 보관돼 있어.');
   recoverSavedTravel(state, setLocation);
+  syncCharacterLevel(state);
   for (const place of placeById[state.place].exits) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
   }
   const pendingScene = state.pendingReply?.scene;
   if (pendingScene) {
     pendingScene.discovered = [...new Set([...pendingScene.discovered, ...state.discovered, ...placeById[pendingScene.place].exits])];
+    // Pending turns hold a partial journal and may predate career tracking.
+    // Carry the committed baseline forward, then count the staged receipts once.
+    pendingScene.career ??= structuredClone(state.career);
+    if (pendingScene.career.syncedSheetLevel === undefined) {
+      pendingScene.career.xpOffset = state.career.xpOffset;
+      pendingScene.career.syncedSheetLevel = state.career.syncedSheetLevel;
+    }
+    const staged = {...state,...pendingScene,log:state.log.concat(pendingScene.log)};
+    syncCharacterLevel(staged);
+    if (staged.player !== state.player) pendingScene.player = staged.player;
   }
   // Old saves could already be higher in the forest with both ends of the gate mapped.
   for (const record of [state,pendingScene].filter(Boolean)) {
@@ -377,6 +389,7 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
   if (stay && reply.action) throw new Error('지금은 대화를 이어가는 중이야. 조사는 장소에서 따로 선택해 줘.');
   if (reply.action === 'gate') {
     resolveThreshold(state);
+    syncCharacterLevel(state);
   } else if (reply.action === 'prep') {
     if (state.practice.prepared) {
       addLine(state, 'gm', '접혔던 자리를 펴니 두 선이 이어진다. 반달이 열린 쪽과 닫힌 쪽은 획 하나 차이다. 통로 입구의 문지방에서 대조할 수 있다.', {topic:'plan'});

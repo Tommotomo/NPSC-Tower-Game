@@ -130,13 +130,13 @@ const multilineFields = new Set([
   'background','relationships','notes','abilityDetail','limits','skills',
 ]);
 
-function directField(player, key) {
+function directField(player, key, currentLevel) {
   const field = basicFields.get(key) || sheetFields.get(key);
   if (!field) return '';
   const value = fieldValue(player, key) ?? '';
   const required = key === 'name' ? ' required' : '';
   const badge = key === 'name' ? '<small>필수</small>' : '';
-  const placeholder = key === 'bio' || key === 'ability' ? '미정' : '';
+  const placeholder = key === 'level' && currentLevel ? '현재 레벨 '+currentLevel : key === 'bio' || key === 'ability' ? '미정' : '';
   const control = multilineFields.has(key)
     ? '<textarea name="'+h(key)+'" rows="2" maxlength="'+field.maxLength+'" placeholder="'+h(placeholder)+'">'+h(value)+'</textarea>'
     : '<input type="text" name="'+h(key)+'" maxlength="'+field.maxLength+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'"'+required+'>';
@@ -168,12 +168,12 @@ function avatarField(player) {
   '</section>';
 }
 
-function directEditForm(player) {
+function directEditForm(player, currentLevel) {
   const sections = groups.map(group => {
     const body = group.key === 'stats'
       ? numbers(player.sheet)
       : '<div class="player-direct-fields">'+(group.key === 'basic' ? avatarField(player) : '')+
-        group.fields.map(key => directField(player, key)).join('')+'</div>';
+        group.fields.map(key => directField(player, key, currentLevel)).join('')+'</div>';
     return renderDisclosure({
       className:'player-answer-group player-direct-group',
       summary:group.label,
@@ -192,9 +192,9 @@ function directEditForm(player) {
     '</div></form>';
 }
 
-export function playerEditor({player={},guide=createCharacterGuide(player),mode='create',presets=[],preview=false}={}) {
+export function playerEditor({player={},guide=createCharacterGuide(player),mode='create',presets=[],preview=false,currentLevel}={}) {
   const create = mode==='create';
-  if (!create) return directEditForm(guide?.draft || player);
+  if (!create) return directEditForm(guide?.draft || player,currentLevel);
   const intro = guide.step===GUIDE_STEPS[0].id;
   const interviewing = [...GUIDE_STEPS.map(step=>step.id),'revision'].includes(guide.step);
   return '<form id="create-form" class="player-editor" data-player-editor data-guide-step="'+h(guide.step)+
@@ -492,10 +492,11 @@ function facts(rows) {
     '<div'+(typeof value === 'number' ? ' data-numeric-answer' : '')+'><dt>'+h(label)+'</dt><dd>'+h(value)+'</dd></div>').join('')+'</dl>';
 }
 
-export function playerAnswers(player) {
+export function playerAnswers(player, level) {
   return groups.map(group => {
-    const rows = group.fields.filter(key => key !== 'name').map(key =>
+    const rows = group.fields.filter(key => key !== 'name' && key !== 'level').map(key =>
       [labelFor(basicFields.get(key) || sheetFields.get(key)),fieldValue(player,key)]);
+    if (group.key === 'basic') rows.unshift(['레벨',level]);
     if (group.key === 'stats') {
       for (const item of STAT_FIELDS) rows.push([item.key+' · '+item.label,player.sheet?.stats?.[item.key]]);
       for (const item of RESOURCE_FIELDS) rows.push([item.label,player.sheet?.resources?.[item.key]]);

@@ -6,6 +6,7 @@ import { getSceneChoices } from '../game/choices.js';
 import { formatMoney } from '../game/currency.js';
 import { renderMoney } from './money.js';
 import { fieldView } from '../game/field-kit.js';
+import { getJobView } from '../game/job-system.js';
 import { equipmentPanel } from './equipment.js';
 import { chartedPlace } from './map.js';
 import { renderStatusNotebook } from './status-notebook.js';
@@ -398,7 +399,7 @@ export function characterView({state}) {
   return `<section class="vx-sheet vx-character">
     <header class="player-profile-head"><div class="vx-person-head"><div class="vx-person-avatar">${operatorPortrait(player)}</div><h3 class="vx-person-name">${h(player.name)}</h3></div>
       ${actionButton('등반 기록 설정','open-panel',GAME_SETTINGS_ICON,'tower-btn secondary','data-id="settings"')}</header>
-    <div class="vx-sheet-columns"><section aria-label="등반자 프로필">${playerAnswers(player)}
+    <div class="vx-sheet-columns"><section aria-label="등반자 프로필">${playerAnswers(player,getJobView(state).level)}
       <dl class="vx-facts player-answers">${statRow('동행 중인 인물',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl></section>
       <div class="character-loadout">${equipmentPanel(field.equipment,field.revision,state.pendingReply)}
         <section><h4>가방</h4>${bagSummary(field)}</section></div></div>

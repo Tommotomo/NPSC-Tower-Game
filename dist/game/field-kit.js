@@ -3,7 +3,7 @@ import {formatMoney} from './currency.js';
 import {cityMarkets} from './city-markets.js';
 import {hasBorrowedBottle} from './city-exploration.js';
 import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
-import {JOB_WEAPONS,getJobView} from './job-system.js';
+import {JOB_WEAPONS,getJobView,syncCharacterLevel} from './job-system.js';
 import {wearSlot,validEquipment,equippedSlots,changeEquipment} from './equipment.js';
 import {equipmentIcon} from './equipment-art.js';
 import {expeditionUse,useExpeditionItem,workshopItems,chooseFirstRain} from './expedition-tools.js';
@@ -653,5 +653,6 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay}={}) {
   } else throw Error('알 수 없는 현장 행동이야.');
   s.field.revision++;
   s.log.push({id:crypto.randomUUID(),role:'system',text:message,place:s.place,turn:s.turn,fieldAction:type,fieldId:id,...extra});
+  syncCharacterLevel(s);
   return message;
 }

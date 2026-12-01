@@ -1,4 +1,5 @@
 import {placeById} from '../game/data.js';
+import {getJobView} from '../game/job-system.js';
 import {actionButton, actionLink, escapeHTML as h} from './shared.js';
 import {playerEditor} from './player-editor.js';
 import {modelSettingsPanel} from './model-settings.js';
@@ -79,7 +80,7 @@ export function gameSettingsView({state,records=[],editDraft=null,guide,preview=
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
     return `<section class="vx-sheet vx-character"><h3 class="vx-person-name">등반자 편집</h3>
-      ${playerEditor({player:editDraft,guide,mode:'edit',preview})}${guideLink}</section>`;
+      ${playerEditor({player:editDraft,guide,mode:'edit',preview,currentLevel:getJobView(state).level})}${guideLink}</section>`;
   }
   let current = '';
   if (state) {

@@ -25,7 +25,7 @@ import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
-import {chartedPlace, knownRoute, mapPlaces, renderMap, restoredRouteNote, revealMapSelection} from './ui/map.js';
+import {chartedPlace, knownRoute, mapPlaces, mapZoomLevels, renderMap, restoredRouteNote, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
@@ -646,7 +646,7 @@ function restoreMapViewport(host) {
   if (!viewport) { mapSelections.delete(host); return; }
   viewport.scrollLeft = peekScroll.left;
   viewport.scrollTop = peekScroll.top;
-  const selection = [state?.id, state?.place, mapUI().mapPick].join('/');
+  const selection = [state?.id, state?.place, mapUI().mapPick, mapUI().peekZoom || 1].join('/');
   if (mapSelections.get(host) !== selection) {
     revealMapSelection(viewport);
     peekScroll = {left:viewport.scrollLeft,top:viewport.scrollTop};
@@ -933,7 +933,8 @@ function closePanel(then=null) {
   else finishClose();
 }
 
-async function adjustMap(action,id) {
+async function adjustMap(trigger) {
+  const {act:action,id} = trigger.dataset;
   if (closing) return;
   const inModal = dialog.open && activePanel === 'map';
   if (!inModal && !sidebarMode()) return;
@@ -942,7 +943,7 @@ async function adjustMap(action,id) {
   const edit = ui => {
     if (action === 'pick' && Object.hasOwn(places,id)) ui.mapPick = id;
     if (action === 'map-view') ui.mapView = id === 'list' ? 'list' : 'map';
-    if (action === 'zoom' && [1,1.5,2].includes(Number(id))) ui.peekZoom = Number(id);
+    if (action === 'zoom' && mapZoomLevels.includes(Number(id))) ui.peekZoom = Number(id);
     ui.peekPan = peekScroll;
   };
   if (playing()) {if (!await update(next => edit(next.ui))) return;}
@@ -953,7 +954,8 @@ async function adjustMap(action,id) {
   const host = inModal ? peek : $('play-tool');
   if (oldPick !== mapUI().mapPick) motion.reveal(host.querySelector('.explore-dest'));
   if (oldView !== mapUI().mapView) motion.reveal(host.querySelector('.floor-map__panel:not([hidden])'));
-  const control = [...host.querySelectorAll('[data-act]')].find(button => button.dataset.act === action && button.dataset.id === id && !button.disabled);
+  const control = [...host.querySelectorAll('[data-act]:enabled')].find(button => button.dataset.act === action &&
+    (action === 'zoom' ? button.getAttribute('aria-label') === trigger.getAttribute('aria-label') : button.dataset.id === id));
   (control || host.querySelector(`[data-act="${action}"]:not(:disabled)`))?.focus({preventScroll:true});
 }
 
@@ -1277,7 +1279,7 @@ document.addEventListener('click',async event => {
   if (action === 'close-panel') return closePanel();
   if (action === 'retry') {sfx.play('click'); return start();}
   if (fault || closing) return;
-  if (['pick','map-view','zoom'].includes(action)) return adjustMap(action,id);
+  if (['pick','map-view','zoom'].includes(action)) return adjustMap(button);
   if (action === 'cancel-campaign-start' && campaignPrompt && !switching) {
     sfx.play('click');
     switching = true;

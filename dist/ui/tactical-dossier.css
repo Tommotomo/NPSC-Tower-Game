@@ -827,8 +827,8 @@ html[data-skin="field"] .status-notebook .sb-cover::after {
 }
 .sb-lv-badge {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  top: 0;
+  left: 0;
   z-index: 2;
   padding: 1px 4px;
   background: var(--point);
@@ -2962,14 +2962,11 @@ html[data-skin="field"] .floor-map__key span {
 html[data-skin="field"] .tower-app .floor-map__zoom {
   font-size: 10px;
   color: #98a8b5;
-  gap: 3px;
 }
 html[data-skin="field"] .tower-app .floor-map__zoom button {
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  min-height: 20px;
-  font-size: 12px;
+  min-width: 0;
+  min-height: 0;
+  font-size: inherit;
   color: #c7d1d8;
   border: 1px solid rgba(126, 168, 190, 0.22);
 }

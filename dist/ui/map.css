@@ -33,13 +33,13 @@
 }
 .floor-map__pin[data-state="signposted"] .floor-map__node-plate { border-style:dashed; }
 .floor-map__viewport {
-  width:100%; height:var(--map-height); overflow:auto; overscroll-behavior: contain;
+  display:flex; flex-direction:column; width:100%; height:var(--map-height); overflow:auto; overscroll-behavior: contain;
   background-color: #112d35;
   background-image:linear-gradient(90deg,#88b2ab0b 1px,transparent 1px),linear-gradient(#88b2ab0b 1px,transparent 1px);
   background-size: 23px 23px;
   scrollbar-color:#587875 #122e35; scrollbar-width:thin;
 }
-.floor-map__world { width:calc(100% * var(--map-zoom)); height:calc(100% * var(--map-zoom)); display:grid; place-items:center; }
+.floor-map__world { flex:none; margin:auto; width:calc(100% * var(--map-zoom)); height:calc(100% * var(--map-zoom)); display:grid; place-items:center; }
 .floor-map__art {
   position:relative; width:min(100%,calc(2.65 * var(--map-height) * var(--map-zoom))); height:100%;
   background-image: url('../assets/cutaway.webp'); background-size:100% 100%;
@@ -50,7 +50,7 @@
 .floor-map__route.is-picked { stroke:#e5c995; stroke-width:1.8; }
 .floor-map__pin {
   all:unset; box-sizing:border-box; cursor:pointer; position:absolute; display:grid; place-items:center;
-  width:48px; height:48px; min-width:44px; min-height:44px; transform:translate(-50%,-50%); border-radius:50%;
+  width:48px; height:48px; min-width:44px; min-height:44px; transform:translate(-50%,-50%) scale(min(1,var(--map-zoom))); border-radius:50%;
   -webkit-tap-highlight-color: transparent; color:#c5d9c9;
 }
 .floor-map__pin:hover, .floor-map__pin:active { background:transparent; }
@@ -80,11 +80,12 @@
 .floor-map__key { gap:clamp(.55rem,2cqw,1.35rem); color:var(--map-muted); font-size:.8rem; }
 .floor-map__key span { gap:5px; white-space:nowrap; }
 .floor-map__key-pick { width:8px; height:8px; outline:1px solid #dfc891; transform:rotate(45deg); margin:0 2px; }
-.floor-map__zoom { gap:2px; font-size:.78rem; font-variant-numeric:tabular-nums; color:#bdd2c7; }
+.floor-map__zoom { gap:.65em; padding-inline:.4em; font-size:.78rem; font-variant-numeric:tabular-nums; color:#bdd2c7; }
 .floor-map__zoom button {
-  display:grid; place-items:center; min-height:44px; min-width:44px; padding:0;
-  color:#efefdc; border:0; background:transparent; font:550 1.05rem/1 system-ui; border-radius:20px;
+  position:relative; display:grid; place-items:center; flex:none; width:1.6em; height:1.6em; padding:0;
+  color:#efefdc; border:0; background:transparent; font:inherit; line-height:1; border-radius:20px;
 }
+.floor-map__zoom button::after {content:""; position:absolute; inset:-4px;}
 .floor-map__zoom button:not(:disabled):hover {background:#214048;}
 .floor-map__zoom button:disabled {color:#7b9590; cursor:default}
 .floor-map__list { min-height:var(--map-height); display:flex; flex-direction:column; justify-content:center; padding:clamp(.8rem,3cqw,1.65rem); gap:.5rem; }
@@ -140,7 +141,6 @@ html[data-skin="field"] .floor-map--tower .floor-map__pin[aria-pressed="true"] .
   .floor-map__art {width:100%;}
   .floor-map__row-body small { font-size:.78rem; }
   .floor-map__bottom { padding:0 .5rem 0 .7rem; gap:.2rem; }
-  .floor-map__zoom button { min-width:44px; }
   .floor-map__key {font-size:.75rem; gap:.5rem;}
 }
 

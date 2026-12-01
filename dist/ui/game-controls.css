@@ -91,8 +91,7 @@ html[data-skin="field"] .tower-app {
 
   & .top-actions .notebook-toggle,
   & .top-actions .preview-play { min-height: var(--game-icon-size); }
-  & :is(.theme-toggle, .top-actions .settings-toggle, .sb-profile-link,
-        .floor-map__zoom button, .scene-writer .vx-send) {
+  & :is(.theme-toggle, .top-actions .settings-toggle, .sb-profile-link, .scene-writer .vx-send) {
     box-sizing: border-box;
     width: var(--square-size, var(--game-icon-size));
     min-width: var(--square-size, var(--game-icon-size));
@@ -102,7 +101,7 @@ html[data-skin="field"] .tower-app {
     flex: none;
     align-self: center;
   }
-  & :is(.sb-profile-link, .floor-map__zoom button) { --square-size: var(--game-compact-height); }
+  & .sb-profile-link { --square-size: var(--game-compact-height); }
   & .scene-writer .vx-send { --square-size: var(--game-action-height); }
   & .floor-map__bottom { flex-wrap: wrap; }
   & .floor-map__key .scene-icon { width: .85em; height: .85em; }

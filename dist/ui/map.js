@@ -45,7 +45,7 @@ const expeditionPoints = {
   redforge: [622, 222], sailport: [622, 86], floodgarden: [388, 86],
   prep: [145, 366], hall: [388, 366], gate: [622, 366],
 };
-const lens = [1, 1.5, 2];
+export const mapZoomLevels = Object.freeze([0.2, 0.4, 0.6, 0.8, 1, 1.5, 2]);
 
 // The expedition route continues above the city map. Add one row for each
 // discovered pair of floors, with the path turning back at each row end.
@@ -177,9 +177,9 @@ function mapList(places, current, visited, selected, target, readonly, regional)
 }
 
 function mapControls(zoom) {
-  const at = lens.indexOf(zoom);
+  const at = mapZoomLevels.indexOf(zoom);
   const change = (delta, label, glyph) => {
-    const next = lens[at + delta];
+    const next = mapZoomLevels[at + delta];
     return actionButton(glyph, 'zoom', '', 'dossier-mono',
       `aria-label="${escape(label)}" title="${escape(label)}" data-id="${next ?? zoom}"${next === undefined ? ' disabled' : ''}`);
   };
@@ -191,7 +191,7 @@ export function renderMap({ places, current, visited, selected, target = null, v
   if (state) places = places.map(place=>chartedPlace(state,place));
   const base = readonly ? 'floor-peek' : 'floor-explore';
   const inList = view === 'list';
-  const scale = lens.includes(Number(zoom)) ? Number(zoom) : 1;
+  const scale = mapZoomLevels.includes(Number(zoom)) ? Number(zoom) : 1;
   const regional = places.some(place => place.region);
   const expedition = places.some(place => Number.isInteger(place.towerFloor));
   const {points, top} = expedition ? expeditionLayout(places) : {points:regional ? towerPoints : trainingPoints,top:0};

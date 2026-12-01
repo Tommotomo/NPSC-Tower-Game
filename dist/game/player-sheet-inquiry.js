@@ -72,11 +72,13 @@ export function playerSheetInquiry(words,player,otherName,careerState) {
       (!profileFields.length || (profileFields.every(field=>field.key==='name') && /내\s*이름.{0,8}기억/u.test(subject)))) return null;
 
   const rows = [];
+  const career = careerState && (overview || sheetFields.some(f=>['level','job','skills'].includes(f.key))) ? getJobView(careerState) : null;
   for (const {key,label} of overview ? PROFILE_FIELDS : profileFields) {
     if (!overview || (player[key] && player[key] !== '미정')) rows.push(label+' · '+shown(player[key]));
   }
   for (const {key,label} of overview ? SHEET_FIELDS : sheetFields) {
-    if (!overview || sheet[key]) rows.push(label+' · '+shown(sheet[key]));
+    const value = key === 'level' && career ? career.level : sheet[key];
+    if (!overview || value) rows.push(label+' · '+shown(value));
   }
   for (const {key,label} of overview ? RESOURCE_FIELDS : resources) {
     const value = sheet.resources?.[key];
@@ -88,10 +90,9 @@ export function playerSheetInquiry(words,player,otherName,careerState) {
     if (!overview || score != null) rows.push(label+'('+key+') · '+shown(score));
   }
   if (mechanics) rows.push(THRESHOLD_WISDOM_HELP);
-  if (careerState && (overview || sheetFields.some(f=>['level','job','skills'].includes(f.key)))) {
-    const view=getJobView(careerState);
-    rows.push('원정 직업 · Lv.'+view.level+' '+view.title+' · 장착 무기 '+(view.equippedWeapon || '없음'));
-    if (overview || sheetFields.some(f=>f.key==='skills')) rows.push('직업 기술 · '+view.skills.map(s=>s.name).join(', '));
+  if (career?.stage && (overview || sheetFields.some(f=>['job','skills'].includes(f.key)))) {
+    rows.push('원정 직업 · '+career.title+' · 장착 무기 '+(career.equippedWeapon || '없음'));
+    if (overview || sheetFields.some(f=>f.key==='skills')) rows.push('직업 기술 · '+career.skills.map(s=>s.name).join(', '));
   }
   return {role:'gm',topic:'player.sheet',text:player.name+'의 인물 시트\n'+rows.join('\n')};
 }
