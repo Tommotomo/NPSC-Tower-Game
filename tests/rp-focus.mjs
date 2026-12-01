@@ -371,6 +371,59 @@ test('RP focus narrated clock ignores dialogue, questions, plans, directions, an
   reload(local);
 });
 
+test('RP focus narrated clock at 06:00 never jumps to 21:00 or misparses Korean compound words and scenery', () => {
+  // 06:00 on Day 2 (08:00 + 22h = 1320m), plus normal +5m action = 1325m (06:05)
+  const morningClock = {startDate: '2026-12-01', elapsedMinutes: 22 * 60 + 5};
+  const nonTimeProse = [
+    '동이 터 오르며 밤새 내려앉은 안개가 서서히 걷혔다.',
+    '해가 떠오르며 어젯밤의 서리가 지붕 위에서 녹아내렸다.',
+    '날이 밝아 오자 지난밤의 피로가 조금씩 풀리는 기분이 들었다.',
+    '어느새 밤공기가 가시고 골목에 따뜻한 빵 냄새가 퍼졌다.',
+    '어느덧 밤이슬이 마르기 시작하며 새들이 지저귀었다.',
+    '긴 밤이 밝았다. 창밖으로 맑은 하늘이 드러났다.',
+    '새벽이 밝았다. 찬 바람이 뺨을 스쳤다.',
+    '그의 눈동자에 깊은 밤이 내려앉았다.',
+    '어느새 한시름 놓았다. 숨을 길게 내쉬었다.',
+    '벌써 두 시선이 허공에서 마주쳤다.',
+    '종이 한 장을 꺼내며 아홉 시에 열리는 경매 이야기를 꺼냈다.',
+    '사흘 만에 다시 만난 동료가 반갑게 손을 흔들었다.',
+    '10분 뒤에 출발하자. 두 시간 후에 다시 오겠다.',
+    '한 시간 전에 다녀갔다는 소문이 들렸다.',
+    '여섯 시가 되어도 상점 문은 열리지 않았다.',
+  ];
+  for (const prose of nonTimeProse) {
+    const res = resolveNarratedClockAdvance(morningClock, prose, {turnBaseMinutes: 5});
+    assert.equal(res.changed, false, `must not jump clock on non-time prose: ${prose}`);
+  }
+
+  // "어느새 한 시간이 흘렀다." must parse as +1h duration (07:00), NOT 13:00 ("한 시")!
+  const oneHour = resolveNarratedClockAdvance(morningClock, '어느새 한 시간이 흘렀다.', {turnBaseMinutes: 5});
+  assert.equal(oneHour.changed, true);
+  assert.equal(oneHour.kind, 'duration');
+  assert.equal(oneHour.targetElapsed, 23 * 60); // 07:00 (22*60 + 60)
+
+  // End-to-end turn at 06:00 with morning scenery referencing 밤새/어젯밤 stays at 06:05 without 시간 경과 receipt
+  const state = createGame({name: '단비'}, {firstMeeting: '남라온', travelTogether: true});
+  state.ui.replyMode = 'ai';
+  state.ui.rpFocus = true;
+  advanceWorldClock(state, 22 * 60); // Day 2 06:00
+  assert.equal(worldTime(state).time, '06:00');
+  advanceScene(state, {kind: 'act', text: '아침 공기를 마시며 기지개를 켠다.', expectedTurn: state.turn}, true);
+  const id = state.pendingReply.id;
+  finishScene(state, id, {
+    provider: 'test',
+    model: 'test',
+    text: JSON.stringify({
+      scene: [
+        {gm: '동이 터 오르며 밤새 내려앉은 안개가 서서히 걷혔다. 어느새 밤공기가 잦아들고 한시름 놓은 라온이 웃었다.'},
+        {speaker: '남라온', text: '어젯밤엔 좀 쌀쌀했는데 이제 괜찮네.'},
+      ],
+    }),
+  });
+  assert.equal(worldTime(state).time, '06:05');
+  assert.ok(!state.log.some(l => l.turn === state.turn && l.rpClockMinutes != null));
+});
+
 test('RP focus mode hides action choices in UI, omits choice instructions for AI, and strips AI choices', () => {
   const state = createGame({name: '단비'}, {firstMeeting: '남라온', travelTogether: true});
   state.ui.replyMode = 'ai';
