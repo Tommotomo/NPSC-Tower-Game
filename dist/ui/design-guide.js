@@ -3,7 +3,7 @@ import {createGame, createTrainingGame} from '../game/engine.js';
 import {performFieldAction} from '../game/field-kit.js';
 import {advanceScene} from '../game/reply-turn.js';
 import {placeById} from '../game/data.js';
-import {getSceneChoices} from '../game/choices.js';
+import {getComposerChoices} from '../game/choices.js';
 import {fieldKitPanel} from './field-kit.js';
 import {themeButton} from './theme.js';
 import {actionButton, escapeHTML as h, renderDisclosure, tabsKeydown} from './shared.js';
@@ -167,11 +167,13 @@ guide.addEventListener('click',event => {
     markChanged();
   } else if (act === 'toggle-stay') {
     scene.ui.stay = !scene.ui.stay;
-    button.setAttribute('aria-pressed', String(scene.ui.stay));
+    renderSceneControls();
+    byId('guide-stay').querySelector('button').focus({preventScroll:true});
     byId('guide-action-result').textContent = scene.ui.stay ? '이곳에 머무르기를 켰어.' : '이곳에 머무르기를 껐어.';
     markChanged();
   } else if (act === 'choose') {
-    sendWords(getSceneChoices(scene)[Number(id)]);
+    const words = getComposerChoices(scene)[Number(id)];
+    if (words) sendWords(words);
   }
 });
 

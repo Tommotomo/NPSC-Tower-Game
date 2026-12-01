@@ -2204,8 +2204,32 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner::aft
 .vx-scene-art-tower0 .scene-banner-scrim {
   background: radial-gradient(ellipse at 78% 18%, #665238 0%, #2b2621 45%, #131416 85%);
 }
+.vx-scene-art[data-zone="Z01"] {
+  --zone-banner-accent: #ed5135;
+  --zone-banner-ink: #19191b;
+}
 .vx-scene-art[data-zone="Z01"] .scene-banner-scrim {
-  background: radial-gradient(ellipse at 72% 22%, #3a5e45 0%, #1c3028 44%, #121819 85%);
+  background: var(--zone-banner-accent);
+}
+.vx-scene-art[data-zone="Z01"] .scene-reticle-frame,
+.vx-scene-art[data-zone="Z01"] .scene-banner-desc {
+  border-color: rgb(25 25 27 / 32%);
+}
+.vx-scene-art[data-zone="Z01"] .scene-floor-pill {
+  color: var(--zone-banner-accent);
+  background: var(--zone-banner-ink);
+}
+html[data-skin="field"] .is-compact-banner[data-zone="Z01"] :is(
+  .scene-banner-telemetry, .vx-turn-count, .scene-world-weekday, .scene-world-weather,
+  .scene-world-weather .scene-icon, .vx-scene-caption h1, .vx-scene-caption h2, .scene-banner-desc
+) {
+  color: var(--zone-banner-ink);
+  text-shadow: none;
+}
+.vx-scene-art[data-zone="Z01"] .scene-world-weather .scene-icon { filter: none; }
+.vx-scene-art[data-zone="Z01"] .sector-kicker {
+  color: var(--zone-banner-ink) !important;
+  text-shadow: none;
 }
 .scene-reticle-frame {
   position: absolute;

@@ -2,7 +2,7 @@ import { icon, escapeHTML, actionButton, actionLink, renderButton, renderDisclos
 import { placeById } from '../game/data.js';
 import {travelExits} from '../game/travel-exits.js';
 import { sceneAction } from '../game/reply-turn.js';
-import { getSceneChoices } from '../game/choices.js';
+import { getComposerChoices } from '../game/choices.js';
 import { formatMoney } from '../game/currency.js';
 import { formatWorldClock, worldWeather, worldWeekday } from '../game/world-clock.js';
 import { renderMoney } from './money.js';
@@ -32,6 +32,7 @@ import { gameNumber } from './play-motion.js';
 import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-intel.js';
 import { sceneFontSelectHTML } from './display-prefs.js';
 import { sceneEncounterBars } from './encounter-bar.js';
+import { expeditionActionPad } from './expedition-action-pad.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -172,13 +173,13 @@ function choiceCategory(text) {
 
 export function sceneWriter(state, pickerHTML='') {
   const pending = state.pendingReply ? ' disabled' : '';
-  const options = getSceneChoices(state).map((text,index) => renderButton({
+  const options = getComposerChoices(state).map((text,index) => renderButton({
     action:'choose', className:'tower-btn secondary scene-choice choice-plate',
     attrs:`data-id="${index}" data-turn="${state.turn}"${pending}`,
     contentHTML:`<span class="choice-marker">${index === 0 ? 'A.' : 'B.'}</span><span class="choice-body"><span class="choice-meta dossier-mono"><span class="choice-cat">${choiceCategory(text)}</span><span class="choice-key">KEY [${index + 1}]</span></span><span class="choice-text">${h(text)}</span></span>`,
   })).join('');
   return `<form id="action-form" class="scene-writer" data-turn="${state.turn}" aria-label="장면 이어 쓰기">
-    <div class="scene-choices" role="group" aria-label="다음 행동 선택지">${options}</div>
+    ${options ? `<div class="scene-choices" data-composer-choices role="group" aria-label="다음 행동 선택지">${options}</div>` : '<template data-composer-choices></template>'}
     <div class="vx-compose-box">
       <button type="button" id="stance-btn" class="stance-btn dossier-mono" data-act="cycle-stance" title="행동 태그 전환">대화</button>
       <label class="sr-only" for="draft">말이나 행동 직접 입력</label>
@@ -206,7 +207,7 @@ export function stayButton(state) {
   });
 }
 
-export function cityDiscoveryControls(state, action = 'discover-city') {
+function sceneDiscoveries(state, action) {
   const discoveries = cityActions(state);
   const mago = magoAtFloor(state);
   let cart = '';
@@ -221,17 +222,24 @@ export function cityDiscoveryControls(state, action = 'discover-city') {
     cart = '<aside class="mago-stop" aria-label="'+title+'"><div><strong>'+title+'</strong><p>원정로 옆 안전한 쉼터</p></div>'+control+'</aside>';
   }
   const nearby = discoveries.filter(({id}) => !id.endsWith('-meet-mago'));
-  if (!nearby.length) return cart;
+  if (Number.isInteger(placeById[state.place].towerFloor)) {
+    return {before:cart, after:expeditionActionPad(state,nearby,action)};
+  }
+  if (!nearby.length) return {before:'',after:''};
   const options = nearby.map(({id,label}) => actionButton((id.includes('-monster-') ? '선택 조우 · ' : '')+label,action,'','tower-btn secondary',
     `data-id="${h(id)}" data-turn="${state.turn}"${state.pendingReply ? ' disabled' : ''}`)).join('');
-  const summary = Number.isInteger(placeById[state.place].towerFloor) ? '원정 행동' : '동네 둘러보기';
-  return renderDisclosure({className:'city-discoveries',summary,bodyHTML:'<div>'+options+'</div>'})+cart;
+  const city = renderDisclosure({className:'city-discoveries',summary:'동네 둘러보기',bodyHTML:'<div>'+options+'</div>'});
+  return isCampaignOpening(state) ? {before:'',after:city} : {before:city,after:''};
+}
+
+export function cityDiscoveryControls(state, action = 'discover-city') {
+  const {before,after} = sceneDiscoveries(state,action);
+  return before+after;
 }
 
 export function sceneStoryBody(state,companion,discoveryAction='discover-city') {
-  const story = sceneReading(state);
-  const localActions = cityDiscoveryControls(state,discoveryAction);
-  return isCampaignOpening(state) ? story+localActions : localActions+story;
+  const {before,after} = sceneDiscoveries(state,discoveryAction);
+  return before+sceneReading(state)+after;
 }
 
 export function sceneReadingTitle(state) {

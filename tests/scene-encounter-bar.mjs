@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createGame, restoreRecord} from '../dist/game/engine.js';
 import {advanceScene, finishScene} from '../dist/game/reply-turn.js';
-import {sceneView} from '../dist/ui/views.js';
+import {sceneReading, sceneStoryBody, sceneView} from '../dist/ui/views.js';
+import {sceneIcons} from '../dist/ui/scene/icons.mjs';
 
 function step(state, command, wait = false) {
   advanceScene(state,{...command,expectedTurn:state.turn},wait);
@@ -29,6 +30,32 @@ function enter(floor) {
   }
   return state;
 }
+
+test('the tactical pad follows the latest narrative and dispatches only actions offered this turn',()=>{
+  const state=enter(1);
+  discover(state,'trace');
+  const html=sceneStoryBody(state,null);
+  const story=sceneReading(state);
+  const pad=html.slice(html.indexOf(story)+story.length);
+  assert.ok(html.includes(story));
+  assert.match(pad,/^\s*<section class="expedition-action-pad"/u);
+  assert.doesNotMatch(pad,/<details|<summary|mago-stop/u);
+  assert.ok(pad.includes(sceneIcons.compass) && pad.includes(sceneIcons.bulb));
+  assert.ok(!pad.includes(sceneIcons['arrow-up-right']));
+  for (const command of ['response','attack-melee','attack-precision','attack-arcane']) {
+    assert.ok(pad.includes('data-id="tower1-'+command+'" data-turn="'+state.turn+'"'));
+  }
+  assert.equal((pad.match(/class="expedition-attack"/gu) || []).length,3);
+
+  discover(state,'attack-melee',true);
+  assert.doesNotMatch(sceneStoryBody(state,null),/class="expedition-action-pad"/u);
+  finishScene(state,state.pendingReply.id);
+  discover(state,'response');
+  move(state,'tower2');
+  const next=sceneStoryBody(state,null,'preview-discover');
+  assert.match(next,/data-act="preview-discover" data-id="tower2-trace"/u);
+  assert.doesNotMatch(next,/class="expedition-attack-grid"/u);
+});
 
 // Scope assertions to the fixed part of the scene; the notebook and scrollable
 // transcript can still mention foes after they leave.

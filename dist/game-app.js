@@ -10,7 +10,7 @@ import {createModelRequestHistory} from './game/model-request-history.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './ui/model-settings.js';
 import {advanceScene, buildSceneRequest, finishScene, needsSceneModel, campaignEntry, travelFromDeclaration, needsOpeningChoice, forkOpeningChoice, completedSceneTarget, buildCompletedSceneRequest, replaceCompletedScene} from './game/reply-turn.js';
 import {openingRegenerationToken,buildRegenerateOpeningRequest,applyRegeneratedOpening} from './game/profile-opening.js';
-import {getSceneChoices} from './game/choices.js';
+import {getComposerChoices} from './game/choices.js';
 import {fieldView, performFieldAction} from './game/field-kit.js';
 import {floorSceneContext} from './game/floor-world.js';
 import {canEnterFloor} from './game/tower-db.js';
@@ -99,7 +99,7 @@ function cacheDraft() {
 
 const playing = () => Boolean(state && !creating && !campaignPrompt && !fault);
 const motion = bindPlayMotion(document, () => playing() ? state.id : null);
-const sceneSections = ['.play-rail','.vx-scene-art','.vx-scene-meta','.stage-reading','.scene-choices'];
+const sceneSections = ['.play-rail','.vx-scene-art','.vx-scene-meta','.stage-reading','[data-composer-choices]'];
 const sourceMarkup = new WeakMap();
 const toolRender = new WeakMap();
 const mapViewports = new WeakMap();
@@ -1586,8 +1586,8 @@ document.addEventListener('click',async event => {
   if (action === 'discover-city') return chooseScene('discover',id,Number(button.dataset.turn));
   if (action === 'move' || action === 'inspect') return chooseScene(action,id,Number(button.dataset.turn));
   if (action === 'choose' && (id === '0' || id === '1')) {
-    const words = getSceneChoices(state)[Number(id)];
-    chooseScene('act',words,Number(button.dataset.turn));
+    const words = getComposerChoices(state)[Number(id)];
+    if (words) chooseScene('act',words,Number(button.dataset.turn));
     return;
   }
   if (action === 'show-place' && Object.hasOwn(places,id)) {
@@ -1669,10 +1669,10 @@ document.addEventListener('keydown',event => {
   if (active?.matches('input, textarea, select, wa-select, [contenteditable="true"]')) return;
   if (playing() && !dialog.open && canAct() && (event.key === '1' || event.key === '2')) {
     const idx = Number(event.key) - 1;
-    const words = getSceneChoices(state)[idx];
-    if (words) {
+    const button = $('action-form')?.querySelector(`[data-act="choose"][data-id="${idx}"]:enabled`);
+    if (button) {
       event.preventDefault();
-      chooseScene('act', words, state.turn);
+      button.click();
     }
   }
 });

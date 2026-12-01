@@ -1,8 +1,10 @@
 import {partyChoices} from './party-story.js';
 import {scenePerson} from './party.js';
 import {campaignChoices} from './campaign-opening.js';
-import {cityActions} from './city-exploration.js';
+import {cityActions,matchCityAction} from './city-exploration.js';
 import {placeById} from './data.js';
+
+const choiceKey = text => text.normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu,'');
 
 // A choice is a declaration in the player's voice. It never applies a game effect itself.
 export function readChoicePair(value) {
@@ -14,8 +16,7 @@ export function readChoicePair(value) {
     if (label.length < 2 || label.length > 110 || !/[가-힣]/u.test(label)) return null;
     pair.push(label);
   }
-  const key = text => text.normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu,'');
-  return key(pair[0]) !== key(pair[1]) ? pair : null;
+  return choiceKey(pair[0]) !== choiceKey(pair[1]) ? pair : null;
 }
 
 const authored = {
@@ -137,6 +138,16 @@ export function getSceneChoices(state) {
   if (!offer || offer.localOffer === state.place+'-meet-mago' || (placeById[state.place].towerFloor != null && pair.includes(offer.localOfferLabel))) return pair;
   const other=pair.findLast(text=>text!==offer.localOfferLabel);
   return other ? [offer.localOfferLabel, other] : pair;
+}
+
+export function getComposerChoices(state) {
+  const choices = getSceneChoices(state);
+  if (!Number.isInteger(placeById[state.place].towerFloor)) return choices;
+  const actions = cityActions(state).filter(action => !action.id.endsWith('-meet-mago'));
+  if (!actions.length) return choices;
+  const labels = new Set(actions.map(action => choiceKey(action.label)));
+  const ids = new Set(actions.map(action => action.id));
+  return choices.filter(text => !labels.has(choiceKey(text)) && !ids.has(matchCityAction(state,text)?.id));
 }
 
 function localChoices(state,current) {

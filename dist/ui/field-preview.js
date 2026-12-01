@@ -3,7 +3,7 @@ import {focusAfterEquipmentAction} from './equipment.js';
 import './scene/vendor/components/select.js';
 import {createGame, createTrainingGame, updatePlayerProfile} from '../game/engine.js';
 import {placeById, PLACES} from '../game/data.js';
-import {getSceneChoices} from '../game/choices.js';
+import {getComposerChoices} from '../game/choices.js';
 import {advanceScene, campaignEntry, finishScene, sceneAction} from '../game/reply-turn.js';
 import {changeParty, scenePerson} from '../game/party.js';
 import {campaignStartView, focusPartyMember, readPartyAction, readPartyStart, selectedCompanionName, syncPartyPicker} from './party-controls.js';
@@ -335,7 +335,7 @@ async function onClick(event) {
     return;
   }
   if (act === 'choose' && scene.contains(button)) {
-    playWords(getSceneChoices(state)[Number(id)],Number(button.dataset.turn));
+    playWords(getComposerChoices(state)[Number(id)],Number(button.dataset.turn));
     return;
   }
   if (act === 'edit-player' || act === 'cancel-player-edit') {

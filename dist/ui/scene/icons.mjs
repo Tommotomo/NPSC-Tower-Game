@@ -1,5 +1,25 @@
 /** Shared local Tabler outline glyphs. Geometry: 24 × 24; optical stroke: design tokens. */
+/*!
+ * Tabler Icons, Copyright (c) 2020-2026 Paweł Kuna, MIT License.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
 const paths = {
+  "compass": "<path d='M8 16l2 -6l6 -2l-2 6l-6 2'/><path d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0'/><path d='M12 3l0 2'/><path d='M12 19l0 2'/><path d='M3 12l2 0'/><path d='M19 12l2 0'/>",
+  "bulb": "<path d='M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7'/><path d='M9 16a5 5 0 1 1 6 0a3.5 3.5 0 0 0 -1 3a2 2 0 0 1 -4 0a3.5 3.5 0 0 0 -1 -3'/><path d='M9.7 17l4.6 0'/>",
   "blockquote": "<path d='M6 15h4V9H5v5a4 4 0 0 1-2 4m13-3h4V9h-5v5a4 4 0 0 1-2 4'/>",
   "code": "<path d='m7 8-4 4 4 4m10-8 4 4-4 4m-4-12-2 16'/>",
   "align-center": "<path d='M4 6h16M7 10h10M4 14h16M7 18h10'/>",
