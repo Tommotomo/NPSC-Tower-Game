@@ -1450,6 +1450,7 @@ document.addEventListener('click',async event => {
     if (host?.contains(button)) {
       sfx.play('click');
       renderInfoWindow('companion',host,id);
+      if (button.closest('.party-actions')) host.querySelector('.companion-profile .vx-person-name')?.focus();
     }
     return;
   }

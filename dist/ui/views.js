@@ -377,11 +377,11 @@ function bondArchive(records) {
 export function companionView({state, places, selectedCompanion=null}) {
   const roster=partyRoster(state);
   const focus=state.encounter || state.companion || roster.travellers[0];
-  const profileNames=roster.travellers.length > 1
-    ? roster.present.filter(name=>name===focus || roster.travellers.includes(name)) : [];
-  const hasSelection=profileNames.includes(selectedCompanion);
+  const profileNames=roster.present.filter(name=>name===focus || roster.travellers.includes(name));
+  const showPicker=roster.travellers.length > 1;
+  const hasSelection=profileNames.length > 1 && profileNames.includes(selectedCompanion);
   const person=partyPerson(hasSelection ? selectedCompanion : focus,state);
-  const controls = partyControls(state);
+  const controls=partyControls(state,!showPicker && profileNames.length > 1 ? profileNames : []);
   const previous=metTowerNpcs(state).filter(npc=>npc.name!==person?.name);
   const expeditionArchive = previous.length ? archiveDisclosure('원정에서 만난 인물',
     previous.map(npc=>archiveDisclosure([npc.name,npc.role,npc.gender].join(' · '),paragraphs(npc.background.join('\n\n')))).join('')) : '';
@@ -407,10 +407,10 @@ export function companionView({state, places, selectedCompanion=null}) {
     details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
   }
   return `<section class="vx-sheet vx-partner">
-    ${companionProfilePicker(profileNames,person.name)}
+    ${showPicker ? companionProfilePicker(profileNames,person.name) : ''}
     <header class="companion-profile" data-companion-profile="${h(person.name)}"${hasSelection ? ' data-profile-selected' : ''}><div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name,state)}</div>
       <div class="vx-person-title"><p class="companion-focus">${person.name===focus ? icon('chat')+'대화 상대' : icon('users')+'동반자'}</p>
-        <h3 class="vx-person-name">${h(person.name)}</h3>
+        <h3 tabindex="-1" class="vx-person-name">${h(person.name)}</h3>
         <p class="vx-person-role">${[person.gender,introduced ? '장면에서 만난 인물' : person.role,person.progression && castCareerLabel(person.progression)].filter(Boolean).map(h).join(' · ')}</p>
         <p class="companion-where">${icon('location-filled')}${h(here.name)}</p>
       </div>

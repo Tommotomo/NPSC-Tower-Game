@@ -75,3 +75,22 @@ test('solo games and legacy single-companion records keep the original compact v
   assert.match(html,/data-companion-profile="남라온"/);
   assert.doesNotMatch(html,/class="companion-profile-picker"/);
 });
+
+test('one traveller and a separate conversation target can both be inspected from the roster',()=>{
+  const state=createGame({name:'단비'},{firstMeeting:'원새벽',travelTogether:true});
+  changeParty(state,'meet','기록관');
+  const snapshot=structuredClone(state);
+  for (const name of ['원새벽','기록관']) {
+    const html=profile(state,name);
+    assert.doesNotMatch(html,/class="companion-profile-picker"/);
+    assert.ok(html.includes('data-companion-profile="'+name+'" data-profile-selected'));
+    assert.ok(html.includes('data-act="select-companion" data-id="'+name+'"'));
+  }
+  assert.deepEqual(state,snapshot);
+  changeParty(state,'dismiss','기록관');
+  for (const name of ['원새벽','기록관']) {
+    const html=profile(state,name);
+    assert.match(html,/data-companion-profile="원새벽"/);
+    assert.doesNotMatch(html,/data-profile-selected|data-act="select-companion"/);
+  }
+});

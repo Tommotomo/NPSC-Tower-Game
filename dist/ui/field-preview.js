@@ -314,7 +314,8 @@ async function onClick(event) {
   }
   if (act === 'select-companion' && tool === 'companion') {
     renderKit(false,id);
-    refocus(button);
+    if (button.closest('.party-actions')) kit.querySelector('.companion-profile .vx-person-name')?.focus();
+    else refocus(button);
     return;
   }
   if (act === 'party-change') {

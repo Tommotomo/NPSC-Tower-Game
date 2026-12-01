@@ -61,13 +61,15 @@ function partyButton(action,name,disabled=false,label=labels[action]) {
   return actionButton(label,'party-change','','tower-btn'+(primary ? '' : ' secondary'),`data-command="${action}"${who}${disabled ? ' disabled' : ''}`);
 }
 
-function memberRow(name,roster,focus,locked,playerName) {
+function memberRow(name,roster,focus,locked,playerName,inspectable) {
   const travelling = roster.travellers.includes(name), helping = roster.helpers.includes(name);
   const together=roster.present.includes(travelPartner(name,playerName));
   const blocked=travelling ? '' : partyAdmission(roster.travellers,name,playerName).blocked;
   const role = travelling ? '파티원' : '현장 인물';
   const context = [name===focus && '대화 상대', helping && '현장 협력 중'].filter(Boolean).join(' · ');
   const actions = [];
+  if (inspectable) actions.push(actionButton('상세 보기','select-companion','','tower-btn secondary',
+    `data-id="${h(name)}" aria-label="${h(name)} 상세 보기"`));
   if (name !== focus) actions.push(partyButton('meet',name,locked,'말 걸기'));
   const travelAction=travelling ? 'leave' : 'join';
   actions.push(partyButton(travelAction,name,locked || Boolean(blocked),together ? '두 사람 '+labels[travelAction] : labels[travelAction]));
@@ -102,11 +104,11 @@ export function selectedCompanionName(host) {
   return host.querySelector('[data-profile-selected]')?.dataset.companionProfile;
 }
 
-export function partyControls(state) {
+export function partyControls(state,inspectableNames=[]) {
   const roster = partyRoster(state);
   const locked = Boolean(state.pendingReply);
   const focus = state.encounter || state.companion;
-  const here = roster.present.map(name=>memberRow(name,roster,focus,locked,state.player.name)).join('');
+  const here = roster.present.map(name=>memberRow(name,roster,focus,locked,state.player.name,inspectableNames.includes(name))).join('');
   const segments=Array.from({length:MAX_PARTY_SIZE},(_,i)=>`<i${i<=roster.travellers.length ? ' class="occupied"' : ''}></i>`).join('');
   return `<section class="party-arrangement" aria-label="만남과 동행">
     <header class="party-roster-head"><h3>${icon('users')}동행 파티</h3>
