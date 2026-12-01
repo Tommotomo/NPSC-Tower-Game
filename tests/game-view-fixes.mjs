@@ -160,13 +160,14 @@ test('presence cards distinguish party members, recorded NPCs and dialogue-only 
     gm:'빵이 구워지는 동안 줄이 조금씩 줄어든다.',
     dialogue:[{speaker:'화덕 당번',text:'다음 빵은 곧 나와요.'}],
   })});
-  includeScenePeople(state, ['모세','울바']);
+  includeScenePeople(state, ['화덕 당번','모세','울바']);
   changeParty(state, 'meet', '수린');
-  changeParty(state, 'meet', '남라온');
 
   function checkCards(expected) {
     const people = new Map(statusData(state).nearby.map(person => [person.name,person]));
     const cards = renderPresenceIntelPanel(state).match(/<article\b[^>]*>[\s\S]*?<\/article>/g) || [];
+    const kinds = cards.map(card => card.match(/data-kind="([^"]+)"/)[1]);
+    assert.deepEqual(kinds, ['party','npc','extra'].flatMap(kind => kinds.filter(value => value === kind)));
     for (const [name,kind,label,detail] of expected) {
       assert.equal(people.get(name)?.kind, kind, name);
       const card = cards.find(html => html.includes(`[ ${name} ]`));

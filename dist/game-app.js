@@ -34,28 +34,29 @@ import {fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {bindPlayMotion} from './ui/play-motion.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown} from './ui/shared.js';
-import {captureWindowView, foldedWindow, restoreWindowView, windowActions} from './ui/play-windows.js';
+import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
 
 const $ = id => document.getElementById(id);
 const content = $('content');
 const dialog = $('map-dialog');
 const peek = $('peek');
-const windowDock = $('window-dock');
+const windowLayer = $('play-windows');
 const fontPreview = document.documentElement.dataset.preview === 'fonts';
 const designPreview = document.documentElement.dataset.preview === 'design' || fontPreview;
 const tabStorage = () => designPreview ? null : window.sessionStorage;
 const compact = matchMedia('(max-width: 960px)');
 const places = Object.fromEntries(PLACES.map(place => [place.id,place]));
-const panels = {
+const infoPanels = {
   journal:['등반 일지','book','CHRONICLE'],
   companion:['만남 · 동행','users','PRESENCE'],
   character:['등반자 정보','room','OPERATOR FILE'],
   field:['의뢰 · 보급','stack','SUPPLY'],
-  map:['탐색 지도','git-branch','PATHWAY'],
 };
-const foldablePanels = new Set(['journal','companion','character','field']);
-const foldedWindows = new Map();
-panels.settings = ['게임 설정',GAME_SETTINGS_ICON,'SYSTEM'];
+const panels = {...infoPanels,map:['탐색 지도','git-branch','PATHWAY'],settings:['게임 설정',GAME_SETTINGS_ICON,'SYSTEM']};
+const playWindows = createPlayWindows(windowLayer,{
+  panels:infoPanels, render:renderInfoWindow, onSound:effect => sfx.play(effect),
+  storageKey:designPreview ? 'npsc:tower:preview-window-positions' : 'npsc:tower:window-positions',
+});
 const creationKey = 'npsc:tower:character-creation';
 const preview = {mapPick:'bellgate', mapView:'map', peekZoom:1};
 const stances = ['대화', '관찰', '행동'];
@@ -468,19 +469,19 @@ function header() {
 
     navButtons = `
       <nav class="globalnav dossier-top-nav" aria-label="플레이 도구">
-        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="journal" aria-haspopup="dialog" aria-controls="map-dialog">
+        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="journal" aria-haspopup="dialog" aria-controls="window-journal">
           <span class="dossier-mono top-btn-code">LOG</span><span>일지</span>
         </button>
-        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="field" aria-haspopup="dialog" aria-controls="map-dialog">
+        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="field" aria-haspopup="dialog" aria-controls="window-field">
           <span class="dossier-mono top-btn-code">SUP</span><span>의뢰·보급</span>${supBadge}
         </button>
-        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="character" aria-haspopup="dialog" aria-controls="map-dialog">
+        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="character" aria-haspopup="dialog" aria-controls="window-character">
           <span class="dossier-mono top-btn-code">ID</span><span>등반자</span>
         </button>
         <button type="button" class="topbutton top-drawer-btn mobile-only-nav" data-act="open-panel" data-id="map" aria-haspopup="dialog" aria-controls="map-dialog">
           <span class="dossier-mono top-btn-code">MAP</span><span>지도</span>
         </button>
-        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="companion" aria-haspopup="dialog" aria-controls="map-dialog">
+        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="companion" aria-haspopup="dialog" aria-controls="window-companion">
           <span class="dossier-mono top-btn-code">NPC</span><span>동반자</span>
         </button>
       </nav>`;
@@ -530,7 +531,7 @@ function header() {
 }
 
 function syncHeaderHeight() {
-  const height = $('topbar').offsetHeight + windowDock.offsetHeight + ($('design-options')?.offsetHeight || 0);
+  const height = $('topbar').offsetHeight + ($('design-options')?.offsetHeight || 0);
   document.documentElement.style.setProperty('--game-header-height',height + 'px');
 }
 
@@ -610,7 +611,7 @@ function showPlay() {
 }
 
 function show() {
-  windowDock.hidden = !playing() || !foldedWindows.size;
+  windowLayer.hidden = !playing();
   header();
   if (!playing()) motion.sync();
   if (fault) {
@@ -630,6 +631,7 @@ function show() {
   if (sidebarMode()) renderRightHud();
   else $('play-tool')?.replaceChildren();
   if (dialog.open) renderPanel(peek);
+  playWindows.refresh();
   paintReplyControls();
 }
 
@@ -709,18 +711,11 @@ function renderRightHud() {
   restoreMapViewport(host);
 }
 
-function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=false) {
-  if (!host) return;
-  const modal = host === peek;
-  if (!modal) {
-    renderRightHud();
-    return;
-  }
+function renderInfoWindow(id,host) {
   motion.sync();
-  const ctx = {state,places:PLACES,companion:state ? scenePerson(state) : null,search:journalSearch.options()};
+  const ctx = {state,places:PLACES,companion:scenePerson(state),search:journalSearch.options()};
   let body;
-  switch (activePanel) {
-    case 'map': body = mapContent(); break;
+  switch (id) {
     case 'field': body = fieldKitPanel(state,fieldTab,{feedback:fieldFeedback,id:'modal-field-kit',category:fieldCategories[fieldTab] || 'all',selectedItem:fieldTab === 'bag' ? fieldBagItem : null}); break;
     case 'journal':
       body = journalView(ctx);
@@ -728,6 +723,26 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
       break;
     case 'companion': body = companionView(ctx); break;
     case 'character': body = characterView(ctx) + campaignEntryButton(); break;
+    default: return;
+  }
+  const previous = toolRender.get(host);
+  if (previous?.markup === body) return;
+  const page = id === 'field' ? fieldTab : id;
+  const saved = previous?.page === page ? captureWindowView(host) : null;
+  const surface = host.querySelector('.tool-body');
+  surface.innerHTML = body;
+  toolRender.set(host,{page,markup:body});
+  if (saved) restoreWindowView(host,saved);
+  else surface.scrollTop = 0;
+}
+
+function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=false) {
+  if (!host) return;
+  if (host !== peek) return renderRightHud();
+  motion.sync();
+  let body;
+  switch (activePanel) {
+    case 'map': body = mapContent(); break;
     case 'settings': {
       // Keep the questionnaire mounted while turns or the left notebook refresh.
       // Its current Korean composition, scroll position and selection belong to the player.
@@ -744,10 +759,8 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
     default: return;
   }
   const [label, , code = 'DOSSIER'] = panels[activePanel];
-  const controls = foldablePanels.has(activePanel) ? windowActions(label) : drawerCloseButton(label);
-  const title = foldablePanels.has(activePanel) ? `<span aria-hidden="true">${h(code)} // </span>${h(label)}` : `[ ↘ ${h(code)} // ${h(label)} ]`;
-  const heading = `<header class="drawer-top hatch-strip"><h2 id="panel-title" class="dossier-mono">${title}</h2>${controls}</header>`;
-  const page = activePanel === 'field' ? fieldTab : activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editGuide ? 'edit' : '';
+  const heading = `<header class="drawer-top hatch-strip"><h2 id="panel-title" class="dossier-mono">[ ↘ ${h(code)} // ${h(label)} ]</h2>${drawerCloseButton(label)}</header>`;
+  const page = activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editGuide ? 'edit' : '';
   const view = activePanel + '/' + page;
   const previous = host.firstElementChild && toolRender.get(host);
   const markup = heading + '<div class="tool-body">' + body + '</div>';
@@ -764,58 +777,44 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
   restoreMapViewport(host);
 }
 
-function changeFieldTab(tab) {
+function changeFieldTab(tab,host) {
   if (!fieldTabs.has(tab)) return;
   sfx.play('click');
   fieldTab = tab;
   fieldFeedback = '';
-  renderPanel(peek);
-  peek.querySelector(`[data-act="field-tab"][data-id="${tab}"]`)?.focus({preventScroll:true});
+  renderInfoWindow('field',host);
+  host.querySelector(`[data-act="field-tab"][data-id="${tab}"]`)?.focus({preventScroll:true});
 }
 
-function changeFieldCategory(category) {
+function changeFieldCategory(category,host) {
   if (fieldTab !== 'shop' && fieldTab !== 'bag') return;
   const next = category || 'all';
   if ((fieldCategories[fieldTab] || 'all') === next) return;
   sfx.play('click');
   fieldCategories = {...fieldCategories, [fieldTab]: next};
   if (fieldTab === 'bag') fieldBagItem = null;
-  const body = peek.querySelector('.tool-body');
-  const scroll = body?.scrollTop ?? 0;
-  renderPanel(peek);
-  const nextBody = peek.querySelector('.tool-body');
-  if (nextBody) nextBody.scrollTop = scroll;
-  peek.querySelector(`[data-act="kit-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+  renderInfoWindow('field',host);
+  host.querySelector(`[data-act="kit-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
 }
 
-function selectFieldBagItem(id) {
+function selectFieldBagItem(id,host) {
   if (fieldTab !== 'bag') return;
   const next = id && fieldBagItem !== id ? id : null;
   if (fieldBagItem === next) return;
   sfx.play('click');
   fieldBagItem = next;
-  const body = peek.querySelector('.tool-body');
-  const scroll = body?.scrollTop ?? 0;
-  const grid = peek.querySelector('.kit-bag-grid-scroll');
-  const gridScroll = grid?.scrollTop ?? 0;
-  renderPanel(peek);
-  const nextBody = peek.querySelector('.tool-body');
-  if (nextBody) nextBody.scrollTop = scroll;
-  const nextGrid = peek.querySelector('.kit-bag-grid-scroll');
-  if (nextGrid) nextGrid.scrollTop = gridScroll;
-  if (id) peek.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+  renderInfoWindow('field',host);
+  if (id) host.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
 }
 
 async function transactField(button) {
   if (!canAct()) return;
   const {command:type, id, revision, tradeDay} = button.dataset;
   const magoTrade = type.startsWith('mago-');
-  const fromModal = dialog.open && peek.contains(button);
-  const scroll = fromModal ? peek.querySelector('.tool-body')?.scrollTop ?? 0 : 0;
-  const gridScroll = fromModal ? peek.querySelector('.kit-bag-grid-scroll')?.scrollTop ?? 0 : 0;
+  const host = button.closest('.play-window');
   let receipt;
   if (!await update(next => { receipt = performFieldAction(next,{type,id,expectedRevision:Number(revision),tradeDay}); })) {
-    if (magoTrade && dialog.open && activePanel === 'field') renderPanel(peek);
+    if (magoTrade && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
     return;
   }
   if (type === 'use') {
@@ -830,18 +829,17 @@ async function transactField(button) {
   else if (type === 'claim') sfx.play('questClaim');
   else if (type === 'buy' || magoTrade) sfx.play('buy');
   else if (type === 'use') sfx.play('use', {itemId: id});
+  const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
   const gearLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개'}[type];
   showToast(gearLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
-  if (fromModal) {
-    const body = peek.querySelector('.tool-body');
-    if (body) body.scrollTop = scroll;
-    const nextGrid = peek.querySelector('.kit-bag-grid-scroll');
-    if (nextGrid) nextGrid.scrollTop = gridScroll;
-    if (focusAfterEquipmentAction(peek,button)) return;
-    const next = [...peek.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && (!magoTrade || node.dataset.command === type));
-    (next || peek.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || peek.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
+  if (!retainFocus) return;
+  if (host) {
+    if (!host.isConnected || host.dataset.folded === 'true' || dialog.open) return;
+    if (focusAfterEquipmentAction(host,button)) return;
+    const next = [...host.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && (!magoTrade || node.dataset.command === type));
+    (next || host.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || host.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
   } else focusAfterEquipmentAction($('play-status-rail'),button);
 }
 
@@ -850,35 +848,26 @@ function panelFromHistory(entry) {
   return Object.hasOwn(panels,id) && (id === 'map' || id === 'settings' || playing()) ? id : null;
 }
 
-function renderWindowDock() {
-  windowDock.innerHTML = [...foldedWindows.keys()].map(id => foldedWindow(id,panels[id])).join('');
-  windowDock.hidden = !playing() || !foldedWindows.size;
-  syncHeaderHeight();
-}
-
-function minimizePanel() {
-  if (!dialog.open || closing || !foldablePanels.has(activePanel)) return;
-  const id = activePanel;
-  const view = captureWindowView(peek);
-  view.fieldTab = fieldTab;
-  sfx.play('paper');
-  closePanel(() => {
-    foldedWindows.set(id,view);
-    renderWindowDock();
-    windowDock.querySelector(`[data-act="restore-panel"][data-id="${id}"]`).focus();
-  });
-}
-
-function closeFoldedPanel(id) {
-  if (!foldedWindows.delete(id)) return;
-  sfx.play('panelClose');
-  renderWindowDock();
-  const next = windowDock.querySelector('.window-restore') || $('topbar').querySelector(`[data-act="open-panel"][data-id="${id}"]`);
-  next?.focus();
-}
-
 function openPanel(id,trigger=null,fromHistory=false) {
   if (closing || !Object.hasOwn(panels,id) || (id !== 'map' && id !== 'settings' && !playing())) return;
+  if (Object.hasOwn(infoPanels,id)) {
+    const opener = editingBeforePanel?.isConnected ? editingBeforePanel : trigger;
+    editingBeforePanel = null;
+    const openWindow = () => {
+      const host = playWindows.open(id,opener);
+      const questId = id === 'field' && trigger?.dataset.questId;
+      if (questId) {
+        const card = host.querySelector(`.kit-quest[data-quest-id="${CSS.escape(questId)}"]`);
+        if (card) {
+          const group = card.closest('details');
+          if (group) group.open = true;
+          card.focus();
+        }
+      }
+    };
+    if (dialog.open) return closePanel(openWindow);
+    return openWindow();
+  }
   if (activePanel === 'map') readPan();
   if (id === 'settings' && activePanel !== 'settings') toolBeforeSettings = activePanel;
   // On desktop in-play mode, the blueprint map is permanently docked on the right column.
@@ -905,21 +894,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
     peek.scrollTop = 0;
     document.documentElement.style.overflow = 'hidden';
   }
-  const view = foldedWindows.get(id);
-  if (view) {
-    foldedWindows.delete(id);
-    renderWindowDock();
-    if (id !== 'field' || view.fieldTab === fieldTab) restoreWindowView(peek,view);
-  }
-  const questCard = id === 'field' && trigger?.dataset.questId
-    ? peek.querySelector(`.kit-quest[data-quest-id="${CSS.escape(trigger.dataset.questId)}"]`) : null;
-  if (questCard) {
-    const group = questCard.closest('details');
-    if (group) group.open = true;
-    questCard.focus();
-  } else {
-    peek.querySelector('[data-act="close-panel"]').focus({preventScroll:true});
-  }
+  peek.querySelector('[data-act="close-panel"]').focus({preventScroll:true});
   if (!fromHistory) {
     const entry = {...history.state,trainingPanel:id};
     try {
@@ -1169,8 +1144,7 @@ function setGame(next) {
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null;
   statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null;
   journalSearch.reset();
-  foldedWindows.clear();
-  renderWindowDock();
+  playWindows.clear();
   state = next; creating = false; expanded = false; activePanel = 'map'; replyError = '';
   campaignPrompt = state && !designPreview && !state.ui.keptOpening && needsOpeningChoice(state)
     ? {id:state.id,turn:state.turn,legacy:true} : null;
@@ -1252,7 +1226,7 @@ const builder = bindPlayerBuilder(document,{
 document.addEventListener('pointerdown',event => {
   sfx.unlock();
   const focused = document.activeElement;
-  editingBeforePanel = event.target.closest('[data-act="open-panel"],[data-act="restore-panel"]') && focused?.matches('#create-form input, #create-form textarea, #draft') ? focused : null;
+  editingBeforePanel = event.target.closest('[data-act="open-panel"]') && focused?.matches('#create-form input, #create-form textarea, #draft') ? focused : null;
 },true);
 document.addEventListener('click',async event => {
   const summary = event.target.closest('summary');
@@ -1278,16 +1252,13 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'dismiss') {sfx.play('click'); button.closest('[role="alert"]').hidden = true; return;}
-  if (action === 'minimize-panel') return minimizePanel();
-  if (action === 'restore-panel' && foldedWindows.has(id)) return openPanel(id,button);
-  if (action === 'close-folded-panel') return closeFoldedPanel(id);
   if (action === 'open-panel') {
     if (switching && !playing()) return;
     if (id === 'settings' && store) {
       try { await store.refresh(); } catch (error) { notice(error.message); }
     }
     if (id === 'field') {
-      if (!foldedWindows.has(id) || button.dataset.fieldTab) fieldFeedback = '';
+      if (!playWindows.get(id) || button.dataset.fieldTab) fieldFeedback = '';
       if (fieldTabs.has(button.dataset.fieldTab)) fieldTab = button.dataset.fieldTab;
       if (button.dataset.fieldTab === 'bag') fieldBagItem = bagItem;
     }
@@ -1408,7 +1379,8 @@ document.addEventListener('click',async event => {
         sfx.play('click');
         show();
         announce(state.log.at(-1)?.text || '만남과 동행을 갱신했어.');
-        focusPartyMember(panelHost(),name);
+        const host = playWindows.get('companion');
+        if (host && host.dataset.folded !== 'true' && !dialog.open) focusPartyMember(host,name);
       }
     } catch (error) {
       notice(error.message);
@@ -1506,10 +1478,11 @@ document.addEventListener('click',async event => {
     }
     return;
   }
-  if (activePanel === 'field' && action === 'field-tab') return changeFieldTab(id);
-  if (activePanel === 'field' && action === 'kit-category') return changeFieldCategory(id);
-  if (activePanel === 'field' && (action === 'kit-item' || action === 'kit-item-close')) {
-    return selectFieldBagItem(action === 'kit-item' ? id : null);
+  const fieldHost = button.closest('#window-field');
+  if (fieldHost && action === 'field-tab') return changeFieldTab(id,fieldHost);
+  if (fieldHost && action === 'kit-category') return changeFieldCategory(id,fieldHost);
+  if (fieldHost && (action === 'kit-item' || action === 'kit-item-close')) {
+    return selectFieldBagItem(action === 'kit-item' ? id : null,fieldHost);
   }
   if (action === 'field-action') return transactField(button);
   if (action === 'discover-city') return chooseScene('discover',id,Number(button.dataset.turn));
@@ -1591,6 +1564,7 @@ document.addEventListener('keydown',event => {
   }
   if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
   const active = document.activeElement;
+  if (active?.closest('.play-window')) return;
   if (active?.matches('input, textarea, select, wa-select, [contenteditable="true"]')) return;
   if (playing() && !dialog.open && canAct() && (event.key === '1' || event.key === '2')) {
     const idx = Number(event.key) - 1;
@@ -1701,7 +1675,6 @@ window.addEventListener('pagehide',() => {
 });
 const headerObserver = new ResizeObserver(syncHeaderHeight);
 headerObserver.observe($('topbar'));
-headerObserver.observe(windowDock);
 if (designPreview) {
   const options = document.createElement('section');
   options.id = 'design-options';

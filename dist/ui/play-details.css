@@ -66,7 +66,7 @@ html[data-skin="field"][data-input-focus="tint"] .tower-app :is(.scene-writer .v
 }
 
 html[data-skin="field"] .tower-app :is(.sb-attributes dt, .sb-meter [data-side-type="helper"], .player-number-set .player-question > span),
-html[data-skin="field"] :is(#peek, #play-tool, #preview-kit) .player-answers [data-numeric-answer] > dt {
+html[data-skin="field"] :is(#play-windows, #play-tool, #preview-kit) .player-answers [data-numeric-answer] > dt {
   color: var(--stat-label);
 }
 

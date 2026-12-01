@@ -1,11 +1,11 @@
-/* Scene Viewer scrollbar geometry: a 4px thumb in a floating 10px target. */
+/* Floating windows keep native scrollbars within their own stacking order. */
 .scene-floating-scrollbars,
-.scene-floating-scrollbars * {
+.scene-floating-scrollbars :where(:not(#play-windows, #play-windows *)) {
   scrollbar-width: none !important;
   scrollbar-gutter: auto !important;
 }
 .scene-floating-scrollbars::-webkit-scrollbar,
-.scene-floating-scrollbars *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+.scene-floating-scrollbars :where(:not(#play-windows, #play-windows *))::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 .floating-scroll-layer {
   position: fixed; inset: 0; z-index: 110; margin: 0; padding: 0; border: 0;
   background: transparent; pointer-events: none;

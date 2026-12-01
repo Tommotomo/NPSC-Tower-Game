@@ -9,6 +9,7 @@ import {castProgressionLabel} from '../game/cast-library.js';
 import {actionButton, escapeHTML as h} from './shared.js';
 
 const presenceLabels = {party:'파티원', npc:'현장 NPC', extra:'엑스트라'};
+const presenceOrder = {party:0, npc:1, extra:2};
 
 export function showToast(badge, text) {
   const container = document.getElementById('toast-container');
@@ -206,7 +207,7 @@ export function collectFieldClues(state) {
 
 export function renderPresenceIntelPanel(state) {
   const model = statusData(state);
-  const nearby = model.nearby || [];
+  const nearby = model.nearby.slice().sort((left,right) => presenceOrder[left.kind] - presenceOrder[right.kind]);
   const relationMap = new Map((model.reportedRelationships || []).map(row => [row.name, row.value]));
   const activeCount = nearby.length;
 

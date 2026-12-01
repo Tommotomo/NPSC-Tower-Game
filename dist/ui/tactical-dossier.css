@@ -3361,7 +3361,6 @@ html[data-skin="field"] #map-dialog[data-panel="map"] {
 }
 html[data-skin="field"] #map-dialog::backdrop {
   background: rgba(8, 10, 14, 0.62);
-  backdrop-filter: blur(2px);
 }
 html[data-skin="field"] #peek {
   display: flex;
@@ -3410,120 +3409,139 @@ html[data-skin="field"] #peek .vx-sheet .vx-person-name {
   font-weight: 900;
   letter-spacing: -0.02em;
 }
-html[data-skin="field"] #peek .field-kit .kit-page {
-  padding: 12px 0 0;
+html[data-skin="field"] .play-window .field-kit .kit-page {
+  padding: 8px 0 0;
 }
-html[data-skin="field"] #peek .field-kit .kit-cover {
+html[data-skin="field"] .play-window .field-kit .kit-cover {
+  min-height: 64px;
+  padding: 8px 10px;
   border: 1px solid var(--border-strong);
   background: #14171c;
 }
-html[data-skin="field"] #peek .field-kit .kit-cover::before {
+html[data-skin="field"] .play-window .field-kit .kit-cover:not([data-mago-cart])::before {
   background-image: linear-gradient(95deg, rgba(15, 17, 20, 0.94) 0%, rgba(18, 21, 26, 0.86) 55%, rgba(15, 17, 20, 0.72) 100%), url('../assets/prep.webp');
 }
-html[data-skin="field"] #peek .field-kit .kit-item-slot {
+html[data-skin="field"] .play-window .field-kit .kit-item-slot {
   background: var(--bg-input);
   border: 1px solid var(--border-strong);
 }
-html[data-skin="field"] #peek .field-kit .kit-bag-slot {
+html[data-skin="field"] .play-window .field-kit .kit-bag-slot {
   background: var(--bg-input);
 }
-html[data-skin="field"] #peek .field-kit .kit-bag-slot:hover {
+html[data-skin="field"] .play-window .field-kit .kit-bag-slot:hover {
   background: var(--bg-elevated);
 }
-html[data-skin="field"] #peek .field-kit .kit-bag-dock.is-open {
+html[data-skin="field"] .play-window .field-kit .kit-bag-dock.is-open {
   background: var(--bg-elevated);
 }
 
-html[data-skin="field"] #map-dialog:is([data-panel="character"], [data-panel="journal"], [data-panel="field"], [data-panel="companion"]) {
-  --window-inset: clamp(10px, 3vmin, 28px);
-  inset: 0;
-  margin: auto;
-  width: min(48rem, calc(100% - 2 * var(--window-inset)));
-  max-width: none;
-  height: min(44rem, calc(100dvh - 2 * var(--window-inset)));
-  max-height: none;
-  border: 1px solid var(--border-strong);
-  border-top: 2px solid var(--point);
-  box-shadow: 0 18px 64px rgb(0 0 0 / 42%);
+#play-windows {
+  position: fixed;
+  inset: var(--game-header-height, 46px) 0 0;
+  z-index: 115; /* Above HUD scrollbar tracks, below toasts. */
+  pointer-events: none;
 }
-html[data-skin="field"] #peek .drawer-top:has(.window-actions) {
-  gap: 10px;
-  padding: 6px 8px 6px clamp(12px, 2vw, 20px);
-}
-html[data-skin="field"] #peek .drawer-top:has(.window-actions) h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.window-actions, .folded-window {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-}
-.window-actions { gap: 4px; }
-.window-control, .window-restore {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  color: var(--ink-secondary);
-}
-.window-control { min-width: 34px; }
-.window-actions .window-control {
+.play-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  width: min(25rem, calc(100% - 16px));
+  height: min(25.5rem, 62dvh, calc(100% - 16px));
+  margin: 0;
+  color: var(--ink-primary);
   background: var(--bg-panel);
   border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--sub);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
+  pointer-events: auto;
 }
-.window-actions .window-control:hover, .folded-window button:hover {
-  background: var(--sub-soft);
+.play-window.is-folded {
+  height: auto;
+  width: min(13rem, calc(100% - 16px));
+}
+.play-window.is-front { border-top-color: var(--point); }
+.play-window.is-folded .window-code { display: none; }
+.play-window .window-titlebar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 3px 4px 3px 10px;
   color: var(--ink-primary);
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-strong);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
 }
-.window-actions .window-control:last-child:hover, .folded-window .window-control:hover {
-  background: var(--point-soft);
-  color: var(--point-text);
+.play-window.is-folded .window-titlebar { border: 0; }
+.play-window[data-dragging="true"] .window-titlebar { cursor: grabbing; }
+.play-window .window-titlebar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 700 .825rem/1.35 var(--dossier-font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
-html[data-skin="field"] #peek .drawer-top .window-control .scene-icon,
-.folded-window .scene-icon {
-  width: 16px;
-  height: 16px;
-  color: inherit;
+.play-window .window-code {
+  color: var(--sub);
+  font-size: .65rem;
+  letter-spacing: .055em;
 }
-html[data-skin="field"] :is(.window-actions, .folded-window) button:focus-visible {
+.window-actions { display: flex; flex: none; gap: 3px; }
+.window-control {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+}
+.window-control .scene-icon { width: 15px; height: 15px; }
+.window-control:hover { color: var(--ink-primary); background: var(--sub-soft); }
+.window-control[data-window-action="close"]:hover { color: var(--point-text); background: var(--point-soft); }
+.play-window :is(.window-titlebar, .window-control):focus-visible {
   outline: 2px solid var(--sub);
   outline-offset: -2px;
 }
-#window-dock:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  width: 100%;
-  max-width: var(--layout-max-width, none);
-  margin-inline: auto;
-  padding: 4px 10px;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: thin;
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border-strong);
+.play-window .tool-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font: 400 .85rem/1.55 var(--dossier-font);
 }
-.folded-window {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  border-inline-start: 2px solid var(--sub);
+.play-window .tool-body[hidden] { display: none; }
+html[data-skin="field"] .play-window .vx-sheet {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
 }
-.window-restore {
-  gap: 7px;
-  padding-inline: 10px;
-  font: 650 13px/1.4 var(--dossier-font);
-  color: var(--ink-primary);
-  white-space: nowrap;
+.play-window .vx-sheet-columns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.play-window .vx-sheet :is(h3, h4) { margin: 0 0 6px; font-size: .9rem; line-height: 1.4; }
+.play-window .vx-sheet .vx-person-name { margin: 0; font-size: 1.1rem; }
+.play-window .vx-person-role { margin: 3px 0; color: var(--ink-secondary); }
+.play-window .vx-facts > div {
+  grid-template-columns: minmax(56px, 5.75em) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 6px;
 }
-.folded-window .window-control { border-inline-start: 1px solid var(--border-hair); }
+.play-window .vx-facts :is(dt, dd) { font-size: inherit; white-space: pre-line; }
+.play-window .party-picker { padding: 8px; gap: 6px; }
+.play-window .field-kit { --kit-gap: 8px; --kit-pad: 0px; }
+.play-window .field-kit .kit-bag-grid-scroll { max-height: min(12rem, 27dvh); }
 @media (pointer: coarse) {
-  .window-control, .window-restore { min-height: 44px; }
-  .window-control { min-width: 44px; }
+  .window-control { width: 40px; height: 40px; }
 }
 
 /* ----------------------------------------------------------------------------

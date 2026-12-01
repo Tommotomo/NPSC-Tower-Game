@@ -1,6 +1,7 @@
 // Static game adapter for Scene Viewer's FloatingScrollbars. Native elements
 // own scrolling; only the thumb and its hit target live in the overlay.
 const root = document.documentElement;
+const playWindows = document.getElementById('play-windows');
 const documentScroller = document.scrollingElement;
 const scrollable = /^(auto|scroll|overlay)$/;
 const clips = /^(hidden|clip|auto|scroll|overlay)$/;
@@ -34,7 +35,7 @@ function discover() {
   const candidates = [scope, ...scope.querySelectorAll('*')];
   if (scope === document.body) candidates.unshift(documentScroller);
   for (const el of candidates) {
-    if (!(el instanceof HTMLElement) || layer.contains(el)) continue;
+    if (!(el instanceof HTMLElement) || layer.contains(el) || playWindows?.contains(el)) continue;
     const css = getComputedStyle(el);
     const isRoot = el === documentScroller;
     const x = scrollable.test(css.overflowX) || (isRoot && css.overflowX === 'visible');
@@ -156,7 +157,11 @@ function draw(surface, axis, screen) {
   const length = end - (vertical ? top : left) - 4;
   let visible = length >= 20 && (vertical ? left >= clip.left && left+10 <= clip.right : top >= clip.top && top+10 <= clip.bottom);
   if (visible && !track.classList.contains('is-dragging')) {
-    const hit = document.elementFromPoint(left+(vertical ? 5 : length/2),top+(vertical ? length/2 : 5));
+    const x = left+(vertical ? 5 : length/2), y = top+(vertical ? length/2 : 5);
+    let hit = document.elementFromPoint(x,y);
+    // Window frames already cover the track via stacking. Keep the rest of a
+    // partially covered HUD track available, even when its midpoint is covered.
+    if (playWindows?.contains(hit)) hit = document.elementsFromPoint(x,y).find(node => !playWindows.contains(node));
     visible = hit != null && el.contains(hit);
   }
   track.hidden = !visible;
@@ -184,7 +189,9 @@ function paint() {
 
 const resize = new ResizeObserver(() => schedule());
 const observer = new MutationObserver(records => {
-  const external = records.filter(r => !layer.contains(r.target));
+  // Moving, folding and repainting independent windows cannot change HUD
+  // scroll surfaces. Their own scrollbars move and stack with the window.
+  const external = records.filter(r => !layer.contains(r.target) && !playWindows?.contains(r.target));
   if (!external.length) return;
   // Updating a number or its gauge can resize an existing row, but cannot
   // introduce a scroll surface. Avoid rediscovering the entire desk per frame.
