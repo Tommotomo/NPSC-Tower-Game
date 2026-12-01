@@ -25,6 +25,13 @@ const app = new URL('../dist/',location.href);
 function assert(value,message) {
   if (!value) throw new Error(message);
 }
+function checkRerollIndicator(active,step) {
+  const win=frame.contentWindow;
+  const button=frame.contentDocument.getElementById('regenerate-scene');
+  const spinning=win.getComputedStyle(button.querySelector('.scene-icon')).animationName!=='none';
+  assert((button.getAttribute('aria-busy')==='true')===active,step+' · 다시 받기 진행 상태');
+  assert(spinning===(active && win.matchMedia('(prefers-reduced-motion: no-preference)').matches),step+' · 다시 받기 회전 상태');
+}
 async function until(condition,message) {
   for (let i=0;i<100;i++) {
     if (condition()) return;
@@ -116,8 +123,9 @@ async function verifyRegeneration(page) {
   const evidence='돌 밑에서 별 문양이 드러났다.';
   const result=description=>JSON.stringify({scene:[{gm:description+' '+evidence}],
     discoveries:[{name:'별 문양',evidence}],choices:['돌의 모서리를 살핀다.','한 걸음 물러난다.']});
-  async function nextRequest(count) {
+  async function nextRequest(count,reroll) {
     await until(()=>requests.length>=count,'요청 수 '+count);
+    checkRerollIndicator(reroll,'모델 요청 '+count);
     const request=requests[count-1];
     assert(requests.length===count && JSON.parse(request.prompt).thisTurn.declaration===text,'같은 선언을 한 번만 전송');
     return request;
@@ -131,11 +139,11 @@ async function verifyRegeneration(page) {
   }
   type(text);
   find('#action-form').requestSubmit();
-  (await nextRequest(1)).finish('{');
+  (await nextRequest(1,false)).finish('{');
   await until(()=>saved().pendingReply && ready() && find('#reply-controls')?.textContent.includes('같은 행동'),'실패한 미완료 턴 재요청 가능');
   const action=saved().pendingReply.id;
   icon().click();icon().click();
-  (await nextRequest(2)).finish(result('접힌 천 위로 빛이 번진다.'));
+  (await nextRequest(2,true)).finish(result('접힌 천 위로 빛이 번진다.'));
   await until(()=>saved().turn===1 && !saved().pendingReply && ready(),'같은 대기 턴을 아이콘으로 완료');
   const prior=saved(), mechanics=resources(prior), priorLog=JSON.stringify(prior.log);
   assert(statusData(prior).vitals[1].current===9 && statusData(prior).progress.current===25,'최초 턴에서 MP와 발견 보상 반영');
@@ -146,21 +154,25 @@ async function verifyRegeneration(page) {
   picker().dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
   await until(()=>selectedModel===otherModel && !picker().disabled && ready(),'다른 모델 선택 완료');
   icon().click();icon().click();
-  const invalid=await nextRequest(3);
+  const invalid=await nextRequest(3,true);
   assert(icon().disabled && invalid.expectedModel===otherModel,'생성 중 다시 누르기 차단 및 선택 모델 고정');
   invalid.finish('{');
   await until(()=>ready() && find('#reply-controls')?.textContent.trim(),'완료된 장면 재생성 오류 안내');
+  checkRerollIndicator(false,'리롤 응답 오류 후');
   assert(JSON.stringify(saved().log)===priorLog && resources(saved())===mechanics && find('#draft').value===following,
     '응답 오류에서 기존 장면·게임 수치·작성 중인 선언 보존');
   icon().click();
-  const replacement=await nextRequest(4);
+  const replacement=await nextRequest(4,true);
   assert(replacement.expectedModel===otherModel && !replacement.prompt.includes('접힌 천 위로 빛이 번진다.'),'교체 요청 모델과 이전 답변 제외');
   rejectNextSceneSave=true;
   replacement.finish(result('은빛 선이 돌의 모서리를 가른다.'));
   await until(()=>ready() && icon().title.includes('저장 다시 시도'),'생성 성공·저장 실패 시 받은 답변 복구');
+  checkRerollIndicator(false,'리롤 저장 오류 후');
   assert(JSON.stringify(saved().log)===priorLog && resources(saved())===mechanics,'저장 실패 시 기존 슬롯 보존');
   icon().click();icon().click();
+  checkRerollIndicator(false,'받은 답변 저장만 다시 시도');
   await until(()=>hasText(saved(),'은빛 선이 돌의 모서리를 가른다.') && ready(),'받은 답변을 재호출 없이 저장');
+  checkRerollIndicator(false,'저장 성공 후');
   const updated=saved();
   assert(requests.length===4 && resources(updated)===mechanics && !hasText(updated,'접힌 천 위로 빛이 번진다.'),
     '모델 재호출·중복 소비·중복 보상 없이 이전 답변 교체');
@@ -236,8 +248,9 @@ async function run() {
   const first='라온, 태엽새의 눈은 왜 수정이야?', next='그럼 비가 와도 잘 보일까?';
   assert(draft&&choices().length===2,'프롤로그에 입력창과 두 선택지가 있어야 함');
   function type(text) { draft.focus(); draft.value=text; draft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true})); }
-  async function checkRequest(index,text) {
+  async function checkRequest(index,text,reroll=false) {
     await until(()=>requests.length===index+1,'선언 저장 및 요청 전송 실패');
+    checkRerollIndicator(reroll,'전송 '+(index+1));
     assert(requests.length===index+1 && JSON.parse(requests[index].prompt).thisTurn.declaration===text,'한 번만 정확한 선언 전송');
   }
   async function finish(turn) {
@@ -319,10 +332,11 @@ async function run() {
   frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('pagehide'));
   frame.srcdoc=htmlDocument;
   await until(()=>find('#draft') && find('#draft')!==draft && find('[data-act="retry-ai"]'),'중단한 턴에서 복구');
+  checkRerollIndicator(false,'중단한 턴을 다시 연 직후');
   draft=find('#draft');
   assert(requests.length===5 && state().pendingReply.id===interrupted && state().turn===4,'대기 중 재접속은 모델을 재호출하지 않아야 함');
   find('#regenerate-scene').click();
-  await checkRequest(5,'이 기록에서 다시 만나자.');
+  await checkRequest(5,'이 기록에서 다시 만나자.',true);
   await finish(5);
   const travel='노을쇠로 이동한다.';
   type(travel);

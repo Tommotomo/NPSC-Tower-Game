@@ -20,7 +20,7 @@ import {PLACES, createGame, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
 import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, syncPartyPicker} from './ui/party-controls.js';
-import {exitLabel, objective, sceneWriterPlaceholder, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
+import {exitLabel, objective, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
 import {focusPresenceCard, objectiveTargetRoom, renderPresenceIntelPanel, setPresenceConfirmation, showToast} from './ui/tactical-intel.js';
 import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput} from './ui/player-editor.js';
 import {selectStatusTab} from './ui/status-notebook.js';
@@ -78,8 +78,7 @@ let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = n
 let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
 let closing = false, afterClose = null;
-let generating = false, changingModel = false, replyError = '';
-let savingCachedReply = false;
+let activeReplyKind = null, changingModel = false, replyError = '';
 let waitStartedAt = 0, waitTimer = null;
 let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
@@ -110,7 +109,7 @@ const sidebarMode = () => playing() && !compact.matches;
 const mapUI = () => playing() ? state.ui : preview;
 bindAtlas(()=>playing() ? state : null);
 const placeName = id => chartedPlace(state,places[id]).name;
-const canEditPlayer = () => Boolean(state && !fault && !switching && !changingParty && !savingProfile && !sending && !changingModel && !state.pendingReply && !generating);
+const canEditPlayer = () => Boolean(state && !fault && !switching && !changingParty && !savingProfile && !sending && !changingModel && !state.pendingReply && !activeReplyKind);
 const canAct = () => playing() && canEditPlayer();
 const journalSearch = bindJournalSearch(document,() => playing() ? state : null);
 const canMove = id => canAct() && (travelExits(state).includes(id) || visitedTravelRoute(state,id).length>2)
@@ -245,7 +244,7 @@ function stopWaitingTimer() {
 function updateSendButton() {
   const send = $('scene-send');
   if (!send) return;
-  const waiting = Boolean(generating || changingModel);
+  const waiting = Boolean(activeReplyKind || changingModel);
   send.disabled = !canAct() || !$('draft')?.value.trim();
   send.classList.toggle('is-waiting', waiting);
   const nextHtml = waiting
@@ -259,8 +258,9 @@ function updateSendButton() {
   $('action-form')?.classList.toggle('is-waiting', waiting);
 }
 
-function syncWaitingTelemetry({cachedAnswer = false, link = modelClient.status} = {}) {
-  const waiting = Boolean(state && (generating || changingModel));
+function syncWaitingTelemetry(link = modelClient.status) {
+  const cachedAnswer = activeReplyKind === 'save';
+  const waiting = Boolean(state && (activeReplyKind || changingModel));
   const telemetry = $('reply-telemetry');
   const badge = $('stage-receiving-badge');
   if (!waiting) {
@@ -286,7 +286,7 @@ function syncWaitingTelemetry({cachedAnswer = false, link = modelClient.status} 
     if (telemetry.hidden || telemetry.dataset.mode !== mode) {
       telemetry.hidden = false;
       telemetry.dataset.mode = mode;
-      telemetry.innerHTML = replyTelemetry({busy: generating, changingModel, cachedAnswer, link, elapsedMs});
+      telemetry.innerHTML = replyTelemetry({busy: Boolean(activeReplyKind), changingModel, cachedAnswer, link, elapsedMs});
     } else {
       const timerNode = telemetry.querySelector('[data-rt-timer]');
       if (timerNode) timerNode.textContent = formatTelemetryElapsed(elapsedMs);
@@ -294,11 +294,11 @@ function syncWaitingTelemetry({cachedAnswer = false, link = modelClient.status} 
   }
   if (!waitTimer) {
     waitTimer = setInterval(() => {
-      if (!state || (!generating && !changingModel)) {
+      if (!state || (!activeReplyKind && !changingModel)) {
         stopWaitingTimer();
         return;
       }
-      syncWaitingTelemetry({cachedAnswer:savingCachedReply, link:modelClient.status});
+      syncWaitingTelemetry();
     }, 100);
   }
 }
@@ -323,13 +323,13 @@ function paintReplyControls() {
   const target = pending ? null : currentRegenerationTarget(state);
   const cacheKey = pending?.id ?? (target && regenerationKey(target));
   const cachedAnswer = Boolean(cacheKey && answerCache.read(state.id,cacheKey));
-  const waiting = Boolean(generating || changingModel);
+  const waiting = Boolean(activeReplyKind || changingModel);
   const locked = waiting || cachedAnswer || switching || sending;
   const link = modelClient.status;
-  syncWaitingTelemetry({cachedAnswer:savingCachedReply, link});
+  syncWaitingTelemetry(link);
   const footerMarkup = waiting
     ? ''
-    : replyControls({practice,pending,busy:generating,changingModel,link,failure:replyError,cachedAnswer});
+    : replyControls({practice,pending,busy:Boolean(activeReplyKind),changingModel,link,failure:replyError,cachedAnswer});
   for (const [host, markup] of [
     [picker, modelPicker(link,{practice,pending,locked})],
     [status, footerMarkup],
@@ -348,7 +348,7 @@ function paintReplyControls() {
       !cachedAnswer && ((practice && !pending) || link.phase!=='ready') ? '다시 받을 롤플레잉 모델을 선택해 줘.' : '';
     regenerate.disabled=Boolean(reason);
     regenerate.title=reason || (cachedAnswer ? '받은 장면 저장 다시 시도' : '장면 다시 받기');
-    regenerate.setAttribute('aria-busy',String(generating));
+    regenerate.setAttribute('aria-busy',String(activeReplyKind === 'regenerate'));
   }
   for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
   updateSendButton();
@@ -413,7 +413,7 @@ function notifyTurnFieldChanges(beforeIds, turnId) {
 }
 
 async function fetchSceneReply({basic=false,regenerate=false} = {}) {
-  if (!playing() || generating || sending || changingModel || switching || savingProfile || changingParty || designPreview) return;
+  if (!playing() || activeReplyKind || sending || changingModel || switching || savingProfile || changingParty || designPreview) return;
   const pending=state.pendingReply;
   const target=regenerate && !pending ? currentRegenerationTarget(state) : null;
   if (!pending && !target) return;
@@ -427,8 +427,7 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
   const cached = !basic && answerCache.read(slot,id);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   if (basic) sending = true;
-  else generating = true;
-  savingCachedReply=Boolean(cached);
+  else activeReplyKind = cached ? 'save' : regenerate ? 'regenerate' : 'generate';
   replyError = '';
   paintReplyControls();
   try {
@@ -490,8 +489,7 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
     sfx.play('fail');
   } finally {
     if (basic) sending = false;
-    else generating = false;
-    savingCachedReply=false;
+    else activeReplyKind = null;
     paintReplyControls();
     if (refocusRegenerate && state?.id===slot && document.activeElement===document.body) {
       $('regenerate-scene')?.focus({preventScroll:true});
@@ -650,7 +648,6 @@ function showPlay() {
   if (focusedRailTab && !focusedRailTab.isConnected) document.getElementById(focusedRailTab.id)?.focus({preventScroll:true});
   form.dataset.turn = String(state.turn);
   const field = $('draft');
-  field.placeholder = sceneWriterPlaceholder(state);
   if (field.value !== state.ui.draft) field.value = state.ui.draft;
   const historyList = content.querySelector('.stage-history');
   if (historyList && previousTurn === state.turn) historyList.open = historyOpen;
@@ -807,7 +804,7 @@ function renderPanel(host = dialog.open ? peek : $('play-tool')) {
         if (submit) submit.disabled = !canEditPlayer();
         return;
       }
-      body = gameSettingsView({state,records:store?.list() || [],requestHistory:requestHistory.list(),modelOpen,editDraft,activeTab:settingsTab,preview:designPreview,busy:switching || generating || sending || savingProfile || changingParty});
+      body = gameSettingsView({state,records:store?.list() || [],requestHistory:requestHistory.list(),modelOpen,editDraft,activeTab:settingsTab,preview:designPreview,busy:Boolean(switching || activeReplyKind || sending || savingProfile || changingParty)});
       break;
     }
     default: return;
@@ -1222,7 +1219,7 @@ async function start() {
 }
 
 bindModelPicker(content,modelClient,async (pair,field)=>{
-  if (!state || changingModel || sending || generating || switching || (!pair && state.pendingReply)) return;
+  if (!state || changingModel || sending || activeReplyKind || switching || (!pair && state.pendingReply)) return;
   const focused = field.matches(':focus-within');
   changingModel = true;
   paintReplyControls();
@@ -1360,7 +1357,7 @@ document.addEventListener('click',async event => {
   }
   if (activePanel === 'settings' && ['new','restart-profile','slot'].includes(action)) {
     if (switching || sending || changingParty || savingProfile) return;
-    if (generating) {notice('현재 장면을 받은 뒤 등반자를 바꿀 수 있어.'); return;}
+    if (activeReplyKind) {notice('현재 장면을 받은 뒤 등반자를 바꿀 수 있어.'); return;}
     sfx.play('click');
     if (action === 'new' || action === 'restart-profile') return closePanel(() => {
       if (action === 'restart-profile' || !content.querySelector('#create-form')) {

@@ -159,11 +159,6 @@ export function sceneReading(state) {
   return history + latest + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
 }
 
-export function sceneWriterPlaceholder(state) {
-  const speaker = state.encounter || state.companion;
-  return speaker ? speaker+'에게 할 말이나 시도할 행동을 적어 줘.' : '지금 할 말이나 시도할 행동을 적어 줘.';
-}
-
 function choiceCategory(text) {
   const s = String(text || '');
   if (/이동|향해|건너|들어간|돌아간|나간다|올라간|내려간|방면|발걸음/.test(s)) return '이동 · ROUTE';
@@ -185,7 +180,7 @@ export function sceneWriter(state, pickerHTML='') {
     <div class="vx-compose-box">
       <button type="button" id="stance-btn" class="stance-btn dossier-mono" data-act="cycle-stance" title="행동 태그 전환">대화</button>
       <label class="sr-only" for="draft">말이나 행동 직접 입력</label>
-      <textarea class="composer-input" id="draft" name="draft" rows="2" maxlength="2000" placeholder="${h(sceneWriterPlaceholder(state))}">${h(state.ui.draft)}</textarea>
+      <textarea class="composer-input" id="draft" name="draft" rows="2" maxlength="2000" placeholder="지금 할 말이나 시도할 행동을 적어 줘.">${h(state.ui.draft)}</textarea>
       <div class="composer-actions"><div class="composer-model" data-composer-model>${pickerHTML}</div>
         ${renderButton({action:'regenerate-scene',glyph:'refresh',className:'scene-regenerate',
           attrs:'id="regenerate-scene" aria-label="장면 다시 받기" title="다시 받을 장면이 없습니다." disabled'})}

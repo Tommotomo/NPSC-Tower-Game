@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {createGame,PLACES} from '../dist/game/engine.js';
 import {applyScenePartyAction,changeParty,listPartyNames} from '../dist/game/party.js';
 import {readPartyAction,startPartyControls} from '../dist/ui/party-controls.js';
-import {characterView,companionView,journalView,sceneReading,sceneWriterPlaceholder} from '../dist/ui/views.js';
+import {characterView,companionView,journalView,sceneReading,sceneWriter} from '../dist/ui/views.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 
@@ -22,9 +22,10 @@ test('creation offers a solo start, independent travel, a custom name and every 
 test('solo, meetings and followers project independently across the scene and player tools',()=>{
   const state = createGame({name:'새 등반자'});
   const ctx = {state,places:PLACES,search:{}};
+  const neutralHint=/<textarea\b[^>]*placeholder="지금 할 말이나 시도할 행동을 적어 줘\."/u;
   assert.equal(statusData(state).party.length,0);
   assert.match(companionView(ctx),/대화 상대<\/dt><dd>없음/);
-  assert.doesNotMatch(sceneWriterPlaceholder(state),/남라온/);
+  assert.match(sceneWriter(state),neutralHint);
   assert.match(characterView(ctx),/혼자 이동/);
   assert.match(journalView(ctx),/혼자 이동/);
   changeParty(state,'meet','원새벽');
@@ -37,12 +38,15 @@ test('solo, meetings and followers project independently across the scene and pl
   assert.match(panel,/data-command="dismiss" data-name="&lt;유리&gt;"/);
   assert.match(panel,/data-command="leave" data-name="원새벽"/);
   assert.doesNotMatch(panel,/도시록에서 인물 기록 열기/);
-  assert.match(sceneWriterPlaceholder(state),/^<유리>/);
+  assert.match(sceneWriter(state),neutralHint);
   assert.deepEqual(statusData(state).nearby.map(({name})=>name),['<유리>','원새벽']);
   assert.match(characterView(ctx),/동행 중인 인물<\/dt><dd>원새벽/);
   changeParty(state,'dismiss','<유리>');
   assert.deepEqual(statusData(state).pastPeople.map(({name})=>name),['<유리>']);
-  assert.match(sceneWriterPlaceholder(state),/^원새벽/);
+  assert.match(sceneWriter(state),neutralHint);
+  changeParty(state,'join','권파도');
+  assert.deepEqual(state.partyMembers,['원새벽','권파도']);
+  assert.match(sceneWriter(state),neutralHint);
 });
 
 test('dialogue keeps its original speaker and confirmed relationships stay distinct from handwritten notes',()=>{
