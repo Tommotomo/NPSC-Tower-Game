@@ -40,7 +40,9 @@ const $ = id => document.getElementById(id);
 const content = $('content');
 const dialog = $('map-dialog');
 const peek = $('peek');
-const windowLayer = $('play-windows');
+// Older cached game pages have a dock in place of the window layer.
+const windowLayer = $('play-windows') || $('game').appendChild(document.createElement('div'));
+windowLayer.id = 'play-windows';
 const fontPreview = document.documentElement.dataset.preview === 'fonts';
 const designPreview = document.documentElement.dataset.preview === 'design' || fontPreview;
 const tabStorage = () => designPreview ? null : window.sessionStorage;
@@ -1688,7 +1690,9 @@ if (designPreview) {
       const loaded = styles.map(sheet => new Promise((resolve,reject) => {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = new URL('./ui/'+sheet+'.css',import.meta.url).href;
+        const url = new URL('./ui/'+sheet+'.css',import.meta.url);
+        url.search = new URL(import.meta.url).search;
+        link.href = url.href;
         link.onload = resolve;
         link.onerror = reject;
         document.head.append(link);

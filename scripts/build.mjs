@@ -1,6 +1,7 @@
 import {cp, mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {versionClient} from './version-client.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dist = join(root,'dist');
@@ -19,6 +20,7 @@ for (const target of [client,server,metadata]) {
   await mkdir(target,{recursive:true});
 }
 for (const name of publicEntries) await cp(join(dist,name),join(client,name),{recursive:true});
+await versionClient(client);
 for (const file of await readdir(join(root,'server'),{withFileTypes:true})) {
   if (file.isFile() && /\.m?js$/u.test(file.name)) {
     await cp(join(root,'server',file.name),join(server,file.name));
