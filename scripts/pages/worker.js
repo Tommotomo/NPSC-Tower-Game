@@ -143,7 +143,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(new Response(null, {status:400}));
     return;
   }
-  if (['access-worker.js','access-gate.js','access-gate.css','access-config.json'].includes(path)
+  if (['access-worker.js','access-gate.js','access-gate.css','access-config.json','assets/favicon.png','assets/icon.png'].includes(path)
       || path.startsWith('access-content/')) return;
   event.respondWith(serve(request, path).catch(() => new Response('페이지를 불러올 수 없습니다. 새로고침해 주세요.', {
     status:503, headers:{'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'no-store'}

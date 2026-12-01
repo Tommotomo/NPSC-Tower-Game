@@ -28,6 +28,7 @@ await mkdir(join(output, blobDir));
 
 const templates = fileURLToPath(new URL('./pages/', import.meta.url));
 const reserved = new Set([blobDir, 'access-config.json', 'access-worker.js', 'access-gate.js', 'access-gate.css']);
+const gateImages = new Set(['assets/favicon.png', 'assets/icon.png']);
 const omit = new Set(['CNAME', '_headers', '_redirects', '_routes.json', '_worker.js']);
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -56,6 +57,12 @@ async function encryptDirectory(dir, prefix) {
     if (entry.isDirectory()) {
       await encryptDirectory(source, path + '/');
     } else if (entry.isFile()) {
+      if (gateImages.delete(path)) {
+        const destination = join(output, path);
+        await mkdir(dirname(destination), {recursive:true});
+        await copyFile(source, destination);
+        continue;
+      }
       const data = await readFile(source);
       const iv = randomBytes(12);
       const blob = blobDir + '/' + randomBytes(16).toString('hex') + '.bin';
@@ -67,6 +74,7 @@ async function encryptDirectory(dir, prefix) {
   }
 }
 await encryptDirectory(input, '');
+if (gateImages.size) throw new Error('Missing gate image: ' + [...gateImages].join(', '));
 
 const id = randomBytes(16).toString('hex');
 const salt = randomBytes(16);
@@ -84,10 +92,13 @@ const html = [
   '<html lang="ko"><head>',
   '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
   '<meta name="referrer" content="no-referrer"><title>' + htmlTitle + ' · 비밀번호 입력</title>',
+  '<link rel="icon" type="image/png" href="' + base + '/assets/favicon.png?v=' + id + '">',
+  '<link rel="apple-touch-icon" href="' + base + '/assets/icon.png?v=' + id + '">',
   '<link rel="stylesheet" href="' + base + '/access-gate.css?v=' + id + '">',
   '<script defer src="' + base + '/access-gate.js?v=' + id + '"></script>',
   '</head><body><main>',
-  '<h1>' + htmlTitle + '</h1><p>페이지를 열려면 비밀번호를 입력하세요.</p>',
+  '<h1><img src="' + base + '/assets/icon.png?v=' + id + '" width="40" height="40" alt="">' + htmlTitle + '</h1>',
+  '<p>페이지를 열려면 비밀번호를 입력하세요.</p>',
   '<form id="access-form" method="post">',
   '<label for="access-pin">비밀번호</label>',
   '<input id="access-pin" type="password" autocomplete="current-password" aria-describedby="access-status" required>',

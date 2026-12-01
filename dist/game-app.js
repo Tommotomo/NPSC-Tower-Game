@@ -519,11 +519,7 @@ function header() {
   $('topbar').innerHTML = `<div class="topinner dossier-topinner">
     <div class="top-left">
       <div class="mastmark">
-        <span class="dossier-emblem" aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square">
-            <path d="M4 19L10 5M10 19L16 5M16 19L20 10"/>
-          </svg>
-        </span>
+        <img class="dossier-emblem" src="./assets/icon.png" width="28" height="28" alt="">
         <div class="dossier-brand-copy">
           <div class="dossier-brand-row">
             <span class="wordmark dossier-mono">NPSC</span>

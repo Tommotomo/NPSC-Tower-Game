@@ -51,11 +51,16 @@ main {
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
   margin: 0 0 .45rem;
   font-size: clamp(1.625rem, 6vw, 2.125rem);
   letter-spacing: -.04em;
   line-height: 1.2;
 }
+
+h1 img { flex: none; object-fit: contain; }
 
 p { margin: 0; color: var(--muted); }
 #access-form { display: grid; gap: .625rem; margin-block-start: 1.75rem; }

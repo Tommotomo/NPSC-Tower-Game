@@ -13,12 +13,17 @@ const builder = fileURLToPath(new URL('../scripts/build-pages.mjs',import.meta.u
 const encode = new TextEncoder();
 const pin = 'fixture-correct-password';
 const project = '/nested-project/';
+const branding = {
+  'assets/favicon.png':Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPg0oz6DwACWwGNes46qAAAAABJRU5ErkJggg==','base64'),
+  'assets/icon.png':Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4sFXpPwAHJwLHoC0kFAAAAABJRU5ErkJggg==','base64'),
+};
 const sample = {
   'index.html': Buffer.from('<!doctype html><title>private-fixture-home</title><script type="module" src="./ui/start.js"></script>'),
   'nested/guide.html': Buffer.from('<!doctype html><title>private-fixture-deep-link</title>'),
   'ui/start.js': Buffer.from('document.body.dataset.ready="private-fixture-javascript";'),
   'data/층 기록.json': Buffer.from('{"name":"비공개층자료-fixture"}'),
   'assets/scene.png': Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0,0xff]), Buffer.from('private-fixture-artwork')]),
+  'nested/assets/icon.png': Buffer.from('private-fixture-nested-artwork'),
 };
 
 function build(input,output,password) {
@@ -55,10 +60,11 @@ async function loadWorker(published, sessions) {
     queueMicrotask(()=>request.onsuccess());
     return request;
   }};
-  async function fetch(url) {
+  async function fetch(url, init) {
     assert.ok(url.href.startsWith(scope));
     const name = decodeURIComponent(url.pathname.slice(project.length));
-    return new Response(await readFile(join(published,name)));
+    const bytes=await readFile(join(published,name));
+    return new Response(init?.method==='HEAD' ? null : bytes,{headers:{'Content-Length':String(bytes.length)}});
   }
   const script = await readFile(join(published,'access-worker.js'),'utf8');
   runInNewContext(script,{self,fetch,indexedDB,URL,Response,TextEncoder,TextDecoder,crypto,atob});
@@ -74,16 +80,16 @@ async function loadWorker(published, sessions) {
       let response;
       const request = {url:new URL(path,scope).href,mode,method};
       listeners.get('fetch')({request,respondWith(value){response=value;}});
-      return response;
+      return response ?? fetch(new URL(request.url),{method});
     },
   };
 }
 
-test('Pages publishes only a gate and encrypted assets while preserving source bytes, nested paths and deep links',async t=>{
+test('Pages publishes the gate and its two images while preserving encrypted content, nested paths and deep links',async t=>{
   const workspace = await mkdtemp(join(tmpdir(),'npsc-pages-access-test-'));
   t.after(()=>rm(workspace,{recursive:true,force:true}));
   const source=join(workspace,'source'), published=join(workspace,'published');
-  for(const [name,bytes] of Object.entries(sample)) {
+  for(const [name,bytes] of Object.entries({...sample,...branding})) {
     const path=join(source,name);
     await mkdir(dirname(path),{recursive:true});
     await writeFile(path,bytes);
@@ -116,7 +122,15 @@ test('Pages publishes only a gate and encrypted assets while preserving source b
     assert.match(page,/<form\b/i);
     assert.match(page,/type=["']password["']/i);
     assert.doesNotMatch(page,/<input\b[^>]*\b(?:minlength|maxlength|pattern|size)\s*=/i);
+    const favicon=page.match(/<link rel="icon" type="image\/png" href="([^"]+)"/)?.[1];
+    const touchIcon=page.match(/<link rel="apple-touch-icon" href="([^"]+)"/)?.[1];
+    const logo=page.match(/<h1><img src="([^"]+)"/)?.[1];
+    for (const [url,file] of [[favicon,'favicon.png'],[touchIcon,'icon.png'],[logo,'icon.png']]) {
+      assert.equal(new URL(url,'https://pages.example'+project+'nested/guide').pathname,project+'assets/'+file);
+    }
   }
+  assert.deepEqual((await readdir(join(published,'assets'))).sort(),['favicon.png','icon.png']);
+  for (const [name,bytes] of Object.entries(branding)) assert.deepEqual(await readFile(join(published,name)),bytes);
   const publicScripts=await Promise.all(['access-gate.js','access-worker.js'].map(name=>readFile(join(published,name),'utf8')));
   for(const publicText of [gate,fallback,...publicScripts]) {
     assert.doesNotMatch(publicText,/(?:\d+|여섯|여섯 개|육)\s*(?:자리|글자|자릿수)|\b(?:\d+|six)[ -]?(?:digits?|characters?)\b/iu);
@@ -139,6 +153,16 @@ test('Pages publishes only a gate and encrypted assets while preserving source b
     const worker=await loadWorker(published,sessions);
     assert.deepEqual(await worker.message({type:'status'}),{ok:true,unlocked:false});
     assert.equal((await worker.request('ui/start.js')).status,401);
+    assert.equal((await worker.request('assets/scene.png')).status,401);
+    assert.equal((await worker.request('nested/assets/icon.png')).status,401);
+    for (const [name,bytes] of Object.entries(branding)) {
+      const response=await worker.request(name+'?v=release');
+      assert.equal(response.status,200);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+      const head=await worker.request(name,'cors','HEAD');
+      assert.equal(head.body,null);
+      assert.equal(Number(head.headers.get('content-length')),bytes.length);
+    }
     assert.equal(await (await worker.request('nested/guide.html','navigate')).text(),gate);
     const wrongPin=await worker.message({type:'unlock',pin:'another-fixture'});
     assert.deepEqual(wrongPin,{ok:false,error:'invalid'});
@@ -148,6 +172,10 @@ test('Pages publishes only a gate and encrypted assets while preserving source b
 
     const reloaded=await loadWorker(published,sessions);
     assert.deepEqual(await reloaded.message({type:'status'}),{ok:true,unlocked:true});
+    for (const [name,bytes] of Object.entries(branding)) {
+      const response=await reloaded.request(name+'?v=release');
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+    }
     for(const [name,bytes] of Object.entries(sample)) {
       const response=await reloaded.request(name+'?q=1');
       assert.equal(response.status,200);

@@ -471,14 +471,12 @@ html[data-skin="field"] .mastmark {
   text-decoration: none;
   color: var(--ink-primary);
 }
-html[data-skin="field"] .dossier-emblem {
+html[data-skin="field"] .mastmark img.dossier-emblem {
+  display: block;
   width: 28px;
   height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--point);
-  color: #ffffff;
+  object-fit: contain;
+  filter: none;
   flex: none;
 }
 html[data-skin="field"] .dossier-brand-copy {
