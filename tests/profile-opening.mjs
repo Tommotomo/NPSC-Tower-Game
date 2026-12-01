@@ -9,6 +9,28 @@ import {generateProfileOpening} from '../dist/game/profile-opening.js';
 const choices=['봉투의 도장을 살펴본다.','다리 아래에서 물소리를 듣는다.'];
 const filler='성문 위에서 빗물이 떨어져 잉크 자국 한쪽을 씻어 낸다. ';
 const makeScene=(lead,count=800)=>(lead+' '+filler.repeat(120)).slice(0,count);
+
+test('the prologue sends the chosen cast and only world lore tied to the climber’s actual motivation',async()=>{
+  async function capture(state) {
+    let request;
+    const stop=Error('captured');
+    await assert.rejects(generateProfileOpening(state,{async generate(input){request=input;throw stop;}}),error=>error===stop);
+    return {system:request.system,scene:JSON.parse(request.prompt)};
+  }
+  const solo=await capture(createGame({name:'미정',origin:'망가진 나침반을 고칠 부품을 찾는다.'}));
+  assert.equal(solo.scene.player.name,'미정');
+  assert.match(solo.system,/800~1,500자, 6~10문단/);
+  assert.match(solo.system,/혼자 시작/);
+  assert.ok(!solo.scene.companion && !solo.scene.towerLore);
+  assert.doesNotMatch(solo.system,/companion\.speech|50층/);
+  const motivated=await capture(createGame({name:'바람',origin:'50층에서 소원이 이루어지는지 알고 싶다.'},{firstMeeting:'천태율',travelTogether:false}));
+  assert.match(motivated.scene.towerLore.join(' '),/소원/);
+  assert.match(motivated.scene.towerLore.join(' '),/증거는 없다/);
+  assert.equal(motivated.scene.party.travellingWith,null);
+  assert.equal(motivated.scene.companion.name,'천태율');
+  assert.match(motivated.system,/companion\.speech/);
+});
+
 function modelReply(fields) {
   return {generate:async()=>({text:JSON.stringify({title:'성문에 남은 도장',gm:makeScene('종문성 밀 다리 앞에 봉투가 놓였다.'),choices,...fields}),
     provider:'openai',model:'mock'})};

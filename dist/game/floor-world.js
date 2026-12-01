@@ -4,6 +4,7 @@
 import {placeById} from './data.js';
 import {floorNpcScene,magoAtFloor} from './tower-npc.js';
 import {expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
+import {fieldApproaches} from './field-approaches.js';
 
 const outskirts = {
   redforge: {
@@ -120,7 +121,8 @@ export function floorEncounter(state) {
 }
 
 export function floorEncounters(state) {
-  return [floorEncounter(state), sideExpeditionEncounter(state), ...gatheringEncounters(state)].filter(Boolean);
+  const main=floorEncounter(state), side=sideExpeditionEncounter(state);
+  return [main,side,...gatheringEncounters(state),...fieldApproaches(state,main,side)].filter(Boolean);
 }
 
 export function floorActions(state) {

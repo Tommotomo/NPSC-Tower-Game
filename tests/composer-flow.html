@@ -242,6 +242,13 @@ try {
   corrected.finish(JSON.stringify({gm:'당신은 노을쇠에 도착했다.',companion:''}));
   await until(()=>state().turn===6 && state().place==='redforge' && !state().pendingReply,'같은 이동을 한 번만 완료');
   assert(requests.length===8 && state().log.filter(line=>line.text==='종문성 → 노을쇠').length===1,'이동이나 모델 요청 중복');
+  draft=find('#draft');
+  type('내 현재 HP는?');
+  find('#action-form').requestSubmit();
+  await until(()=>state()?.turn===7 && !state().pendingReply,'개인 시트 조회 확정');
+  assert(requests.length===8 && state().ui.replyMode==='ai' &&
+    state().log.some(line=>line.turn===7 && line.topic==='player.sheet' && line.text.includes('0')),
+    '모델 연결 중에도 개인 시트는 게임에 저장한 값으로 무료 조회');
   const {createTrainingGame,createGame,moveTo}=await import(new URL('game/engine.js',app));
   const old=createTrainingGame({name:'이전 등반자'});
   moveTo(old,'prep');

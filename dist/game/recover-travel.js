@@ -1,6 +1,7 @@
 import {CAMPAIGN_OPENING} from './campaign-opening.js';
 import {placeById} from './data.js';
 import {confirmsArrival, declaredDestination} from './scene-travel.js';
+import {advanceWorldClock,recordedTurnMinutes,travelMinutes} from './world-clock.js';
 
 // v21 could save a paid reply describing an arrival but leave the slot in its
 // previous room. Only the latest finalized free-action turn is safe to repair.
@@ -35,6 +36,9 @@ export function recoverSavedTravel(state, setLocation) {
   if (state.log.some(line => line.id === id)) return;
   const movement = {id,role:'system',place:to,turn:state.turn,text:placeById[from].name+' → '+placeById[to].name};
   setLocation(state,to);
+  // The old declaration already spent the free-action cost. Replace that
+  // cost with the confirmed journey; travelChecked makes the repair one-shot.
+  advanceWorldClock(state,travelMinutes(from,to)-recordedTurnMinutes(from,[action,...reply]));
   state.log = state.log.slice(0,index).concat(
     {...action,place:to,target:to,sceneAction:'move',travelChecked:true}, movement,
     reply.map(line => ({...line,place:to})),

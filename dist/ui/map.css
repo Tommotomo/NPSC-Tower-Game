@@ -37,7 +37,7 @@
   background-color: #112d35;
   background-image:linear-gradient(90deg,#88b2ab0b 1px,transparent 1px),linear-gradient(#88b2ab0b 1px,transparent 1px);
   background-size: 23px 23px;
-  scrollbar-color:#587875 #122e35; scrollbar-width:thin;
+  scrollbar-width:none;
 }
 .floor-map__world {
   box-sizing:content-box;
@@ -182,4 +182,30 @@ html[data-skin="field"] .floor-map :is(.floor-map__pin,.floor-map__row):is(:focu
   }
   html[data-skin="field"] .floor-map :is(.floor-map__pin,.floor-map__row):active
     :is(.floor-map__pin-face,.floor-map__list-pin)::after { scale: .86; }
+}
+.discovery-atlas { margin-block:.45rem; padding:.5rem .65rem; border:1px solid var(--hairline,currentColor); border-radius:.25rem; text-align:left; }
+.discovery-atlas summary { cursor:pointer; font-weight:700; }
+.discovery-atlas .atlas-tabs, .discovery-atlas nav { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin-block:.6rem; }
+.discovery-atlas button, .discovery-atlas input { font:inherit; color:inherit; background:var(--panel,transparent); border:1px solid currentColor; border-radius:.2rem; padding:.25rem .45rem; }
+.discovery-atlas button { cursor:pointer; }
+.discovery-atlas button:disabled { opacity:.45; cursor:default; }
+.discovery-atlas [aria-pressed="true"] { font-weight:700; text-decoration:underline; text-underline-offset:.2em; }
+.discovery-atlas label { display:grid; gap:.3rem; }
+.discovery-atlas ul { padding:0; margin:0; list-style:none; }
+.discovery-atlas li { padding-block:.4rem; border-block-end:1px solid color-mix(in srgb,currentColor 20%,transparent); }
+.discovery-atlas li p { white-space:pre-line; margin:.2rem 0 0; overflow-wrap:anywhere; }
+.discovery-atlas small, .atlas-result-count { font-size:.83em; }
+.map-document img { display:block; margin-block:.5rem; width:100%; height:auto; }
+
+/* The map retains native wheel, touch, keyboard and drag scrolling on both axes. */
+:is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"]) {
+  --hide-map-scrollbars: 1;
+}
+html :is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"]),
+html :is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"]) * {
+  scrollbar-width:none !important;
+}
+html :is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"])::-webkit-scrollbar,
+html :is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"]) *::-webkit-scrollbar {
+  display:none !important; width:0; height:0;
 }

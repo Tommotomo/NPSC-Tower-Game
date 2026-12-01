@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import worker from '../server/index.js';
 import {createModelClient} from '../dist/game/model-client.js';
+import {createModelRequestHistory} from '../dist/game/model-request-history.js';
 import {createGame,restoreRecord} from '../dist/game/engine.js';
 import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
 import {createTestD1} from './support/game-test-d1.mjs';
@@ -12,8 +13,8 @@ const model = 'gpt-tower-fixture';
 const key = 'fixture-only-game-account-key';
 const noSelection = {provider:'',model:'',configuredProviders:[],registeredModels:[],roleplayInstructions:''};
 
-function createBrowserClient(user,env,requests) {
-  return createModelClient({fetch:async(path,options)=>{
+function createBrowserClient(user,env,requests,history) {
+  return createModelClient({history,fetch:async(path,options)=>{
     const url = new URL(path,origin);
     assert.equal(url.origin,origin);
     const headers = new Headers(options?.headers);
@@ -48,7 +49,9 @@ test('an account’s game connection survives a new browser, drives a saved RP t
     const body = JSON.parse(init.body);
     generations.push(body);
     const packet = {model,choices:[{delta:{content:sceneText},finish_reason:'stop'}]};
-    return new Response('data: '+JSON.stringify(packet)+'\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
+    const usagePacket = {choices:[],usage:{prompt_tokens:18000,completion_tokens:110,total_tokens:18110}};
+    const events = body.stream_options?.include_usage ? [packet,usagePacket] : [packet];
+    return new Response(events.map(event=>'data: '+JSON.stringify(event)+'\n\n').join('')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
   });
 
   assert.deepEqual(await actor.getSettings(),noSelection);
@@ -74,9 +77,10 @@ test('an account’s game connection survives a new browser, drives a saved RP t
   assert.deepEqual(await otherAccount.getSettings(),noSelection);
   assert.equal(generations.length,0,'Setup, catalog lookup and reconnect must not spend a turn');
 
-  const reopened = createBrowserClient('climber-a',env,requests);
+  const history = createModelRequestHistory({storage:()=>null});
+  const reopened = createBrowserClient('climber-a',env,requests,history);
   assert.deepEqual(await reopened.getSettings(),stored);
-  const generated = await reopened.generate(request);
+  const generated = await reopened.generate(request,{context:{turn:1,playerName:state.player.name}});
   assert.equal(generations.length,1);
   const [upstream] = generations;
   assert.equal(upstream.model,model);
@@ -88,6 +92,14 @@ test('an account’s game connection survives a new browser, drives a saved RP t
   assert.ok(!request.system.includes(direction),'Private directions are composed from the caller’s account on the server');
   assert.match(request.system,/800~1,500자/u);
   assert.equal(upstream.messages[1].content,request.prompt);
+  const [first] = history.list();
+  assert.equal(first.system,sentSystem);
+  assert.equal(first.prompt,upstream.messages[1].content);
+  assert.equal(first.confirmed,true);
+  assert.equal(first.status,'received');
+  assert.equal(first.usageFinal,true);
+  assert.deepEqual(first.usage,{input:18000,output:110,total:18110});
+  assert.doesNotMatch(JSON.stringify(history.list()),new RegExp(key));
   const scene = JSON.parse(request.prompt);
   assert.equal(scene.location.name,'노을쇠');
   assert.equal(scene.fieldKit.shop.merchant,'노을쇠 공방 매대');
@@ -106,6 +118,8 @@ test('an account’s game connection survives a new browser, drives a saved RP t
   const unlinked={...withInstruction,registeredModels:stored.registeredModels};
   assert.deepEqual(await actor.deleteKey(provider),unlinked);
   await assert.rejects(reopened.generate(pendingRequest));
+  assert.equal(history.list()[0].confirmed,false);
+  assert.equal(history.list()[0].usage,null);
   assert.equal(generations.length,1,'A revoked credential cannot reach the provider');
   assert.equal(state.pendingReply.id,retryId);
   assert.equal(state.turn,1);

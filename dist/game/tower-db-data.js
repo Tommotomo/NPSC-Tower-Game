@@ -4111,6 +4111,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z01.1",
+    "tags": ["food"],
     "zoneId": "Z01",
     "ordinal": 1,
     "zoneName": "녹종의 숲",
@@ -4171,6 +4172,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z03.1",
+    "tags": ["food"],
     "zoneId": "Z03",
     "ordinal": 1,
     "zoneName": "붉은소금 협곡",
@@ -4231,6 +4233,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z05.1",
+    "tags": ["metal"],
     "zoneId": "Z05",
     "ordinal": 1,
     "zoneName": "잿눈 대장간",
@@ -4321,6 +4324,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z08.1",
+    "tags": ["food"],
     "zoneId": "Z08",
     "ordinal": 1,
     "zoneName": "장례빙하",
@@ -4381,6 +4385,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z10.1",
+    "tags": ["metal"],
     "zoneId": "Z10",
     "ordinal": 1,
     "zoneName": "백야의 성채",
@@ -4561,6 +4566,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z16.1",
+    "tags": ["food"],
     "zoneId": "Z16",
     "ordinal": 1,
     "zoneName": "거울서리 과수원",
@@ -4591,6 +4597,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z17.1",
+    "tags": ["food"],
     "zoneId": "Z17",
     "ordinal": 1,
     "zoneName": "긴 식탁의 영지",
@@ -4601,6 +4608,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z17.2",
+    "tags": ["metal"],
     "zoneId": "Z17",
     "ordinal": 2,
     "zoneName": "긴 식탁의 영지",
@@ -4681,6 +4689,7 @@ export const TOWER_LOOT = Object.freeze([
   },
   {
     "id": "loot.Z20.1",
+    "tags": ["food"],
     "zoneId": "Z20",
     "ordinal": 1,
     "zoneName": "첫비의 정원",

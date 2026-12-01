@@ -5,6 +5,8 @@ import {join} from 'node:path';
 const source = process.argv[2];
 if (!source || source.startsWith('--')) throw Error('도시록 dist/data 폴더를 지정해 줘.');
 const {jobs} = JSON.parse(await readFile(join(source, 'jobs.json'), 'utf8'));
+const cast = JSON.parse(await readFile(join(source, 'cast.json'), 'utf8'));
+const mentorJobs = new Map(cast.map(person=>[person.name,person.progression?.jobId]));
 const destination = new URL('../dist/game/job-catalog.js', import.meta.url);
 const identities = new Set();
 const effects = new Set(['insight', 'guard', 'recover', 'focus', 'rally']);
@@ -29,11 +31,19 @@ function validateSkill(skill) {
       throw Error('기술 운용 조건을 확인해 줘: ' + skill.id + ' / ' + field);
     }
   }
+  for (const field of ['mpCost','minimumStrength']) {
+    if (skill[field]!==undefined && (!Number.isSafeInteger(skill[field]) || skill[field]<1 || skill[field]>99)) {
+      throw Error('기술 수치 확인: '+skill.id+' / '+field);
+    }
+  }
 }
 
 if (!Array.isArray(jobs) || jobs.length === 0) throw Error('도시록 직업 목록이 비어 있어.');
 for (const job of jobs) {
   validateRecord(job, ['id', 'name', 'weapon', 'sidearm', 'intro']);
+  if (!['STR','DEX','INT','VIT','WIS','LUK'].includes(job.training?.stat) ||
+      (job.training.mentor!==undefined && mentorJobs.get(job.training.mentor)!==job.id) ||
+      (job.training.place!==undefined && !hasText(job.training.place))) throw Error('정본의 직업과 수련 참고 인물을 확인: '+job.id);
   validateSkill(job.skill);
   if (!Array.isArray(job.branches) || ![2, 3].includes(job.branches.length)) {
     throw Error('전문직은 두세 갈래여야 해: ' + job.id);
@@ -52,7 +62,8 @@ for (const job of jobs) {
 const output = '// Generated from Tower Atlas by model/sync-jobs.mjs.\n' +
   'export const JOB_CATALOG = ' + JSON.stringify(jobs, null, 2) + ';\n';
 if (process.argv.includes('--check')) {
-  if (await readFile(destination, 'utf8') !== output) throw Error('게임 직업 정본이 도시록과 달라.');
+  const catalog = await readFile(destination, 'utf8');
+  if (catalog.replaceAll('\r\n', '\n') !== output) throw Error('게임 직업 정본이 도시록과 달라.');
 } else {
   await writeFile(destination, output);
 }

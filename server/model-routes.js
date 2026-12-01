@@ -57,7 +57,7 @@ function safeError(status, code, resource) {
 
 // Keep the browser connection open during provider reasoning. Only the terminal record
 // contains the complete answer that the game can validate and commit to its turn.
-function streamScene(request, options, resource) {
+function streamScene(request, options, resource, inspect) {
   const upstream = new AbortController();
   const stop = () => upstream.abort();
   const encoder = new TextEncoder();
@@ -73,11 +73,22 @@ function streamScene(request, options, resource) {
       const keepAlive = () => controller.enqueue(encoder.encode('\n'));
       keepAlive();
       heartbeat = setInterval(keepAlive, 12_000);
+      let sent=false, lastUpdate=0;
+      const onTelemetry=inspect ? snapshot=>{
+        if (upstream.signal.aborted) return;
+        const now=Date.now();
+        if (sent && !snapshot.usageFinal && now-lastUpdate<1000) return;
+        const {phase,usage,usageFinal,responseModel}=snapshot;
+        const telemetry=sent ? {phase,usage,usageFinal,...(responseModel ? {responseModel} : {})} : snapshot;
+        controller.enqueue(encoder.encode(JSON.stringify({type:'telemetry',telemetry})+'\n'));
+        if (sent) lastUpdate=now;
+        sent=true;
+      } : undefined;
       let terminal;
       try {
-        terminal = await generateModelScene({...options, signal: upstream.signal});
+        terminal = await generateModelScene({...options, signal: upstream.signal,onTelemetry});
       } catch (error) {
-        terminal = safeError(error?.status, error?.code, resource);
+        terminal = {...safeError(error?.status, error?.code, resource),...(error?.telemetry ? {telemetry:error.telemetry} : {})};
       } finally {
         release();
       }
@@ -200,11 +211,12 @@ export async function handleModelRequest(request, env) {
     // The private RP guide governs narration only. Character building is an editing request.
     const gameSystem = resource === 'guide' ? system : systemWithInstructions(system, roleplayInstructions);
     const options = {provider, key, model, system: gameSystem, prompt};
-    if (request.headers.get('accept')?.includes('application/x-ndjson')) return streamScene(request, options, resource);
-    return json(await generateModelScene({...options, signal: request.signal}));
+    const inspect=request.headers.get('x-game-model-telemetry')==='1';
+    if (request.headers.get('accept')?.includes('application/x-ndjson')) return streamScene(request, options, resource,inspect);
+    return json(await generateModelScene({...options, signal: request.signal,onTelemetry:inspect ? ()=>{} : undefined}));
   } catch (error) {
     if (request.signal.aborted) return json({error: '요청이 취소됐어.', code: 'cancelled'}, 499);
     const safe = safeError(error?.status, error?.code, resource);
-    return json(safe, safe.status);
+    return json({...safe,...(error?.telemetry ? {telemetry:error.telemetry} : {})}, safe.status);
   }
 }

@@ -83,10 +83,6 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
   font: 700 .8125rem/1.4 var(--field-pixel);
   white-space: nowrap;
 }
-html[data-skin="field"] .is-compact-banner .stage-expand {
-  position: static;
-  background: #1a1719db;
-}
 html[data-skin="field"] .is-reading-layout .vx-scene-meta {
   flex-wrap: wrap;
   gap: 4px 9px;

@@ -1,16 +1,20 @@
+import {atlasPanel,bindAtlas} from './ui/discovery-atlas.js';
+import {chooseCampfireTime} from './ui/campfire.js';
+import {formatWorldClock} from './game/world-clock.js';
 import './ui/scene/vendor/components/select.js';
 import {createAnswerCache} from './game/answer-cache.js';
 import {createCharacterStart} from './game/character-start.js';
 import {openGameStore} from './game/game-store.js';
 import {createModelClient} from './game/model-client.js';
+import {createModelRequestHistory} from './game/model-request-history.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './ui/model-settings.js';
-import {advanceScene, buildSceneRequest, finishScene, campaignEntry, travelFromDeclaration, needsOpeningChoice, forkOpeningChoice} from './game/reply-turn.js';
+import {advanceScene, buildSceneRequest, finishScene, needsSceneModel, campaignEntry, travelFromDeclaration, needsOpeningChoice, forkOpeningChoice} from './game/reply-turn.js';
 import {getSceneChoices} from './game/choices.js';
 import {fieldView, performFieldAction} from './game/field-kit.js';
 import {floorSceneContext} from './game/floor-world.js';
 import {canEnterFloor} from './game/tower-db.js';
 import {seasonalFloorForZone} from './game/expedition.js';
-import {travelExits} from './game/travel-exits.js';
+import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
 import {PLACES, createGame, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
@@ -21,14 +25,16 @@ import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput} from './ui/play
 import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
+import {applyStatInvestment,focusInvestedStat} from './ui/stat-allocation.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
-import {bindMapPanning, chartedPlace, knownRoute, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
+import {bindMapPanning, chartedPlace, mapTravelPlan, routeButtonLabel, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
 import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
 import {fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
+import {rememberRequestHistory} from './ui/request-history.js';
 import {bindPlayMotion} from './ui/play-motion.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown} from './ui/shared.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
@@ -67,7 +73,7 @@ let editDraft = null, editStart = null, savingProfile = false;
 let changingParty = false, campaignPrompt = null;
 let toolBeforeSettings = 'map', modelOpen = false;
 let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null;
-let activePanel = 'map', expanded = false, returnFocus = null, editingBeforePanel = null;
+let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
 let closing = false, afterClose = null;
 let generating = false, changingModel = false, replyError = '';
@@ -99,14 +105,18 @@ bindMapPanning(document);
 let shownPlace = null;
 const sidebarMode = () => playing() && !compact.matches;
 const mapUI = () => playing() ? state.ui : preview;
+bindAtlas(()=>playing() ? state : null);
 const placeName = id => chartedPlace(state,places[id]).name;
 const canEditPlayer = () => Boolean(state && !fault && !switching && !changingParty && !savingProfile && !sending && !changingModel && !state.pendingReply && !generating);
 const canAct = () => playing() && canEditPlayer();
 const journalSearch = bindJournalSearch(document,() => playing() ? state : null);
-const canMove = id => canAct() && travelExits(state).includes(id)
+const canMove = id => canAct() && (travelExits(state).includes(id) || visitedTravelRoute(state,id).length>2)
   && (!Number.isInteger(places[id].towerFloor) || canEnterFloor(state,places[id].towerFloor).ok);
 const panelHost = () => dialog.open ? peek : $('play-tool');
-const modelClient = designPreview ? createDemoModelClient() : createModelClient({onChange:paintReplyControls, localFallback:true});
+const requestHistory = createModelRequestHistory({storage:tabStorage, onChange() {
+  if (dialog.open && activePanel === 'settings' && !editDraft && !modelOpen) renderPanel(peek);
+}});
+const modelClient = designPreview ? createDemoModelClient() : createModelClient({onChange:paintReplyControls, localFallback:true, history:requestHistory});
 
 function refreshModelSettings() {
   if (!designPreview) return modelClient.getSettings().catch(() => null);
@@ -320,7 +330,7 @@ function paintReplyControls() {
   }
   status.hidden = !footerMarkup;
   updateSendButton();
-  for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"]')) {
+  for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"]')) {
     button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct();
   }
   for (const button of content.querySelectorAll('[data-job-stage]')) {
@@ -388,7 +398,8 @@ async function fetchPendingScene() {
   replyError = '';
   paintReplyControls();
   try {
-    if (!cached && modelClient.status.phase !== 'ready') {
+    const requestModel = !cached && needsSceneModel(state,pending.id);
+    if (requestModel && modelClient.status.phase !== 'ready') {
       await modelClient.getSettings();
       if (modelClient.status.phase !== 'ready') {
         replyError = '게임 설정에서 모델과 API 키를 저장한 뒤 이 장면을 다시 받아 줘.';
@@ -398,9 +409,12 @@ async function fetchPendingScene() {
     }
     if (state?.id !== slot || state.pendingReply?.id !== pending.id) return;
     await store.reply(slot,pending.id,async()=>{
-      const reply = cached || await modelClient.generate(buildSceneRequest(state,pending.id));
+      let reply = cached;
+      if (requestModel) reply = await modelClient.generate(buildSceneRequest(state,pending.id), {
+        context:{turn:pending.turn,playerName:state.player.name},
+      });
       if (state?.id !== slot || state.pendingReply?.id !== pending.id) return;
-      const saved = await update(next => answerCache.apply(next,pending.id,reply), message => {
+      const saved = await update(next => reply ? answerCache.apply(next,pending.id,reply) : finishScene(next,pending.id), message => {
         // Valid prose survives a storage failure. Rejected prose leaves the paid retry to the player.
         if (answerCache.read(slot,pending.id)) notice(message);
         else { replyError = message; sfx.play('fail'); }
@@ -543,7 +557,7 @@ function campaignEntryButton() {
 }
 
 function showPlay() {
-  const html = sceneView({state,companion:scenePerson(state),expanded,statusTab,notebookOpen,bagCategory,bagItem});
+  const html = sceneView({state,companion:scenePerson(state),statusTab,notebookOpen,bagCategory,bagItem});
   const form = $('action-form');
   motion.sync();
   if (!form || shownSlot !== state.id) {
@@ -566,7 +580,6 @@ function showPlay() {
   const historyOpen = Boolean(content.querySelector('.stage-history')?.open);
   const cityOpen = Boolean(content.querySelector('.city-discoveries')?.open);
   const desk = content.querySelector('.play-desk');
-  desk.classList.toggle('is-expanded',expanded);
   desk.classList.toggle('notebook-open',notebookOpen);
   const railScroll = desk.querySelector('.sb-sheets')?.scrollTop ?? 0;
   const bagGridScroll = desk.querySelector('.sb-bag-grid-scroll')?.scrollTop ?? 0;
@@ -661,17 +674,18 @@ function mapContent() {
   const place = byId.get(ui.mapPick) || byId.get(current);
   const target = playing() ? objectiveTargetRoom(state) : 'redforge';
   const map = renderMap({places:knownPlaces,current,visited,selected:place.id,target,
-    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1});
+    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1,state:record});
   const here = place.id === current;
-  const adjacent = (playing() ? travelExits(state) : places[current].exits).includes(place.id);
+  const plan = mapTravelPlan(record,knownPlaces,place.id);
+  const adjacent = Boolean(plan.adjacent);
   const floorLabel = Number.isInteger(place.towerFloor) ? place.region.split(' · ').at(-1) : (place.region || '연습층').split('·')[0].trim();
-  const route = !here && !adjacent && playing() ? knownRoute(knownPlaces,current,place.id) : [];
+  const route = !adjacent ? plan.path : [];
   const lockReason = !here && playing() && Number.isInteger(place.towerFloor) ? canEnterFloor(state,place.towerFloor).reason : '';
   const marked = playing() && Number.isInteger(place.towerFloor) && state.log.some(line=>line.role === 'system' && line.mapMarker === place.towerFloor);
   const rainSite = playing() && state.tower.firstRainZone && place.zoneId === state.tower.firstRainZone ? seasonalFloorForZone(place.zoneId) : null;
   const restored = restoredRouteNote(record,place);
-  const nextStep = adjacent ? place.id : route[1];
-  const nextLabel = adjacent ? exitLabel(current,place.id,record) : nextStep ? placeName(nextStep)+' 이동' : '';
+  const nextStep = plan.next;
+  const nextLabel = adjacent ? exitLabel(current,place.id,record) : nextStep ? routeButtonLabel(record,plan) : '';
   const move = playing()
     ? here
       ? '<span class="dest-current-pill dossier-mono">CURRENT</span>'
@@ -687,7 +701,10 @@ function mapContent() {
       ${restored ? '<p class="transition-note">'+h(restored)+'</p>' : ''}
       ${lockReason ? '<p class="transition-note">'+h(lockReason)+'</p>' : ''}
       ${route.length && !(place.id === 'forestEntrance' && ['prep','hall','gate','bellgate','tower0'].includes(current)) ? '<p class="transition-note">이동 경로 · '+route.map(id => h(byId.get(id).name)).join(' → ')+'</p>' : ''}
-    </div>${move}</div></section>`;
+    </div>${move}</div>
+    ${record?.practice.prepared ? '<details class="discovery-atlas map-document"><summary>준비실에서 펼친 연습층 도면</summary><img loading="lazy" src="./assets/map-floor.svg" alt="준비실과 중앙 홀, 통로 입구를 잇는 연습층 평면도"></details>' : ''}
+    ${record?.log.some(line=>line.place==='hall' && line.sceneAction==='inspect') ? '<details class="discovery-atlas map-document"><summary>중앙 홀 조사 스케치</summary><img loading="lazy" src="./assets/hall.svg" alt="중앙 홀을 가로지르는 빛과 석조 회랑의 투시도"></details>' : ''}
+    ${atlasPanel(record)}</section>`;
 }
 
 function renderRightHud() {
@@ -750,7 +767,7 @@ function renderPanel(host = dialog.open ? peek : $('play-tool')) {
         if (submit) submit.disabled = !canEditPlayer();
         return;
       }
-      body = gameSettingsView({state,records:store?.list() || [],modelOpen,editDraft,preview:designPreview,busy:switching || generating || sending || savingProfile || changingParty});
+      body = gameSettingsView({state,records:store?.list() || [],requestHistory:requestHistory.list(),modelOpen,editDraft,preview:designPreview,busy:switching || generating || sending || savingProfile || changingParty});
       break;
     }
     default: return;
@@ -764,7 +781,9 @@ function renderPanel(host = dialog.open ? peek : $('play-tool')) {
   if (previous?.markup !== markup) {
     const oldModel = host.querySelector('[data-model-settings]');
     if (oldModel) unmountModelSettings(oldModel);
+    const restoreHistory = rememberRequestHistory(host);
     host.innerHTML = markup;
+    restoreHistory();
     const formHost = host.querySelector('[data-model-settings]');
     if (formHost) mountModelSettings(formHost,modelClient,{preview:designPreview,onSaved:modelSaved});
     toolRender.set(host,{view,markup});
@@ -851,6 +870,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
     const opener = editingBeforePanel?.isConnected ? editingBeforePanel : trigger;
     editingBeforePanel = null;
     const openWindow = () => {
+      if (id === 'journal' && trigger?.dataset.journalQuery) journalSearch.search(trigger.dataset.journalQuery);
       const host = playWindows.open(id,opener);
       const questId = id === 'field' && trigger?.dataset.questId;
       if (questId) {
@@ -870,8 +890,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
   // On desktop in-play mode, the blueprint map is permanently docked on the right column.
   if (id === 'map' && sidebarMode() && !dialog.open) {
     sfx.play('ping');
-    if (expanded) { expanded = false; show(); }
-    else renderRightHud();
+    renderRightHud();
     $('play-tool')?.querySelector('.floor-map__pin[aria-pressed="true"], .floor-map__viewport')?.focus({preventScroll:true});
     return;
   }
@@ -967,8 +986,9 @@ async function chooseScene(kind, destination, renderedTurn) {
     openCampaignChoice(false,kind === 'act' ? destination : undefined);
     return;
   }
-  const useAI = !designPreview && state.ui.replyMode === 'ai';
-  const command = {kind,expectedTurn:renderedTurn};
+  const camping = kind === 'camp-wait' || kind === 'rest-until-morning';
+  const useAI = !camping && !designPreview && state.ui.replyMode === 'ai';
+  const command = camping ? {...destination,expectedTurn:renderedTurn} : {kind,expectedTurn:renderedTurn};
   if (kind === 'move') command.place = destination;
   if (kind === 'discover') command.discovery = destination;
   if (kind === 'act') {
@@ -981,9 +1001,16 @@ async function chooseScene(kind, destination, renderedTurn) {
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   sending = true;
   let committed;
-  try { committed = await update(next => advanceScene(next,command,useAI)); }
+  try {
+    committed = await update(next => {
+      advanceScene(next,command,useAI);
+      const pending = next.pendingReply;
+      if (pending && !needsSceneModel(next,pending.id)) finishScene(next,pending.id);
+    });
+  }
   finally { sending = false; }
   if (!committed) return;
+  const resolvedHere = !state.pendingReply;
   const added = state.pendingReply?.scene?.log || state.log.slice(prevLogLen);
   const roll = added.find(entry => entry.role === 'roll');
   const nextPlace = state.pendingReply?.scene?.place || state.place;
@@ -1005,9 +1032,10 @@ async function chooseScene(kind, destination, renderedTurn) {
   replyError = '';
   const refresh = () => {
     show();
-    if (kind !== 'act') content.focus({preventScroll:true});
-    if (!useAI) {
-      announce(state.turn + '턴 · ' + placeName(state.place));
+    if (camping) content.querySelector('[data-act="campfire-open"]')?.focus({preventScroll:true});
+    else if (kind !== 'act') content.focus({preventScroll:true});
+    if (resolvedHere) {
+      announce(state.turn + '턴 · ' + placeName(state.place) + (camping ? ' · '+formatWorldClock(state) : ''));
       if (kind === 'move') showToast(`MOVE // T-${String(state.turn).padStart(2, '0')}`, `${placeName(state.place)} 구역으로 이동했습니다.`);
       else if (kind === 'inspect') showToast(`INSPECT // T-${String(state.turn).padStart(2, '0')}`, `${placeName(state.place)} 현장 조사를 진행했습니다.`);
       const latestPlayer = state.log.findLast(entry => entry.role === 'player' && entry.turn === state.turn);
@@ -1131,7 +1159,7 @@ function setGame(next) {
   statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null;
   journalSearch.reset();
   playWindows.clear();
-  state = next; creating = false; expanded = false; activePanel = 'map'; replyError = '';
+  state = next; creating = false; activePanel = 'map'; replyError = '';
   campaignPrompt = state && !designPreview && !state.ui.keptOpening && needsOpeningChoice(state)
     ? {id:state.id,turn:state.turn,legacy:true} : null;
   toolBeforeSettings = 'map';
@@ -1178,7 +1206,12 @@ bindModelPicker(content,modelClient,async (pair,field)=>{
   }
 });
 document.addEventListener('error',event => {
-  if (event.target?.matches?.('img[data-portrait-img]')) event.target.hidden = true;
+  const img=event.target;
+  if (!img?.matches?.('img[data-portrait-img]')) return;
+  if (img.dataset.portraitOriginal) {
+    img.src=img.dataset.portraitOriginal;
+    delete img.dataset.portraitOriginal;
+  } else img.hidden=true;
 },true);
 document.addEventListener('keydown',tabsKeydown);
 document.addEventListener('input',syncPartyPicker);
@@ -1310,7 +1343,14 @@ document.addEventListener('click',async event => {
     return;
   }
   if (!playing()) return;
-  if (action === 'job-advance' || action === 'job-use' || action === 'job-equip') {
+  if (action === 'campfire-open') {
+    if (!canAct()) return;
+    const turn=Number(button.dataset.turn), slot=state.id;
+    const command=await chooseCampfireTime(button,state);
+    if (command && state?.id===slot) return chooseScene(command.kind,command,turn);
+    return;
+  }
+  if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(action)) {
     if (!canAct()) return;
     rememberDraft($('draft'));
     sending = true;
@@ -1318,7 +1358,7 @@ document.addEventListener('click',async event => {
     try {
       paintReplyControls();
       committed = await update(next => {
-        const result = applyNotebookJobAction(next, button.dataset);
+        const result = action==='stat-invest' ? applyStatInvestment(next,button.dataset) : applyNotebookJobAction(next, button.dataset);
         Object.assign(next, result.state);
         receipt = result.text;
       });
@@ -1328,11 +1368,12 @@ document.addEventListener('click',async event => {
     }
     if (committed) {
       show();
-      const label = {'job-use':'직업 기술 사용', 'job-equip':'직업 무기 교체', 'job-advance':'원정 직업 갱신'}[action];
+      const label = {'job-use':'직업 기술 사용', 'job-equip':'직업 무기 교체', 'job-advance':'원정 직업 갱신','job-rest':'호흡 정비','stat-invest':'능력치 투자'}[action];
       announce(receipt || label);
       showToast(label, receipt || label);
       sfx.play(action === 'job-use' ? 'use' : 'success');
       const rail = $('play-status-rail');
+      if (action==='stat-invest') {focusInvestedStat(rail,id);return;}
       const same = [...rail.querySelectorAll('[data-act="job-use"]:enabled')].find(node =>
         action === 'job-use' && node.dataset.id === id && node.dataset.mode === button.dataset.mode);
       (same || rail.querySelector('[data-job-heading]'))?.focus({preventScroll:true});
@@ -1370,7 +1411,6 @@ document.addEventListener('click',async event => {
   if (action === 'toggle-notebook') {
     sfx.play('click');
     notebookOpen = !notebookOpen;
-    expanded = false;
     show();
     motion.reveal(notebookOpen ? $('play-status-rail') : content.querySelector('.stage-reading'));
     $('topbar').querySelector('[data-act="toggle-notebook"]')?.focus({preventScroll:true});
@@ -1418,8 +1458,7 @@ document.addEventListener('click',async event => {
     const target = objectiveTargetRoom(state);
     if (Object.hasOwn(places, target) && await update(next => { next.ui.mapPick = target; next.ui.mapView = 'map'; })) {
       sfx.play('ping');
-      if (expanded) { expanded = false; show(); }
-      else if (sidebarMode()) renderRightHud();
+      if (sidebarMode()) renderRightHud();
       else openPanel('map', button);
       revealMapSelection(mapHost()?.querySelector('.floor-map__viewport'),true);
       showToast('TARGET', `지도에서 [${placeName(target)}] 지점을 포커스했습니다.`);
@@ -1468,8 +1507,7 @@ document.addEventListener('click',async event => {
       sfx.play('ping');
       if (sidebarMode()) {
         const focusMap = () => {
-          if (expanded) { expanded = false; show(); }
-          else renderRightHud();
+          renderRightHud();
           revealMapSelection(mapHost()?.querySelector('.floor-map__viewport'),true);
           showToast('MAP', `지도에서 [${placeName(id)}] 구역을 선택했습니다.`);
         };
@@ -1480,13 +1518,6 @@ document.addEventListener('click',async event => {
         revealMapSelection(mapHost()?.querySelector('.floor-map__viewport'),true);
       }
     }
-    return;
-  }
-  if (action === 'focus-scene') {
-    sfx.play('click');
-    expanded = !expanded;
-    show();
-    content.querySelector('[data-act="focus-scene"]')?.focus({preventScroll:true});
     return;
   }
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
@@ -1529,6 +1560,11 @@ document.addEventListener('change',event => {
   }
 });
 document.addEventListener('keydown',event => {
+  if (event.target.closest?.('.campfire-dialog')) return;
+  if (event.repeat && event.key==='Enter' && event.target.closest?.('[data-act="campfire-open"]')) {
+    event.preventDefault();
+    return;
+  }
   if (event.target.id === 'draft') {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();

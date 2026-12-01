@@ -81,6 +81,7 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
           category: update.category,
           subcategory: update.subcategory,
           description: update.description,
+          effect: update.effect,
         });
         if (!granted) continue;
         state.field.revision++;

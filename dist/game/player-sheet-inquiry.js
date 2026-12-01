@@ -1,6 +1,8 @@
 import {PROFILE_FIELDS, RESOURCE_FIELDS, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
 import {THRESHOLD_WISDOM_HELP} from './threshold.js';
 import {getJobView} from './job-system.js';
+import {effectiveStat,statGrowthView} from './stat-growth.js';
+import {combatDamageProfile} from './expedition-combat.js';
 import {playerAffinityInquiry} from './affinity-inquiry.js';
 
 const profileTerms = {
@@ -21,7 +23,7 @@ const statWords = {STR:/근력/u,DEX:/민첩/u,INT:/지능|지력/u,VIT:/체력/
 const firstPerson = /(?:^|[\s“"'‘(,，])(?:내(?:가|게|게는)?|제(?:가)?|나의|저의|나는|저는|난|전|주인공(?:의)?|플레이어\s*캐릭터의|PC의|PC\s*시트)(?=\s|[를을은는?？,.]|$)/iu;
 const sheetTerms = /인물\s*시트|캐릭터\s*시트|등반자\s*시트|프로필|캐릭터\s*설정|인물\s*설정|PC\s*(?:시트|설정)/iu;
 const asking = /[?？]|알려|말해\s*줘|보여\s*줘|읽어\s*줘|물어|묻는|궁금|확인(?:한|하|해)|얼마|몇\s*(?:점|이|야)|뭐(?:야|였|지)|어떻|어때|뭐라고\s*적|기억(?:해|나)/u;
-const statList = /스탯|스텟|능력치|기본\s*수치/u;
+const statList = /스탯|스텟|스테이터스|능력치|기본\s*수치/u;
 const parameter = /판정|보정|주사위|굴림/u;
 
 function requestedStats(words) {
@@ -67,15 +69,21 @@ export function playerSheetInquiry(words,player,otherName,careerState) {
   let stats = requestedStats(subject);
   if (resources.some(({key})=>key.toLowerCase().endsWith('hp')) && !/VIT/iu.test(subject)) stats = stats.filter(stat=>stat.key !== 'VIT');
   const mechanics = parameter.test(subject) && (stats.length || statList.test(subject) || /문지방/.test(subject));
+  const asksXp=/(?:경험치|\bXP\b|개척기\s*숙련)/iu.test(subject);
+  const asksPoints=/(?:능력치|스탯|스텟|스테이터스|투자|성장|남은|잔여)\s*포인트/u.test(subject);
+  const asksDamage=/공격력|(?:공격|근접|정밀|마력)\s*(?:공격\s*)?(?:피해|데미지|대미지)|(?:내|제|나의)\s*(?:데미지|대미지)/u.test(subject);
   const sheetFields = SHEET_FIELDS.filter(({key,label})=>subject.includes(label) || aliases[key]?.test(subject));
   const profileFields = PROFILE_FIELDS.filter(field=>profileTerms[field.key]?.test(subject));
-  const overview = sheetTerms.test(subject) && !sheetFields.length && !profileFields.length && !stats.length && !resources.length && !statList.test(subject);
+  const overview = sheetTerms.test(subject) && !sheetFields.length && !profileFields.length && !stats.length && !resources.length && !statList.test(subject) && !asksPoints && !asksDamage;
   // "내 이름 기억해?" already has an in-character answer using the real slot name.
-  if (!overview && !sheetFields.length && !stats.length && !statList.test(subject) && !mechanics && !resources.length &&
+  if (!overview && !asksXp && !asksPoints && !asksDamage && !sheetFields.length && !stats.length && !statList.test(subject) && !mechanics && !resources.length &&
       (!profileFields.length || (profileFields.every(field=>field.key==='name') && /내\s*이름.{0,8}기억/u.test(subject)))) return null;
 
   const rows = [];
-  const career = careerState && (overview || sheetFields.some(f=>['level','job','skills'].includes(f.key))) ? getJobView(careerState) : null;
+  const career = careerState && (asksXp || overview || sheetFields.some(f=>['level','job','skills'].includes(f.key))) ? getJobView(careerState) : null;
+  if (asksXp && career) rows.push(career.nextXp ?
+    '원정 경험치 · Lv.'+career.level+' · 현재 '+career.xp+'/'+career.nextXp+' XP · 다음 레벨까지 '+(career.nextXp-career.xp)+' XP' :
+    '원정 경험치 · Lv.200 · 초과 '+career.surplusXp+' XP · 개척기 숙련 위력 +'+career.masteryBonus);
   for (const {key,label} of overview ? PROFILE_FIELDS : profileFields) {
     if (!overview || (player[key] && player[key] !== '미정')) rows.push(label+' · '+shown(player[key]));
   }
@@ -87,10 +95,17 @@ export function playerSheetInquiry(words,player,otherName,careerState) {
     const value = sheet.resources?.[key];
     if (!overview || value != null) rows.push(label+' · '+shown(value));
   }
-  const listAllStats = overview || (statList.test(subject) && !stats.length);
+  const listAllStats = overview || (statList.test(subject) && !stats.length && !asksPoints);
+  const growth=careerState && (listAllStats || stats.length || asksPoints) ? statGrowthView(careerState) : null;
   for (const {key,label} of listAllStats ? STAT_FIELDS : stats) {
-    const score = sheet.stats?.[key];
-    if (!overview || score != null) rows.push(label+'('+key+') · '+shown(score));
+    const base=sheet.stats?.[key];
+    const score=careerState ? effectiveStat(careerState,key) : base;
+    const invested=growth?.allocated[key] || 0;
+    if (!overview || score != null) rows.push(label+'('+key+') · '+shown(score)+(invested ? ' (기본 '+shown(base)+' · 투자 +'+invested+')' : ''));
+  }
+  if (growth && (asksPoints || listAllStats)) rows.push('능력치 포인트 · 남은 '+growth.available+'P · 투자 '+growth.spent+'P');
+  if (asksDamage && careerState) {
+    for (const attack of combatDamageProfile(careerState)) rows.push(attack.label+' 피해 · '+attack.damage+' ('+attack.stat+' · '+attack.supportStat+')');
   }
   if (mechanics) rows.push(THRESHOLD_WISDOM_HELP);
   if (career?.stage && (overview || sheetFields.some(f=>['job','skills'].includes(f.key)))) {

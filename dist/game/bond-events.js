@@ -40,7 +40,7 @@ export function settleBondEvent(state, actionId) {
     const line = state.log[i];
     if (state.turn - line.turn >= quietTurns) break;
     if (line.turn === state.turn) {
-      if (line.role === 'roll' || line.audience === 'player' || line.topic === 'cast.record' ||
+      if (line.role === 'roll' || line.audience === 'player' || line.topic === 'cast.record' || line.topic === 'atlas.record' ||
           line.topic === 'player.sheet' || line.firstAscent) return;
       if (line.role === 'companion' && line.speaker) speakers.add(line.speaker);
       if (speakers.size > 1) return;

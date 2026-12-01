@@ -155,11 +155,12 @@ function localChoices(state,current) {
     if (state.ui.stay) return pair;
     const actions = cityActions(state);
     const encounter = actions.find(action => ['-trace','-response','-register'].some(suffix=>action.id === here.id+suffix));
+    const attack = actions.filter(action=>action.damage).sort((a,b)=>b.damage-a.damage)[0];
     const optional = actions.find(action => action.id.includes('-monster-'));
     const destination = placeById[here.ascentTo || here.exits[0]];
     const move = here.ascentTo ? destination.name+'에 들어간다.' : destination.towerFloor+'층으로 내려간다.';
     const next = encounter?.label || move;
-    return [next, optional?.label || pair.findLast(label => label !== next)];
+    return [next, attack?.label || optional?.label || pair.findLast(label => label !== next)];
   }
   if (scenePerson(state)?.name !== '남라온') return partyChoices(state);
   const answers = responsePair(response);

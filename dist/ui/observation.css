@@ -157,14 +157,13 @@ html[data-skin="field"] {
     position: absolute; inset: 16px 30px auto 17px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px; max-width: none; pointer-events: none;
   }
   & .play-stage .vx-scene-exits button { pointer-events: auto; }
-  & .play-stage :is(.stage-expand,.vx-scene-exits .tower-btn.secondary) {
+  & .play-stage .vx-scene-exits .tower-btn.secondary {
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     color: #fff9f4; background: #181618e0; border: 1px solid #d4c9c69c; border-radius: 0;
     font-family: var(--field-type); font-weight: 650; box-shadow: 0 1px 2px #17121845;
   }
-  & .stage-expand { position: absolute; right: 18px; bottom: 17px; z-index: 2; }
-  & .play-stage :is(.stage-expand,.vx-scene-exits .tower-btn.secondary):enabled:hover { color: #fff7f1; background: #50322c; border-color: #ffb7a4; }
-  & .play-stage :is(.stage-expand,.vx-scene-exits button) .scene-icon { height: 14px; width: 14px; }
+  & .play-stage .vx-scene-exits .tower-btn.secondary:enabled:hover { color: #fff7f1; background: #50322c; border-color: #ffb7a4; }
+  & .play-stage .vx-scene-exits button .scene-icon { height: 14px; width: 14px; }
   & .play-stage .vx-scene-meta {
     grid-area: auto; display: flex; min-width: 0; width: 100%; margin: 0 0 8px; padding: 7px 10px;
     align-items: center; flex-wrap: nowrap; gap: 8px; min-height: 35px; background: var(--console-selected);
@@ -255,9 +254,6 @@ html[data-skin="field"] {
   & :is(.play-tool,#peek) .loc-detail h3 { font: 700 var(--ui-type-title)/1.4 var(--field-pixel); margin: 3px 0; }
   & .play-tool .loc-detail p { font: 400 var(--ui-type-label)/1.55 var(--field-type); }
   & .play-tool .dest-actions { padding: 5px 10px 10px; }
-  & .play-desk.is-expanded { grid-template-columns: minmax(0,1fr); max-width: 1380px; }
-  & .play-desk.is-expanded .play-stage { grid-template-rows: minmax(160px,1.05fr) auto minmax(180px,1fr) auto auto; }
-  & .play-desk.is-expanded :is(.play-rail,.play-tool) { display: none; }
 }
 @media (max-width: 1050px) {
   html[data-skin="field"] .play-desk { grid-template-columns: minmax(242px,27%) minmax(0,1fr) minmax(208px,22%); gap: 7px; padding: 8px; }
@@ -289,7 +285,6 @@ html[data-skin="field"] {
     & .play-stage.vx-scene { grid-template-rows: minmax(135px,.65fr) auto minmax(148px,1.35fr) auto auto; }
     & :is(.play-stage,.preview-scene) .vx-scene-caption { left: 17px; bottom: 12px; }
     & :is(.play-stage,.preview-scene) .vx-scene-caption :is(h1,h2) { font-size: 26px; }
-    & .play-stage .stage-expand { right: 16px; bottom: 13px; }
     & .play-stage .vx-scene-meta { margin-bottom: 6px; }
     & .stage-prose { padding: 10px 12px; }
     & .scene-writer { padding: 8px; gap: 6px; }

@@ -5,8 +5,9 @@ import { act, createGame, moveTo, setLocation } from './engine.js';
 import { matchCityAction, stageCityEncounter } from './city-exploration.js';
 import {declaredDestination, possibleArrival} from './scene-travel.js';
 import { placeById } from './data.js';
-import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates } from './narration.js';
+import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates, hasRecordedTurnAnswer } from './narration.js';
 import {settleBondEvent} from './bond-events.js';
+import {advanceWorldClock,formatWorldClock,restPlan,WORLD_MINUTES} from './world-clock.js';
 
 export { needsOpeningChoice };
 
@@ -98,6 +99,7 @@ function stageReturningOpening(next,choice,declaration) {
   } else {
     next.turn++;
     next.field.revision++;
+    advanceWorldClock(next,WORLD_MINUTES.action);
   }
   writeCampaignEntry(next,choice,{seenCity,known,movement,declaration});
 }
@@ -159,11 +161,53 @@ export function travelFromDeclaration(state, words) {
   return declaredDestination(state,words) || possibleArrival(state,words);
 }
 
+// Only an entire first-person action can skip time. A question, quotation,
+// negative, or someone else's plan remains a normal conversation turn.
+function restFromDeclaration(text) {
+  if (!text || text.length>2000) return null;
+  const words=text.normalize('NFKC').replace(/^\*([^*]+)\*$/u,'$1').replace(/\s+/gu,'')
+    .replace(/[.!。！]+$/u,'').replace(/^(?:나는|저는|내가|제가)/u,'').replace(/^(?:여기서|이곳에서)/u,'');
+  const camp=words.match(/^모닥불(?:(?:가|곁|옆|앞)?에서|을?피우고)(한|두|네|1|2|4)시간(?:동안|을)?(?:기다린다|쉰다|보낸다|시간을보낸다)$/u);
+  const numbers={한:1,두:2,네:4,여섯:6,여덟:8};
+  if (camp) return {kind:'camp-wait',hours:numbers[camp[1]] ?? Number(camp[1])};
+  const sleep=words.match(/^(?:다음날|내일|이튿날)(?:아침|(?:새벽|아침|오전)?(0?[468]|네|여섯|여덟)(?:시|:00))까지(?:쉰다|쉬기|휴식한다|잔다|잠을잔다|잠든다)$/u);
+  if (!sleep) return null;
+  return {kind:'rest-until-morning',hour:sleep[1] ? numbers[sleep[1]] ?? Number(sleep[1]) : 8};
+}
+
+function finishRest(state,command,declaration) {
+  const {minutes,label}=restPlan(state,command);
+  const camp=command.kind==='camp-wait';
+  const turn=state.turn+1, place=state.place, here=placeById[place].name;
+  const wake=String(command.hour ?? 8).padStart(2,'0')+':00';
+  const text=declaration || (camp ? '모닥불 곁에서 '+command.hours+'시간을 보낸다.' : '다음 날 '+wake+'까지 잠든다.');
+  const log=state.log.concat(
+    {id:crypto.randomUUID(),role:'player',place,turn,text,sceneAction:command.kind,restMinutes:minutes},
+    {id:crypto.randomUUID(),role:'gm',place,turn,topic:'rest',text:camp
+      ? here+'에 모닥불을 피웠다. 불씨를 돌보며 '+command.hours+'시간을 보낸 뒤 재를 덮었다.'
+      : here+'에서 잠을 청했다. 다음 날 '+wake+'에 눈을 떴다.'},
+    {id:crypto.randomUUID(),role:'system',place,turn,text:(camp ? '모닥불 휴식' : '기상')+' · '+formatWorldClock(state)+' → '+label},
+  );
+  advanceWorldClock(state,minutes);
+  state.turn=turn;
+  state.log=log;
+  state.field.revision++;
+  state.ui.scrollTop=0;
+  if (declaration && state.ui.draft.trim()===declaration) {
+    state.ui.draft='';
+    state.ui.cursorStart=state.ui.cursorEnd=0;
+  }
+}
+
 // Stage the destination, authored text and roll once. A waiting scene carries
 // only its new log entries, so a long save is never duplicated in storage.
 export function advanceScene(state, command, useAI) {
   if (state.pendingReply) throw new Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (command?.expectedTurn !== state.turn) throw new Error('장면이 바뀌었어. 현재 장면에서 다시 선택해 줘.');
+
+  const declaration = command.kind === 'act' && typeof command.text === 'string' ? command.text.trim() : undefined;
+  const rest = ['camp-wait','rest-until-morning'].includes(command.kind) ? command : restFromDeclaration(declaration);
+  if (rest) return finishRest(state,rest,declaration);
 
   const next = {
     ...state, log:state.log.slice(), ui:{...state.ui}, visited:[...state.visited], discovered:[...state.discovered],
@@ -171,7 +215,6 @@ export function advanceScene(state, command, useAI) {
     items:{...state.items}, practice:{...state.practice}, field:structuredClone(state.field), tower:structuredClone(state.tower),
   };
   const start = next.log.length;
-  const declaration = command.kind === 'act' && typeof command.text === 'string' ? command.text.trim() : undefined;
   const requested = command.kind === 'act' ? travelFromDeclaration(state,declaration) : null;
   if (requested && requested !== state.place && state.ui.stay) {
     throw Error('머무르기를 해제한 뒤 이동해 줘. 지도에서 이동할 수도 있어.');
@@ -214,7 +257,7 @@ export function advanceScene(state, command, useAI) {
     scene:{
       place:next.place, encounter:next.encounter, companion:next.companion, visited:next.visited, discovered:next.discovered, completed:next.completed,
       partyMembers:next.partyMembers, scenePeople:next.scenePeople, collaborators:next.collaborators,
-      practice:next.practice, items:next.items, field:next.field, tower:next.tower, career:next.career,
+      practice:next.practice, items:next.items, field:next.field, tower:next.tower, career:next.career, clock:next.clock,
       ...(next.player !== state.player ? {player:next.player} : {}), log:next.log.slice(start),
     },
   };
@@ -243,12 +286,17 @@ export function buildSceneRequest(state, id) {
   return buildTurnRequest(pendingState(state,id),id);
 }
 
+export function needsSceneModel(state,id) {
+  return !hasRecordedTurnAnswer(pendingState(state,id),id);
+}
+
 export function finishScene(state, id, result) {
   const next = pendingState(state,id);
   if (result !== undefined) finishAIReply(next,id,result);
   else commitLocalTurnUpdates(next,id);
   if (next !== state) {
     state.turn = next.turn;
+    state.clock = next.clock;
     state.player = next.player;
     state.place = next.place;
     state.encounter = next.encounter;

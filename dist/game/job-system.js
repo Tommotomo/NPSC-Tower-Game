@@ -1,5 +1,8 @@
 import {JOB_CATALOG} from './job-catalog.js';
-import {expeditionEncounter, recordExpeditionEncounter} from './expedition.js';
+import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
+import {expeditionEncounter, nearestScoutTrace, recordExpeditionEncounter} from './expedition.js';
+import {matchSkillProfile,traitProfile} from './job-aptitude.js';
+import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,validStatGrowth} from './stat-growth.js';
 
 const levels = [1,15,30,50,75,100,150,200];
 const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
@@ -10,6 +13,21 @@ for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
   }
 }
 export const JOB_WEAPONS = [...arms.values()];
+const masteryStep = 1000;
+
+function manaPool(state) {
+  const r=state.player.sheet.resources;
+  const sheet=Number.isInteger(r.mp);
+  const maximum=r.maxMp ?? (sheet ? null : 10);
+  return {sheet,maximum,current:sheet ? r.mp : Math.min(maximum,state.career?.reserveMp ?? maximum)};
+}
+
+function setMana(state,pool,amount) {
+  if (pool.sheet) {
+    const sheet=state.player.sheet;
+    state.player={...state.player,sheet:{...sheet,resources:{...sheet.resources,mp:amount}}};
+  } else state.career.reserveMp=amount;
+}
 
 function currentWeapon(state, defaultWeapon) {
   const worn = state.field?.equipped;
@@ -25,7 +43,7 @@ function currentWeapon(state, defaultWeapon) {
 function earnedXp(state) {
   const events = new Set();
   for (const line of state.log || []) {
-    if (line.role === 'system' && line.cityEvent && !/^tower\d+-(?:trace|response|register)$/.test(line.cityEvent)) events.add(line.cityEvent);
+    if (line?.role === 'system' && line.cityEvent && !line.fieldUtility && !/^tower\d+-(?:trace|response|register)$/.test(line.cityEvent)) events.add(line.cityEvent);
   }
   const field = state.field || {};
   const tower = state.tower || {};
@@ -44,11 +62,13 @@ const supportedLevel = value=>value === null ? null : Math.min(200,Math.max(1,va
 
 export function initialCareer(state) {
   const start = supportedLevel(sheetLevel(state.player?.sheet));
-  return {stage:0,jobId:null,branchId:null,weaponSlot:'main',syncedSheetLevel:start,xpOffset:start===null ? 0 : (start-1)*100-earnedXp(state),
-    bonusXp:0,prepared:null,readyAt:{},lastUse:null,masteredId:null};
+  const receipts=earnedXp(state);
+  return {stage:0,jobId:null,branchId:null,weaponSlot:'main',syncedSheetLevel:start,xpOffset:start===null ? 0 : (start-1)*100-receipts,
+    bonusXp:0,prepared:null,readyAt:{},lastUse:null,masteredId:null,
+    statGrowth:initialStatGrowth(Math.min(Number.MAX_SAFE_INTEGER,receipts),start===null ? levelAt(receipts)-1 : 0)};
 }
 
-const levelAt = xp=>Math.min(200,1+Math.floor(xp/100));
+const levelAt = xp=>Math.min(200,1+Math.floor(Math.max(0,xp)/100));
 
 function progression(state,career) {
   const earned = earnedXp(state)+career.bonusXp;
@@ -65,17 +85,82 @@ function progression(state,career) {
     offset = (levels[career.stage]-1)*100+raw%100-earned;
   }
   const xp = Math.max(0,earned+offset);
-  return {offset,xp,level:levelAt(xp),entered};
+  return {offset,xp,level:levelAt(xp),entered,receipts:Math.min(Number.MAX_SAFE_INTEGER,earned)};
 }
 
-export function syncCharacterLevel(state) {
+function historicalGrowth(state,{receipts,offset,level}) {
+  if (offset!==state.career.xpOffset) return 0;
+  const changes=(state.log || []).filter(line=>line.role==='system' && line.rpUpdateOf && line.rpChange?.field==='level')
+    .map(({rpChange})=>({before:supportedLevel(sheetLevel({level:rpChange.previous})),after:supportedLevel(sheetLevel({level:rpChange.value}))}))
+    .filter(change=>change.after!==null);
+  const xpLimit=Math.min(MAX_GROWTH_POINTS,Math.floor(receipts/100));
+  if (!changes.length) return Math.min(xpLimit,Math.max(0,level-levelAt(offset)));
+  // A recorded RP change fixes a new starting level. XP spent at the old cap
+  // cannot become points when that change lowers the sheet level.
+  const last=changes.at(-1);
+  const xpAtLastEdit=(last.after-1)*100-offset;
+  if (xpAtLastEdit<0 || xpAtLastEdit>receipts) return 0;
+  let confirmed=Math.max(0,level-last.after);
+  for (let i=1;i<changes.length;i++) {
+    confirmed+=Math.max(0,(changes[i].before ?? 0)-changes[i-1].after);
+  }
+  const first=changes[0];
+  if (changes.length===1 && first.before!==null && first.before<200) {
+    confirmed+=Math.min(first.before-1,Math.floor(xpAtLastEdit/100));
+  }
+  return Math.min(xpLimit,confirmed);
+}
+
+function recordGrowth(state,progress,announce) {
+  const {career}=state;
+  const {receipts,offset}=progress;
+  if (!career.statGrowth) {
+    // Historical XP and its offset distinguish a paid climb from a chosen starting level.
+    // A newly reconciled manual level has no confirmed intervening climbs.
+    career.statGrowth=initialStatGrowth(receipts,historicalGrowth(state,progress));
+    return;
+  }
+  const growth=career.statGrowth;
+  if (receipts<=growth.receiptXp) return;
+  // Use the baseline in force while these receipts were earned. A sheet edit
+  // rebases only future rewards. Old sheets first reconcile their recorded level.
+  const previousOffset=career.syncedSheetLevel===undefined ? offset : career.xpOffset;
+  const from=levelAt(growth.receiptXp+previousOffset), to=levelAt(receipts+previousOffset);
+  const gain=Math.min(to-from,MAX_GROWTH_POINTS-growth.earned);
+  growth.receiptXp=receipts;
+  growth.earned+=gain;
+  if (!gain || !announce) return;
+  const notice='Lv.'+from+' → Lv.'+to+' · 능력치 포인트 +'+gain+'P';
+  const index=state.log.findLastIndex(line=>line.turn===state.turn && line.role==='system');
+  if (index>=0) {
+    const entry=state.log[index];
+    state.log[index]={...entry,text:entry.text+' · '+notice,statPointsGained:(entry.statPointsGained || 0)+gain};
+  } else state.log.push({id:crypto.randomUUID(),place:state.place,turn:state.turn,role:'system',text:notice,statPointsGained:gain});
+}
+
+export function syncCharacterLevel(state,{announce=true}={}) {
   if (!state.career) return;
-  const {offset,level,entered} = progression(state,state.career);
+  const progress=progression(state,state.career);
+  const {offset,level,entered}=progress;
+  recordGrowth(state,progress,announce);
   state.career.xpOffset = offset;
   state.career.syncedSheetLevel = entered === null ? null : level;
   if (entered !== null && entered !== level) {
     state.player = {...state.player,sheet:{...state.player.sheet,level:String(level)}};
   }
+}
+
+export function validStagedGrowth(state,scene) {
+  const before=state.career?.statGrowth, after=scene.career?.statGrowth;
+  if (!before || !after) return true; // Older snapshots inherit the committed ledger on restore.
+  if (after.receiptXp<before.receiptXp || after.earned<before.earned ||
+      Object.keys(before.allocated).some(key=>before.allocated[key]!==after.allocated[key])) return false;
+  if (after.receiptXp===before.receiptXp) return after.earned===before.earned;
+  const staged={...state,...scene,log:state.log.concat(scene.log)};
+  const progress=progression(staged,scene.career);
+  const offset=state.career.syncedSheetLevel===undefined ? progression(state,state.career).offset : state.career.xpOffset;
+  const gainedLevels=levelAt(after.receiptXp+offset)-levelAt(before.receiptXp+offset);
+  return after.receiptXp===progress.receipts && after.earned===Math.min(MAX_GROWTH_POINTS,before.earned+gainedLevels);
 }
 
 function acquired(job,branch,stage) {
@@ -93,7 +178,10 @@ function acquired(job,branch,stage) {
 export function validCareer(state) {
   const c = state.career;
   if (!c || !Number.isInteger(c.stage) || c.stage<0 || c.stage>=levels.length ||
+      (c.reserveMp !== undefined && (!Number.isSafeInteger(c.reserveMp) || c.reserveMp<0 || c.reserveMp>9999)) ||
       !Number.isSafeInteger(c.xpOffset) || !Number.isSafeInteger(c.bonusXp) || c.bonusXp<0 ||
+      (Object.hasOwn(c,'statGrowth') && (!validStatGrowth(c.statGrowth) || !Array.isArray(state.log) ||
+        c.statGrowth.receiptXp>earnedXp(state)+c.bonusXp)) ||
       (c.syncedSheetLevel != null && (!Number.isInteger(c.syncedSheetLevel) || c.syncedSheetLevel<1 || c.syncedSheetLevel>200)) ||
       !['main','side'].includes(c.weaponSlot) || !c.readyAt || typeof c.readyAt !== 'object' || Array.isArray(c.readyAt)) return false;
   const job = byId.get(c.jobId);
@@ -104,7 +192,7 @@ export function validCareer(state) {
   const known = new Map(acquired(job,branch,c.stage).map(s=>[s.id,s]));
   if (!Object.entries(c.readyAt).every(([id,t])=>known.has(id) && Number.isSafeInteger(t) && t>=0)) return false;
   if (c.prepared !== null && (!known.has(c.prepared?.id) || c.prepared.name!==known.get(c.prepared.id).name ||
-      c.prepared.effect!==known.get(c.prepared.id).effect || !Number.isInteger(c.prepared.power) || c.prepared.power<1 || c.prepared.power>6)) return false;
+      c.prepared.effect!==known.get(c.prepared.id).effect || !Number.isInteger(c.prepared.power) || c.prepared.power<1 || c.prepared.power>8)) return false;
   if (c.lastUse !== null && (!known.has(c.lastUse?.id) || !['standard','ability','trait'].includes(c.lastUse.mode) ||
       c.lastUse.name!==known.get(c.lastUse.id).name || !Number.isSafeInteger(c.lastUse.turn) || c.lastUse.turn<0 || c.lastUse.turn>state.turn)) return false;
   return c.stage>=6 ? known.has(c.masteredId) : c.masteredId===null;
@@ -116,9 +204,6 @@ function recordedTrait(value) {
 function affinities(player) {
   return {ability:Boolean(recordedTrait(player.ability) && !/비각성|미각성|각성.{0,7}(?:미정|불명|미확인)|이능\s*없/.test(player.ability)),
     trait:Boolean(recordedTrait(player.bio))};
-}
-function matches(keywords,text) {
-  return !keywords?.length || keywords.some(word=>text.includes(word));
 }
 function unavailable(state,level,target,stage) {
   if (state.pendingReply) return '진행 중인 장면을 먼저 마쳐 주세요.';
@@ -142,6 +227,12 @@ export function getJobView(state) {
   const equipped = currentWeapon(state,c.weaponSlot==='main' ? primary : secondary);
   const activeWeaponSlot = equipped?.id === primary.id ? 'main' : equipped?.id === secondary.id ? 'side' : null;
   const available = affinities(state.player);
+  const traits = state.player.traits || traitProfile(state.player.bio);
+  const mana = manaPool(state);
+  const discipline=job?.training;
+  const trained=discipline && effectiveStat(state,discipline.stat)>=15;
+  const surplusXp=Math.max(0,rawXp-19900);
+  const masteryBonus=c.masteredId ? Math.min(2,Math.floor(surplusXp/masteryStep)) : 0;
   const skills = acquired(job,branch,c.stage).map(skill=>{
     const remaining = Math.max(0,(c.readyAt[skill.id] || 0)-state.turn);
     const hp = state.player.sheet.resources;
@@ -151,9 +242,16 @@ export function getJobView(state) {
       if (!Number.isInteger(hp.hp) || !Number.isInteger(hp.maxHp)) reason='현재 HP와 최대 HP를 시트에 기록한 뒤 회복할 수 있습니다.';
       else if (hp.hp>=hp.maxHp) reason='이미 HP가 가득 찼습니다.';
     }
-    return {...skill,canUse:!reason,reason,mastered:skill.id===c.masteredId,
-      canAbility:available.ability && matches(skill.abilityMatch,state.player.ability+' '+(state.player.sheet?.abilityDetail || '')),
-      canTrait:available.trait && matches(skill.traitMatch,state.player.bio)};
+    const mastered=skill.id===c.masteredId;
+    const baseCost=skill.mpCost || 0;
+    const discount=Number(Boolean(trained))+Number(activeWeaponSlot==='side');
+    const cost=baseCost ? Math.max(1,baseCost-discount) : 0;
+    const abilityCost=Math.max(1,baseCost+skill.power+1-discount);
+    const baseCooldown=skill.kind==='각성기' ? levels.indexOf(skill.level) : 1;
+    const cooldown=Math.max(0,baseCooldown-Number(activeWeaponSlot==='side' && skill.kind==='각성기'));
+    return {...skill,canUse:!reason && mana.current>=cost,reason:reason || (mana.current<cost ? 'MP가 부족합니다. 호흡 정비로 회복하세요.' : ''),
+      mastered,cost,abilityCost,cooldown,effectivePower:skill.power+(mastered ? c.stage-5+masteryBonus : 0),
+      ...matchSkillProfile(skill,state.player,available,traits)};
   });
   let options = [];
   if (c.stage===0) options = JOB_CATALOG.map(o=>({...o,text:o.intro}));
@@ -165,7 +263,8 @@ export function getJobView(state) {
   else if (c.stage===6) options = [{id:c.masteredId,name:skills.find(s=>s.mastered).name,text:'개척기 전승 · 위력 추가 +1',weapon:active.weapon,sidearm:active.sidearm}];
   const nextLevel = levels[c.stage+1] || null;
   const reason = unavailable(state,level,nextLevel,c.stage);
-  return {level,xp:level===200 ? 0 : rawXp%100,nextXp:level===200 ? 0 : 100,stage:c.stage,job,branch,title,weapon,sidearm,
+  return {level,xp:level===200 ? 0 : rawXp%100,nextXp:level===200 ? 0 : 100,totalXp:rawXp,surplusXp,masteryBonus,masteryStep,
+    mana,traits,training:discipline,stage:c.stage,job,branch,title,weapon,sidearm,
     equippedWeapon:equipped?.name || null,activeWeaponSlot,weaponSlot:c.weaponSlot,
     canClaimWeapons:c.stage===0 && !state.items?.[primary.id] && !state.items?.[secondary.id],
     skills,options,nextLevel,canAdvance:!reason,reason,
@@ -175,9 +274,20 @@ export function getJobView(state) {
 function receipt(state,text,extra={}) {
   state.log.push({id:crypto.randomUUID(),place:state.place,turn:state.turn,role:'system',text,...extra});
   syncCharacterLevel(state);
-  return {ok:true,state,text};
+  return {ok:true,state,text:state.log.at(-1).text};
 }
 const rejected = (state,reason) => ({ok:false,state,reason});
+
+export function restJobMana(state) {
+  const pool=manaPool(state);
+  if (state.pendingReply || pool.maximum===null || pool.current>=pool.maximum) return rejected(state,'최대 MP를 기록하고 마나가 부족할 때 호흡을 정비할 수 있습니다.');
+  const next=structuredClone(state),gain=Math.min(4,pool.maximum-pool.current);
+  setMana(next,pool,pool.current+gain);
+  next.turn++;
+  advanceWorldClock(next,WORLD_MINUTES.rest);
+  next.field.revision++;
+  return receipt(next,'호흡 정비 · '+(pool.sheet ? 'MP' : '원정 마나')+' +'+gain,{jobRest:true});
+}
 
 export function advanceJob(state,id) {
   const view = getJobView(state);
@@ -239,8 +349,10 @@ export function spendJobPreparation(state) {
   let recovery = '';
   if (prepared.effect==='guard' || prepared.effect==='rally') {
     const health = prepared.effect==='guard';
-    const gain = recover(state,health?'hp':'mp',health?'maxHp':'maxMp',2*prepared.power);
-    if (gain) recovery = ' · '+(health?'HP':'MP')+' +'+gain;
+    const pool=manaPool(state);
+    const gain = health ? recover(state,'hp','maxHp',2*prepared.power) : pool.maximum===null ? 0 : Math.min(pool.maximum-pool.current,2*prepared.power);
+    if (gain && !health) setMana(state,pool,pool.current+gain);
+    if (gain) recovery = ' · '+(health?'HP':pool.sheet?'MP':'원정 마나')+' +'+gain;
   }
   return '직업 기술 「'+prepared.name+'」 적용 · 원정 경험치 +'+amount+recovery;
 }
@@ -252,19 +364,38 @@ export function useJobSkill(state,id,mode='standard') {
   if (!['standard','ability','trait'].includes(mode) || mode==='ability' && !skill.canAbility || mode==='trait' && !skill.canTrait) {
     return rejected(state,'시트에 기록한 이능 또는 형질과 맞는 운용을 선택해 주세요.');
   }
+  const cost=mode==='ability' ? skill.abilityCost : skill.cost;
+  if (view.mana.current<cost) return rejected(state,'MP '+cost+'가 필요합니다. 호흡 정비로 회복하세요.');
   const next = structuredClone(state);
+  if (cost) setMana(next,view.mana,view.mana.current-cost);
   const c = next.career;
-  const power = skill.power + Number(mode==='ability') + (skill.mastered ? c.stage-5 : 0);
+  const power = skill.effectivePower + Number(mode==='ability');
   const encounter = expeditionEncounter(next);
   let effect = '', event = {};
   if ((skill.effect==='insight' && encounter?.observeFloor!=null) ||
       (skill.effect==='focus' && encounter?.completeFloor>0)) {
-    recordExpeditionEncounter(next,encounter);
-    const prepared = spendJobPreparation(next);
-    const practice = 5*power;
+    const prepared = recordExpeditionEncounter(next,encounter);
+    const weaponPractice=view.activeWeaponSlot==='main' ? 5 : 0;
+    const practice = 5*power+weaponPractice;
     c.bonusXp+=practice;
-    effect = [encounter.receipt,'직업 기술로 해결 · 경험치 +'+practice,prepared].filter(Boolean).join(' · ');
+    effect = [encounter.receipt,'직업 기술로 해결 · 경험치 +'+practice+(weaponPractice ? ' (주무기 숙련 +5 포함)' : ''),prepared].filter(Boolean).join(' · ');
     event = {cityEvent:encounter.id,people:[],...(encounter.rewards ? {towerRewards:encounter.rewards.map(i=>({id:i.id,name:i.name,quantity:1}))} : {})};
+    if (skill.effect==='insight' && c.jobId==='scout') {
+      const trace=nearestScoutTrace(next);
+      if (trace) {
+        event.mapMarker=trace.floor;
+        effect+=' · 정찰 표식 · '+trace.floor+'층 '+trace.dungeonName+' 곁에 미해결 샛길 흔적이 있다.';
+      }
+    }
+    if (skill.effect==='insight' && c.jobId==='mechanic') {
+      const wear=next.tower.npcTrail?.wear || {};
+      const gear=Object.values(next.field.equipped || {}).filter(id=>id && wear[id]>0).sort((a,b)=>wear[b]-wear[a])[0];
+      if (gear) {
+        wear[gear]--;
+        event.repairedGear=gear;
+        effect+=' · 현장 정비 · 장착 장비 마모 1단계 수리';
+      }
+    }
   } else if (skill.effect==='recover') {
     const gain = recover(next,'hp','maxHp',power*6);
     if (gain) effect='HP +'+gain;
@@ -277,10 +408,10 @@ export function useJobSkill(state,id,mode='standard') {
   }
   next.turn++;
   next.field.revision++;
-  const cooldown = skill.kind==='각성기' ? levels.indexOf(skill.level) : 1;
-  c.readyAt[id]=next.turn+Math.max(0,cooldown-Number(mode==='trait'));
+  c.readyAt[id]=next.turn+Math.max(0,skill.cooldown-Number(mode==='trait'));
+  advanceWorldClock(next,WORLD_MINUTES.skill);
   c.lastUse={id,name:skill.name,turn:next.turn,mode};
   const variant = mode==='ability' ? '이능 응용 · '+skill.ability : mode==='trait' ? '형질 응용 · '+skill.trait : '기본 운용';
-  return receipt(next,'「'+skill.name+'」 · '+view.equippedWeapon+' · '+variant+'\n'+skill.text+'\n'+effect,
+  return receipt(next,'「'+skill.name+'」 · '+view.equippedWeapon+' · '+variant+(cost ? ' · '+(view.mana.sheet?'MP':'원정 마나')+' −'+cost : '')+'\n'+skill.text+'\n'+effect,
     {jobSkill:id,jobMode:mode,...event});
 }

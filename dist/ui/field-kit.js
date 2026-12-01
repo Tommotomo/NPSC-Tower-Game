@@ -1,5 +1,6 @@
 import {actionButton, escapeHTML as h, renderButton, renderDisclosure, renderTabs} from './shared.js';
 import {fieldView} from '../game/field-kit.js';
+import {sourceSceneLink} from './scene-archive.js';
 import {groupItemsByCategory, summarizeItemCategories} from '../game/item-categories.js';
 import {placeById} from '../game/data.js';
 import {gameNumber} from './play-motion.js';
@@ -82,11 +83,9 @@ function questCard(quest, revision) {
       '<li class="' + (step.done ? 'is-done' : '') + '"><span>' + (step.done ? '✓' : '·') + '</span>' + h(step.label) + '</li>'
     ).join('') + '</ul>'
     : '';
-  const rewardHTML = quest.rewardAmount > 0
-    ? renderMoney(quest.rewardAmount) + (quest.rewardItem ? '<strong>· ' + h(quest.rewardItem) + ' ×1</strong>' : '')
-    : quest.rewardItem
-      ? '<strong>' + h(quest.rewardItem) + ' ×1</strong>'
-      : '<strong>' + h(quest.rewardLabel) + '</strong>';
+  const money=quest.rewardAmount>0 ? renderMoney(quest.rewardAmount) : '';
+  const item=quest.rewardItem ? '<strong>'+(money?'· ':'')+h(quest.rewardItem)+' ×1</strong>' : '';
+  const rewardHTML=money+item+'<strong>'+(money || item ? '· ' : '')+'100 XP</strong>';
   const cardAttrs = quest.bond ? ' data-quest-id="' + h(quest.id) + '" tabindex="-1"' : '';
   const source = quest.followup ? '후속 인연 의뢰 · ' : quest.bond ? '인연 의뢰 · ' : quest.dynamic ? 'RP 의뢰 · ' : '';
   return '<article class="kit-quest" data-status="' + h(status) + '"' + cardAttrs + '><header class="kit-card-head">' +
@@ -94,6 +93,7 @@ function questCard(quest, revision) {
     '<div><span class="kit-card-meta">' + source + h(quest.location) + '</span><h4>' + h(quest.name) + '</h4></div>' +
     '<span class="kit-status">' + h(statusNames[status]) + '</span></header>' +
     '<p class="kit-story">' + h(quest.description) + '</p>' +
+    sourceSceneLink('제안받은 장면',quest.createdTurn) +
     '<div class="kit-steps"><b>목표</b><span>' + h(quest.objective) + '</span></div>' +
     checklist +
     '<p class="kit-progress">' + progress + '</p>' +
@@ -232,6 +232,7 @@ function bagDetailDock(model, item) {
       '</div>' +
     '</div>' +
     '<p class="kit-description" data-pixel-type>' + h(item.description) + '</p>' +
+    sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName) +
     (hasUseAction ? '<div class="kit-settle">' +
       '<span class="kit-dock-status' + (item.blocked ? ' is-blocked' : '') + '">' + h(statusText) + '</span>' +
       button +

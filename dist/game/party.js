@@ -3,6 +3,8 @@ import {castPerson,characterReference} from './cast-library.js';
 import {metMagoHere,metTowerNpcs,permitsMagoPresence} from './tower-npc.js';
 
 const customRole = '직접 등록한 인물';
+export const MAX_PARTY_SIZE=5;
+const companionLimit=MAX_PARTY_SIZE-1;
 const roleSuffixes = ['상인','사공','짐꾼','주인','장인','당번','주민','아이','종지기','돛지기','제분공','점원'];
 const compactText = value => String(value ?? '').replace(/\s+/gu,'');
 const stripHonorific = value => String(value ?? '').trim().replace(/\s*(?:씨|님)$/u,'').trim();
@@ -24,6 +26,13 @@ export function withTravelPartners(names,playerName) {
     if (partner) result.add(partner);
   }
   return [...result];
+}
+
+export function partyAdmission(members,name,playerName) {
+  const group=withTravelPartners([name],playerName);
+  const needed=group.filter(person=>!members.includes(person)).length;
+  const free=Math.max(0,companionLimit-members.length);
+  return {group,needed,free,blocked:needed>free ? '파티 정원은 등반자를 포함해 '+MAX_PARTY_SIZE+'명이야. '+group.join('·')+' 동행에는 '+needed+'자리가 필요하고 현재 빈자리는 '+free+'개야.' : ''};
 }
 
 export function speakerAliases(name) {
@@ -122,14 +131,23 @@ export function restorePartyRoster(state, actor=state.player?.name, turn=state.t
       if (line.partyAction === 'dismiss' || line.partyAction === 'leave') visitors.delete(line.person);
     }
     if (state.encounter) visitors.add(state.encounter);
-    visitors.delete(state.companion);
+    for (const name of Array.isArray(state.partyMembers) ? state.partyMembers : []) visitors.delete(name);
     state.scenePeople = [...visitors];
   }
   if (!Object.hasOwn(state,'collaborators')) state.collaborators = [];
-  // A saved visit to either member of the pair now includes their companion.
-  if (validPartyRoster(state)) {
-    state.partyMembers = withTravelPartners(state.partyMembers,actor);
-    state.scenePeople = withTravelPartners(state.scenePeople,actor).filter(name=>!state.partyMembers.includes(name));
+  // In older saves one member could already be travelling while the other
+  // was visiting or absent. Keep the original leader, focus and helpers.
+  if (validRosterShape(state)) {
+    const original=withTravelPartners(state.partyMembers,actor);
+    const keep=new Set();
+    for (const name of original) {
+      if (keep.has(name)) continue;
+      const group=withTravelPartners([name],actor);
+      if (keep.size+group.length<=companionLimit) for (const member of group) keep.add(member);
+    }
+    state.partyMembers=original.filter(name=>keep.has(name));
+    state.companion=state.partyMembers[0] || null;
+    state.scenePeople=withTravelPartners([...state.scenePeople,...original.filter(name=>!keep.has(name))],actor).filter(name=>!keep.has(name));
   }
 }
 
@@ -138,12 +156,20 @@ function nameList(value) {
     new Set(value).size === value.length;
 }
 
-export function validPartyRoster(state) {
+function validRosterShape(state) {
   const {partyMembers,scenePeople,collaborators} = state;
   if (!nameList(partyMembers) || !nameList(scenePeople) || !nameList(collaborators)) return false;
   const present = new Set([...partyMembers,...scenePeople]);
   return state.companion === (partyMembers[0] || null) && present.size === partyMembers.length + scenePeople.length &&
     (state.encounter === null || present.has(state.encounter)) && collaborators.every(name => present.has(name));
+}
+
+export function validPartyRoster(state) {
+  return validRosterShape(state) && state.partyMembers.length<=companionLimit &&
+    state.partyMembers.every(name=>{
+      const partner=travelPartner(name,state.player?.name);
+      return !partner || state.partyMembers.includes(partner);
+    });
 }
 
 function travellingParty(state) {
@@ -264,9 +290,28 @@ function applyToPerson(state,action,person,meta) {
 }
 
 function applyAction(state,action,person,meta) {
+  if (action==='join') {
+    const {blocked,group,needed}=partyAdmission(state.partyMembers,person,state.player.name);
+    if (!needed || (meta.source!=='menu' && group.some(name=>!state.partyMembers.includes(name) && !state.scenePeople.includes(name)))) return false;
+    if (blocked) {
+      if (meta.source==='menu') throw Error(blocked);
+      const prior=state.log.find(row=>row.replyTo===meta.replyTo && row.partyFullFor?.includes(person));
+      if (!prior) {
+        state.log.push({id:crypto.randomUUID(),role:'system',place:state.place,turn:state.turn,text:blocked,
+          source:meta.source,replyTo:meta.replyTo,partyFullFor:group,evidence:meta.evidence});
+      } else if (meta.evidence && meta.evidence!==prior.evidence && !prior.relatedEvidence?.includes(meta.evidence)) {
+        prior.relatedEvidence=[...(prior.relatedEvidence || []),meta.evidence];
+      }
+      return false;
+    }
+    for (const name of group) {
+      applyToPerson(state,'join',name,name===person ? meta : {source:meta.source,replyTo:meta.replyTo});
+    }
+    return true;
+  }
   const changed = applyToPerson(state,action,person,meta);
   const partner = travelPartner(person,state.player.name);
-  if (!changed || !partner || !['meet','join','leave','dismiss'].includes(action)) return changed;
+  if (!changed || !partner || !['meet','leave','dismiss'].includes(action)) return changed;
   // Talking to one person or asking them to help remains an individual choice.
   // Don't substitute the companion's name into the first person's RP evidence.
   const linked = {source:meta.source,replyTo:meta.replyTo};

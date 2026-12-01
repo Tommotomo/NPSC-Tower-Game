@@ -2,6 +2,12 @@ import {recallScenes} from '../game/scene-memory.js';
 import {escapeHTML as h, actionButton, renderDisclosure} from './shared.js';
 
 const pageSize = 10;
+export function sourceSceneLink(label,turn,place='') {
+  if (!Number.isSafeInteger(turn) && !place) return '';
+  const query = Number.isSafeInteger(turn) ? turn+'턴' : place;
+  const origin = [place,Number.isSafeInteger(turn) && turn+'턴'].filter(Boolean).join(' · ');
+  return actionButton(label+' · '+origin,'open-panel','','tower-btn secondary','data-id="journal" data-journal-query="'+h(query)+'"');
+}
 const clean = text => text.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g,'');
 
 function exchange(scene, query) {
@@ -68,6 +74,7 @@ export function bindJournalSearch(root,getState) {
   });
   return {
     options:() => ({query,visible}),
+    search(value) { query = value; visible = pageSize; },
     reset() { query = ''; visible = pageSize; },
   };
 }

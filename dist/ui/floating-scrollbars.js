@@ -37,6 +37,7 @@ function discover() {
   for (const el of candidates) {
     if (!(el instanceof HTMLElement) || layer.contains(el) || playWindows?.contains(el)) continue;
     const css = getComputedStyle(el);
+    if (css.getPropertyValue('--hide-map-scrollbars').trim() === '1') continue;
     const isRoot = el === documentScroller;
     const x = scrollable.test(css.overflowX) || (isRoot && css.overflowX === 'visible');
     const y = scrollable.test(css.overflowY) || (isRoot && css.overflowY === 'visible');

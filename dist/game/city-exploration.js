@@ -2,7 +2,8 @@ import {floorEncounters} from './floor-world.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
 import {recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
 import {includeScenePeople,scenePerson} from './party.js';
-import {spendJobPreparation,syncCharacterLevel} from './job-system.js';
+import {syncCharacterLevel} from './job-system.js';
+import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -83,10 +84,34 @@ function options(state) {
   const seen = discoveredEvents(state);
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
     && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)));
+  for (const visit of castVisits) {
+    if (visit.place !== state.place || seen.has(visit.id) || visit.people.includes(state.player.name)) continue;
+    if (visit.needs && !seen.has(visit.needs)) continue;
+    available.push([visit.id,visit]);
+  }
   for (const local of floorEncounters(state)) available.push([local.id,local]);
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
   return available;
 }
+
+const castVisits = [
+  {id:'visit-sanatorium',place:'tower38',people:['해원결'],label:'요양소 창가의 빈 의자로 간다',
+    invitation:'복도에서 돌아온 환자가 창가의 의자를 가리킨다. 자리가 하나 비어 있다.',
+    prose:'해원결이 침상에서 일어나 의자를 내준다. 환자의 손에 닿기 전에 먼저 손을 내밀어도 괜찮은지 묻는다.',
+    dialogue:[{speaker:'해원결',text:'기다려도 돼요. 지금 가장 불편한 것부터 말해 주세요.'}],receipt:'중간층 요양소에서 요양소지기 해원결을 만났다.'},
+  {id:'visit-ward',place:'tower38',needs:'visit-sanatorium',people:['권파도'],label:'요양소 안쪽 복도에 교대 명부를 가져간다',
+    invitation:'창가에 놓인 교대 명부를 받아 갈 사람이 안쪽 복도에서 기다린다.',
+    prose:'권파도가 명부를 받아 문 하나 앞에 멈춘다. 그는 안에 있는 사람의 이름을 부르고 대답이 돌아올 때까지 다음 칸을 비워 둔다.',
+    dialogue:[{speaker:'권파도',text:'이름부터 불러 보이소. 안에서 대답하면 그때 줄을 그으믄 됩니더.'}],receipt:'격리 병동의 간수 권파도와 인사를 나눴다.'},
+  {id:'visit-numbered-door',place:'tower38',needs:'visit-ward',people:['명이한'],label:'간수의 안내를 받아 아래층 당직실에 간다',
+    invitation:'간수가 아래층 당직실 앞까지 가는 길을 알려 준다.',
+    prose:'번호 붙은 문 앞에서 명이한이 방문자 명부를 펼친다. 의자를 지킨 채 문에서 몇 걸음 떨어진 곳을 가리킨다.',
+    dialogue:[{speaker:'명이한',text:'거기서 말씀하세요. 문을 만질 필요는 없습니다.'}],receipt:'격리 병동 아래에서 깊은 문의 문지기 명이한을 만났다.'},
+  {id:'visit-settlement',place:'sailport',needs:'shadow-bird',people:['태사랑'],label:'윗잔교에서 면담을 기다리는 가족의 자리를 마련한다',
+    invitation:'윗잔교 집 앞에서 사탕 봉지를 든 사람이 가족들이 다 모이기를 기다린다.',
+    prose:'태사랑이 가족에게 어떤 말을 기록으로 남겨도 될지 먼저 묻는다. 빈 의자를 옮겨 주자 명부를 덮고 자기 이름을 댄다.',
+    dialogue:[{speaker:'태사랑',text:'오늘 남기고 싶은 말만 들을게요.'}],receipt:'돛나루에서 당사자를 찾아온 태사랑을 만났다.'},
+];
 
 // Invitations use the same eligibility and receipts as the actions they offer.
 export function availableCityInvitations(state) {
@@ -95,7 +120,7 @@ export function availableCityInvitations(state) {
 
 export function cityActions(state) {
   if (state.pendingReply) return [];
-  return options(state).map(([id,entry]) => ({id,label:entry.label}));
+  return options(state).map(([id,entry]) => ({id,label:entry.label,...(entry.combatHit ? {damage:entry.combatHit.damage} : {})}));
 }
 
 // A full, present-tense declaration can choose the same encounter as its
@@ -126,13 +151,16 @@ export function cityObjective(state) {
 export function stageCityEncounter(state,id) {
   const encounter = options(state).find(([key]) => key === id)?.[1];
   if (!encounter) throw Error('현재 장소와 기록에서 선택할 수 없는 만남이야.');
+  const beforeResources={...state.player.sheet?.resources};
   recordTowerNpcAction(state,encounter);
-  recordExpeditionEncounter(state, encounter);
+  encounter.applyField?.(state);
+  const preparation = recordExpeditionEncounter(state,{...encounter,id});
+  const settledResources=['hp','mp'].filter(key=>state.player.sheet?.resources?.[key]!==beforeResources[key]);
   state.turn++;
+  advanceWorldClock(state,encounter.combatHit ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
   state.field.revision++;
   const base = {place:state.place, turn:state.turn};
   let {prose,receipt,people,dialogue=[]} = encounter;
-  const preparation = spendJobPreparation(state);
   if (preparation) receipt += ' · '+preparation;
   const spoken = dialogue.map(entry => ({...entry}));
   const person = scenePerson(state);
@@ -151,9 +179,17 @@ export function stageCityEncounter(state,id) {
     {...base,id:crypto.randomUUID(),role:'player',text:encounter.label,sceneAction:'discover',target:state.place},
     {...base,id:crypto.randomUUID(),role:'gm',text:prose},
     ...spoken.map(({speaker,text}) => ({...base,id:crypto.randomUUID(),role:'companion',speaker,text})),
-    {...base,id:crypto.randomUUID(),role:'system',text:receipt,cityEvent:id,people,
+    {...base,id:crypto.randomUUID(),role:'system',text:receipt,cityEvent:encounter.resultEvent || id,people,
+      ...(encounter.combatHit ? {combatHit:encounter.combatHit} : {}),
+      ...(encounter.supportFloor ? {supportFloor:encounter.supportFloor} : {}),
+      ...(encounter.fieldUtility ? {fieldUtility:true} : {}),
+      ...(settledResources.length ? {settledResources} : {}),
       ...(encounter.npcService ? {npcService:encounter.npcService} : {}),
       ...(encounter.rewards ? {towerRewards:encounter.rewards.map(item=>({id:item.id,name:item.name,quantity:1}))} : {})},
   );
+  if (encounter.sideFinding) {
+    const side=encounter.sideFinding;
+    state.log.push({...base,id:crypto.randomUUID(),role:'system',text:side.receipt+' · 원정 +60 XP',cityEvent:side.id});
+  }
   syncCharacterLevel(state);
 }

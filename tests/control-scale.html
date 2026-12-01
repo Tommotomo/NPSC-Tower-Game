@@ -10,8 +10,9 @@
 <script type="module">
 const app = new URL('../dist/',location.href);
 const frame=document.querySelector('#screen'), rows=[];
+const clockOnly=new URL(location.href).searchParams.has('clock');
 const expectedHeights = {
-  sceneExit:32, dismiss:32, bagSummary:32, nav:36, settingsIcon:36, themeIcon:36, choice:40, send:40, stay:32, expand:32,
+  sceneExit:32, dismiss:32, bagSummary:32, nav:36, settingsIcon:36, themeIcon:36, choice:40, send:40, stay:32,
   notebookTab:36, mapTab:36, zoom:32, supplyTab:36, shopAction:40, close:40,
   newGame:40, editProfile:40, switchSave:40, start:40, partySelect:36,
 };
@@ -28,17 +29,21 @@ function storage(entries=[]) {
   return {get length(){return values.size;},key:i=>[...values.keys()][i]??null,
     getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
 }
-function setup(w) {
+function prepareStorage() {
   const state=createTrainingGame({name:'수첩 검사'}),other=createGame({name:'이전 등반자'});
+  if (clockOnly) state.clock.startDate='2026-12-31';
   moveTo(state,'prep');
-  Object.defineProperty(w,'localStorage',{value:storage([state,other,createGame({name:longName})].map(s=>['npsc:tower:training:save:'+s.id,JSON.stringify(s)])
-    .concat([['npsc:tower:training:active',state.id]]))});
-  Object.defineProperty(w,'sessionStorage',{value:storage()});
-  Object.defineProperty(w,'indexedDB',{value:undefined});
+  const local=storage([state,other,createGame({name:longName})].map(s=>['npsc:tower:training:save:'+s.id,JSON.stringify(s)])
+    .concat([['npsc:tower:training:active',state.id]]));
+  window.setupScaleTest=w=>{
+    Object.defineProperty(w,'localStorage',{value:local});
+    Object.defineProperty(w,'sessionStorage',{value:storage()});
+    Object.defineProperty(w,'indexedDB',{value:undefined});
+  };
 }
-window.setupScaleTest=setup;
 async function measure(width,page) {
-  frame.style.width=width+'px';frame.style.height=(width===390 ? 844 : 900)+'px';
+  prepareStorage();
+  frame.style.width=width+'px';frame.style.height=(width<=390 ? 844 : 900)+'px';
   const previous=frame.contentDocument;
   frame.srcdoc=page;
   const doc=()=>frame.contentDocument, find=selector=>doc().querySelector(selector);
@@ -51,6 +56,89 @@ async function measure(width,page) {
   const click=async(selector)=>{await wait(()=>visible(selector) && !visible(selector).disabled,'버튼 '+selector);visible(selector).click();};
   const panel=id=>click('#topbar '+act('open-panel',id));
   const close=async()=>{if(find('#map-dialog').open){await click('#map-dialog '+act('close-panel'));await wait(()=>!find('#map-dialog').open,'창 닫힘');}};
+  if (clockOnly) {
+    const clock=()=>visible('.scene-banner-top .scene-world-clock');
+    check(clock() && /\d{1,2}월 \d{1,2}일 · \d{2}:\d{2}/.test(clock().textContent),'게임 날짜와 시간 표시 '+width);
+    const clockBox=clock().getBoundingClientRect(), banner=clock().closest('header').getBoundingClientRect();
+    check(clockBox.left>=visible('.scene-banner-pills').getBoundingClientRect().right &&
+      clockBox.right<=banner.right && clockBox.bottom<=banner.bottom,'배너 안 시계 위치 '+width);
+    check(clock().tabIndex<0 && !find(act('focus-scene')),'읽기 전용 장면 시계 '+width);
+    const initial=clock().textContent;
+    const mobile=width<=390;
+    if (mobile) await panel('map');
+    const host=mobile ? '#map-dialog' : '#play-tool';
+    await click(host+' [aria-label="지도 확대"]');
+    await wait(()=>visible(host+' .floor-map__zoom span')?.textContent==='150%','지도 확대 '+width);
+    await click(host+' [aria-label="지도 축소"]');
+    await wait(()=>visible(host+' .floor-map__zoom span')?.textContent==='100%','지도 축소 '+width);
+    await close();
+    check(clock().textContent===initial,'지도 조작 동안 시각 유지 '+width);
+    const draft=visible('#draft');
+    draft.value='중앙 홀로 이동한다.';
+    draft.dispatchEvent(new w.Event('input',{bubbles:true}));
+    find('#action-form').requestSubmit();
+    await wait(()=>visible('[data-scene-art="hall"]') && clock().textContent!==initial,'이동 후 시각 갱신 '+width);
+    const arrived=clock().textContent, beforeLoad=doc();
+    frame.srcdoc=page;
+    await wait(()=>doc()!==beforeLoad && visible('[data-scene-art="hall"]') && clock()?.textContent===arrived,'새로고침 후 도착 시각 복원 '+width);
+    const turn=()=>visible('.stage-turn-pill')?.textContent;
+    const fire=act('campfire-open'), dialog='dialog.campfire-dialog[open]';
+    const fireButton=visible(fire);
+    check(fireButton && !fireButton.disabled,'모닥불 진입 버튼 '+width);
+    const bounds=el=>el.getBoundingClientRect();
+    const separated=(a,b)=>a.right<=b.left+1 || b.right<=a.left+1 || a.bottom<=b.top+1 || b.bottom<=a.top+1;
+    const header=clock().closest('header');
+    const controls=[clock(),visible('.scene-banner-pills'),...header.querySelectorAll('button')].filter(el=>el?.getClientRects().length);
+    for (const [index,control] of controls.entries()) {
+      const box=bounds(control), area=bounds(header), label=control.dataset.act || control.className;
+      rows.push({width,control:label,height:Math.round(box.height),rightMargin:Math.round(area.right-box.right),bottomMargin:Math.round(area.bottom-box.bottom)});
+      document.getElementById('metrics').textContent=JSON.stringify(rows,null,2);
+      check(box.left>=area.left-1 && box.right<=area.right+1 && box.top>=area.top-1 && box.bottom<=area.bottom+1,'배너 조작 잘림 '+width+' '+label);
+      check(controls.slice(index+1).every(other=>separated(box,bounds(other))),'배너 조작 겹침 '+width+' '+label);
+    }
+    check(doc().documentElement.scrollWidth<=width+1,'모닥불 진입 전 가로 넘침 '+width);
+    const openFire=async()=>{await click(fire);await wait(()=>visible(dialog),'모닥불 열림 '+width);};
+    const selectTime=async(kind,value,expected)=>{
+      const radio=find(dialog+' [name="camp-duration"][data-kind="'+kind+'"][value="'+value+'"]');
+      check(radio,'모닥불 선택 항목 '+kind+' '+value+' '+width);
+      (radio.labels?.[0] || radio).click();
+      await wait(()=>radio.checked && visible(dialog+' .campfire-arrival')?.textContent.includes(expected),'예정 시각 '+expected+' '+width);
+    };
+    const confirm=dialog+' '+act('campfire-confirm'), cancel=dialog+' '+act('campfire-cancel');
+    const atHall=(stamp,expectedTurn)=>clock()?.textContent.endsWith(stamp) && turn()===expectedTurn && visible('[data-scene-art="hall"]');
+    check(atHall('12월 31일 · 09:00','T-02'),'모닥불 사용 전 현재 시각·장소·턴 '+width);
+    await openFire();
+    await selectTime('camp-wait',1,'12월 31일 · 10:00');
+    await selectTime('camp-wait',4,'12월 31일 · 13:00');
+    await selectTime('rest-until-morning',4,'1월 1일 · 04:00');
+    await selectTime('rest-until-morning',8,'1월 1일 · 08:00');
+    const menuBounds=bounds(visible(dialog)), options=[...find(dialog).querySelectorAll('[name="camp-duration"]')];
+    check(options.length===6 && menuBounds.left>=-1 && menuBounds.right<=width+1,'모닥불 창 너비 '+width);
+    const menuControls=[...options.map(radio=>radio.labels?.[0] || radio),visible(confirm),visible(cancel)];
+    for (const [index,control] of menuControls.entries()) {
+      const box=bounds(control);
+      check(box.width>0 && box.height>0 && box.left>=menuBounds.left-1 && box.right<=menuBounds.right+1 &&
+        box.top>=menuBounds.top-1 && box.bottom<=menuBounds.bottom+1,'모닥불 선택지 잘림 '+width);
+      check(menuControls.slice(index+1).every(other=>separated(box,bounds(other))),'모닥불 선택지 겹침 '+width);
+    }
+    await click(cancel);
+    await wait(()=>!find('.campfire-dialog') && atHall('12월 31일 · 09:00','T-02'),'모닥불 취소 시 시각·턴 유지 '+width);
+    await openFire();
+    await selectTime('camp-wait',2,'12월 31일 · 11:00');
+    await click(confirm);
+    await wait(()=>!find(dialog) && atHall('12월 31일 · 11:00','T-03'),'2시간 보내기 한 턴 적용 '+width);
+    await openFire();
+    await selectTime('rest-until-morning',6,'1월 1일 · 06:00');
+    const sleep=visible(confirm);
+    sleep.click();
+    sleep.click();
+    await wait(()=>!find(dialog) && atHall('1월 1일 · 06:00','T-04'),'다음 날 선택 시각에 같은 장소에서 기상 '+width);
+    const beforeWakeReload=doc();
+    frame.srcdoc=page;
+    await wait(()=>doc()!==beforeWakeReload && atHall('1월 1일 · 06:00','T-04'),'새로고침 후 기상 시각·장소·턴 복원 '+width);
+    check(doc().documentElement.scrollWidth<=width+1,'기상 후 가로 넘침 '+width);
+    return;
+  }
   function sample(name,selector) {
     const el=visible(selector);check(el,name+' 표시 '+width);
     const box=el.getBoundingClientRect(),css=w.getComputedStyle(el),icon=[...el.querySelectorAll('.icon,.scene-icon')].find(e=>e.getClientRects().length);
@@ -95,7 +183,7 @@ async function measure(width,page) {
     }
   }
   sample('nav','#topbar '+act('open-panel','map'));sample('settingsIcon','#game-settings-button');sample('themeIcon','#theme-toggle');
-  sample('choice',act('choose'));sample('send','#scene-send');sample('stay',act('toggle-stay'));sample('expand',act('focus-scene'));
+  sample('choice',act('choose'));sample('send','#scene-send');sample('stay',act('toggle-stay'));
   const model = visible('#action-form [name="playModel"]');
   await squareSelect(model);
   const send = visible('#scene-send').getBoundingClientRect();
@@ -161,7 +249,12 @@ try {
   const base=html.createElement('base');base.href=app.href;
   const init=html.createElement('script');init.textContent='parent.setupScaleTest(window)';html.head.prepend(base,init);
   const page='<!doctype html>'+html.documentElement.outerHTML;
-  for(const width of [1440,390]) await measure(width,page);
-  document.getElementById('result').textContent='PASS · 데스크톱·모바일 버튼과 탭, 키보드 이동';
+  const failures=[];
+  for(const width of (clockOnly ? [1440,390,360,320] : [1440,390])) {
+    try { await measure(width,page); }
+    catch(error) { if (!clockOnly) throw error; failures.push(error.message); }
+  }
+  if (failures.length) throw Error(failures.join(' / '));
+  document.getElementById('result').textContent=clockOnly ? 'PASS · 데스크톱·모바일 시계, 모닥불 대기·수면, 지도 배율, 새로고침' : 'PASS · 데스크톱·모바일 버튼과 탭, 키보드 이동';
 } catch(error) {document.getElementById('result').textContent='FAIL · '+error.message;throw error;}
 </script></html>

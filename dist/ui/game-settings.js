@@ -3,6 +3,7 @@ import {getJobView} from '../game/job-system.js';
 import {actionButton, actionLink, escapeHTML as h} from './shared.js';
 import {playerEditor} from './player-editor.js';
 import {modelSettingsPanel} from './model-settings.js';
+import {requestHistorySection} from './request-history.js';
 import {sfx} from './sfx.js';
 import {displayPrefs, LAYOUT_WIDTHS, sceneFontSelectHTML} from './display-prefs.js';
 
@@ -75,7 +76,7 @@ function displaySettingsSection(display) {
   </section>`;
 }
 
-export function gameSettingsView({state,records=[],editDraft=null,preview=false,busy=false,modelOpen=false,sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
+export function gameSettingsView({state,records=[],requestHistory=[],editDraft=null,preview=false,busy=false,modelOpen=false,sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
   if (modelOpen) return modelSettingsPanel(preview);
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
@@ -92,6 +93,7 @@ export function gameSettingsView({state,records=[],editDraft=null,preview=false,
   }
   return `<div class="vx-sheet game-settings">
     ${current}
+    ${requestHistorySection(requestHistory)}
     ${displaySettingsSection(displaySettings)}
     ${sfxSettingsSection(sfxSettings)}
     <section><h3>모델 연결과 롤플레이 지침</h3>

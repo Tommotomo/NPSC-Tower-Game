@@ -18,6 +18,63 @@
 .settings-records { list-style: none; padding: 0; }
 .settings-records li { display: grid; gap: 3px; min-width: 0; }
 .settings-records small { font-size: .8rem; }
+.request-history { min-width: 0; }
+.request-history summary {
+  min-height: 40px;
+  padding: 8px 2px;
+  box-sizing: border-box;
+  color: var(--field-ink);
+  cursor: pointer;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.request-history summary::marker { color: var(--console-accent-text); }
+.request-history summary:focus-visible, .request-history pre:focus-visible {
+  outline: 2px solid var(--console-accent-text);
+  outline-offset: -2px;
+}
+.request-history > summary h3 { display: inline; }
+.request-history small { color: var(--console-secondary); font-size: .78rem; font-weight: 500; }
+.request-history > summary small { margin-inline-start: .4em; white-space: nowrap; }
+.game-settings .request-history p { margin-block: 4px 8px; font-size: .85rem; line-height: 1.55; }
+.request-history ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.request-history ol > li { border-top: 1px solid var(--field-line); }
+.request-context { font-weight: 700; }
+.request-state { margin-inline-start: .45em; color: var(--console-accent-text); white-space: nowrap; }
+.request-summary-meta { display: block; color: var(--console-secondary); font-size: .83rem; }
+.request-history .request-source { margin-block: 12px 0; color: var(--field-ink); font-weight: 650; }
+.request-tokens {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,7rem),1fr));
+  gap: 6px 12px;
+  padding: 8px 10px;
+  margin: 0 0 6px;
+  background: var(--console-well);
+}
+.request-tokens dt, .request-prompt summary, .request-fields summary { font-size: .85rem; }
+.request-tokens dt { color: var(--console-secondary); }
+.request-tokens dd { margin: 2px 0 0; color: var(--field-ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.request-fields ul { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 8px 8px; list-style: none; }
+.request-fields li { min-width: 0; overflow-wrap: anywhere; }
+.request-fields code { color: var(--console-secondary); font-size: .8rem; }
+.request-prompt summary small { white-space: nowrap; }
+.request-prompt pre {
+  max-block-size: min(50vh,26rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  margin: 0 0 8px;
+  border: 1px solid var(--field-line);
+  background: var(--console-well);
+  color: var(--field-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: .85rem;
+  line-height: 1.6;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .request-history summary { min-height: 44px; }
+}
 .game-settings .settings-records .tower-btn {
   justify-content: flex-start;
   min-width: 0;

@@ -38,7 +38,7 @@ function numberField(field, values) {
 }
 
 function numbers(sheet) {
-  return '<fieldset class="player-number-set"><legend data-side-type="emphasis">등반 능력치</legend><p data-side-type="helper">0~20 사이의 정수를 적어 줘. 비워 두면 미정이야.</p>'+
+  return '<fieldset class="player-number-set"><legend data-side-type="emphasis">기본 능력치</legend><p data-side-type="helper">기본값은 0~20이야. 비워 두면 미정이야. 레벨업 포인트는 상태창에서 투자하고, 판정과 피해에는 합산한 값이 쓰여.</p>'+
     '<div class="player-numbers">'+STAT_FIELDS.map(field => numberField(field,sheet?.stats)).join('')+'</div>'+
     '<p data-side-type="helper">'+h(THRESHOLD_WISDOM_HELP)+'</p></fieldset>'+
     '<fieldset class="player-number-set"><legend data-side-type="emphasis">체력과 마나</legend><p data-side-type="helper">0~9999 사이의 정수를 쓸 수 있어.</p>'+
@@ -375,7 +375,7 @@ export function playerAnswers(player, level) {
       [labelFor(basicFields.get(key) || sheetFields.get(key)),fieldValue(player,key)]);
     if (group.key === 'basic') rows.unshift(['레벨',level]);
     if (group.key === 'stats') {
-      for (const item of STAT_FIELDS) rows.push([item.key+' · '+item.label,player.sheet?.stats?.[item.key]]);
+      for (const item of STAT_FIELDS) rows.push([item.key+' · '+item.label+' 기본값',player.sheet?.stats?.[item.key]]);
       for (const item of RESOURCE_FIELDS) rows.push([item.label,player.sheet?.resources?.[item.key]]);
     }
     const filled = rows.filter(([,answer]) => answer != null && answer !== '');

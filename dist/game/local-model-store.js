@@ -1,4 +1,5 @@
 import {characterCount, GUIDE_ALLOWANCE, INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT, SCENE_LIMIT, SYSTEM_LIMIT, systemWithInstructions} from './model-limits.js';
+import {observeGeneration} from './provider-telemetry.js';
 
 const STORAGE_KEY = 'npsc:tower:local-model-settings';
 const PROVIDERS = {
@@ -102,7 +103,7 @@ function writeStorage(storage, data) {
   }
 }
 
-async function fetchProvider(url, options, fetcher) {
+async function fetchProvider(url, options, fetcher, observer) {
   let response;
   try {
     response = await fetcher(url, {...options, cache: 'no-store'});
@@ -110,16 +111,19 @@ async function fetchProvider(url, options, fetcher) {
     if (options.signal?.aborted) throw error;
     throw new Error('모델 제공사에 직접 연결하지 못했어. 네트워크나 브라우저 CORS 설정을 확인해 줘.');
   }
+  options.signal?.throwIfAborted();
   if (response.ok) return response;
+  const body=(observer || response.status===400) ? await response.json().catch(()=>null) : null;
+  options.signal?.throwIfAborted();
+  observer?.receive(body,{complete:true});
   if ([401, 403].includes(response.status)) throw new Error('제공사가 이 API 키를 승인하지 않았어. 키와 사용 권한을 확인해 줘.');
   if ([402, 429].includes(response.status)) throw new Error('API 잔액이나 요청 한도를 확인해 줘.');
   if (response.status === 404) throw new Error('이 키로 사용할 수 있는 모델인지 확인해 줘.');
   if (response.status === 400) {
-    const body = await response.json().catch(() => null);
     if (body?.error?.details?.some?.(entry => entry?.reason === 'API_KEY_INVALID')) {
       throw new Error('제공사가 이 API 키를 승인하지 않았어. 키와 사용 권한을 확인해 줘.');
     }
-    throw new Error(typeof body?.error?.message === 'string' ? body.error.message.slice(0, 240) : '모델이 이 요청을 받지 못했어. 모델 ID를 확인해 줘.');
+    throw new Error('모델이 이 요청을 받지 못했어. 모델 ID를 확인해 줘.');
   }
   throw new Error('모델 제공사 응답 오류(' + response.status + '). 잠시 후 다시 시도해 줘.');
 }
@@ -231,7 +235,7 @@ export function createLocalModelClient({
     }
   }
 
-  async function generate(path, {system, prompt} = {}, {signal} = {}) {
+  async function generate(path, {system, prompt} = {}, {signal,onTelemetry} = {}) {
     const guide = path === 'guide';
     if (generations.has(path)) throw new Error(guide ? '이전 캐릭터 가이드의 응답을 기다리고 있어.' : '이전 장면의 응답을 기다리고 있어.');
     const data = readStorage(storage);
@@ -249,10 +253,11 @@ export function createLocalModelClient({
 
     const controller = new AbortController();
     const stop = () => controller.abort('cancel-guide');
-    if (signal?.aborted) throw new Error('캐릭터 가이드 요청을 중단했어.');
+    if (signal?.aborted) throw Object.assign(new Error('모델 요청을 중단했어.'),{code:'cancelled'});
     signal?.addEventListener('abort', stop, {once: true});
     const timer = setTimeout(() => controller.abort('timeout'), 180_000);
     generations.set(path, controller);
+    const observer=observeGeneration(onTelemetry,key);
     try {
       const headers = {...apiHeaders(provider, key), 'Content-Type': 'application/json', Accept: 'application/json'};
       let url, body;
@@ -275,19 +280,26 @@ export function createLocalModelClient({
           [provider === 'openrouter' ? 'max_tokens' : 'max_completion_tokens']: maxOutput,
         };
       }
-      const response = await fetchProvider(url, {method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal}, send);
+      const sent=fetchProvider(url,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal},send,observer);
+      observer?.sent(provider,model,body);
+      const response=await sent;
       const payload = await response.json().catch(() => null);
+      controller.signal.throwIfAborted();
+      observer?.receive(payload,{complete:true});
       const text = extractText(provider, payload);
-      if (!text || text.length > answerLimit) {
+      const finish=payload?.candidates?.[0]?.finishReason ?? payload?.stop_reason ?? payload?.choices?.[0]?.finish_reason;
+      if (!text || text.length > answerLimit || finish && !['stop','end_turn','stop_sequence'].includes(String(finish).toLowerCase())) {
         throw new Error(guide ? '모델이 캐릭터 가이드를 완성하지 못했어. 같은 답변으로 다시 시도해 줘.' : '모델이 완성된 장면을 보내지 못했어. 같은 장면을 다시 받을 수 있어.');
       }
-      return {text, provider, model};
+      return {text,provider,model,...(observer ? {telemetry:observer.latest} : {})};
     } catch (error) {
       if (controller.signal.aborted) {
-        if (controller.signal.reason === 'cancel-guide') throw new Error('캐릭터 가이드 요청을 중단했어.');
-        if (controller.signal.reason === 'pagehide') throw new Error('장면 요청이 중단됐어. 기록에서 같은 턴을 다시 받을 수 있어.');
-        throw new Error('모델 응답 시간이 지났어. 사용 내역을 확인한 뒤 다시 받아 줘.');
+        const timeout=controller.signal.reason==='timeout';
+        const message=timeout ? '모델 응답 시간이 지났어. 사용 내역을 확인한 뒤 다시 받아 줘.' :
+          guide ? '캐릭터 가이드 요청을 중단했어.' : '장면 요청이 중단됐어. 기록에서 같은 턴을 다시 받을 수 있어.';
+        error=Object.assign(new Error(message),{code:timeout ? 'provider_timeout' : 'cancelled'});
       }
+      if (observer?.latest) error.telemetry=observer.latest;
       throw error;
     } finally {
       clearTimeout(timer);

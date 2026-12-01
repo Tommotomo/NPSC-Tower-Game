@@ -1,4 +1,7 @@
 import {PRESETS} from './data.js';
+import {traitProfile} from './job-aptitude.js';
+import {STAT_FIELDS} from './stat-fields.js';
+export {STAT_FIELDS};
 
 export const PROFILE_FIELDS = [
   {key:'name', label:'이름', maxLength:48},
@@ -22,9 +25,6 @@ export const SHEET_FIELDS = [
   {key:'skills', label:'기술·숙련', maxLength:500},
   {key:'notes', label:'기타 설정', maxLength:600},
 ];
-export const STAT_FIELDS = [
-  ['STR','근력'],['DEX','민첩'],['INT','지능'],['VIT','체력'],['WIS','지혜'],['LUK','행운'],
-].map(([key,label])=>({key,label,min:0,max:20}));
 export const RESOURCE_FIELDS = [
   ['hp','현재 HP'],['maxHp','최대 HP'],['mp','현재 MP'],['maxMp','최대 MP'],
 ].map(([key,label])=>({key,label,min:0,max:9999}));
@@ -117,6 +117,7 @@ export function createPlayerProfile(input,id) {
   if (!player.name) throw Error('등반자의 이름을 적어 줘.');
   const initial=updatedSheet(emptyPlayerSheet(),preset?.sheet ?? {});
   player.sheet=updatedSheet(initial,input.sheet ?? {});
+  player.traits=traitProfile(player.bio);
   return player;
 }
 
@@ -128,6 +129,7 @@ export function restorePlayerProfile(player) {
   if (!Object.hasOwn(player,'presetId')) player.presetId=null;
   if (!Object.hasOwn(player,'aliases')) player.aliases=[];
   if (!Object.hasOwn(player,'avatar')) player.avatar='';
+  if (typeof player.bio==='string') player.traits=traitProfile(player.bio);
   const empty=emptyPlayerSheet();
   if (!Object.hasOwn(player,'sheet')) player.sheet=empty;
   if (!isRecord(player.sheet)) return;
@@ -187,6 +189,7 @@ export function editedPlayerProfile(player,patch,turn) {
   for (const key of ['bio','ability']) if (Object.hasOwn(patch,key) && !next[key]) next[key]='미정';
   if (!next.name) throw Error('등반자의 이름을 적어 줘.');
   if (Object.hasOwn(patch,'sheet')) next.sheet=updatedSheet(player.sheet,patch.sheet);
+  if (Object.hasOwn(patch,'bio')) next.traits=traitProfile(next.bio);
   if (next.name!==player.name) {
     const aliases=[...player.aliases];
     if (aliases.at(-1)?.throughTurn!==turn) aliases.push({throughTurn:turn,name:player.name});

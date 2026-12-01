@@ -1,5 +1,7 @@
 import {actionButton, escapeHTML as h, renderDisclosure, renderTabs, setActiveTab} from './shared.js';
 import {statusData} from './status-data.js';
+import {partySizeText} from './party-controls.js';
+import {sourceSceneLink} from './scene-archive.js';
 import {affinityReading} from './affinity.js';
 import {moneyParts} from '../game/currency.js';
 import {fieldView} from '../game/field-kit.js';
@@ -7,6 +9,7 @@ import {groupItemsByCategory, summarizeItemCategories} from '../game/item-catego
 import {gameNumber} from './play-motion.js';
 import {operatorPortrait} from './tactical-intel.js';
 import {renderJobNotebook} from './job-notebook.js';
+import {statAllocation} from './stat-allocation.js';
 import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
 
 const tabs = [
@@ -176,17 +179,9 @@ function cover(state, model) {
     </header>`;
 }
 
-function statusSheet(model) {
+function statusSheet(state,model) {
   const numericVals = model.attributes.map(([, , v]) => v).filter(Number.isFinite);
   const statSum = numericVals.length ? 'SUM // ' + numericVals.reduce((a, b) => a + b, 0) : 'UNRECORDED';
-
-  const statGrid = model.attributes.map(([code, label, val]) => {
-    const isHigh = Number.isFinite(val) && val >= 15;
-    return `<div class="sb-stat-cell">
-      <span class="sb-stat-k" ${helper}><b class="dossier-mono">${h(code)}</b> ${h(label)}</span>
-      <span class="dossier-mono sb-stat-v${isHigh ? ' is-high' : ''}" ${emphasis}>${value(val)}</span>
-    </div>`;
-  }).join('');
 
   const conditions = [
     ...model.effects.map(eff => `<span class="split-tag sub"><span class="split-tag-k">BUFF</span><span class="split-tag-v">${h(eff)}</span></span>`),
@@ -202,7 +197,7 @@ function statusSheet(model) {
   });
 
   const partyText = model.party.length ? model.party.join(', ') : '혼자 이동 중';
-  const relRows = [['동행 중', partyText]];
+  const relRows = [['동행 중', partyText+' · '+partySizeText(model.party)]];
   if (model.helpers.length) relRows.push(['현장 협력 중', model.helpers.join(', ')]);
   for (const r of model.reportedRelationships) relRows.push([r.name + ' (역할극 기록)', r.value]);
   const nearbyNames = new Set(model.nearby.map(person=>person.name));
@@ -243,7 +238,7 @@ function statusSheet(model) {
         <span class="sb-radar-sum">${h(statSum)}</span>
       </div>
       ${renderStatRadar(model.attributes)}
-      <div class="sb-stat-grid sb-attributes">${statGrid}</div>
+      ${statAllocation(state,model.attributes)}
     </div>
     <div class="sb-cond-block">
       <div class="sb-block-label dossier-mono">ACTIVE CONDITIONS</div>
@@ -310,7 +305,7 @@ function questSheet(state, model) {
           className: 'sb-detail sb-quest-disclosure',
           attrs: `data-notebook-detail="quest-${h(quest.id)}"`,
           summaryHTML: `<strong ${emphasis}>${h(quest.name)}</strong><span class="dossier-mono" ${helper}>${h(quest.location)}</span>`,
-          bodyHTML: `<p ${helper}>${h(quest.description)}</p><p class="sb-quest-obj">${h(quest.objective)}</p>${facts([['진행 상황', quest.progress], ['보상', quest.rewardLabel]])}`,
+          bodyHTML: `<p ${helper}>${h(quest.description)}</p><p class="sb-quest-obj">${h(quest.objective)}</p>${facts([['진행 상황', quest.progress], ['보상', quest.rewardLabel]])}${sourceSceneLink('제안받은 장면',quest.createdTurn)}`,
         })}
         <div class="sb-quest-foot">
           <span class="sb-quest-reward" ${helper}>보상: <b>${h(quest.rewardLabel)}</b></span>
@@ -381,6 +376,7 @@ function bagDetailDock(item, kit, bagById) {
       <button type="button" class="sb-dock-close dossier-mono" data-act="bag-item-close" aria-label="아이템 상세 닫기" title="닫기">×</button>
     </header>
     <p class="sb-dock-desc">${h(item.description)}</p>
+    ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
     <footer class="sb-dock-foot">
       <span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>
       ${actionHTML}
@@ -460,10 +456,10 @@ function gearSheet(state, model) {
     : [];
 
   const skillsHTML = skillLines.length
-    ? `<div class="sb-skill-list">${skillLines.map((line, i) => `
-      <div class="sb-skill-card${i === 0 ? ' is-primary' : ''}">
+    ? `<div class="sb-skill-list">${skillLines.map(line => `
+      <div class="sb-skill-card">
         <div class="sb-skill-name" ${emphasis}>${h(line)}</div>
-        <span class="sb-skill-tag dossier-mono">${i === 0 ? 'ACTIVE' : 'SKILL'}</span>
+        <span class="sb-skill-tag dossier-mono">기록한 특기</span>
       </div>`).join('')}</div>`
     : `<div class="sb-skill-card"><div class="sb-skill-name">${value(null)}</div><span class="sb-skill-tag dossier-mono">UNRECORDED</span></div>`;
 
@@ -474,7 +470,7 @@ function gearSheet(state, model) {
   return `
     ${equipmentPanel(model.equipment,model.fieldRevision,state.pendingReply)}
     ${renderJobNotebook(state, career)}
-    <div class="sb-block-label dossier-mono">SKILLS // PROFICIENCY</div>
+    <div class="sb-block-label dossier-mono">시트에 기록한 특기·숙련</div>
     ${skillsHTML}
     ${abilityHTML}`;
 }
@@ -502,7 +498,7 @@ export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-st
   const index = renderTabs({id: prefix, label: '오퍼레이터 도시에 탭', items: tabs, value: selected, action: 'status-tab', className: 'sb-tabs'});
 
   const renderByKey = {
-    status: () => statusSheet(model),
+    status: () => statusSheet(state,model),
     quest: () => questSheet(state, model),
     bag: () => bagSheet(state, model, bagCategory, bagItem),
     gear: () => gearSheet(state, model),

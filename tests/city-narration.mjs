@@ -3,7 +3,6 @@ import test from 'node:test';
 import {createTrainingGame} from '../dist/game/engine.js';
 import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
 import {cityName,citySection,cityLoreForScene} from '../dist/game/city-lore.js';
-import {playRules} from '../dist/game/city-lore-data.js';
 
 function advance(state, command, ai=false) {
   advanceScene(state,{...command,expectedTurn:state.turn},ai);
@@ -11,7 +10,9 @@ function advance(state, command, ai=false) {
 function packet(state) {
   const {system,prompt}=buildSceneRequest(state,state.pendingReply.id);
   assert.ok(system.length <= 12_000 && system.length+prompt.length <= 32_000);
-  for (const rule of playRules) assert.ok(system.includes(rule.text));
+  assert.match(system,/회상 속 화자/);
+  assert.match(system,/location과 confirmedEvents/);
+  assert.match(system,/서로 다른 한 줄 두 개/);
   return JSON.parse(prompt);
 }
 test('city sources distinguish customs from conditional recognition and routes not yet found', () => {
@@ -68,18 +69,20 @@ test('the staged city visit informs the writer and only completed receipts becom
 });
 
 
-test('each RP request carries the tower frontier, the unverified wish and the actual wallet', () => {
+test('a question about the frontier and wish gets their canonical passages once and retains the actual wallet', () => {
   const state=createTrainingGame({name:'등반자'});
   state.field.coins=1_020_304;
-  advance(state,{kind:'act',text:'50층에서 소원을 빌면 이루어진다는 게 사실이야?'},true);
+  advance(state,{kind:'act',text:'탑은 몇 층이고, 50층에서 소원을 빌면 이루어진다는 게 사실이야?'},true);
   const {system}=buildSceneRequest(state,state.pendingReply.id);
-  assert.match(system,/총 200층/u);
-  assert.match(system,/100층 이상을 공략한 적은 없다/u);
-  assert.match(system,/50층마다 탑이 소원을 하나씩/u);
-  assert.match(system,/실제로 소원이 이루어졌다는 증거는 없다/u);
   const scene=packet(state);
+  const supplied=scene.cityLore.map(section=>section.text).join('\n');
+  assert.match(supplied,/총 200층/u);
+  assert.match(supplied,/100층 이상을 공략한 적은 없다/u);
+  assert.match(supplied,/50층마다 탑이 소원을 하나씩/u);
+  assert.match(supplied,/실제로 소원이 이루어졌다는 증거는 없다/u);
+  assert.ok(scene.cityLore.every(section=>!system.includes(section.text)));
   assert.deepEqual(scene.fieldKit.wallet,{'보석':1,'금화':2,'은화':3,'동화':4});
-  assert.equal(scene.cityLore[0].id,'fiftieth-floor-wish');
+  assert.ok(scene.cityLore.some(section=>section.id==='fiftieth-floor-wish'));
   assert.equal(cityLoreForScene('탑은 몇 층이야?')[0].id,'tower-frontier');
   assert.equal(cityLoreForScene('은화는 동화로 얼마야?')[0].id,'market-denominations');
 });

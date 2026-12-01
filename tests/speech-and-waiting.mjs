@@ -32,7 +32,7 @@ test('encounter casting includes cleaned Atlas speech samples without leaking pr
   assert.match(inquiry.text, /“야야야, 존나 좋은 소식 가져왔다니까\?/);
 });
 
-test('turn requests attach full voiceGuide and full roster.voices speech arrays for all active speakers', () => {
+test('turn requests attach every full canonical voice once for all active speakers and candidates', () => {
   const state = createGame({name: '연두'}, {firstMeeting: '백해든', travelTogether: true});
   changeParty(state, 'join', '원새벽');
   changeParty(state, 'meet', '차무연');
@@ -44,17 +44,21 @@ test('turn requests attach full voiceGuide and full roster.voices speech arrays 
   assert.match(system, /voiceGuide/);
   assert.match(system, /반말·해라체·사투리·건조한 하십시오체인 인물을 평이한 존댓말로 뭉개지 않는다/);
 
-  // roster.voices keeps full 3-line speech array for 원새벽 instead of clipping to 1 line.
+  // Roster carries behavior while the voice guide owns the complete samples.
   const saebyeokVoice = packet.roster.voices.find(v => v.name === '원새벽');
   assert.ok(saebyeokVoice);
-  assert.equal(Array.isArray(saebyeokVoice.speech), true);
-  assert.equal(saebyeokVoice.speech.length, 3);
+  assert.ok(saebyeokVoice.behavior);
+  assert.equal(saebyeokVoice.speech,undefined);
 
   // voiceGuide collects all active canon speakers with their full cleaned speech samples.
   assert.deepEqual(packet.voiceGuide.map(entry => entry.name), ['차무연', '백해든', '원새벽']);
   assert.equal(packet.voiceGuide[0].speech.length, 3);
   assert.equal(packet.voiceGuide[1].speech.length, 3);
   assert.equal(packet.voiceGuide[2].speech.length, 3);
+  for (const voice of packet.voiceGuide) {
+    assert.deepEqual(voice.speech,characterSpeechSamples(castPerson(voice.name)));
+    assert.equal(prompt.split(JSON.stringify(voice.speech)).length-1,1);
+  }
 
   // Casting candidates in a solo turn also populate voiceGuide on first meeting!
   const solo = createGame({name: '연두'});
@@ -62,6 +66,7 @@ test('turn requests attach full voiceGuide and full roster.voices speech arrays 
   advanceScene(solo, {kind: 'act', text: '공방에서 백해든을 찾아 말을 건다.', expectedTurn: solo.turn}, true);
   const firstMeetPacket = JSON.parse(buildSceneRequest(solo, solo.pendingReply.id).prompt);
   assert.ok(firstMeetPacket.voiceGuide.some(entry => entry.name === '백해든' && entry.speech.length === 3));
+  assert.equal(firstMeetPacket.casting.candidates.find(person=>person.name==='백해든').speech,undefined);
 
   // Companion UI renders cleaned quotes for 원새벽.
   const uiState = createGame({name: '연두'}, {firstMeeting: '원새벽'});

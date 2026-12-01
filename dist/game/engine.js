@@ -2,15 +2,17 @@ import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
 import { firstOpening } from './campaign-opening.js';
 import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners} from './party.js';
 import { thresholdModifiers } from './threshold.js';
-import {syncCharacterLevel,initialCareer,spendJobPreparation,validCareer} from './job-system.js';
+import {syncCharacterLevel,initialCareer,spendJobPreparation,validCareer,validStagedGrowth} from './job-system.js';
+import {validStagedCombat} from './expedition-combat.js';
 import {recoverSavedTravel} from './recover-travel.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
 import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-db.js';
 import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} from './tower-npc.js';
 import {expireNpcLining} from './tower-npc-services.js';
-import {travelExits} from './travel-exits.js';
+import {travelExits,visitedTravelRoute} from './travel-exits.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
+import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,travelMinutes,validWorldClock,WORLD_MINUTES} from './world-clock.js';
 export { PRESETS, PLACES, COMPANION, PRACTICE };
 
 const VERSION = 1;
@@ -46,7 +48,7 @@ function newSlot(profile, place, discovered, explorePick=place) {
   const now = new Date().toISOString();
   const id = uid();
   const state = {
-    version: VERSION, id, revision: 0, createdAt: now, updatedAt: now,
+    version: VERSION, id, revision: 0, createdAt: now, updatedAt: now, clock: initialWorldClock(now),
     player, place, visited: [place], discovered, career:initialCareer({player}),
     encounter:null, companion:null, partyMembers:[], scenePeople:[], collaborators:[], items: { [PRACTICE.rewardId]: 0 }, turn: 0, completed: false,
     practice: { id: PRACTICE.id, prepared: false, attempts: 0 }, field: initialField(), tower: initialTower(id),
@@ -95,14 +97,16 @@ export function updatePlayerProfile(state,patch) {
   if (next.name !== state.player.name && (state.partyMembers.includes(next.name) || state.scenePeople.includes(next.name))) {
     throw Error('현재 만나거나 동행 중인 인물과 다른 등반자 이름을 적어 줘.');
   }
+  const renamed=next.name!==state.player.name;
   state.player=next;
+  if (renamed) restorePartyRoster(state);
   syncCharacterLevel(state);
   return state.player;
 }
 
 function isValidState(s) {
   return !!s && goodId(s.id) && whole(s.revision) && isText(s.updatedAt) && isText(s.createdAt) && goodId(s.player?.id)
-    && validPlayerProfile(s.player,s.turn)
+    && validPlayerProfile(s.player,s.turn) && validWorldClock(s.clock)
     && hasPlace(s.place) && Array.isArray(s.visited) && s.visited.every(hasPlace) && s.visited.includes(s.place)
     && Array.isArray(s.discovered) && s.discovered.every(hasPlace) && s.visited.every(id => s.discovered.includes(id))
     && validPartyName(s.companion) && validPartyName(s.encounter) && validPartyRoster(s) && whole(s.items?.[PRACTICE.rewardId])
@@ -139,7 +143,11 @@ function isValidPending(state) {
   return pending.turn === state.turn + 1 && action?.role === 'player' && action.id === pending.id
     && ['move','inspect','act','discover','start-campaign'].includes(action.sceneAction)
     && scene.field?.revision === state.field.revision + 1 && Object.hasOwn(scene,'tower')
-    && isValidState({...state, ...scene, turn:pending.turn})
+    && isValidState({...state, ...scene, turn:pending.turn,log:state.log.concat(scene.log)})
+    && scene.clock?.startDate === state.clock.startDate
+    && scene.clock.elapsedMinutes === state.clock.elapsedMinutes + recordedTurnMinutes(state.place,scene.log)
+    && validStagedGrowth(state,scene)
+    && validStagedCombat(state,scene)
     && validStagedNpcPlacements(state,scene)
     && scene.log.length > 1 && scene.log.every(line => line.turn === pending.turn && line.place === scene.place);
 }
@@ -149,12 +157,14 @@ export function restoreRecord(state) {
   // The field ledger is additive within the existing v1 slot format. Upgrade
   // in memory so simply listing slots never rewrites a player's record.
   if (state?.version === VERSION) {
+    restoreWorldClock(state);
     restorePlayerProfile(state.player);
     if (!Object.hasOwn(state,'encounter') && state.companion === COMPANION.name) {
       state.encounter = null;
       state.partyMembers = [COMPANION.name];
       state.scenePeople = [];
     }
+    const previousTravellers=state.partyMembers;
     restorePartyRoster(state);
     // Old chronicle pages can remain sealed on disk even after its slot metadata is upgraded.
     for (const lines of [state.log,state.pendingReply?.scene?.log]) {
@@ -167,7 +177,18 @@ export function restoreRecord(state) {
     if (!Object.hasOwn(state,'career')) state.career = initialCareer(state);
     const scene = state.pendingReply?.scene;
     if (scene && typeof scene==='object') {
+      if (!Object.hasOwn(scene,'partyMembers') && Array.isArray(previousTravellers) &&
+          previousTravellers.length>state.partyMembers.length && previousTravellers[0]===scene.companion &&
+          scene.log?.[0]?.sceneAction!=='start-campaign') {
+        scene.partyMembers=[...previousTravellers];
+      }
+      const stagedTravellers=scene.partyMembers;
       restorePartyRoster(scene,state.player?.name,state.pendingReply.turn);
+      if (Array.isArray(stagedTravellers) && stagedTravellers.length>scene.partyMembers.length && Array.isArray(scene.log)) {
+        for (const entry of scene.log) if (Array.isArray(entry?.ascentParty)) {
+          entry.ascentParty=entry.ascentParty.filter(name=>scene.partyMembers.includes(name));
+        }
+      }
       if (!Object.hasOwn(scene,'tower')) scene.tower = structuredClone(state.tower);
       else restoreTower(scene,state.id,state.tower?.npcPlacements);
     }
@@ -177,7 +198,7 @@ export function restoreRecord(state) {
   }
   if (state?.version !== VERSION || !isValidState(state) || !isValidPending(state)) throw new Error('저장 기록을 읽을 수 없어. 기존 기록은 보관돼 있어.');
   recoverSavedTravel(state, setLocation);
-  syncCharacterLevel(state);
+  syncCharacterLevel(state,{announce:false});
   for (const place of placeById[state.place].exits) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
   }
@@ -187,12 +208,14 @@ export function restoreRecord(state) {
     // Pending turns hold a partial journal and may predate career tracking.
     // Carry the committed baseline forward, then count the staged receipts once.
     pendingScene.career ??= structuredClone(state.career);
+    pendingScene.career.statGrowth ??= structuredClone(state.career.statGrowth);
     if (pendingScene.career.syncedSheetLevel === undefined) {
       pendingScene.career.xpOffset = state.career.xpOffset;
       pendingScene.career.syncedSheetLevel = state.career.syncedSheetLevel;
     }
-    const staged = {...state,...pendingScene,log:state.log.concat(pendingScene.log)};
+    const staged = {...state,...pendingScene,turn:state.pendingReply.turn,log:state.log.concat(pendingScene.log)};
     syncCharacterLevel(staged);
+    pendingScene.log=staged.log.slice(state.log.length);
     if (staged.player !== state.player) pendingScene.player = staged.player;
   }
   // Old saves could already be higher in the forest with both ends of the gate mapped.
@@ -328,17 +351,25 @@ export function moveTo(state, placeId) {
   // can stop at the gate, and both routes honor the same registration check.
   const via = (state.place === 'tower0' && placeId === 'tower1') ||
     (state.place === 'tower1' && placeId === 'tower0') ? 'forestEntrance' : null;
-  if (!hasPlace(placeId) || (!via && !exits.includes(placeId))) {
+  const visitedRoute=!via && !exits.includes(placeId) && hasPlace(placeId) ? visitedTravelRoute(state,placeId) : [];
+  if (!hasPlace(placeId) || (!via && !exits.includes(placeId) && !visitedRoute.length)) {
     throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }
   const arrival = arrivalNarration({...state,encounter:null}, placeId);
+  for (const stop of visitedRoute.slice(1,-1)) {
+    const floor=placeById[stop].towerFloor ?? null;
+    expireNpcLining(state,floor);
+    state.tower.activeFloor=floor;
+  }
   setLocation(state,placeId,{arriving:true,via});
   state.turn += 1;
+  advanceWorldClock(state,travelMinutes(place.id,placeId,visitedRoute));
   state.field.revision += 1;
-  const route = [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
+  const route = visitedRoute.length ? visitedRoute.map(id=>placeById[id].name) :
+    [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
   const ascent = placeById[placeId].towerFloor > 0 &&
     (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
-  addLine(state, 'system', route.join(' → '), ascent ? {ascentParty:[...state.partyMembers]} : {});
+  addLine(state, 'system', route.join(' → '), visitedRoute.length ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {});
   const cart = floorNpcScene(state,true);
   addLine(state, 'gm', cart ? arrival+'\n\n'+cart.situation : arrival);
 }
@@ -375,7 +406,7 @@ function resolveThreshold(state) {
   state.items[PRACTICE.rewardId] += 1;
   addLine(state, 'gm', '표식의 홈이 바닥의 선과 맞물린다. 문지방 옆의 작은 함이 열리고 유리병 하나가 볕을 받아 반짝인다.');
   if ((state.encounter || state.companion) === COMPANION.name) addLine(state, 'companion', '보셨죠? 제 새가 괜히 우는 게 아니라니까요! 병은 챙겨 가세요.');
-  addLine(state, 'system', '문지방의 표식을 확인했다. 물약 01 ×1 획득.', { itemId: PRACTICE.rewardId, quantity: 1 });
+  addLine(state, 'system', '문지방의 표식을 확인했다. 물약 01 ×1 획득. 원정 +100 XP.', { itemId: PRACTICE.rewardId, quantity: 1 });
 }
 
 export function act(state, text, target = state.ui.target, {inspect=false}={}) {
@@ -392,6 +423,8 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
   const stay = state.ui.stay === true && !inspect;
   const reply = interpret(state, words, target, {stay});
   if (stay && reply.action) throw new Error('지금은 대화를 이어가는 중이야. 조사는 장소에서 따로 선택해 줘.');
+  if (reply.action) state.log.at(-1).investigation = true;
+  advanceWorldClock(state,inspect || reply.action ? WORLD_MINUTES.investigation : WORLD_MINUTES.action);
   if (reply.action === 'gate') {
     resolveThreshold(state);
     syncCharacterLevel(state);

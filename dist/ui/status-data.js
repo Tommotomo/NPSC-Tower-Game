@@ -6,6 +6,7 @@ import { cityObjective } from '../game/city-exploration.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { fieldView } from '../game/field-kit.js';
 import {getJobView} from '../game/job-system.js';
+import {effectiveStat} from '../game/stat-growth.js';
 import {characterAffinities} from '../game/affinity.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
 import {castPerson, castProgression} from '../game/cast-library.js';
@@ -199,12 +200,12 @@ export function statusData(state) {
       {key:'mp',label:'마나',current:sheet.resources?.mp ?? null,max:sheet.resources?.maxMp ?? null},
     ],
     career, progress:{key:'exp',label:'원정 XP',current:career.xp,max:career.nextXp},
-    attributes:STAT_FIELDS.map(({key,label}) => [key,label,sheet.stats?.[key] ?? null]),
+    attributes:STAT_FIELDS.map(({key,label}) => [key,label,effectiveStat(state,key)]),
     mission:{...mission, boss:floor.boss, sideEncounter:floor.sideEncounter,
       quests:field.quests.map(quest => ({
         id:quest.id, name:quest.name, description:quest.description, objective:quest.objective,
         status:quest.status, statusLabel:questStatuses[quest.status],
-        progress:quest.progress, location:quest.location, rewardLabel:quest.rewardLabel,
+        progress:quest.progress, location:quest.location, rewardLabel:quest.rewardLabel, createdTurn:quest.createdTurn,
       })),
     },
     ...peopleRecord(state,field,log), relationships:sheet.relationships || null,
@@ -215,7 +216,7 @@ export function statusData(state) {
       categoryCode:item.categoryCode, categoryTone:item.categoryTone, categoryOrder:item.categoryOrder,
       categorySummary:item.categorySummary, usageLabel:item.usageLabel, consumable:item.consumable,
       subcategory:item.subcategory, categoryLabel:item.categoryLabel, description:item.description,
-      quantity:item.quantity, icon:item.icon, blocked:item.blocked,
+      quantity:item.quantity, icon:item.icon, blocked:item.blocked, sourcePlaceName:item.sourcePlaceName, sourceTurn:item.sourceTurn,
     })),
     currency:{
       label:field.currency, amount:field.coins,

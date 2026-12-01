@@ -46,12 +46,6 @@ export function validStagedNpcPlacements(state, scene) {
   });
 }
 
-const ranges = {
-  NPC01:[[11,98]], NPC02:[[21,39],[61,89]], NPC03:[[99,99]], NPC04:[[12,12],[17,17]],
-  NPC05:[[11,98]], NPC06:[[11,29],[51,60],[91,98]], NPC07:[[101,199]],
-  NPC08:[[121,139],[151,169]], NPC09:[[131,149],[181,189]], NPC10:[[161,169]],
-};
-function eligible(id,floor) {return ranges[id]?.some(([first,last])=>floor >= first && floor <= last);}
 const byId = new Map(towerNpcs.map(n=>[n.id,n]));
 // Only completed encounters in this expedition reveal a dossier. Party names can be typed freely.
 export function metTowerNpcs(state) {
@@ -63,6 +57,7 @@ export function metTowerNpcs(state) {
   }
   return [...records];
 }
+function eligible(id,floor) {return byId.get(id)?.floorRanges.some(([first,last])=>floor >= first && floor <= last);}
 const stopsForFloor = (tower,n)=>n <= 10 ? tower.npcPlacements : tower.regionalNpcStops;
 const meetingId = p=>'tower'+p.floor+'-meet-'+(p.npcId === merchantId ? 'mago' : p.npcId.toLowerCase());
 
@@ -75,7 +70,7 @@ export function createRegionalNpcStops(slotId) {
     rows.set(f,{floor:f,npcId:id,met:false});
   }
   place('NPC03',[99]);
-  place('NPC04',[12,17]);
+  place('NPC04',byId.get('NPC04').floorRanges.map(([floor])=>floor));
   for (let first=11;first<200;first+=10) {
     const floors = Array.from({length:10},(_,i)=>first+i).filter(n=>n<200 && n!==100 && n!==99);
     for (const id of ['NPC10','NPC08','NPC09','NPC06','NPC02','NPC05','NPC01','NPC07']) place(id,floors);
@@ -90,7 +85,7 @@ export function createRegionalNpcStops(slotId) {
 
 export function validRegionalNpcStops(rows,explored) {
   if (!Array.isArray(rows) || new Set(rows.map(row=>row?.floor)).size !== rows.length) return false;
-  return rows.every(p=>p && Number.isInteger(p.floor) &&
+  return rows.every(p=>p && Number.isInteger(p.floor) && p.floor>=11 &&
     (p.priority ? p.floor>=11 && p.floor<=98 && (p.npcId===null || ['NPC02','NPC05'].includes(p.npcId) && eligible(p.npcId,p.floor)) : eligible(p.npcId,p.floor)) &&
     typeof p.met === 'boolean' && (!p.met || p.npcId && explored.has(p.floor))) && rows.some(p=>p.floor === 99 && p.npcId === 'NPC03');
 }

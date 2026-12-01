@@ -1,3 +1,4 @@
+import {discoveryAtlas, discoveryLore, searchDiscovery} from './discovery-atlas.js';
 import {
   TOWER_DB_META,
   TOWER_ZONES,
@@ -6,7 +7,9 @@ import {
   TOWER_LOOT,
 } from './tower-db-data.js';
 import {normalizeItemCategory} from './item-categories.js';
+import {componentFloors} from './floor-reward-plans.js';
 import {validNpcTrail} from './tower-npc-services.js';
+import {validEnemyHealth} from './expedition-combat.js';
 import {gatheringSites, monsterSites} from './region-encounters.js';
 import {createNpcPlacements,validNpcPlacements,createRegionalNpcStops,validRegionalNpcStops} from './tower-npc.js';
 
@@ -135,7 +138,9 @@ for (const entry of TOWER_FLOORS) {
   const key = normKey(entry.reward);
   if (towerItemIndex.has(key)) continue;
   const kind = entry.isNonCombat ? '거점 지급' : entry.isZoneBoss ? '구역 보스 보상' : '층 완료 보상';
-  const {category, subcategory} = classifyTowerReward(entry.reward, entry.rewardUsage, kind);
+  const {category, subcategory} = componentFloors.has(entry.floor)
+    ? normalizeItemCategory({category:'재료',name:entry.reward,description:entry.rewardUsage})
+    : classifyTowerReward(entry.reward, entry.rewardUsage, kind);
   const spec = Object.freeze({
     id: `floor-reward.${entry.floor}`,
     name: entry.reward,
@@ -166,6 +171,7 @@ export function initialTower(slotId) {
     exploredFloors: [],
     observedFloors: [],
     clearedFloors: [],
+    enemyHp: {},
     npcPlacements: createNpcPlacements(slotId),
     regionalNpcStops: createRegionalNpcStops(slotId),
     hornObserved: false,
@@ -186,6 +192,7 @@ export function restoreTower(state, slotId = state?.id, priorPlacements) {
   if (!Object.hasOwn(t, 'highestFloor')) t.highestFloor = 0;
   if (!Object.hasOwn(t, 'exploredFloors')) t.exploredFloors = [];
   if (!Object.hasOwn(t, 'clearedFloors')) t.clearedFloors = [];
+  if (!Object.hasOwn(t, 'enemyHp')) t.enemyHp = {};
   if (!Object.hasOwn(t, 'npcPlacements')) {
     t.npcPlacements = priorPlacements ? structuredClone(priorPlacements) : createNpcPlacements(slotId);
   }
@@ -213,6 +220,7 @@ export function validTower(state) {
   if (!validNpcTrail(t.npcTrail)) return false;
   if (!Array.isArray(t.observedFloors) || !t.observedFloors.every(f => f > 0 && exploredSet.has(f))) return false;
   const observedSet = new Set(t.observedFloors);
+  if (!validEnemyHealth(t)) return false;
   if (observedSet.size !== t.observedFloors.length || t.hornObserved !== observedSet.has(1)) return false;
   if (t.highestFloor !== Math.max(0, ...exploredSet)) return false;
   const firstZoneEnd = zoneById('Z01').endFloor;
@@ -334,209 +342,20 @@ export function canCompleteFloor(state, floor) {
 }
 
 export function activeTowerPromptContext(state) {
-  const floorNum = state?.tower?.activeFloor;
-  if (!wholeFloor(floorNum)) return null;
-  const floor = floorByNumber(floorNum);
-  const zone = zoneById(floor.zoneId);
-  const progress = towerProgress(state);
-  const cleared = progress.clearedFloors.includes(floor.floor);
-  const monsters = monstersInZone(zone.id).map(m => ({
-    name: m.name, species: m.species, combatType: m.combatType, behaviorAndCounter: m.behaviorAndCounter,
-  }));
-  const zoneLoot = lootInZone(zone.id).map(l => ({
-    name: l.name, acquisitionType: l.acquisitionType, source: l.source, usage: l.usage,
-  }));
-  return {
-    zone: {
-      id: zone.id,
-      name: zone.name,
-      floors: floorRangeLabel(zone),
-      tier: zone.tier,
-      attribute: zone.attribute,
-      environment: zone.environment,
-      ecology: zone.ecology,
-      traversal: zone.traversal,
-      nextPath: zone.nextPath,
-      finalBoss: zone.boss,
-    },
-    floor: {
-      number: floor.floor,
-      dungeonName: floor.dungeonName,
-      encounterType: floor.encounterType,
-      environment: floor.environment,
-      boss: floor.boss,
-      clueAndAction: floor.clueAndAction,
-      reward: floor.reward,
-      rewardUsage: floor.rewardUsage,
-      cleared,
-      unchartedFrontier: floor.floor >= TOWER_DB_META.unchartedStartFloor,
-    },
-    monsters,
-    zoneLoot,
-    progress: {
-      highestFloor: progress.highestFloor,
-      clearedCount: progress.clearedCount,
-      gate100Opened: progress.gate100Opened,
-      hasGatekeeperToken: progress.hasGatekeeperToken,
-      ...(progress.firstRainZoneData ? {firstRainZone: `${progress.firstRainZoneData.id} ${progress.firstRainZoneData.name}`} : {}),
-    },
-  };
+  const floor = state?.tower?.activeFloor;
+  if (!Number.isInteger(floor)) return null;
+  const atlas = discoveryAtlas(state);
+  const row = atlas.floors.find(entry=>entry.floor === floor);
+  if (!row || row.status === '미탐사') return null;
+  return {floor:row,zone:atlas.zones.find(entry=>entry.id === row.zoneId),
+    monsters:atlas.monsters.filter(entry=>entry.zoneId === row.zoneId && entry.status !== '미확인'),
+    loot:atlas.loot.filter(entry=>entry.zoneId === row.zoneId && entry.status === '획득')};
 }
 
-const SEALED_FRONTIER_NOTE = {
-  kind: 'frontier-sealed',
-  id: 'tower-uncharted-frontier',
-  title: '101~200층 미답지 (미기록 구간)',
-  text: '0층은 문턱도시이며 1~99층이 원정 기록 구간, 인류가 도달한 최고점은 100층 성문 앞이다. 101~200층은 현시대 인류의 지도에 기록되지 않은 미답지로, 100층 귀환의 저울문을 열고 직접 탐사한 뒤에만 기록된다.',
-};
-
-function formatZoneLore(zone) {
-  const monsters = monstersInZone(zone.id).map(m => `${m.name}(${m.species}·${m.combatType})`).join(', ');
-  const loots = lootInZone(zone.id).map(l => `${l.name}(${l.usage})`).join(', ');
-  return {
-    kind: 'zone',
-    id: zone.id,
-    title: `${zone.id} ${zone.name} (${floorRangeLabel(zone)} · ${zone.attribute})`,
-    text: `${zone.environment} ${zone.ecology} 탐험 수단: ${zone.traversal}` +
-      (zone.boss ? ` 구역 최종 보스: ${zone.boss}.` : '') +
-      (monsters ? ` 대표 몬스터: ${monsters}.` : '') +
-      (loots ? ` 전리품: ${loots}.` : '') +
-      ` 다음 길: ${zone.nextPath}`,
-  };
-}
-
-function formatFloorLore(floor) {
-  const zone = zoneById(floor.zoneId);
-  return {
-    kind: 'floor',
-    id: `F${floor.floor}`,
-    title: `${floor.floor}층 ${floor.dungeonName} (${zone.name} · ${floor.encounterType})`,
-    text: `환경: ${floor.environment}` +
-      (floor.boss ? ` 보스: ${floor.boss}.` : ' 비전투 거점.') +
-      ` 공략 단서: ${floor.clueAndAction} 완료 보상: ${floor.reward}(${floor.rewardUsage}).`,
-  };
-}
-
-function formatMonsterLore(monster) {
-  return {
-    kind: 'monster',
-    id: monster.id,
-    title: `${monster.name} (${monster.zoneName} · ${monster.species} · ${monster.combatType})`,
-    text: monster.behaviorAndCounter,
-  };
-}
-
-function formatLootLore(item) {
-  return {
-    kind: 'loot',
-    id: item.id,
-    title: `${item.name} (${item.zoneName} · ${item.acquisitionType})`,
-    text: `획득처: ${item.source}. 사용처: ${item.usage}.`,
-  };
-}
-
-export function towerLoreForScene(words, state = null) {
-  const text = String(words || '').trim();
-  if (!text) return [];
-  const results = [];
-  const seen = new Set();
-  let sealedHit = false;
-  const push = (entry, score) => {
-    if (!entry || seen.has(entry.id)) return;
-    seen.add(entry.id);
-    results.push({score, entry});
-  };
-
-  // 1. Explicit floor numbers (e.g. "10층", "98층", "101층", "0층")
-  for (const match of text.matchAll(/(?:^|[^0-9])(\d{1,3})\s*층/gu)) {
-    const n = Number(match[1]);
-    if (!wholeFloor(n)) continue;
-    // Skip generic lore queries like "50층마다 소원" or "총 200층" unless specifically asking about dungeon/boss/zone/floor info.
-    if ((n === 50 && /50층마다|소원/u.test(text)) || (n === 200 && /총\s*200층|200층(?:짜리|의\s*던전|높이)/u.test(text))) {
-      continue;
-    }
-    if (!isFloorRecorded(state, n)) {
-      sealedHit = true;
-      continue;
-    }
-    const floor = floorByNumber(n);
-    if (floor) push(formatFloorLore(floor), 100);
-  }
-
-  // 2. Explicit zone IDs (Z00..Z20) or zone names
-  for (const z of TOWER_ZONES) {
-    const idMatch = new RegExp(`\\b${z.id}\\b`, 'i').test(text);
-    const nameMatch = text.includes(z.name);
-    if (!idMatch && !nameMatch) continue;
-    if (!isZoneRecorded(state, z.id)) {
-      sealedHit = true;
-      continue;
-    }
-    push(formatZoneLore(z), 95);
-  }
-
-  // 3. Monsters
-  for (const m of TOWER_MONSTERS) {
-    if (!text.includes(m.name)) continue;
-    if (!isZoneRecorded(state, m.zoneId)) {
-      sealedHit = true;
-      continue;
-    }
-    push(formatMonsterLore(m), 90);
-  }
-
-  // 4. Zone loot
-  for (const l of TOWER_LOOT) {
-    if (!text.includes(l.name)) continue;
-    if (!isZoneRecorded(state, l.zoneId)) {
-      sealedHit = true;
-      continue;
-    }
-    push(formatLootLore(l), 88);
-  }
-
-  // 5. Floor dungeons / bosses / floor rewards (match names >= 3 chars to avoid false positives)
-  for (const f of TOWER_FLOORS) {
-    const hitDungeon = f.dungeonName.length >= 3 && text.includes(f.dungeonName);
-    const hitBoss = f.boss && f.boss.length >= 3 && text.includes(f.boss);
-    const hitReward = f.reward.length >= 3 && text.includes(f.reward);
-    if (!hitDungeon && !hitBoss && !hitReward) continue;
-    if (!isFloorRecorded(state, f.floor)) {
-      sealedHit = true;
-      continue;
-    }
-    push(formatFloorLore(f), hitBoss ? 92 : 85);
-  }
-
-  // 6. General tower structure / frontier inquiry
-  if (/스무\s*구역|탑(?:의)?\s*구역|원정\s*기록\s*구간|미답지|100층\s*성문|성문\s*저울|세온|귀환패/u.test(text)) {
-    if (/미답지|101\s*층|100층\s*너머|성문\s*너머/u.test(text) && !state?.tower?.gate100Opened) {
-      sealedHit = true;
-    } else if (!results.length) {
-      const recordedSummary = TOWER_ZONES
-        .filter(z => isZoneRecorded(state, z.id))
-        .map(z => `${z.id} ${z.name}(${floorRangeLabel(z)})`)
-        .join(', ');
-      push({
-        kind: 'overview',
-        id: 'tower-recorded-overview',
-        title: '탑 원정 기록 구역 요약',
-        text: `0층은 문턱도시, 1~99층은 원정 기록 구간이며 인류 최고점은 100층 성문 앞이다. 기록된 구역: ${recordedSummary}.`,
-      }, 70);
-    }
-  }
-
-  if (sealedHit && !results.some(r => r.entry.kind === 'frontier-sealed')) {
-    push(SEALED_FRONTIER_NOTE, 80);
-  }
-
-  return results
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map(item => item.entry);
-}
+export const towerLoreForScene = discoveryLore;
 
 export function searchTowerAtlas({tab = 'zones', query = '', zoneId = 'all', species = 'all', filter = 'all', state = null, plannerPreview = false} = {}) {
+  if (!plannerPreview) return searchDiscovery(discoveryAtlas(state),{tab,query,zoneId,species,filter});
   const q = normKey(query);
   const matches = (...fields) => !q || fields.some(f => normKey(f).includes(q));
   const visibleZone = z => plannerPreview || isZoneRecorded(state, z.id);

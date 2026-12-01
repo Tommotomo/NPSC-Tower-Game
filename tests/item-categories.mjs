@@ -180,7 +180,7 @@ test('dynamic RP items store detailed categories, honor consumption rules, survi
   assert.match(gearHtml, /황동 단검/);
 
   // AI turn request carries category & subcategory in fieldKit.items and fieldKit.shop.items.
-  advanceScene(loaded, {kind: 'act', text: '가방을 열어 본다.', expectedTurn: loaded.turn}, true);
+  advanceScene(loaded, {kind: 'act', text: '가방을 열고 여기서 파는 물건과 비교한다.', expectedTurn: loaded.turn}, true);
   const req = buildSceneRequest(loaded, loaded.pendingReply.id);
   const payload = JSON.parse(req.prompt);
   assert.match(req.system, /재료\|소모품\|식료품\|도구\|장비\|문서·단서\|의뢰품\|영물·알\|기념품/);

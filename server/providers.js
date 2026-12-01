@@ -1,4 +1,5 @@
 import {characterCount, GUIDE_ALLOWANCE, SCENE_LIMIT, SYSTEM_LIMIT} from './model-limits.js';
+import {observeGeneration} from './provider-telemetry.js';
 
 // HTTP adapters for the four API providers supported by the game's model settings.
 // The scene engine consumes a finished JSON answer, so partial streams never become turns.
@@ -55,7 +56,7 @@ function apiHeaders(provider, key) {
   return {Authorization:'Bearer '+token};
 }
 
-async function request(url, options, fetcher) {
+async function request(url, options, fetcher, observer) {
   let response;
   try {
     response = await fetcher(url, {...options, cache:'no-store', redirect:'manual'});
@@ -63,13 +64,16 @@ async function request(url, options, fetcher) {
     options.signal?.throwIfAborted();
     throw unavailable();
   }
+  options.signal?.throwIfAborted();
   if (response.ok) return response;
+  const data=(observer || response.status===400) ? await response.json().catch(()=>null) : null;
+  options.signal?.throwIfAborted();
+  observer?.receive(data,{complete:true});
   if ([401,403].includes(response.status)) throw invalidKey(response.status);
   if ([402,429].includes(response.status)) throw new ModelProviderError('quota', response.status, 'API 잔액이나 요청 한도를 확인해 줘.');
   if (response.status === 404) throw new ModelProviderError('invalid_model', 404, '이 키로 사용할 수 있는 모델을 다시 선택해 줘.');
   if (response.status === 400) {
     // Google reports invalid API credentials as INVALID_ARGUMENT with this typed reason.
-    const data = await response.json().catch(() => null);
     if (data?.error?.details?.some?.(entry => entry?.reason === 'API_KEY_INVALID')) throw invalidKey();
     throw new ModelProviderError('invalid_model', 400, '모델이 이 요청을 받지 못했어. 텍스트 대화를 지원하는 모델을 확인해 줘.');
   }
@@ -187,7 +191,7 @@ function sceneDelta(provider, packet) {
     finish:choice?.finish_reason};
 }
 
-async function readScene(provider, response, signal) {
+async function readScene(provider, response, signal, observer) {
   if (!response.body || !response.headers.get('content-type')?.toLowerCase().includes('text/event-stream')) throw incomplete();
   const reader = response.body.getReader();
   const cancel = () => { void reader.cancel().catch(()=>{}); };
@@ -199,6 +203,8 @@ async function readScene(provider, response, signal) {
     if (!data || data === '[DONE]') return;
     let packet;
     try { packet = JSON.parse(data); } catch { throw incomplete(); }
+    observer?.receive(packet,{complete:Boolean(finish)});
+    signal.throwIfAborted();
     const delta = sceneDelta(provider, packet);
     if (typeof delta.text === 'string') answer += delta.text;
     if (answer.length > answerLimit) throw incomplete();
@@ -208,6 +214,7 @@ async function readScene(provider, response, signal) {
     for (;;) {
       signal.throwIfAborted();
       const chunk = await reader.read();
+      signal.throwIfAborted();
       buffer += chunk.done ? decoder.decode() : decoder.decode(chunk.value, {stream:true});
       let match;
       while ((match = /\r?\n\r?\n/.exec(buffer))) {
@@ -230,12 +237,21 @@ async function readScene(provider, response, signal) {
   }
 }
 
-export async function generateModelScene({provider, key, model, system, prompt, signal}, fetcher = fetch) {
+export async function generateModelScene({provider, key, model, system, prompt, signal,onTelemetry}, fetcher = fetch) {
   const headers = {...apiHeaders(provider, key), 'Content-Type':'application/json', Accept:'text/event-stream'};
   const {url, body} = sceneRequest(provider, model, system, prompt);
-  return withDeadline(signal, 180_000, async current => {
-    const response = await request(url, {method:'POST', headers, body:JSON.stringify(body), signal:current}, fetcher);
-    const text = await readScene(provider, response, current);
-    return {text,provider,model};
-  });
+  const observer=observeGeneration(onTelemetry,key);
+  if (observer && provider==='openai') body.stream_options={include_usage:true};
+  try {
+    return await withDeadline(signal, 180_000, async current => {
+      const sent=request(url,{method:'POST',headers,body:JSON.stringify(body),signal:current},fetcher,observer);
+      observer?.sent(provider,model,body);
+      const response=await sent;
+      const text=await readScene(provider,response,current,observer);
+      return {text,provider,model,...(observer ? {telemetry:observer.latest} : {})};
+    });
+  } catch (error) {
+    if (observer?.latest) error.telemetry=observer.latest;
+    throw error;
+  }
 }

@@ -39,8 +39,13 @@ test('travelling through all four cities changes the available work and merchand
     const kit=fieldView(state), offered = kit.quests.filter(q=>q.status==='offered');
     assert.ok(kit.atShop && kit.shop.length && offered.length,name);
     assert.equal(packet.fieldKit.shop.merchant,kit.merchant);
-    assert.deepEqual(packet.fieldKit.shop.items.map(i=>[i.name,i.price]),kit.shop.map(i=>[i.name,i.price]));
-    assert.deepEqual(packet.fieldKit.offers.map(q=>q.name),offered.map(q=>q.name));
+    assert.equal(packet.fieldKit.shop.items,undefined);
+    assert.deepEqual(packet.fieldKit.offers,[]);
+    const browsing=restoreRecord(structuredClone(state));
+    act(browsing,'이곳의 상점 상품과 게시판 의뢰를 살펴본다.',true);
+    const market=request(browsing);
+    assert.deepEqual(market.fieldKit.shop.items.map(i=>[i.name,i.price]),kit.shop.map(i=>[i.name,i.price]));
+    assert.deepEqual(market.fieldKit.offers.map(q=>q.name),offered.map(q=>q.name));
     const shop=fieldKitPanel(state,'shop'), board=fieldKitPanel(state,'quests');
     assert.ok(shop.includes(kit.merchant) && shop.includes(name));
     for (const item of kit.shop) assert.ok(shop.includes(item.name));

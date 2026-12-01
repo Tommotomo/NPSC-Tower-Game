@@ -1,3 +1,4 @@
+import {discoveryInquiry} from './discovery-atlas.js';
 import {fieldView} from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
 import {floorNpcScene,magoScene} from './tower-npc.js';
@@ -416,6 +417,8 @@ export function interpret(state, words, target, {stay = state.ui.stay === true} 
 }
 
 function interpretHere(state, words, target, stay, absentAddressee) {
+  const atlasAnswer = discoveryInquiry(words,state);
+  if (atlasAnswer) return atlasAnswer;
   const person = scenePerson(state);
   const inquiry = playerSheetInquiry(words,state.player,person?.name,state) ||
     (!absentAddressee && person && castTestimony(words,person.name,partyRoster(state).present)) ||

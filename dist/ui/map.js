@@ -1,6 +1,7 @@
 import { actionButton, escapeHTML as escape, renderButton, renderTabs } from './shared.js';
 import {PLACES, placeById} from '../game/data.js';
 import {floorByNumber, isFloorRecorded} from '../game/tower-db.js';
+import {travelExits,visitedTravelRoute} from '../game/travel-exits.js';
 
 const signposts = new Set(['hall','bellgate','tower0','forestEntrance']);
 
@@ -79,6 +80,20 @@ export function knownRoute(places, from, to) {
   return [];
 }
 
+export function mapTravelPlan(state,places,destination) {
+  if (!state || state.place===destination) return {path:[],next:null};
+  if (travelExits(state).includes(destination)) return {path:[state.place,destination],next:destination,adjacent:true};
+  const visited=visitedTravelRoute(state,destination);
+  if (visited.length>2) return {path:visited,next:destination,fast:true};
+  const path=knownRoute(places,state.place,destination);
+  return {path,next:path[1] || null};
+}
+
+export function routeButtonLabel(state,plan) {
+  const destination=chartedPlace(state,placeById[plan.next]).name;
+  return plan.fast ? destination+' 이동 · '+(plan.path.length-1)+'칸 · 1턴' : destination+' 이동';
+}
+
 function pinState({id,signposted}, current, visited, regional) {
   if (id === current) return { key: 'here', label: '현재 위치' };
   if (visited.includes(id)) return { key: 'visited', label: '방문함' };
@@ -140,8 +155,8 @@ function floorGuides(places, points) {
   return svg;
 }
 
-function routes(places, current, visited, selected, points) {
-  const route = knownRoute(places, current, selected);
+function routes(places, current, visited, selected, points, route) {
+  route ??= knownRoute(places, current, selected);
   const visible = new Set(places.map(place => place.id));
   const paths = [];
   for (const {id, exits} of places) {
@@ -215,7 +230,7 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const graphic = '<div class="floor-map__viewport" tabindex="0" aria-label="' + mapName + '. 지도를 끌어 이동하거나 지점을 눌러 선택할 수 있어.">' +
     '<div class="floor-map__world" style="--map-zoom:' + scale + ';--map-y-zoom:' + (scale * height / artSize.height) + '"><div class="floor-map__art">' +
     '<svg class="floor-map__routes" viewBox="0 '+top+' '+artSize.width+' '+height+'" preserveAspectRatio="none" aria-hidden="true">' +
-    floorGuides(places, points) + routes(places, current, visited, selected, points) + '</svg>' +
+    floorGuides(places, points) + routes(places, current, visited, selected, points, state && mapTravelPlan(state,places,selected).path) + '</svg>' +
     mapPins(places, current, visited, selected, target, readonly, points, top) +
     '</div></div></div><div class="floor-map__bottom"><div class="floor-map__key dossier-mono" aria-label="지도 기호">' +
     '<span><i class="diamond key-dot is-here"></i>현재</span><span><i class="diamond key-dot is-target"></i>목표</span>' +

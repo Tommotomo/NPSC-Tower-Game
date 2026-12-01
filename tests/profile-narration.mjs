@@ -84,7 +84,8 @@ test('a direct sheet reading is tagged for the player and cannot become an NPC d
   const state=createGame({name:'초행자',sheet:{notes:'실크리본은 서랍에 숨겼다.',stats:{WIS:16}}});
   const {system,packet}=ask(state,'내 시트의 기타 메모를 보여 줘.');
   assert.equal(packet.thisTurn.sheetInquiry,true);
-  assert.match(system,/지혜\(WIS\) 0~5/);
+  assert.match(system,/개인 시트 조회/);
+  assert.doesNotMatch(system,/지혜\(WIS\) 0~5/);
   const id=state.pendingReply.id;
   finishScene(state,id,{provider:'test',model:'test',text:JSON.stringify({
     gm:'등반 수첩에 적힌 메모는 “미리암이 준 실크리본은 서랍에 숨겼다.”이다.',

@@ -2,6 +2,9 @@ import {TOWER_FLOORS, TOWER_LOOT, TOWER_MONSTERS, canCompleteFloor, floorByNumbe
 import {forestScenes, forestSideScenes} from './forest-encounters.js';
 import {gatheringSites, monsterSites} from './region-encounters.js';
 import {recordNpcFloorPassage} from './tower-npc-services.js';
+import {spendJobPreparation} from './job-system.js';
+import {luckyHarvest} from './expedition-stats.js';
+import {activeCombatTarget} from './expedition-combat.js';
 
 const plaza = floorByNumber(0);
 const trail = floorByNumber(1);
@@ -177,13 +180,21 @@ function sideStage(state,entry) {
   return last ? 'sighted' : 'signs';
 }
 
+export function nearestScoutTrace(state) {
+  const room=floorByNumber(state.tower.activeFloor);
+  if (!room) return null;
+  return floorsInZone(room.zoneId).filter(floor=>sideByPlace.has('tower'+floor.floor) &&
+    isFloorRecorded(state,floor.floor) && !state.log.some(line=>line.role==='system' && line.cityEvent==='tower'+floor.floor+'-monster-response'))
+    .sort((a,b)=>Math.abs(a.floor-room.floor)-Math.abs(b.floor-room.floor))[0] || null;
+}
+
 export function sideExpeditionEncounter(state) {
   const entry = sideByPlace.get(state.place);
   const floor = state.tower?.activeFloor;
   if (!entry || state.pendingReply || state.place !== 'tower'+floor || !state.tower.exploredFloors.includes(floor) || !isFloorRecorded(state,floor)) return null;
   const stage = sideStage(state,entry);
   if (stage === 'responded') return null;
-  return stage === 'signs' ? entry.trace : entry.response;
+  return stage === 'signs' ? entry.trace : luckyHarvest(state,entry.response);
 }
 
 export function gatheringEncounters(state) {
@@ -194,7 +205,8 @@ export function gatheringEncounters(state) {
   if (site && (!site.afterMonster || sideStage(state,sideByPlace.get(state.place)) === 'responded')) available.push(site.action);
   const seasonal = seasonalByPlace.get(state.place);
   if (seasonal && state.tower.firstRainZone === seasonal.zoneId && state.tower.clearedFloors.includes(200)) available.push(seasonal.action);
-  return available.filter(action=>!state.log.some(entry=>entry.place === state.place && entry.role === 'system' && entry.cityEvent === action.id));
+  return available.filter(action=>!state.log.some(entry=>entry.place === state.place && entry.role === 'system' && entry.cityEvent === action.id))
+    .map(action=>luckyHarvest(state,action));
 }
 
 function sideSceneContext(state) {
@@ -206,21 +218,57 @@ function sideSceneContext(state) {
 }
 
 export function recordExpeditionEncounter(state, encounter) {
+  const hit=encounter.combatHit;
+  if (hit) {
+    const target=activeCombatTarget(state);
+    if (target?.floor!==hit.floor || target.hp-hit.damage!==hit.hp) throw Error('적의 상태가 바뀌었어. 현재 체력을 확인해 줘.');
+  }
+  const counts=new Map();
+  for (const item of encounter.rewards || []) counts.set(item.id,(counts.get(item.id) || 0)+1);
+  for (const [id,quantity] of counts) {
+    if (!Number.isSafeInteger((state.items[id] || 0)+quantity)) throw Error('전리품 수량이 가방의 저장 한도에 도달했어.');
+  }
+  let floorXp=0;
   if (encounter.observeFloor != null) {
+    if (state.tower.observedFloors.includes(encounter.observeFloor)) throw Error('이미 기록한 층 단서야.');
     state.tower.observedFloors.push(encounter.observeFloor);
+    floorXp+=25;
     if (encounter.observeFloor === 1) state.tower.hornObserved = true;
   }
   if (encounter.completeFloor != null) {
     const completion = canCompleteFloor(state, encounter.completeFloor);
     if (!completion.ok) throw Error(completion.reason);
     state.tower.clearedFloors.push(encounter.completeFloor);
+    delete state.tower.enemyHp[encounter.completeFloor];
+    floorXp+=100;
     if (encounter.completeFloor > 0) recordNpcFloorPassage(state,encounter.completeFloor);
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
   }
+  if (hit?.hp>0) state.tower.enemyHp[hit.floor]=hit.hp;
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
+  const event=encounter.resultEvent || encounter.id;
+  const newDiscovery=event && !state.log.some(line=>line.role==='system' && line.cityEvent===event);
+  const baseXp=floorXp || (newDiscovery && !encounter.fieldUtility ? 60 : 0);
+  return [baseXp && '원정 +'+baseXp+' XP',baseXp && spendJobPreparation(state)].filter(Boolean).join(' · ');
 }
 
 export function expeditionScene(state) {
+  const scene=authoredExpeditionScene(state);
+  if (!scene?.boss) return scene;
+  const target=activeCombatTarget(state);
+  if (target) {
+    const health=target.name+'의 남은 HP '+target.hp+'/'+target.maxHp+'.';
+    return {...scene,boss:{...scene.boss,hp:target.hp,maxHp:target.maxHp,evidence:scene.boss.evidence+' '+health}};
+  }
+  if (scene.boss.stage==='responded') {
+    const victory=state.log.findLast(line=>line.role==='system' && line.place===state.place && line.combatHit?.hp===0);
+    if (victory) return {...scene,beat:victory.text,situation:victory.combatHit.enemy+' 격퇴',
+      boss:{...scene.boss,hp:0,maxHp:victory.combatHit.maxHp,evidence:victory.text}};
+  }
+  return scene;
+}
+
+function authoredExpeditionScene(state) {
   const upper = upperFloor(state);
   if (upper) {
     const stage = state.tower.clearedFloors.includes(upper.floor) ? 'responded' : state.tower.observedFloors.includes(upper.floor) ? 'sighted' : 'signs';

@@ -25,7 +25,7 @@ const surveys = new Map([
   ['loot.Z18.3',['Z18',/궤도|중력|낙하|별닻|떠도는/u,'닻고리로 이번 낙하 방향 고정','낙하 방향을 한 번 고정해 몸을 돌리고 착지점을 지도에 찍었다.']],
 ]);
 const rids = {repair:'loot.Z05.3',ice:'loot.Z08.3',camp:'loot.Z15.3',seed:'loot.Z16.3',spoon:'loot.Z17.3',seal:'loot.Z19.3'};
-const foods = [cold.id,warm.id,'item.npc.lunch','item.workshop.loot.Z03.1','item.npc.dry-fruit'];
+const foods = [cold.id,warm.id,'item.npc.lunch','item.floor-camp-meal','item.workshop.loot.Z03.1','item.npc.dry-fruit'];
 const owned = (s,id)=>(s.items[id] || 0) > 0;
 const space = (s,id)=>Number.isSafeInteger((s.items[id] || 0)+1);
 const give = (s,id)=>{s.items[id]=(s.items[id] || 0)+1;};
@@ -85,6 +85,7 @@ export function bossItemUse(s,item) {
     const here=f?.floor > 0 && (f.zoneId===zone || terrain.test(f.environment+' '+f.dungeonName));
     return makeUse(label,!here ? '이 물품에 맞는 지형을 찾아가 줘.' :
       item.category==='장비' && s.field.equipped?.accessory!==id ? '먼저 장신구 칸에 장착해 줘.' :
+      item.category==='장비' && trail(s)?.wear?.[id]>=3 ? '수리한 뒤 장비의 현장 기능을 사용할 수 있어.' :
       usedHere(s,id) ? '이 층에서 확인한 지점은 이미 지도에 있어.' : '');
   }
   if (id === rids.repair) {
@@ -126,8 +127,8 @@ export function useBossItem(s,item) {
     const member=shared && prior(s,rids.spoon).relicMealFor;
     const text=shared ? member+'와 식사를 나누고 함께 흔적을 살폈다.' : surveys.get(id)[3];
     if (shared) s.items[id]--;
-    if (trace) recordExpeditionEncounter(s,trace);
-    return {text:text+' '+(trace ? trace.receipt+' ' : '')+f.floor+'층 지도에 현장 위치를 표시했다.',
+    const preparation=trace && recordExpeditionEncounter(s,trace);
+    return {text:[text,trace?.receipt,f.floor+'층 지도에 현장 위치를 표시했다.',preparation].filter(Boolean).join(' '),
       mapMarker:f.floor,...(trace ? {cityEvent:trace.id} : {}),...(shared ? {relicScout:member} : {})};
   }
   if (id === rids.repair) {

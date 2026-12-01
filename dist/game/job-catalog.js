@@ -74,7 +74,8 @@ export const JOB_CATALOG = [
             "페로몬을 발산",
             "페로몬 발산",
             "향을 낼"
-          ]
+          ],
+          "minimumStrength": 1
         },
         "awakenings": [
           {
@@ -133,7 +134,8 @@ export const JOB_CATALOG = [
               "페로몬을 발산",
               "페로몬 발산",
               "향을 낼"
-            ]
+            ],
+            "minimumStrength": 1
           },
           {
             "id": "standard-bearer-100",
@@ -159,7 +161,8 @@ export const JOB_CATALOG = [
               "페로몬을 발산",
               "페로몬 발산",
               "향을 낼"
-            ]
+            ],
+            "minimumStrength": 1
           }
         ]
       },
@@ -253,7 +256,8 @@ export const JOB_CATALOG = [
               "페로몬을 발산",
               "페로몬 발산",
               "향을 낼"
-            ]
+            ],
+            "minimumStrength": 6
           },
           {
             "id": "tracker-100",
@@ -346,7 +350,13 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "DEX",
+      "mentor": "차무연",
+      "place": "돛나루",
+      "specialty": "관찰 기술로 주 단서를 찾으면 기록된 구역의 가장 가까운 미해결 샛길을 지도에 표시한다."
+    }
   },
   {
     "id": "swordsman",
@@ -581,7 +591,12 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "STR",
+      "mentor": "사현서",
+      "place": "돛나루"
+    }
   },
   {
     "id": "knight",
@@ -747,7 +762,12 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "VIT",
+      "mentor": "사공묵",
+      "place": "종문성"
+    }
   },
   {
     "id": "fighter",
@@ -945,7 +965,11 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "STR",
+      "mentor": "강서하"
+    }
   },
   {
     "id": "archer",
@@ -1066,7 +1090,8 @@ export const JOB_CATALOG = [
               "페로몬을 발산",
               "페로몬 발산",
               "향을 낼"
-            ]
+            ],
+            "minimumStrength": 1
           }
         ]
       },
@@ -1154,7 +1179,10 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "DEX"
+    }
   },
   {
     "id": "mechanic",
@@ -1362,7 +1390,12 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "INT",
+      "mentor": "남라온",
+      "specialty": "관찰 기술로 주 단서를 찾으면 가장 많이 닳은 장착 장비 한 개의 마모를 1단계 수리한다."
+    }
   },
   {
     "id": "rogue",
@@ -1420,7 +1453,8 @@ export const JOB_CATALOG = [
             "페로몬을 발산",
             "페로몬 발산",
             "향을 낼"
-          ]
+          ],
+          "minimumStrength": 1
         },
         "awakenings": [
           {
@@ -1581,7 +1615,11 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "DEX",
+      "mentor": "원새벽"
+    }
   },
   {
     "id": "mage",
@@ -1676,7 +1714,8 @@ export const JOB_CATALOG = [
               "내성이 낮",
               "내성이 약",
               "저내성"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "warder-75",
@@ -1689,7 +1728,8 @@ export const JOB_CATALOG = [
             "abilityMatch": [
               "결계",
               "방벽"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "warder-100",
@@ -1703,7 +1743,8 @@ export const JOB_CATALOG = [
               "방호",
               "방벽",
               "결계"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       },
@@ -1753,7 +1794,8 @@ export const JOB_CATALOG = [
               "눈부심",
               "광민감",
               "시각"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "frostmage-75",
@@ -1767,7 +1809,8 @@ export const JOB_CATALOG = [
               "빙결",
               "서리",
               "냉기"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "frostmage-100",
@@ -1787,11 +1830,16 @@ export const JOB_CATALOG = [
               "발끝",
               "촉각",
               "발바닥"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "INT",
+      "mentor": "편도아"
+    }
   },
   {
     "id": "priest",
@@ -1809,7 +1857,8 @@ export const JOB_CATALOG = [
       "ability": "진정 이능이 기록돼 있으면 자신의 고르지 않은 숨을 다스린다.",
       "abilityMatch": [
         "진정"
-      ]
+      ],
+      "mpCost": 2
     },
     "branches": [
       {
@@ -1836,7 +1885,8 @@ export const JOB_CATALOG = [
             "시간간섭",
             "시간 조작",
             "시간 역행"
-          ]
+          ],
+          "mpCost": 2
         },
         "awakenings": [
           {
@@ -1856,7 +1906,8 @@ export const JOB_CATALOG = [
               "접촉",
               "촉각",
               "손끝 감각"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "chronomancer-75",
@@ -1877,7 +1928,8 @@ export const JOB_CATALOG = [
               "컨디션",
               "회복기",
               "주기성"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "chronomancer-100",
@@ -1892,7 +1944,8 @@ export const JOB_CATALOG = [
               "시간역행",
               "시간 회귀",
               "시간회귀"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       },
@@ -1941,7 +1994,8 @@ export const JOB_CATALOG = [
               "컨디션",
               "회복기",
               "주기성"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "monk-75",
@@ -1954,7 +2008,8 @@ export const JOB_CATALOG = [
             "abilityMatch": [
               "염동",
               "염력"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "monk-100",
@@ -1967,7 +2022,8 @@ export const JOB_CATALOG = [
             "abilityMatch": [
               "회복",
               "치유"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       },
@@ -2007,7 +2063,8 @@ export const JOB_CATALOG = [
               "생체 감지",
               "생체감지",
               "생체 탐지"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "healer-75",
@@ -2019,7 +2076,8 @@ export const JOB_CATALOG = [
             "ability": "감응 이능이 있으면 신호를 받기로 한 대원과 야간 호출을 맞춘다.",
             "abilityMatch": [
               "감응"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "healer-100",
@@ -2031,11 +2089,16 @@ export const JOB_CATALOG = [
             "ability": "진정 이능이 있으면 스스로 밝힌 불편 신호에 맞춰 자신의 긴장을 늦춘다.",
             "abilityMatch": [
               "진정"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "WIS",
+      "mentor": "해원결"
+    }
   },
   {
     "id": "alchemist",
@@ -2116,7 +2179,8 @@ export const JOB_CATALOG = [
             "내성이 낮",
             "내성이 약",
             "저내성"
-          ]
+          ],
+          "mpCost": 2
         },
         "awakenings": [
           {
@@ -2149,7 +2213,8 @@ export const JOB_CATALOG = [
               "내성이 낮",
               "내성이 약",
               "저내성"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "apothecary-75",
@@ -2163,7 +2228,8 @@ export const JOB_CATALOG = [
               "감각 확장",
               "감각확장",
               "감각 강화"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "apothecary-100",
@@ -2194,7 +2260,8 @@ export const JOB_CATALOG = [
               "내성이 낮",
               "내성이 약",
               "저내성"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       },
@@ -2270,7 +2337,8 @@ export const JOB_CATALOG = [
               "내성이 낮",
               "내성이 약",
               "저내성"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "transmuter-75",
@@ -2290,7 +2358,8 @@ export const JOB_CATALOG = [
               "눈부심",
               "광민감",
               "시각"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "transmuter-100",
@@ -2303,11 +2372,16 @@ export const JOB_CATALOG = [
             "abilityMatch": [
               "침식 흡수",
               "침식흡수"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "INT",
+      "mentor": "미리암"
+    }
   },
   {
     "id": "scholar",
@@ -2400,7 +2474,8 @@ export const JOB_CATALOG = [
             "ability": "봉인 이능이 있으면 끊어진 고리만 잠깐 닫아 둔다.",
             "abilityMatch": [
               "봉인"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "runescribe-75",
@@ -2414,7 +2489,8 @@ export const JOB_CATALOG = [
               "문양 감지",
               "문양감지",
               "룬 감지"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "runescribe-100",
@@ -2426,7 +2502,8 @@ export const JOB_CATALOG = [
             "ability": "봉인 이능이 있으면 모든 문장 중 지금 살필 하나만 작동하게 둔다.",
             "abilityMatch": [
               "봉인"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       },
@@ -2480,7 +2557,8 @@ export const JOB_CATALOG = [
               "청각",
               "진동",
               "떨림"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "spellbreaker-75",
@@ -2492,7 +2570,8 @@ export const JOB_CATALOG = [
             "ability": "흡수 이능이 있으면 다음 운반자가 준비될 때까지 남은 힘을 붙든다.",
             "abilityMatch": [
               "흡수"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "spellbreaker-100",
@@ -2510,11 +2589,16 @@ export const JOB_CATALOG = [
             "traitMatch": [
               "떨림",
               "진동"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "WIS",
+      "mentor": "채이레"
+    }
   },
   {
     "id": "scribe",
@@ -2671,7 +2755,11 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "WIS",
+      "mentor": "위새봄"
+    }
   },
   {
     "id": "spiritualist",
@@ -2703,7 +2791,8 @@ export const JOB_CATALOG = [
         "페로몬을 발산",
         "페로몬 발산",
         "향을 낼"
-      ]
+      ],
+      "minimumStrength": 6
     },
     "branches": [
       {
@@ -2758,7 +2847,9 @@ export const JOB_CATALOG = [
               "페로몬을 발산",
               "페로몬 발산",
               "향을 낼"
-            ]
+            ],
+            "mpCost": 3,
+            "minimumStrength": 1
           },
           {
             "id": "summoner-75",
@@ -2789,7 +2880,8 @@ export const JOB_CATALOG = [
               "내성이 낮",
               "내성이 약",
               "저내성"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "summoner-100",
@@ -2804,7 +2896,8 @@ export const JOB_CATALOG = [
               "동물교감",
               "영물 교감",
               "야수 교감"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       },
@@ -2850,7 +2943,8 @@ export const JOB_CATALOG = [
             "abilityMatch": [
               "예지",
               "미래시"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "astrologer-75",
@@ -2864,7 +2958,8 @@ export const JOB_CATALOG = [
               "빛 감지",
               "빛감지",
               "광감지"
-            ]
+            ],
+            "mpCost": 3
           },
           {
             "id": "astrologer-100",
@@ -2883,11 +2978,16 @@ export const JOB_CATALOG = [
               "컨디션",
               "회복기",
               "주기성"
-            ]
+            ],
+            "mpCost": 4
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "LUK",
+      "mentor": "하늘"
+    }
   },
   {
     "id": "merchant",
@@ -3073,6 +3173,9 @@ export const JOB_CATALOG = [
           }
         ]
       }
-    ]
+    ],
+    "training": {
+      "stat": "LUK"
+    }
   }
 ];

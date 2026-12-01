@@ -45,8 +45,16 @@ test('the chosen speaker, current party and past speakers stay separate across s
   id = stage(state,'미리암과 모세, 남라온에 관해 이야기를 나눈다.');
   scene = packet(state);
   assert.deepEqual(scene.party,{meeting:'모세',travellingWith:'미리암'});
-  assert.deepEqual(scene.companion,partyPerson('모세'));
-  assert.deepEqual(scene.fellowTraveller,partyPerson('미리암'));
+  for (const [profile,name] of [[scene.companion,'모세'],[scene.fellowTraveller,'미리암']]) {
+    const {speech,voice,...canon}=partyPerson(name);
+    for (const key of ['name','role','canon','progression','appearance','manner']) assert.deepEqual(profile[key],canon[key]);
+    for (const paragraph of profile.craft.split('\n\n')) assert.ok(canon.craft.includes(paragraph));
+    assert.ok(profile.craft.startsWith(canon.craft.split('\n\n')[0]));
+    for (const tie of profile.relationships || []) assert.deepEqual(tie,canon.relationships.find(row=>row.name===tie.name));
+    const guide=scene.voiceGuide.find(person=>person.name===name);
+    assert.deepEqual(guide.speech,speech);
+    assert.equal(guide.direction,voice);
+  }
   assert.deepEqual(scene.offstageReferences.people.map(person=>person.name),['남라온']);
   finishScene(state,id,reply('종소리가 울린다.','강물을 보았어요.'));
   const spoken = state.log.find(line=>line.replyTo===id && line.role==='companion');

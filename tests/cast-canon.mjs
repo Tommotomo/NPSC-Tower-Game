@@ -64,14 +64,17 @@ test('all 27 individually named NPCs reach the selected-model request with their
     assert.equal(scene.companion.name,raon.name);
     assert.equal(scene.companion.role,raon.profile.title);
     assert.deepEqual(scene.companion.progression,partyPerson(raon.name).progression);
-    assert.equal(scene.companion.craft,raon.profile.background.join('\n\n'));
+    assert.ok(scene.companion.craft.startsWith(raon.profile.background[0]));
     assert.equal(scene.companion.appearance,raon.profile.appearance.join('\n\n'));
     assert.equal(scene.companion.manner,raon.profile.behavior.join('\n\n'));
-    assert.deepEqual(scene.companion.speech,raon.profile.speech);
-    assert.deepEqual(scene.companion.relationships,raon.relationships.map(r=>({name:r.name,paragraphs:r.paragraphs})));
+    assert.deepEqual(scene.voiceGuide.find(person=>person.name===raon.name).speech,raon.profile.speech);
+    assert.equal(scene.companion.speech,undefined);
     if (person === raon) {
+      assert.equal(scene.companion.craft,raon.profile.background.join('\n\n'));
+      assert.deepEqual(scene.companion.relationships,raon.relationships.map(r=>({name:r.name,paragraphs:r.paragraphs})));
       assert.deepEqual(scene.offstageReferences.people,[]);
     } else {
+      assert.ok((scene.companion.relationships || []).every(tie=>tie.name===person.name));
       assert.deepEqual(scene.offstageReferences.people.map(p=>p.name),[person.name]);
       assertComplete(scene.offstageReferences.people[0],person);
       assert.deepEqual(scene.offstageReferences.people[0].progression,partyPerson(person.name).progression);
@@ -110,7 +113,7 @@ test('large requests keep whole dossiers, whole prior exchanges as space permits
   const scene = request(words,state);
   assert.deepEqual(state.log,history);
   assert.equal(scene.thisTurn.declaration,words);
-  assert.deepEqual(scene.companion.speech,raon.profile.speech);
+  assert.deepEqual(scene.voiceGuide.find(person=>person.name===raon.name).speech,raon.profile.speech);
   const {people,withoutDossier=[]} = scene.offstageReferences;
   assert.ok(people.length>1);
   assert.equal(people.length + withoutDossier.length,26);

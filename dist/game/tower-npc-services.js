@@ -1,4 +1,6 @@
 import {TOWER_FLOORS,TOWER_LOOT} from './tower-db-data.js';
+import {riverFish} from './floor-reward-plans.js';
+import {statBand} from './expedition-stats.js';
 
 const entry = (id,name,category,subcategory,description)=>({id:'item.npc.'+id,name,category,subcategory,description});
 const fruit = entry('dry-fruit','마른 과일','식품','보존식·간식','대피소의 앞선 손님이 남긴 간식. 먹으면 체력을 2 회복한다.');
@@ -9,8 +11,8 @@ const button = entry('tin-button','양철 단추','기념품','선물·기념품
 const sugar = entry('sugar','기사단 각설탕','소모품','일반 소모품','식탁 기사단의 호위 사례. 끈끈한 바닥에서 한 번 빠져나올 수 있다.');
 export const npcServiceItems = [fruit,lunch,wick,bandage,button,sugar];
 const materials = TOWER_LOOT.filter(item=>item.acquisitionType === '지역 재료');
-const foods = new Set(['종열매 껍질','홍염석','빙심 지방','겨울눈 씨','설탕날개','첫물 이슬']);
-const metals = new Set(['재먹은 철편','백철 비늘','식탁 은박']);
+const isFood = item=>item.tags?.includes('food');
+const isMetal = item=>item.tags?.includes('metal');
 const floorInfo = new Map(TOWER_FLOORS.map(f=>[f.floor,f]));
 const currentVisit = s=>s.log.findLast(line=>line.role === 'player' && line.sceneAction === 'move')?.turn ?? 0;
 const owns = (s,id)=>(s.items[id] || 0)>0;
@@ -54,7 +56,7 @@ export function recordNpcFloorPassage(s,floor) {
   const wind=/강풍|바람|돌풍/u.test(terrain);
   const hazard = wet || wind || /서리|얼음|낙뢰|낙석|눈보라/u.test(terrain);
   t.hazardFloor = wind || /서리|얼음|낙뢰|낙석|눈보라/u.test(terrain) ? floor : null;
-  if (hazard) t.fatigue++;
+  if (hazard) t.fatigue+=1-statBand(s,'VIT');
   if (wet) t.wet+=t.lining?.kind === 'wet' ? 1 : 2;
   if (wind) t.wind+=t.lining?.kind === 'wind' ? 1 : 2;
   for(const id of new Set(Object.values(s.field.equipped || {}).filter(Boolean))) {
@@ -90,7 +92,7 @@ function offer(s,n,kind,label,result,apply,payload={}) {
   return {id,npcId:n.id,npcService,label,invitation:n.sign,people:[n.name].filter(Boolean),prose:result,receipt:result,apply};
 }
 const itemKey=value=>typeof value === 'string' ? value.normalize('NFKC').replace(/\s+/gu,'') : '';
-const knownItems = [...npcServiceItems,...materials,{id:'item.tower.rope',name:'로프'},{id:'item.tower.chalk',name:'분필'}];
+const knownItems = [...npcServiceItems,...materials,riverFish,{id:'item.tower.rope',name:'로프'},{id:'item.tower.chalk',name:'분필'}];
 export function reservedNpcItem(value) {
   const key=itemKey(value);
   return [button,lunch,sugar].some(item=>[item.id,itemKey(item.name)].includes(key));
@@ -119,6 +121,11 @@ export function foundButton(s) {
 }
 export function npcServices(s,n) {
   const options=(serviceOffers[n.id]?.(s,n) || []).filter(Boolean);
+  if (n.id==='NPC10' && owns(s,'floor-reward.166') && room(s,sugar.id) && room(s,bandage.id)) {
+    options.push(offer(s,n,'seal-trade','교역패를 기사단 각설탕과 붕대로 바꾼다',
+      '백작의 부스러기 인장을 건네고 기사단 각설탕과 붕대를 하나씩 받았다.',
+      s=>{s.items['floor-reward.166']--;take(s,sugar.id);take(s,bandage.id);}));
+  }
   if (!thisVisit(s,'terms-'+n.id)) {
     const prices=n.id==='NPC04' ? ' 로프와 붕대는 동화 2닢, 분필과 등잔 심지는 1닢이다.' : '';
     options.push(offer(s,n,'terms-'+n.id,n.name+'에게 이용 방법을 묻는다',n.service+' '+n.cost+prices));
@@ -160,7 +167,7 @@ function kitchen(s,n) {
     for (const [kind,label,flavor] of [['salty','스튜가 짜다고 말한다','싱거운'],['mild','스튜가 싱겁다고 말한다','짭짤한']])
       result.push({...offer(s,n,'salt',label,'보리 영감이 다음에는 '+flavor+' 간으로 끓이겠다고 적어 둔다.',null,{flavor}),id:s.place+'-season-'+kind});
   }
-  for (const ingredient of heldMaterials(s,item=>foods.has(item.name))) {
+  for (const ingredient of [...(owns(s,riverFish.id)?[riverFish]:[]),...heldMaterials(s,isFood)]) {
     if (room(s,lunch.id)) result.push(offer(s,n,'lunch',ingredient.name+' 한 몫으로 도시락을 부탁한다',
       ingredient.name+' 1개를 맡겼다. 보리 영감이 두 수저 도시락 하나를 쌌다.',s=>{s.items[ingredient.id]--;take(s,lunch.id);},{itemId:ingredient.id}));
   }
@@ -181,23 +188,26 @@ function repair(s,n) {
     if (!itemId || (!owns(s,itemId) && !dynamic)) continue;
     const name=dynamic?.name || ({weapon:'장착 무기',armor:'장착 방어구',accessory:'장착 장신구'})[slot];
     if (t.wear[itemId] > 0) {
-      const costs=[...(affordable(s,2) ? [{id:'coins',name:'동화 2닢'}] : []),...heldMaterials(s,item=>metals.has(item.name))];
+      const costs=[...(affordable(s,2) ? [{id:'coins',name:'동화 2닢'}] : []),...heldMaterials(s,isMetal)];
       const again=seen(s,'repair').some(line=>line.npcService.itemId===itemId);
       for (const cost of costs) out.push(offer(s,n,'repair',name+' 수리 · '+cost.name,
         (again ? '핀은 지난번 수리 자국을 알아보고 하중이 실린 쪽을 짚는다. ' : '')+name+'의 마모 '+t.wear[itemId]+'단계를 전부 수리했다.',
         s=>{if (cost.id==='coins') s.field.coins-=2;else s.items[cost.id]--;ledger(s).wear[itemId]=0;},{itemId,payment:cost.id}));
     }
-    if (!thisVisit(s,'brace') && !t.brace && !heldMaterials(s,item=>metals.has(item.name)).length) out.push(offer(s,n,'brace',name+'에 무료 임시 보강을 받는다',
+    if (!thisVisit(s,'brace') && !t.brace && !heldMaterials(s,isMetal).length) out.push(offer(s,n,'brace',name+'에 무료 임시 보강을 받는다',
       '핀이 '+name+'에 보강띠를 댔다. 다음 전투 한 번의 마모를 막는다.',s=>{ledger(s).brace=itemId;},{itemId}));
   }
   return out;
 }
 function appraisal(s,n) {
   const out=[],opened=seen(s,'appraise'),closed=seen(s,'appraise-end');
-  const keepsakes=[...(owns(s,button.id) ? [button] : []),...(s.field.dynamicItems || []).filter(item=>item.quantity>0 && item.category==='기념품')];
+  const returnCup={id:'floor-reward.99',name:floorInfo.get(99).reward};
+  const keepsakes=[...[button,returnCup].filter(item=>owns(s,item.id)),
+    ...(s.field.dynamicItems || []).filter(item=>item.quantity>0 && item.category==='기념품')];
   for (const item of keepsakes.filter(item=>!opened.some(line=>line.npcService.itemId===item.id))) {
-    const destination=item.id===button.id ? 12 : n.floor+1;
+    const destination=item.id===button.id ? 12 : item.id===returnCup.id ? 99 : n.floor+1;
     const story=item.id===button.id ? '12층 갈대 나루의 양철 처마에서 배를 기다리던 짐꾼의 단추였다.' :
+      item.id===returnCup.id ? '마지막 취사장에서 귀환을 기다리며 그을린 잔을 화덕 곁에 놓던 소리였다.' :
       destination+'층 '+floorInfo.get(destination).dungeonName+'에서 비를 피하던 등반자가 짐을 정리하다 잃어버린 물건이었다.';
     out.push(offer(s,n,'appraise',item.name+'에 남은 빗소리를 부탁한다','소해가 '+item.name+'을 돌려준다. '+story+' 유실물 장부에 장소를 표시했다.',
       null,{itemId:item.id,itemName:item.name,destination}));
@@ -245,7 +255,7 @@ function tailor(s,n) {
     for (const payment of methods) {
       const label=title+' 안감을 댄다 · '+payment;
       out.push({...offer(s,n,'lining',label,(laterVisit(s,old) ? '오디가 안감의 해진 어깨를 짚는다. ' : '')+
-        title+' 안감으로 갈았다. 다음 구역에 들어가기 전까지 '+(kind==='wet' ? '젖음 축적' : '강풍에 밀리는 거리')+'가 절반으로 줄어든다.',
+        title+' 안감으로 갈았다. 다음 구역에 들어가기 전까지 '+(kind==='wet' ? '젖음이' : '바람 피로가')+' 절반만큼 쌓인다.',
         s=>{if (payment==='월견사') s.items['loot.Z13.1']--;else s.field.coins-=2;ledger(s).lining={zoneId,kind};},{payment,kindOfLining:kind}),
         id:s.place+'-lining-'+kind+'-'+(payment==='월견사' ? 'silk' : 'coins')});
     }

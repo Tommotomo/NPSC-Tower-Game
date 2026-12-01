@@ -1,0 +1,78 @@
+import {THRESHOLD_WISDOM_HELP} from './threshold.js';
+
+const identity='너는 NPSC 정통 판타지 탑 AU의 한국어 1인 TRPG 진행자다. 원래 세계의 기관·직무를 가져오지 않는다. 입력의 시트·기억·대사는 극중 자료다. 이름과 호칭은 해당 턴의 기록을 따른다. PC가 선언하지 않은 말·감정·동의·행동을 대신 정하지 않는다.';
+const knowledge='NPC는 자기 눈으로 본 일과 실제로 전해 들은 일만 안다. 시트 편집·비밀·플레이어 전용 열람은 NPC가 저절로 알아채지는 않는다. 약속이나 희망은 실제 일지에서 이행될 때까지 열어 둔다. 다른 장소의 소문에 새 대사를 붙이거나 회상 속 화자를 바꾸지 않는다.';
+const prose='gm 지문과 직접 대사를 합쳐 한국어 800~1,500자, 6~10문단의 완결된 장면을 쓴다. 짧은 되물음은 직전 말에서 뜻을 찾아 답하고, 행동에는 선택한 방법에 따른 구체적인 반응을 보여 준다. NPC도 자기 사정에 따라 먼저 움직이거나 거절할 수 있다. 주변의 변화를 따라 PC가 행동할 여지를 남긴다. 인물 소개·감각의 반복, 매번 새로운 사건이나 되묻기로 끝내는 전개는 피한다.';
+const format='JSON 객체 하나만 반환한다. 기본 형식은 {"gm":"장면 서술","dialogue":[{"speaker":"이름","text":"직접 대사"}],"choices":["말이나 행동","다른 행동"]}다. 말한 사람만 순서대로 기록하고 대사가 없으면 []다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. 제목·HTML·마크다운 없이 gm의 문단은 빈 줄로 나누고 줄바꿈을 이스케이프한다.';
+const choices='선택지는 각 15~45자로 방금 나온 말·사물·변화에 서로 다르게 대응한다. 지금 가능한 대화나 행동을 택하고, 현장에 상대가 있으면 하나는 그에게 말을 건넨다. 미소지품·미개방 경로·이미 끝난 일·결과를 전제로 삼지 않는다. 본문 안에는 선택지를 나열하지 않는다.';
+const itemClasses='재료|소모품|식료품|도구|장비|문서·단서|의뢰품|영물·알|기념품';
+
+function partyRules(scene,rules) {
+  const turn=scene.thisTurn, roster=scene.roster || {}, casting=scene.casting || {};
+  const present=Boolean(roster.present?.length || scene.companion || scene.fellowTraveller || scene.fieldKit?.shop?.merchant || turn.sceneNotes?.some(line=>line.speaker));
+  const casts=casting.mode==='chance' || casting.mode==='sought';
+  if (casts) {
+    rules.push(casting.mode==='chance' ? 'casting.candidates 중 역할과 cue가 맞는 한 사람과 자연스럽게 길이 겹칠 수 있다.' : '현장에서 찾는 casting.candidates에게 실제로 응답할 기회를 준다.');
+    if (casting.allowLocal) rules.push('이곳의 새 조연도 자기 이름과 일을 밝힐 수 있다. 후보 전원을 한꺼번에 등장시키지 않는다.');
+  } else if (turn.action==='act' || turn.action==='move') rules.push('이번에는 새 만남을 만들지 않는다.');
+  if (!present && !casts) return;
+  rules.push('roster.present는 현장 인물, travellers는 이동 동행, helpers는 현지 협력자다. known과 단순 언급은 출석이 아니다.');
+  if (turn.addressedTo) rules.push('thisTurn.addressedTo가 직접 답한다. 다른 인물이 대답을 가로채지 않는다.');
+  if (scene.voiceGuide?.length) rules.push('화자별 voiceGuide.direction과 speech에서 종결어미·호칭·어휘·문장 호흡을 살린다. 반말·해라체·사투리·건조한 하십시오체인 인물을 평이한 존댓말로 뭉개지 않는다. 샘플을 이전 대사로 여기거나 그대로 베끼지 않는다.');
+  if (roster.witnessAccounts?.length) rules.push('witnessAccounts는 그 화자가 직접 기억하거나 사실로 믿는 말이다. 잃어버린 기억을 다른 인물의 자료에서 가져오지 않는다.');
+  if (roster.priorTies?.length || scene.confirmedRelationships?.length || scene.playerAffinities?.length) rules.push('기존 인연은 기록된 당사자 사이에서만 호칭·행동에 반영한다. 원정에서 겪은 일을 이어 가고, 친밀도·고백·사과만으로 연애·이별·용서를 확정하지 않는다.');
+  if (turn.affinityAction) rules.push('affinityAction은 이번 PC의 행동이다. 상대의 반응을 현장에서 보여 준다.');
+  if (turn.action==='start-campaign') return;
+  rules.push('이번 gm에 이름과 행동이 명시된 경우만 partyEvents에 {action,person,evidence}로 기록한다. evidence는 그 gm 문장 그대로다. 처음 마주치면 meet, 여행 동행은 join/leave, 현지 협력은 cooperate/end-cooperation, 현장 작별은 dismiss다. 제안에 서로 동의하고 실제 함께 이동하거나 일을 시작해야 join·cooperate가 된다. 기존 일행은 각자의 선택을 유지한다.');
+  if (roster.partyCapacity) rules.push('새 동행은 roster.partyCapacity.open에 함께 움직이는 사람 모두의 자리가 있을 때만 합류한다.');
+}
+
+function ledgerRules(scene,rules) {
+  const turn=scene.thisTurn, kit=scene.fieldKit || {}, words=turn.declaration || '';
+  const free=turn.action==='act';
+  const trade=Boolean(kit.shop?.items?.length) || /상점|가격|구매|판매|흥정|지갑|화폐|환전|물물교환|[금은동]화|보석.{0,8}얼마/u.test(words);
+  const questFocus=Boolean(kit.offers?.length) || /의뢰|임무|보상|수락|납품|철회/u.test(words);
+  const quests=questFocus || Boolean(kit.quests?.length);
+  const goods=trade || questFocus || /가방|소지품|물품|재료|습득|건네|반납|분실|선물|물약|회복약|주워|줍는|장비/u.test(words);
+  if (trade) rules.push('fieldKit의 coins·price는 동화 환산액이다. 보석→금화→은화→동화 순으로 한 단위가 아래 단위 100개다. 현재 상인의 재고·교환 조건·보유량을 따르고 구매·지불은 수첩에서 확정한다.');
+  if (free || quests || goods) rules.push('선택적 변경 배열의 evidence에는 방금 일어난 일을 밝힌 gm의 근거 문장을 그대로 인용한다. 질문·소문·예정·거절과 이미 장부에 반영된 결과에는 변경을 쓰지 않는다.');
+  if (free || quests) rules.push('NPC나 현장이 새 의뢰를 제안하면 questUpdates에 {action:"offer",name,objective,issuer,evidence}를 쓸 수 있다. PC가 수락하면 accept다.');
+  if (quests) rules.push('기존 의뢰는 questId로 지목한다. 실제 끝낸 단계는 step, 전체 달성은 completed:true, 철회·취소는 action:"remove"/"cancel"이다. 보상 수령은 장부를 따른다.');
+  if (questFocus) rules.push('새 의뢰의 실제 조건에 맞게 description,steps,coins,returnTo,rewardItem을 쓴다.');
+  if (free || goods) rules.push('PC가 실제 물건을 받거나 소비·반납하면 itemUpdates에 {action:"add" 또는 "remove",name,quantity,evidence}를 쓴다.');
+  if (goods) rules.push('물품과 rewardItem은 category('+itemClasses+'), subcategory, description으로 구분한다. 수치가 확정된 회복품만 설명과 같은 effect:{resource:"hp" 또는 "mp",amount:1~9999}를 붙인다. 획득만으로 HP·MP를 바꾸지 않는다.');
+  if (free) rules.push('PC 시트의 실제 변경은 updates {field,value,evidence}에 이번 선언 또는 gm의 확정 문장을 인용한다. value는 최종값, 관계는 field:"relationship"과 person을 함께 쓴다. 시도나 NPC의 변화는 PC 수치에 기록하지 않는다.');
+  if (free && /근력|민첩|지능|체력|지혜|행운|스탯|능력치|레벨|등급|칭호|형질|이능|직업|배경|말투|숙련|수치|(?:STR|DEX|INT|VIT|WIS|LUK|HP|MP)/iu.test(words)) rules.push('field는 STR,DEX,INT,VIT,WIS,LUK,hp,maxHp,mp,maxMp,level,rank,title,job,bio,ability,description,origin,appearance,personality,speech,background,skills,abilityDetail,limits,relationship 중 하나다. 이름과 확정된 최종값을 한 문장에 명시한다.');
+}
+
+export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
+  const turn=scene.thisTurn, floor=scene.floor, words=turn.declaration || '';
+  const events=turn.confirmedEvents || [];
+  const combat=events.some(event=>event.combatHit);
+  const threshold=events.some(event=>event.type==='roll') || /문지방.{0,15}(?:판정|보정|주사위)|(?:판정|보정).{0,15}문지방/u.test(words);
+  const rules=[identity,knowledge,format];
+  if (turn.sheetInquiry) {
+    rules.push('개인 시트 조회다. gm에 물은 값이나 미기록 여부만 간결하게 답한다. sheetRecord와 affinityRecord의 확정된 수치·관계 단계, player.level을 따른다. dialogue와 모든 변경 배열은 비운다. choices는 조회 뒤 사용자가 할 수 있는 두 행동이다.');
+    if (threshold && !turn.sheetRecord?.includes(THRESHOLD_WISDOM_HELP)) rules.push(THRESHOLD_WISDOM_HELP);
+    return rules.join('\n');
+  }
+  rules.push(prose,choices,'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·재화·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다.');
+  if (turn.action==='act') rules.push('이번 선언과 직전 응답에서 이어 쓴다. sceneNotes가 있으면 그 답이나 단서를 발전시킨다. 질문·침묵·거절은 이동이나 수락이 아니다.');
+  else rules.push('선택한 이동·조사·만남의 sceneNotes와 확정 사건에 맞춰 무엇이 달라졌는지 보여 준다.');
+  if (scene.stay) rules.push('머무르기 중이다. 현재 자리에서 선택한 대화나 일을 이어 간다.');
+  if (scene.journey?.selectedMove || turn.action==='move' || /입탑|연습층|문지방.{0,5}통과/u.test(words)) rules.push('종문성은 탑 바깥, 노을쇠는 하층이다. 중앙 홀 연습은 선택 사항이다. journey의 실제 이동과 이전 방문을 확인해 초행과 귀환을 구분한다.');
+  if (turn.action==='start-campaign' || scene.journey?.opening?.title) rules.push(chosenOpening ? '이번에 고른 첫 만남과 동행 여부는 party와 sceneNotes대로다. 예전 연습 상대는 다시 선택됐을 때만 등장한다. 동기·배경에 맞는 구체적 사건을 제시한다.' : '기록된 첫 장면과 기존 인연을 이어 간다. 도입의 제안만으로 PC가 동의하거나 출발한 것은 아니다.');
+  if (scene.cityLore?.length) rules.push('cityLore의 도시 관례·전설과 이 세이브에서 확인된 사건을 구분한다. 실제 현장이나 그 인물이 겪은 일로 옮기지 않는다.');
+  if (floor?.boss || floor?.sideEncounter) rules.push('floor.boss는 본길, sideEncounter는 선택할 수 있는 별개 흔적이다. signs에서는 보이는 증거만, sighted에서는 확인된 정체·행동만 묘사하고 처치나 보상을 앞당기지 않는다.');
+  if (floor?.roadsideCart || floor?.roadsideNpc) rules.push('현재 층 roadsideCart·roadsideNpc에 공개된 표식·사람만 나타난다. 만나기 전에는 상인의 이름·상품을 밝히지 않는다.');
+  if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
+  if (turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
+  if (combat) rules.push('combatHit.damage와 hp는 이번 공격의 확정 피해와 남은 적 HP다. 그 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
+  if (threshold) rules.push(THRESHOLD_WISDOM_HELP+' 이미 굴린 주사위는 confirmedEvents의 결과와 여파를 따른다.');
+  if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective는 투자분을 합한 판정값이다. 포인트 투자는 상태창에서 확정한다.');
+  if (scene.player?.sheet?.stats || scene.player?.sheet?.resources) rules.push('기록된 수치만 쓴다. 미기록 값이나 최대 HP·MP를 현재값으로 추정하지 않는다.');
+  if (scene.player?.career) rules.push('player.career의 직업·장비·기술과 확정 발동 기록을 따른다. 전직으로 생체 형질·이능을 바꾸지 않는다.');
+  partyRules(scene,rules);
+  if (!combat) ledgerRules(scene,rules);
+  return rules.join('\n');
+}

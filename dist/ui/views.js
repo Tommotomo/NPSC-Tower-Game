@@ -4,6 +4,7 @@ import {travelExits} from '../game/travel-exits.js';
 import { sceneAction } from '../game/reply-turn.js';
 import { getSceneChoices } from '../game/choices.js';
 import { formatMoney } from '../game/currency.js';
+import { formatWorldClock } from '../game/world-clock.js';
 import { renderMoney } from './money.js';
 import { fieldView } from '../game/field-kit.js';
 import { getJobView } from '../game/job-system.js';
@@ -17,7 +18,7 @@ import { magoAtFloor } from '../game/tower-npc.js';
 import { journalArchive } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
-import { partyControls } from './party-controls.js';
+import { partyControls, partySizeText } from './party-controls.js';
 import { castIdentityKnown, partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
 import {metTowerNpcs} from '../game/tower-npc.js';
 import { castCareerLabel, cleanSpeechSample } from '../game/cast-library.js';
@@ -274,7 +275,7 @@ function sceneRouteNav(state) {
   return `<nav class="vx-scene-exits" aria-label="인접 장소로 이동"><span class="dossier-mono linked-k">LINKED //</span><div class="linked-list">${sceneExitButtons(state)}</div></nav>`;
 }
 
-export function sceneArtwork(state,{expanded=false,controls=true}={}) {
+export function sceneArtwork(state,{controls=true}={}) {
   const here = chartedPlace(state,placeById[state.place]);
   const heading = controls ? 'h1' : 'h2';
   const floorCtx = floorSceneContext(state);
@@ -289,15 +290,6 @@ export function sceneArtwork(state,{expanded=false,controls=true}={}) {
       contentHTML:`<span class="diamond quick-diamond is-point" aria-hidden="true"></span><span>${h(inspect.label)}</span>`,
     })
     : '';
-  const focusBtn = controls
-    ? renderButton({
-      action:'focus-scene',
-      className:'topbutton stage-expand dossier-mono',
-      attrs:`aria-pressed="${expanded}"`,
-      contentHTML:`<span class="diamond focus-diamond" aria-hidden="true"></span><span>${expanded ? '기본 화면' : '장면 확대'}</span>`,
-    })
-    : '';
-
   return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
     ${here.art ? `<img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">` : ''}
     <div class="scene-banner-scrim" aria-hidden="true"></div>
@@ -309,7 +301,10 @@ export function sceneArtwork(state,{expanded=false,controls=true}={}) {
           <span class="scene-mood-pill dossier-mono">${h(floorCtx.situation)}</span>
           <span class="vx-turn-count dossier-mono">${turnCaption(state)}</span>
         </div>
-        ${focusBtn}
+        <div class="scene-clock-controls">
+          <span class="scene-world-clock dossier-mono"><span class="sr-only">게임 내 날짜와 시간 </span>${h(formatWorldClock(state))}</span>
+          <button type="button" class="campfire-open" data-act="campfire-open" data-turn="${state.turn}" aria-haspopup="dialog"${disabled}>모닥불</button>
+        </div>
       </div>
       <div class="scene-banner-bottom">
         <div class="vx-scene-caption">
@@ -323,13 +318,13 @@ export function sceneArtwork(state,{expanded=false,controls=true}={}) {
   </header>`;
 }
 
-export function sceneView({state, companion, expanded = false, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null}) {
+export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null}) {
   const here = chartedPlace(state,placeById[state.place]);
   const objText = state.ui.stay === true ? here.name + '에 머무는 중' : objective(state);
-  return `<div class="play-desk is-reading-layout${expanded ? ' is-expanded' : ''}${notebookOpen ? ' notebook-open' : ''}">
+  return `<div class="play-desk is-reading-layout${notebookOpen ? ' notebook-open' : ''}">
     ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem})}
     <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
-      ${sceneArtwork(state,{expanded})}
+      ${sceneArtwork(state)}
       <div class="vx-scene-meta">
         ${sceneRouteNav(state)}
         <div class="vx-objective${state.ui.stay === true ? ' is-stay' : ''}">${icon('bookmark')}<span>${h(objText)}</span></div>
@@ -422,7 +417,7 @@ export function characterView({state}) {
     <header class="player-profile-head"><div class="vx-person-head"><div class="vx-person-avatar">${operatorPortrait(player)}</div><h3 class="vx-person-name">${h(player.name)}</h3></div>
       ${actionButton('등반 기록 설정','open-panel',GAME_SETTINGS_ICON,'tower-btn secondary','data-id="settings"')}</header>
     <div class="vx-sheet-columns"><section aria-label="등반자 프로필">${playerAnswers(player,getJobView(state).level)}
-      <dl class="vx-facts player-answers">${statRow('동행 중인 인물',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl></section>
+      <dl class="vx-facts player-answers">${statRow('동행 중인 인물',(travellers.join(', ') || '혼자 이동')+' · '+partySizeText(travellers))}${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl></section>
       <div class="character-loadout">${equipmentPanel(field.equipment,field.revision,state.pendingReply)}
         <section><h4>가방</h4>${bagSummary(field)}</section></div></div>
   </section>`;
@@ -440,7 +435,7 @@ export function journalView({ state, places, search }) {
   return `<section class="vx-sheet vx-journal">
     ${journalArchive(state,search)}
     ${bondArchive(expeditionBonds(state))}
-    <div data-journal-facts><div class="vx-sheet-columns"><section><h3>조사 기록</h3><dl class="vx-facts">${statRow('목표', objective(state))}${statRow('동행',travellers.join(', ') || '혼자 이동')}${helpers.length ? statRow('현장 협력',helpers.join(', ')) : ''}${statRow('준비실 도면', state.practice?.prepared ? '확인함' : '미확인')}</dl><h3 class="vx-sub-heading">방문한 지점</h3><ul class="vx-visited">${route}</ul></section>
+    <div data-journal-facts><div class="vx-sheet-columns"><section><h3>조사 기록</h3><dl class="vx-facts">${statRow('목표', objective(state))}${statRow('동행',(travellers.join(', ') || '혼자 이동')+' · '+partySizeText(travellers))}${helpers.length ? statRow('현장 협력',helpers.join(', ')) : ''}${statRow('준비실 도면', state.practice?.prepared ? '확인함' : '미확인')}</dl><h3 class="vx-sub-heading">방문한 지점</h3><ul class="vx-visited">${route}</ul></section>
     <section><h3>판정과 사건</h3>${records ? `<ol class="vx-records">${records}</ol>` : '<p class="vx-empty">조사 결과와 획득한 보상이 여기에 기록돼.</p>'}</section></div>
     <nav class="field-journal-links" aria-label="일지 바로가기">
       ${actionButton('현재 의뢰','open-panel','book','link-btn','data-id="field" data-field-tab="quests"')}

@@ -1,6 +1,7 @@
 import {TOWER_LOOT,TOWER_ZONES,floorByNumber} from './tower-db.js';
 import {expeditionEncounter,recordExpeditionEncounter,sideExpeditionEncounter,seasonalFloorForZone} from './expedition.js';
 import {magoBell} from './mago-bell.js';
+import {floorRewardAction,applyFloorReward} from './floor-reward-actions.js';
 
 // Materials retain their DB identities. A finished article gets a separate bag entry.
 // Each row follows the two materials in the corresponding zone's loot table.
@@ -74,6 +75,8 @@ export function chooseFirstRain(s,id) {
 
 // Return UI labels and enforce the same conditions again on use.
 export function expeditionUse(s,item) {
+  const floorUse=floorRewardAction(s,item);
+  if (floorUse) return floorUse;
   const made = recipes.get(item.id);
   if (made) return {label:made.name+' 만들기',blocked:(s.items[made.id] || 0) >= Number.MAX_SAFE_INTEGER ? '수량 한도에 도달했어.' : ''};
   const floor = targetFloor(s);
@@ -95,6 +98,7 @@ export function expeditionUse(s,item) {
   const where = floor?.zoneId === zoneId || (item.id === 'item.workshop.loot.Z01.2' && floor?.zoneId === 'Z02');
   let blocked = !where ? TOWER_ZONES.find(z=>z.id === zoneId).name+'에서 사용할 수 있어.' : '';
   if (!blocked && wearable && s.field.equipped?.[kind] !== item.id) blocked='먼저 장비를 장착해 줘.';
+  if (!blocked && wearable && s.tower.npcTrail?.wear?.[item.id]>=3) blocked='수리한 뒤 장비의 현장 기능을 사용할 수 있어.';
   if (!blocked && kind === 'mark' && settled(s,item)) blocked='이 층의 귀환 표식을 이미 남겼어.';
   if (!blocked && kind !== 'mark' && s.tower.observedFloors.includes(floor.floor)) blocked='이 층의 공략 단서를 이미 확인했어.';
   const label = kind === 'mark' ? '귀환 표식 기록' : kind === 'scout' ? '주변 흔적 추적' : wearable ? '장비로 지형을 건너 단서 확인' : '도구로 현장 조사';
@@ -102,6 +106,7 @@ export function expeditionUse(s,item) {
 }
 
 export function useExpeditionItem(s,item) {
+  if (floorRewardAction(s,item)) return applyFloorReward(s,item);
   const use = expeditionUse(s,item);
   if (!use || !s.items[item.id]) throw Error('가방에 있는 원정 물품을 선택해 줘.');
   if (use.blocked || use.choices) throw Error(use.blocked || '비를 내릴 구역을 골라 줘.');
@@ -112,7 +117,8 @@ export function useExpeditionItem(s,item) {
     return {text:item.name+' 1개로 '+made.name+' 1개를 만들었다.'};
   }
   if (item.id === ropeId || item.id === chalkId) {
-    return {text:'로프를 걸어 연습 기둥을 오르고 분필로 내려올 발판을 표시했다. 꼭대기에서 첫 계단의 위치를 확인했다.',cityEvent:'tower0-practice-pillar'};
+    const preparation = recordExpeditionEncounter(s,{id:'tower0-practice-pillar'});
+    return {text:['로프를 걸어 연습 기둥을 오르고 분필로 내려올 발판을 표시했다. 꼭대기에서 첫 계단의 위치를 확인했다.',preparation].filter(Boolean).join(' '),cityEvent:'tower0-practice-pillar'};
   }
   const floor = targetFloor(s);
   if (item.id === hornId) {
@@ -120,16 +126,16 @@ export function useExpeditionItem(s,item) {
     if (!nearest) return {text:'녹슨 종뿔의 울림을 듣는다. 세 샛길 모두 잠잠하다. 남은 일반종 흔적이 없다.'};
     const distance = nearest === floor.floor ? '지금 선 층의 샛길' : (nearest > floor.floor ? '올라가는' : '내려가는')+' 쪽 '+nearest+'층 '+floorByNumber(nearest).dungeonName;
     const side = nearest === floor.floor ? sideExpeditionEncounter(s) : null;
-    return side?.id.endsWith('-trace') ? {text:'녹슨 종뿔에 발소리가 맺힌다. '+distance+' · '+side.prose,cityEvent:side.id}
+    return side?.id.endsWith('-trace') ? {text:['녹슨 종뿔에 발소리가 맺힌다. '+distance+' · '+side.prose,recordExpeditionEncounter(s,side)].filter(Boolean).join(' '),cityEvent:side.id}
       : {text:'녹슨 종뿔에 발소리가 맺힌다. '+distance+'에서 아직 풀지 않은 흔적이 들린다.'};
   }
   const {kind} = tools.get(item.id);
   if (kind === 'lure') {
     const trace = sideExpeditionEncounter(s);
     if (!trace) throw Error('지금 유인할 사슴 무리가 없어.');
-    if (trace.id.endsWith('-trace')) return {text:'방울을 흔드니 종귀사슴이 소리를 따라 귀를 세운다. '+trace.prose,cityEvent:trace.id};
-    recordExpeditionEncounter(s,trace);
-    return {text:'방울을 옆길에서 울려 무리를 비켜 세웠다. '+trace.receipt,cityEvent:trace.id};
+    const preparation = recordExpeditionEncounter(s,trace);
+    const note = trace.id.endsWith('-trace') ? '방울을 흔드니 종귀사슴이 소리를 따라 귀를 세운다. '+trace.prose : '방울을 옆길에서 울려 무리를 비켜 세웠다. '+trace.receipt;
+    return {text:[note,preparation].filter(Boolean).join(' '),cityEvent:trace.id};
   }
   if (kind === 'mark') return {text:floor.dungeonName+'에 '+item.name+'로 귀환 표식을 남겼다. 지도에서 이곳을 다시 찾을 수 있다.',mapMarker:floor.floor};
   if (kind === 'camp' || kind === 'food') {
@@ -141,6 +147,6 @@ export function useExpeditionItem(s,item) {
   }
   const trace = expeditionEncounter(s);
   if (!trace || trace.observeFloor !== floor.floor) throw Error('지금 조사할 새 단서가 없어.');
-  recordExpeditionEncounter(s,trace);
-  return {text:item.name+'을 이용해 '+floor.dungeonName+'의 현장을 조사했다. '+trace.receipt,cityEvent:trace.id};
+  const preparation = recordExpeditionEncounter(s,trace);
+  return {text:[item.name+'을 이용해 '+floor.dungeonName+'의 현장을 조사했다.',trace.receipt,preparation].filter(Boolean).join(' '),cityEvent:trace.id};
 }

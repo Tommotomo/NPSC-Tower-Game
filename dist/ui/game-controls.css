@@ -25,7 +25,7 @@ html[data-skin="field"] .tower-app {
     overflow-wrap: anywhere;
   }
 
-  & :is(.stage-inspect, .stage-expand, .kit-launch, .vx-scene-exits .tower-btn,
+  & :is(.stage-inspect, .kit-launch, .vx-scene-exits .tower-btn,
         .sb-place, .sb-shortcut, .sb-job-button, .player-step-nav .link-btn, .reply-actions button,
         .preview-field-controls nav .tower-btn, .play-design-options .tower-btn,
         .dismiss, .field-bag-summary) {

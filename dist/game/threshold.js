@@ -1,11 +1,12 @@
 import {PRACTICE} from './data.js';
+import {statBand} from './expedition-stats.js';
+import {effectiveStat} from './stat-growth.js';
 
-export const THRESHOLD_WISDOM_HELP = '문지방 조사에서 지혜(WIS) 0~5는 −1, 6~14와 미정은 0, 15~20은 +1로 적용돼. 전체 보정은 최대 +5야. 다른 능력치는 역할극에 참고해.';
+export const THRESHOLD_WISDOM_HELP = '기본값과 투자한 포인트를 합산해. 문지방 조사에서 지혜(WIS) 0~5는 −1, 6~14와 미정은 0, 15 이상은 +1이야. 전체 보정은 최대 +5야. 숲에서는 근력으로 짐을 옮기고 민첩으로 급행 피해를 줄여. 지능과 지혜는 샛길 조사, 체력(VIT)은 환경 피로, 행운은 추가 채집에 쓰여.';
 
 export function thresholdModifiers(state) {
-  const score = state.player.sheet?.stats?.WIS;
-  const wisdom = Number.isInteger(score) && score >= 0 && score <= 20 ? score : null;
-  const wisdomModifier = wisdom === null ? 0 : wisdom < 6 ? -1 : wisdom >= 15 ? 1 : 0;
+  const wisdom = effectiveStat(state,'WIS');
+  const wisdomModifier = statBand(state,'WIS');
   const base = state.practice.attempts ? PRACTICE.retryBonus : state.practice.prepared ? PRACTICE.preparationBonus : 0;
   const baseReason = state.practice.attempts ? '드러난 홈' : state.practice.prepared ? '준비실 도면' : '기본';
   const ventilation = state.field.discoveries.includes('wick');

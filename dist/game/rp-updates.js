@@ -1,8 +1,11 @@
 import {editedPlayerProfile, PROFILE_FIELDS, RESOURCE_FIELDS, restorePlayerProfile, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
 import {partyRoster,resolveSpeakerAlias} from './party.js';
+import {getJobView} from './job-system.js';
+import {effectiveStat} from './stat-growth.js';
 
 const numericFields = new Map([...STAT_FIELDS, ...RESOURCE_FIELDS,
   {key:'level',label:'레벨',min:0,max:9999}].map(field => [field.key,field]));
+const statKeys=new Set(STAT_FIELDS.map(field=>field.key));
 const textFields = new Map([...PROFILE_FIELDS, ...SHEET_FIELDS].filter(field =>
   !['name','relationships','notes','level'].includes(field.key)).map(field => [field.key,field]));
 const topFields = new Set(PROFILE_FIELDS.map(field => field.key));
@@ -47,7 +50,7 @@ function subjectBody(line,name,gm) {
   return gm ? null : line;
 }
 
-function numberChange(text,field,current) {
+function numberChange(text,field,current,invested=0) {
   const transition=/^(\d{1,4})(?:에서|였는데)\s*(\d{1,4})(?:으?로|이|가)\s*(?:변했다|바뀌었다|됐다|되었다|올랐다|오른다|내렸다|떨어졌다|늘었다|줄었다|줄어들었다|증가했다|감소했다|상승했다|하락했다|회복됐다)$/u.exec(text);
   if (transition) {
     if (current!=null && current!=='' && Number(transition[1])!==Number(current)) return null;
@@ -72,15 +75,21 @@ function numberChange(text,field,current) {
     result = Number(match[1]);
   }
   const {min,max} = numericFields.get(field);
-  if (!Number.isInteger(result) || result<min || result>max) return null;
+  if (!Number.isInteger(result) || result<min+invested || result>max+invested) return null;
+  if (field==='level') result=Math.max(1,Math.min(200,result));
   return {field,value:field==='level' ? String(result) : result,delta:difference};
 }
 
 function currentValue(state,field,person) {
   if (field === 'relationship') return state.log.findLast(entry=>
     entry.rpChange?.field===field && entry.rpChange.person===person)?.rpChange.value ?? '';
-  if (field==='level' || textFields.has(field)) return (topFields.has(field) ? state.player[field] : state.player.sheet?.[field]) ?? '';
-  return (STAT_FIELDS.some(entry=>entry.key===field) ? state.player.sheet?.stats : state.player.sheet?.resources)?.[field] ?? null;
+  if (field==='level') {
+    const recorded=state.player.sheet?.level ?? '';
+    return /^\s*(?:(?:lv\.?|level|레벨)\s*)?\d+(?:\s*레벨)?\s*$/iu.test(recorded) ? String(getJobView(state).level) : recorded;
+  }
+  if (textFields.has(field)) return (topFields.has(field) ? state.player[field] : state.player.sheet?.[field]) ?? '';
+  if (statKeys.has(field)) return effectiveStat(state,field);
+  return state.player.sheet?.resources?.[field] ?? null;
 }
 
 function textValue(value) {
@@ -121,7 +130,7 @@ function statement(state,sentence,gm,proposals) {
   const text = fieldMatch[2].trim();
   if (numericFields.has(field)) {
     const latest=proposals.get(field+'\n')?.value ?? currentValue(state,field);
-    return numberChange(text,field,latest);
+    return numberChange(text,field,latest,state.career?.statGrowth?.allocated?.[field] ?? 0);
   }
   if (!textFields.has(field)) return null;
   // Free prose must actually assert a new value. Field notation is also accepted for the player's own declaration.
@@ -209,8 +218,10 @@ function offeredRelationship(state,person,value,declarations,known) {
 
 function collectChanges(state,declarations,narration,updates) {
   const proposals = new Map();
+  const resolved=new Set(state.log.filter(line=>line.turn===state.turn && line.role==='system' && line.cityEvent)
+    .flatMap(line=>line.settledResources || []));
   const remember = (change,evidence,gm) => {
-    if (!change) return;
+    if (!change || resolved.has(change.field)) return;
     if (change.field==='relationship' && (romanticRelations.has(change.value) || change.value==='헤어진 사이')) {
       // A romance must have an identifiable partner from the player's history.
       const recorded = state.log.filter(line=>line.role==='system' && line.rpChange?.field==='relationship').map(line=>line.rpChange.person);
@@ -284,8 +295,8 @@ export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],tur
       if (value.length>textFields.get(field).maxLength) continue;
     }
     if (numericFields.has(field) && field!=='level') {
-      const target=STAT_FIELDS.some(entry=>entry.key===field) ? patch.sheet.stats : patch.sheet.resources;
-      target[field]=value;
+      if (statKeys.has(field)) patch.sheet.stats[field]=value-(state.career?.statGrowth?.allocated?.[field] ?? 0);
+      else patch.sheet.resources[field]=value;
     } else if (field!=='relationship') {
       profilePatch[field]=value;
     }
