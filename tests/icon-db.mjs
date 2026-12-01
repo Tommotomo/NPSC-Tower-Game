@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
+import {createGame} from '../dist/game/engine.js';
+import {advanceScene} from '../dist/game/reply-turn.js';
+import {fieldView, grantDynamicItem} from '../dist/game/field-kit.js';
+import {ICON_DB_FOLDERS, resolveItemIcon, resolveItemIconEntry, resolveSkillIcon} from '../dist/game/icon-db.js';
+import {ITEM_CATEGORIES, itemCategoryMeta, itemIconForCategory} from '../dist/game/item-categories.js';
+import {equipmentIcon} from '../dist/game/equipment-art.js';
+import {expeditionItems} from '../dist/game/expedition.js';
+import {workshopItems} from '../dist/game/expedition-tools.js';
+import {floorCraftItems} from '../dist/game/floor-reward-actions.js';
+import {JOB_WEAPONS} from '../dist/game/job-system.js';
+import {JOB_CATALOG} from '../dist/game/job-catalog.js';
+import {npcServiceItems} from '../dist/game/tower-npc-services.js';
+import {bossCraftItems} from '../dist/game/boss-relics.js';
+import {magoBell} from '../dist/game/mago-trade.js';
+import {cityMarkets} from '../dist/game/city-markets.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const distDir = path.join(root, 'dist');
+const diskPath = iconUrl => path.join(distDir, iconUrl.replace(/^\.\//, ''));
+
+test('all icon-db folders exist with the expected synced PNG counts', () => {
+  for (const [key, spec] of Object.entries(ICON_DB_FOLDERS)) {
+    const dir = diskPath(spec.path);
+    assert.ok(fs.existsSync(dir), `missing icon-db folder for ${key}: ${dir}`);
+    const pngs = fs.readdirSync(dir).filter(f => f.endsWith('.png'));
+    assert.equal(pngs.length, spec.count, `unexpected PNG count in ${key}`);
+  }
+});
+
+test('folder router assigns each icon folder appropriately for items and dynamic RP loot', () => {
+  const cases = [
+    [{name: '분필', category: '도구', subcategory: '현장 도구'}, 'items', './assets/icon-db/items/item566.png'],
+    [{name: '로프', category: '도구', subcategory: '현장 도구'}, 'items', './assets/icon-db/items/item401.png'],
+    [{name: '귀로 표식 분필', category: '도구', subcategory: '현장 도구'}, 'items', './assets/icon-db/items/item341.png'],
+    [{name: '첫비의 물뿌리개', category: '장비', subcategory: '아티팩트'}, 'farming', './assets/icon-db/farming/085_MysticalWateringCan.png'],
+    [{name: '철제 프라이팬', category: '장비', subcategory: '무기'}, 'farming', './assets/icon-db/farming/130_FryingPan.png'],
+    [{name: '마도서', category: '장비', subcategory: '무기'}, 'items', './assets/icon-db/items/item378.png'],
+    [{name: '치유 지팡이', category: '장비', subcategory: '무기'}, 'items', './assets/icon-db/items/item423.png'],
+    [{name: '투척 약병', category: '장비', subcategory: '무기'}, 'potions', './assets/icon-db/potions/item_29.png'],
+    [{name: '건틀릿', category: '장비', subcategory: '무기'}, 'items', './assets/icon-db/items/item163.png'],
+    [{name: '체력 물약', category: '소모품', subcategory: '물약·비약', effect: {resource: 'hp', amount: 3}}, 'potions', null],
+    [{name: '마력 비약', category: '소모품', subcategory: '물약·비약', effect: {resource: 'mp', amount: 3}}, 'potions', null],
+    [{name: '화염룡의 알', category: '영물·알', subcategory: '마물의 알'}, 'eggs', null],
+    [{name: '심해의 알', category: '영물·알', subcategory: '마물의 알'}, 'eggs', null],
+    [{name: '푸른 약초 다발', category: '재료', subcategory: '식물·약재'}, 'farming', './assets/icon-db/farming/093_BlueHerb.png'],
+    [{name: '결계 주문서', category: '소모품', subcategory: '부적·마도 소모품'}, 'skills', null],
+    [{name: '오래된 열쇠', category: '도구', subcategory: '열쇠·해제'}, 'items', null],
+  ];
+
+  for (const [spec, expectedFolder, expectedExact] of cases) {
+    const res = resolveItemIconEntry(spec);
+    assert.ok(res.folder.startsWith(expectedFolder), `${spec.name}: expected folder ${expectedFolder}, got ${res.folder}`);
+    if (expectedExact) assert.equal(res.icon, expectedExact, `${spec.name}: exact icon mismatch`);
+    assert.ok(fs.existsSync(diskPath(res.icon)), `resolved file missing on disk: ${res.icon}`);
+    assert.equal(resolveItemIcon(spec), res.icon, 'resolver must be deterministic');
+  }
+
+  // Distinct elemental eggs & HP vs MP potions get distinct icons.
+  assert.notEqual(
+    resolveItemIcon({name: '화염룡의 알', category: '영물·알'}),
+    resolveItemIcon({name: '심해의 알', category: '영물·알'}),
+  );
+  assert.notEqual(
+    resolveItemIcon({name: '체력 물약', category: '소모품', effect: {resource: 'hp', amount: 3}}),
+    resolveItemIcon({name: '마력 비약', category: '소모품', effect: {resource: 'mp', amount: 3}}),
+  );
+});
+
+test('starter tools in bag no longer collapse onto duplicate hammer icons', () => {
+  const s = createGame({name: '등반자'});
+  advanceScene(s, {kind: 'move', place: 'tower0', expectedTurn: s.turn}, false);
+  advanceScene(s, {kind: 'discover', discovery: 'tower0-register', expectedTurn: s.turn}, false);
+  s.items['item.field.hammer'] = 1;
+  s.items['item.field.dock-basket'] = 1;
+  grantDynamicItem(s, {name: '낡은 열쇠', category: '도구', subcategory: '현장 도구', description: '지하 창고 열쇠.'});
+  grantDynamicItem(s, {name: '황동 나침반', category: '도구', subcategory: '현장 도구', description: '방향을 잡는 나침반.'});
+
+  const tools = fieldView(s).bag.filter(i => i.category === '도구');
+  assert.equal(tools.length, 6);
+  const icons = new Set(tools.map(i => i.icon));
+  assert.equal(icons.size, 6, `all 6 tools should have distinct icons, got: ${tools.map(t => `${t.name}=${t.icon}`).join(', ')}`);
+  for (const tool of tools) {
+    assert.ok(fs.existsSync(diskPath(tool.icon)), `missing icon on disk for ${tool.name}: ${tool.icon}`);
+  }
+});
+
+test('all 352 static game items, all subcategories, and all 134 job skills resolve to existing PNGs with high diversity', () => {
+  const all = [
+    ...expeditionItems, magoBell, ...workshopItems, ...floorCraftItems,
+    ...JOB_WEAPONS, ...npcServiceItems, ...bossCraftItems,
+    ...Object.values(cityMarkets).flatMap(m => m.items),
+  ];
+  const seen = new Set();
+  const iconCounts = new Map();
+  const foldersUsed = new Set();
+
+  for (const item of all) {
+    const key = item.id || item.key || item.name;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const meta = itemCategoryMeta(item);
+    const full = {...item, ...meta};
+    const entry = resolveItemIconEntry(full);
+    assert.ok(fs.existsSync(diskPath(entry.icon)), `missing icon for ${item.name}: ${entry.icon}`);
+    iconCounts.set(entry.icon, (iconCounts.get(entry.icon) || 0) + 1);
+    foldersUsed.add(entry.folder);
+  }
+
+  assert.ok(iconCounts.size >= 180, `expected >= 180 unique item icons across ${seen.size} items, got ${iconCounts.size}`);
+  const maxReuse = Math.max(...iconCounts.values());
+  assert.ok(maxReuse <= 12, `no single icon should dominate the bag; max reuse was ${maxReuse}`);
+  for (const folder of ['items', 'farming', 'potions', 'eggs']) {
+    assert.ok(foldersUsed.has(folder), `expected static items to utilize folder: ${folder}`);
+  }
+
+  // Every canonical subcategory fallback resolves to an existing PNG.
+  for (const cat of ITEM_CATEGORIES) {
+    for (const sub of cat.subcategories) {
+      const icon = itemIconForCategory(cat.label, sub);
+      assert.ok(fs.existsSync(diskPath(icon)), `missing subcategory icon for ${cat.label}/${sub}: ${icon}`);
+    }
+  }
+
+  // Equipment icon wrapper stays backwards compatible for strings, objects, and empty inputs.
+  assert.equal(equipmentIcon(''), null);
+  assert.equal(equipmentIcon(null), null);
+  assert.ok(fs.existsSync(diskPath(equipmentIcon('단검'))));
+
+  // All 134 job skills resolve across skills/{spells,buffs,debuffs}/ to existing PNGs.
+  const skills = [];
+  const walk = obj => {
+    if (!obj || typeof obj !== 'object') return;
+    if (obj.name && obj.effect && obj.text) skills.push(obj);
+    for (const v of Object.values(obj)) walk(v);
+  };
+  walk(JOB_CATALOG);
+  assert.ok(skills.length >= 100);
+  const skillIcons = new Set();
+  const skillSubfolders = new Set();
+  for (const skill of skills) {
+    const icon = resolveSkillIcon(skill);
+    assert.match(icon, /^\.\/assets\/icon-db\/skills\/(spells|buffs|debuffs)\/[\w.-]+\.png$/);
+    assert.ok(fs.existsSync(diskPath(icon)), `missing skill icon for ${skill.name}: ${icon}`);
+    skillIcons.add(icon);
+    skillSubfolders.add(icon.split('/')[4]);
+  }
+  assert.ok(skillIcons.size >= 25, `expected diverse skill icons, got ${skillIcons.size}`);
+  assert.deepEqual([...skillSubfolders].sort(), ['buffs', 'debuffs', 'spells']);
+});

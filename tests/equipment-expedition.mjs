@@ -31,7 +31,7 @@ test('INFO reads equipped gear per slot, keeps job weapons in sync and releases 
   s=restored(s);
   const slots=fieldView(s).equipment;
   assert.deepEqual(slots.map(slot=>slot.item.name),['소금빛 검','바다 반지','벌집 어깨덮개']);
-  assert.ok(slots.every(slot=>/^\.\/assets\/equipment\/item\d+\.png$/.test(slot.item.icon)));
+  assert.ok(slots.every(slot=>/^\.\/assets\/(?:equipment|icon-db\/(?:items|farming|potions|eggs|skills\/(?:buffs|debuffs|spells)))\/[\w.-]+\.png$/.test(slot.item.icon)));
   const markup=characterView({state:s});
   assert.match(markup,/착용 장비/);
   for (const slot of slots) assert.ok(markup.includes(slot.item.icon));

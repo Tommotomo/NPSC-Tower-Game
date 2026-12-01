@@ -1,5 +1,6 @@
 import {advanceJob, equipJobWeapon, getJobView, restJobMana, useJobSkill} from '../game/job-system.js';
 import {equipmentIcon} from '../game/equipment-art.js';
+import {resolveSkillIcon} from '../game/icon-db.js';
 import {actionButton, escapeHTML as h, renderDisclosure} from './shared.js';
 
 const milestones = [
@@ -54,9 +55,8 @@ function skillList(state, view) {
     insight:'원정 단서 조사', focus:'단서가 있는 원정 조우 해결', guard:'다음 판정·발견 준비와 HP 회복',
     recover:'HP 회복', rally:'다음 판정·발견 준비와 MP 회복',
   };
-  const icons={insight:'./assets/field-kit/book.png',focus:equipmentIcon(view.equippedWeapon) || './assets/field-kit/focus.png',
-    guard:equipmentIcon('방패'),rally:'./assets/field-kit/bell.png',recover:equipmentIcon('치유 지팡이')};
   const cards = view.skills.map(skill => {
+    const skillIcon = resolveSkillIcon(skill);
     const modes = [
       ['standard', '기본 사용', true],
       ['ability', '이능 응용', skill.canAbility && view.mana.current>=skill.abilityCost],
@@ -66,7 +66,7 @@ function skillList(state, view) {
       command(label, 'job-use', skill.id, state, view, !skill.canUse || !available, mode)
     ).join('');
     const mastery = skill.mastered ? (view.stage === 7 ? ' · 개척기 전승' : ' · 개척기 창안') : '';
-    return `<li class="sb-job-card"><strong class="sb-job-skill-name"><img src="${h(icons[skill.effect])}" width="20" height="20" alt="">${h(skill.name)}</strong>
+    return `<li class="sb-job-card"><strong class="sb-job-skill-name"><img src="${h(skillIcon)}" width="20" height="20" alt="">${h(skill.name)}</strong>
       <small>Lv.${h(skill.level)} · ${h(skill.kind)}${mastery}</small><p>${h(skill.text)}</p>
       <small>${h(effects[skill.effect])} · 위력 ${h(skill.effectivePower)} · 기본/형질 ${h(skill.cost)} MP · 이능 ${h(skill.abilityCost)} MP · 재사용 ${h(skill.cooldown)}턴</small>
       ${skill.ability ? `<p><b>이능 · ${h(skill.abilitySource || '조건 미충족')}</b> ${h(skill.ability)}${skill.canAbility && view.mana.current<skill.abilityCost ? ' (MP 부족)' : ''}</p>` : ''}

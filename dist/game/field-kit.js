@@ -6,6 +6,7 @@ import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
 import {JOB_WEAPONS,getJobView,syncCharacterLevel} from './job-system.js';
 import {wearSlot,validEquipment,equippedSlots,changeEquipment} from './equipment.js';
 import {equipmentIcon} from './equipment-art.js';
+import {resolveItemIcon} from './icon-db.js';
 import {itemRecovery,recoveryAction} from './item-recovery.js';
 import {expeditionUse,useExpeditionItem,workshopItems,chooseFirstRain} from './expedition-tools.js';
 import {floorCraftItems,passiveRewardUses} from './floor-reward-actions.js';
@@ -152,8 +153,9 @@ const cleanText = (value, max) => typeof value === 'string'
 const normKey = value => cleanText(value, 80).replace(/\s+/gu, '').toLowerCase();
 const craftedRewardKeys = new Set([...workshopItems,...floorCraftItems,...bossCraftItems].flatMap(item=>[normKey(item.id),normKey(item.name)]));
 
-export function dynamicItemIcon(category, subcategory = '') {
-  return itemIconForCategory(category, subcategory);
+export function dynamicItemIcon(category, subcategory = '', item = null) {
+  if (category && typeof category === 'object') return resolveItemIcon(category);
+  return itemIconForCategory(category, subcategory, item);
 }
 
 export function resolvePlaceId(input, fallback = 'bellgate') {
@@ -541,14 +543,15 @@ export function fieldView(s) {
   for (const item of towerBagItems) {
     if (!(s.items[item.id] > 0)) continue;
     const use = expeditionUse(s,item) || npcItemUse(s,item) || bossItemUse(s,item);
-    bag.push(decorateItem({...item,quantity:s.items[item.id],action:use && !use.choices ? 'use' : null,
-      actionLabel:use?.label,choices:use?.choices,blocked:pending || use?.blocked || '',
-      icon:itemIconForCategory(item.category,item.subcategory)}));
+    const decorated = decorateItem({...item,quantity:s.items[item.id],action:use && !use.choices ? 'use' : null,
+      actionLabel:use?.label,choices:use?.choices,blocked:pending || use?.blocked || ''});
+    decorated.icon = resolveItemIcon(decorated);
+    bag.push(decorated);
   }
   if (hasBorrowedBottle(s,records.events)) {
     bag.push(decorateItem({id:'item.city.soup-bottle', name:'푸른 끈 국병', category:'의뢰품', subcategory:'맡은 물건', quantity:1,
       description:'맷돌골 제분공이 맡긴 병. 돛나루 푸른 돛 아래 식당에서 딸에게 돌려줄 수 있다.',
-      icon:'./assets/potion.png', action:null, blocked:''}));
+      icon:resolveItemIcon({id:'item.city.soup-bottle', name:'푸른 끈 국병', category:'의뢰품', subcategory:'맡은 물건'}), action:null, blocked:''}));
   }
   for (const item of dynamicItemList(s)) {
     const meta=itemCategoryMeta(item);
@@ -562,7 +565,7 @@ export function fieldView(s) {
       action: item.usable === false ? null : 'use', blocked: pending || recovery?.blocked || '', dynamic: true,
       ...(effect ? {effect,actionLabel:recovery.label} : meta.categoryId==='keepsake' ? {actionLabel:'기념품 확인'} : {}),
     });
-    decorated.icon = dynamicItemIcon(decorated.category, decorated.subcategory);
+    decorated.icon = resolveItemIcon(decorated);
     bag.push(decorated);
   }
   const allQuests = [...quests, ...dynamicQuestList(s).map(dynamicQuestAsDefinition)];

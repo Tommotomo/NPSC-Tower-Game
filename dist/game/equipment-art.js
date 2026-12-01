@@ -1,30 +1,17 @@
-// Item numbers are the 16×16 originals in the game's existing items.zip pack.
-const weapons = new Map([
-  ['단궁',102],['장궁',103],['석궁',102],['중석궁',102],['손쇠뇌',102],
-  ['단검',2],['투척 단검',2],['쌍단검',2],['식칼',20],['한손검',4],['대검',9],['레이피어',7],['세이버',20],
-  ['장창',89],['창',89],['지팡이',68],['치유 지팡이',69],['마법봉',69],['봉',427],['톤파',427],
-  ['철퇴',97],['곤봉',94],['양손망치',54],['전투망치',54],['한손도끼',37],['양손도끼',39],
-  ['낫',76],['사슬낫',76],['건틀릿',383],['마력 건틀릿',383],
-  ['전투인형',512],['마도서',476],['소환서',476],['마법 카드',402],['수정구',343],
-  ['투척 약병',375],['마력 수정',295],['마법 류트',406],['철제 프라이팬',652],
-]);
-
-const shapes = [
-  [/방패|버클러/u,126],[/투구|헬멧|머리받이|머리띠/u,130],[/장갑|건틀릿/u,383],
-  [/등반화|구두|신발|장화|덧신|굽쇠|밑창/u,154],[/망토|외투|안감/u,416],
-  [/경갑|갑옷|덮개|흉갑|견갑|등판|갑주|보호대|가죽옷/u,138],
-  [/목걸이|펜던트|목장식/u,410],[/반지|가락지/u,412],[/팔찌|팔고리/u,453],
-  [/귀걸이|귀고리|장신구|부적|브로치/u,407],[/호각|뿔피리|종뿔|방울/u,390],
-  [/마법서|마도서|책|지도첩/u,476],[/수정구|보주|구슬/u,343],[/지팡이|마법봉/u,69],
-  [/쇠뇌|석궁/u,102],[/활|장궁|단궁/u,103],[/창|작살/u,89],[/도끼/u,37],
-  [/망치|해머/u,54],[/철퇴/u,97],[/낫/u,76],[/단검|송곳/u,2],[/검|세이버|칼/u,4],
-];
+import {resolveItemIcon} from './icon-db.js';
 
 export function equipmentIcon(item = {}) {
-  const name = typeof item === 'string' ? item : String(item.name || '');
-  const weapon = weapons.get(name);
-  const gear = item.category === '장비' || item.categoryId === 'equipment' || Boolean(item.slot);
-  const match = shapes.find(([pattern])=>pattern.test(name));
-  const number = weapon || match?.[1] || (gear ? ({'무기':4,'방어구':138,'장신구·부적':407,'아티팩트':293}[item.subcategory]) : null);
-  return number ? './assets/equipment/item'+number+'.png' : null;
+  if (!item) return null;
+  if (typeof item === 'string') {
+    const name = item.trim();
+    return name ? resolveItemIcon({name, category: '장비'}) : null;
+  }
+  const name = String(item.name || '').trim();
+  const gear = item.category === '장비' || item.categoryId === 'equipment' || Boolean(item.slot || item.wearSlot);
+  if (!name && !gear) return null;
+  return resolveItemIcon({
+    ...item,
+    name,
+    category: gear ? '장비' : (item.category || ''),
+  });
 }

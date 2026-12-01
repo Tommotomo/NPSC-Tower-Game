@@ -1,5 +1,5 @@
 import {formatMoney} from './currency.js';
-import {itemIconForCategory} from './item-categories.js';
+import {resolveItemIcon} from './icon-db.js';
 import {lootInZone, towerItemSpec, TOWER_ZONES, zoneForFloor} from './tower-db.js';
 import {metMagoHere} from './tower-npc.js';
 import {workshopItems} from './expedition-tools.js';
@@ -81,7 +81,7 @@ export function magoMarket(state, journal = state.log) {
       : requested.owned < item.barterCost ? material.name+' '+item.barterCost+'개가 필요해.' : '');
     const reservable = materials.some(m=>m.id === item.id);
     const reserveBlocked = unavailable || (reservation ? '이미 맡겨 둔 재료가 있어.' : '');
-    return {...item,icon:itemIconForCategory(item.category,item.subcategory),owned,stock:remaining,buyBlocked,barterBlocked,reservable,reserveBlocked};
+    return {...item,icon:resolveItemIcon(item),owned,stock:remaining,buyBlocked,barterBlocked,reservable,reserveBlocked};
   });
   return {mago:{id:'NPC01',name:'마고',floor:state.tower.activeFloor,day,zoneName:zone.name,requested,offers,reservation},magoHistory:history};
 }

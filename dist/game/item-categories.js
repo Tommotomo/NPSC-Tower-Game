@@ -1,3 +1,5 @@
+import {fallbackIconForSubcategory, resolveItemIcon} from './icon-db.js';
+
 const cleanText = (value, max) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max)
   : '';
@@ -241,51 +243,6 @@ for (const cat of ITEM_CATEGORIES) {
   }
 }
 
-const SUBCATEGORY_ICONS = {
-  '물약·비약': './assets/potion.png',
-  '조명·탐지': './assets/field-kit/candle.png',
-  '조사·기록용': './assets/field-kit/scroll.png',
-  '정비·윤활': './assets/field-kit/hinge-oil.png',
-  '응급·치료': './assets/potion.png',
-  '부적·마도 소모품': './assets/field-kit/focus.png',
-  '빵·조리식': './assets/field-kit/halfmoon-bread.png',
-  '차·음료': './assets/potion.png',
-  '보존식·간식': './assets/field-kit/halfmoon-bread.png',
-  '특산 요리': './assets/field-kit/halfmoon-bread.png',
-  '공예·수리': './assets/field-kit/hammer.png',
-  '계측·측량': './assets/field-kit/depth-stick.png',
-  '신호·탐사': './assets/field-kit/bell.png',
-  '운반·수납': './assets/field-kit/dock-basket.png',
-  '열쇠·해제': './assets/field-kit/bell.png',
-  '현장 도구': './assets/field-kit/hammer.png',
-  '무기': './assets/field-kit/hammer.png',
-  '방어구': './assets/field-kit/dock-basket.png',
-  '장신구·부적': './assets/field-kit/focus.png',
-  '아티팩트': './assets/field-kit/focus.png',
-  '광물·금속': './assets/field-kit/ore.png',
-  '식물·약재': './assets/field-kit/herb.png',
-  '연료·화공': './assets/field-kit/forge-coal.png',
-  '섬유·부자재': './assets/field-kit/bottle-thread.png',
-  '식재료·곡물': './assets/field-kit/winter-flour.png',
-  '점토·석재': './assets/field-kit/marking-clay.png',
-  '마수·부산물': './assets/field-kit/ore.png',
-  '공예 재료': './assets/field-kit/herb.png',
-  '지도·도면': './assets/field-kit/scroll.png',
-  '편지·전언': './assets/field-kit/letter.png',
-  '장부·서적': './assets/field-kit/book.png',
-  '단서·증거': './assets/field-kit/scroll.png',
-  '맡은 물건': './assets/field-kit/bell.png',
-  '전달·위탁품': './assets/field-kit/letter.png',
-  '통행·증표': './assets/field-kit/coin.png',
-  '의뢰 증거품': './assets/field-kit/scroll.png',
-  '마물의 알': './assets/field-kit/egg.png',
-  '소형 영물': './assets/field-kit/egg.png',
-  '사역마': './assets/field-kit/egg.png',
-  '선물·기념품': './assets/field-kit/egg.png',
-  '귀중품·보석': './assets/field-kit/coin.png',
-  '장면 소지품': './assets/field-kit/scroll.png',
-};
-
 // Keyword rules to infer a detailed subcategory when only a broad category is given.
 // Name patterns can match shorter item nouns; description fallback uses specific terms only.
 const SUBCATEGORY_HINTS = {
@@ -453,22 +410,38 @@ export function normalizeItemCategory({
     usableDefault: def.usableDefault,
     subcategory: finalSub,
     categoryLabel: finalSub ? `${def.label} · ${finalSub}` : def.label,
-    icon: itemIconForCategory(def.label, finalSub),
+    icon: resolveItemIcon({name, description, category: def.label, categoryId: def.id, subcategory: finalSub}),
   };
 }
 
-export function itemIconForCategory(category, subcategory = '') {
+export function itemIconForCategory(category, subcategory = '', item = null) {
+  if (category && typeof category === 'object') {
+    return resolveItemIcon(category);
+  }
+  if (item && typeof item === 'object') {
+    return resolveItemIcon({
+      ...item,
+      category: item.category || category,
+      subcategory: item.subcategory || subcategory,
+    });
+  }
   const cleanSub = cleanText(subcategory, 24);
-  if (cleanSub && Object.hasOwn(SUBCATEGORY_ICONS, cleanSub)) {
-    return SUBCATEGORY_ICONS[cleanSub];
+  if (cleanSub) {
+    return fallbackIconForSubcategory(category, cleanSub);
   }
   const byLabel = ITEM_CATEGORY_BY_LABEL.get(category);
-  if (byLabel) return byLabel.icon;
+  if (byLabel) return fallbackIconForSubcategory(byLabel.label, byLabel.defaultSubcategory);
   const legacy = LEGACY_CATEGORY_MAP.get(category);
-  if (legacy) return SUBCATEGORY_ICONS[legacy.subcategory] || ITEM_CATEGORY_BY_ID.get(legacy.id)?.icon || './assets/field-kit/scroll.png';
+  if (legacy) {
+    const def = ITEM_CATEGORY_BY_ID.get(legacy.id);
+    return fallbackIconForSubcategory(def?.label || '', legacy.subcategory);
+  }
   const alias = CATEGORY_ALIASES.get(normKey(category));
-  if (alias) return ITEM_CATEGORY_BY_ID.get(alias.id)?.icon || './assets/field-kit/scroll.png';
-  return './assets/field-kit/scroll.png';
+  if (alias) {
+    const def = ITEM_CATEGORY_BY_ID.get(alias.id);
+    return fallbackIconForSubcategory(def?.label || '', alias.subcategory || def?.defaultSubcategory || '');
+  }
+  return fallbackIconForSubcategory('', '장면 소지품');
 }
 
 export function itemCategoryMeta(item) {
@@ -497,6 +470,7 @@ export function summarizeItemCategories(items = []) {
       tone: def.tone,
       order: def.order,
       summary: def.summary,
+      icon: def.icon,
       count: 0,
       totalQuantity: 0,
     };
@@ -523,6 +497,7 @@ export function groupItemsByCategory(items = []) {
         tone: def.tone,
         order: def.order,
         summary: def.summary,
+        icon: def.icon,
         items: [],
       };
       buckets.set(def.id, group);
