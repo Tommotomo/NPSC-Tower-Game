@@ -898,14 +898,15 @@ async function transactField(button) {
   const {type,id} = command;
   const magoTrade = type.startsWith('mago-');
   const townTrade = type === 'town-buy' || type === 'town-sell';
+  const resaleTrade = type === 'sell' || type === 'town-sell';
   const host = button.closest('.play-window');
   const beforeLevel = getJobView(state).level;
   let receipt;
   if (!await update(next => { receipt = performFieldAction(next,command); })) {
-    if ((magoTrade || townTrade) && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
+    if ((magoTrade || townTrade || resaleTrade) && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
     return;
   }
-  if (type === 'use' || type === 'town-sell') {
+  if (type === 'use' || type === 'town-sell' || type === 'sell') {
     const stillOwned = fieldView(state).bag.some(item => item.id === id);
     if (!stillOwned) {
       if (bagItem === id) bagItem = null;
@@ -915,7 +916,7 @@ async function transactField(button) {
   if (type === 'accept') sfx.play('questAccept');
   else if (type === 'cancel') sfx.play('questCancel');
   else if (type === 'claim') sfx.play('questClaim');
-  else if (type === 'buy' || magoTrade || townTrade) sfx.play('buy');
+  else if (type === 'buy' || magoTrade || townTrade || type === 'sell') sfx.play('buy');
   else if (type === 'use') sfx.play('use', {itemId: id});
   else if (type === 'equip' || type === 'unequip') sfx.play('combatGuard', {swap: true});
   const afterLevel = getJobView(state).level;
@@ -926,14 +927,14 @@ async function transactField(button) {
   const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
-  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 판매'}[type];
+  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기'}[type];
   showToast(actionLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (!retainFocus) return;
   if (host) {
     if (!host.isConnected || host.dataset.folded === 'true' || dialog.open) return;
     if (focusAfterEquipmentAction(host,button)) return;
     const next = [...host.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && (!magoTrade || node.dataset.command === type));
-    (next || (townTrade && host.querySelector('[data-act="kit-trade-mode"][aria-pressed="true"]')) ||
+    (next || ((townTrade || resaleTrade) && host.querySelector('[data-act="kit-trade-mode"][aria-pressed="true"]')) ||
       host.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || host.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
   } else focusAfterEquipmentAction($('play-status-rail'),button);
 }

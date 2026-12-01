@@ -12,7 +12,7 @@ import {bagEquipmentControl, itemChoiceControls} from './equipment.js';
 const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방']];
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용',
-  'town-buy':'1개 구매', 'town-sell':'1개 판매'};
+  sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기'};
 const shopLabels = {general:'잡화점', equipment:'무기·방어구점', local:'특산품점'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
 const pixel = (src, cls, width=32, height=width) =>
@@ -48,8 +48,11 @@ export function fieldKitLauncher(state) {
     contentHTML:pixel(kitArt('book'),'kit-launch-art',32,16)+'<span><strong>현장 수첩</strong><small>'+visibleSummary+'</small></span>'});
 }
 
-export function fieldCommand({command:type,id,revision,tradeDay,shopPlace,shopId}) {
-  return {type,id,expectedRevision:Number(revision),tradeDay,shopPlace,shopId};
+export function fieldCommand({command:type,id,revision,tradeDay,shopPlace,shopId,quantity}) {
+  return {
+    type, id, expectedRevision: Number(revision), tradeDay, shopPlace, shopId,
+    ...(quantity != null && quantity !== '' ? {quantity: Number(quantity)} : {}),
+  };
 }
 
 function operation(entry, revision, accessibleName, tradeAttrs = '') {
@@ -180,7 +183,101 @@ function magoOffer(model, item) {
     (item.reservable ? payment('mago-reserve','다음 만남에 받을 재료 예약','수령할 때 '+renderMoney(item.price),item.reserveBlocked) : '')+'</div></article>';
 }
 
-function magoStock(model) {
+function tradeModeSwitch(mode, sellOffers = [], buyLabel = '물건 구매') {
+  const sellableCount = sellOffers.filter(item => !item.blocked && item.sellableQuantity > 0).length;
+  const totalCount = sellOffers.length;
+  const countBadge = totalCount ? `<b class="kit-trade-count dossier-mono">${sellableCount || totalCount}</b>` : '';
+  return `<div class="kit-trade-modes" role="group" aria-label="거래 방식">
+    <button type="button" class="kit-trade-switch" data-act="kit-trade-mode" data-id="buy" aria-pressed="${mode !== 'sell'}"><span>${h(buyLabel)}</span></button>
+    <button type="button" class="kit-trade-switch is-sell" data-act="kit-trade-mode" data-id="sell" aria-pressed="${mode === 'sell'}"><span>내 물건 되팔기</span>${countBadge}</button>
+  </div>`;
+}
+
+function sellTradeAttrs(model, shop) {
+  if (model.townShops?.length) {
+    const activeShop = shop || model.townShops[0];
+    return ` data-shop-id="${h(activeShop.id)}" data-shop-place="${h(model.shopPlace)}" data-trade-day="${h(model.tradeDay)}"`;
+  }
+  if (model.mago) {
+    return ` data-trade-day="${h(model.mago.day)}"`;
+  }
+  return '';
+}
+
+function sellGoodsPane(model, {shop = null, selectedCategory = 'all'} = {}) {
+  const entries = model.sellOffers || [];
+  const location = placeById[model.shopPlace].name;
+  const routeBanner = !model.atShop
+    ? `<div class="kit-shop-route"><p>${h(location)} 또는 마을 상점에 가면 내 물건을 되팔 수 있어.</p>${actionButton('지도에서 보기', 'show-place', 'git-branch', 'tower-btn secondary', `data-id="${h(model.shopPlace)}" aria-label="${h(location)} 상점 지도에서 보기"`)}</div>`
+    : '';
+  if (!entries.length) {
+    return routeBanner + '<p class="kit-empty">지금 가방에는 되팔 물건이 없어.</p>';
+  }
+  const sellable = entries.filter(item => !item.blocked && item.sellableQuantity > 0);
+  const totalValue = sellable.reduce((sum, item) => sum + item.allPrice, 0);
+  const summary = model.atShop
+    ? `<div class="kit-sell-summary"><span>되팔 수 있는 물품 <b>${sellable.length}</b>종</span>${totalValue > 0 ? `<span class="kit-sell-total"><small>예상 총 매입가</small>${renderMoney(totalValue)}</span>` : ''}</div>`
+    : '';
+  const categories = summarizeItemCategories(entries);
+  const {filterBar, visible} = itemFilter(entries, categories, selectedCategory, '판매');
+  const tradeAttrs = sellTradeAttrs(model, shop);
+  const goods = visible.map(item => {
+    const oneBtn = operation({...item, actionLabel: '1개 되팔기'}, model.revision, `${item.name} · 1개 되팔기`, `${tradeAttrs} data-quantity="1"`);
+    const allBtn = item.sellableQuantity >= 2
+      ? actionButton(
+        `전부 (×${item.sellableQuantity})`,
+        'field-action',
+        '',
+        'tower-btn secondary kit-action kit-sell-all',
+        `data-command="${h(item.action)}" data-id="${h(item.id)}" data-revision="${h(model.revision)}" data-quantity="${h(item.sellableQuantity)}"${tradeAttrs} aria-label="${h(`${item.name} ${item.sellableQuantity}개 전부 되팔기`)}"${item.allBlocked ? ' disabled title="' + h(item.allBlocked) + '"' : ''}`,
+      )
+      : '';
+    const price = item.price > 0
+      ? `<span class="kit-price"><small>매입가</small>${renderMoney(item.price)}${item.sellableQuantity >= 2 ? `<em class="kit-price-total">(전부 ${renderMoney(item.allPrice)})</em>` : ''}</span>`
+      : '';
+    return `<article class="kit-item kit-town-item kit-sell-item" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}">
+      <header class="kit-item-head"><span class="kit-item-slot">${pixel(item.icon, 'kit-item-art')}</span>
+      <div><span class="kit-card-meta">${h(item.subcategory || item.category)}</span><h4>${h(item.name)}</h4></div>
+      <span class="kit-quantity">보유 <b>${gameNumber('item:' + item.id, item.owned)}</b></span></header>
+      <p class="kit-description">${h(item.description)}</p>
+      <div class="kit-settle">${price}<div class="kit-settle-actions">${allBtn}${oneBtn}</div></div>
+      ${item.blocked ? '<p class="kit-hint">' + h(item.blocked) + '</p>' : ''}</article>`;
+  }).join('');
+  return routeBanner + summary + (categories.length > 1 ? filterBar : '') + '<div class="kit-item-list">' + goods + '</div>';
+}
+
+export function bagResaleControl(item, model) {
+  if (!item || !model?.atShop) return '';
+  const offer = model.sellOffers?.find(entry => entry.id === item.id);
+  if (!offer) return '';
+  const tradeAttrs = sellTradeAttrs(model, model.townShops?.[0]);
+  const oneBtn = actionButton(
+    '1개 되팔기',
+    'field-action',
+    '',
+    'equipment-button bag-resale-btn',
+    `data-command="${h(offer.action)}" data-id="${h(offer.id)}" data-revision="${h(model.revision)}" data-quantity="1"${tradeAttrs} aria-label="${h(offer.name + ' · 1개 되팔기')}"${offer.blocked ? ' disabled title="' + h(offer.blocked) + '"' : ''}`,
+  );
+  const allBtn = offer.sellableQuantity >= 2
+    ? actionButton(
+      `전부 ×${offer.sellableQuantity}`,
+      'field-action',
+      '',
+      'equipment-button bag-resale-btn is-all',
+      `data-command="${h(offer.action)}" data-id="${h(offer.id)}" data-revision="${h(model.revision)}" data-quantity="${h(offer.sellableQuantity)}"${tradeAttrs} aria-label="${h(offer.name + ' · ' + offer.sellableQuantity + '개 전부 되팔기')}"${offer.allBlocked ? ' disabled title="' + h(offer.allBlocked) + '"' : ''}`,
+    )
+    : '';
+  return `<div class="bag-resale">
+    <span class="bag-resale-quote">매입가 ${renderMoney(offer.price)}${offer.blocked ? ` <small class="bag-resale-blocked">(${h(offer.blocked)})</small>` : ''}</span>
+    <span class="bag-resale-actions">${allBtn}${oneBtn}</span>
+  </div>`;
+}
+
+function magoStock(model, mode = 'buy', selectedCategory = 'all') {
+  const controls = tradeModeSwitch(mode, model.sellOffers, '구매 · 교환');
+  if (mode === 'sell') {
+    return controls + sellGoodsPane(model, {selectedCategory});
+  }
   const {day,requested,offers,reservation,zoneName} = model.mago;
   let reserved = '';
   if (reservation) {
@@ -188,7 +285,7 @@ function magoStock(model) {
     reserved = '<article class="kit-item"><h4>따로 싸 둔 '+h(reservation.itemName)+'</h4><p>'+h(reservation.floor)+'층에서 예약 · '+renderMoney(reservation.price)+'</p>'+
       actionButton('예약 재료 수령','field-action','','tower-btn kit-action',attrs)+(reservation.blocked ? '<p>'+h(reservation.blocked)+'</p>' : '')+'</article>';
   }
-  return '<section class="mago-request" aria-label="오늘의 교환 재료"><div><h4>오늘 마고가 찾는 재료</h4>'+
+  return controls + '<section class="mago-request" aria-label="오늘의 교환 재료"><div><h4>오늘 마고가 찾는 재료</h4>'+
     '<span>'+h(zoneName)+' · '+h(day)+' · 한국 시간</span></div><p><strong>'+h(requested.name)+'</strong> · 보유 '+h(requested.owned)+'개</p></section>'+reserved+
     '<div class="kit-item-list" aria-label="마고의 거래 물품">'+offers.map(item => magoOffer(model,item)).join('')+'</div>';
 }
@@ -209,25 +306,23 @@ function magoHistory(entries = []) {
 
 function townGoods(model, shop, mode, selectedCategory) {
   const selling = mode === 'sell';
-  const entries = selling ? model.sellOffers : shop.offers;
   const stores = model.townShops.map(store => actionButton(shopLabels[store.id], 'kit-shop', '', 'kit-store',
     `data-id="${h(store.id)}" aria-pressed="${store.id === shop.id}"`)).join('');
-  const modeButton = (id,label) => actionButton(label, 'kit-trade-mode', '', 'kit-trade-switch',
-    `data-id="${id}" aria-pressed="${mode === id}"`);
-  const modes = modeButton('buy','물건 구매') + modeButton('sell','내 물건 판매');
-  const controls = `<div class="kit-stores" role="group" aria-label="마을 상점">${stores}</div>
-    <div class="kit-trade-modes" role="group" aria-label="거래 방식">${modes}</div>`;
-  if (!entries.length) {
-    return controls + '<p class="kit-empty">' + (selling ? '지금 가방에는 판매할 물건이 없어.' : '오늘은 입고된 물건이 없어.') + '</p>';
+  const controls = `<div class="kit-stores" role="group" aria-label="마을 상점">${stores}</div>` +
+    tradeModeSwitch(mode, model.sellOffers, '물건 구매');
+  if (selling) {
+    return controls + sellGoodsPane(model, {shop, selectedCategory});
   }
-  const categories = summarizeItemCategories(entries);
-  const {filterBar,visible} = itemFilter(entries,categories,selling ? selectedCategory : 'all',selling ? '판매' : '구매');
+  const entries = shop.offers;
+  if (!entries.length) {
+    return controls + '<p class="kit-empty">오늘은 입고된 물건이 없어.</p>';
+  }
   const tradeAttrs = ` data-shop-id="${h(shop.id)}" data-shop-place="${h(model.shopPlace)}" data-trade-day="${h(model.tradeDay)}"`;
-  const goods = visible.map(item => {
+  const goods = entries.map(item => {
     const label = commandNames[item.action];
     const button = operation({...item,actionLabel:label},model.revision,item.name+' · '+label,tradeAttrs);
-    const daily = !selling && item.daily ? '<span class="kit-daily">오늘 입고</span>' : '';
-    const price = item.price > 0 ? '<span class="kit-price"><small>' + (selling ? '받을 금액' : '가격') + '</small>' + renderMoney(item.price) + '</span>' : '';
+    const daily = item.daily ? '<span class="kit-daily">오늘 입고</span>' : '';
+    const price = item.price > 0 ? '<span class="kit-price"><small>가격</small>' + renderMoney(item.price) + '</span>' : '';
     return `<article class="kit-item kit-town-item" data-cat-id="${h(item.categoryId)}">
       <header class="kit-item-head"><span class="kit-item-slot">${pixel(item.icon,'kit-item-art')}</span>
       <div><span class="kit-card-meta">${h(item.subcategory || item.category)}${daily}</span><h4>${h(item.name)}</h4></div>
@@ -235,7 +330,7 @@ function townGoods(model, shop, mode, selectedCategory) {
       <p class="kit-description">${h(item.description)}</p><div class="kit-settle">${price}${button}</div>
       ${item.blocked ? '<p class="kit-hint">'+h(item.blocked)+'</p>' : ''}</article>`;
   }).join('');
-  return controls + (selling && categories.length > 1 ? filterBar : '') + '<div class="kit-item-list">' + goods + '</div>';
+  return controls + '<div class="kit-item-list">' + goods + '</div>';
 }
 
 function bagSlot(item, selectedItemId) {
@@ -290,7 +385,7 @@ function bagDetailDock(model, item) {
     (hasUseAction ? '<div class="kit-settle">' +
       '<span class="kit-dock-status' + (item.blocked ? ' is-blocked' : '') + '">' + h(statusText) + '</span>' +
       button +
-    '</div>' : '') + bagEquipmentControl(item,model) + itemChoiceControls(item,model.revision) +
+    '</div>' : '') + bagEquipmentControl(item,model) + bagResaleControl(item,model) + itemChoiceControls(item,model.revision) +
     '</article>';
 }
 
@@ -309,8 +404,12 @@ function itemFilter(entries,categories,selectedCategory,label) {
   return {activeCat,filterBar,visible};
 }
 
-function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null) {
+function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null, tradeMode = 'buy') {
   const shop = tab === 'shop';
+  const tradeControls = shop ? tradeModeSwitch(tradeMode, model.sellOffers, '물건 구매') : '';
+  if (shop && tradeMode === 'sell') {
+    return tradeControls + sellGoodsPane(model, {selectedCategory});
+  }
   const entries = shop ? model.shop : model.bag;
   const location = placeById[model.shopPlace].name;
   const mapLink = !shop || model.atShop ? '' : '<div class="kit-shop-route"><p>'+h(location)+'에 가면 물건을 살 수 있어.</p>' +
@@ -319,7 +418,7 @@ function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null) {
   const buffs = !shop && model.effects.length ? '<section class="kit-effects">' + pixel(kitArt('focus'),'kit-effect-icon') +
     '<div><h4>적용 중인 효과</h4>' + model.effects.map(note => '<p>' + h(note) + '</p>').join('') + '</div></section>' : '';
   if (!entries.length) {
-    return mapLink + buffs + '<p class="kit-empty">' +
+    return tradeControls + mapLink + buffs + '<p class="kit-empty">' +
       (shop ? '현재 판매 중인 물품이 없어.' : '가방이 비었어. ' + h(location) + ' 상점에서 보급품을 살 수 있어.') + '</p>';
   }
   const categories = summarizeItemCategories(entries);
@@ -385,7 +484,7 @@ function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null) {
       bodyHTML = '<div class="kit-item-list">' + visible.map(item => itemCard(model, item, tab)).join('') + '</div>';
     }
   }
-  return mapLink + buffs + filterBar + bodyHTML;
+  return tradeControls + mapLink + buffs + filterBar + bodyHTML;
 }
 
 export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field-kit', category = 'all', selectedItem = null, shopId = 'general', tradeMode = 'buy'} = {}) {
@@ -395,8 +494,8 @@ export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field
   model.busy = Boolean(state.pendingReply);
   const nav = renderTabs({id, label:'현장 수첩', items:tabs, value:current, action:'field-tab', className:'kit-tabs'});
   const pane = current === 'quests' ? questList(model,state.place)
-    : current === 'shop' && model.mago ? magoStock(model)
-    : shop ? townGoods(model,shop,tradeMode,category) : itemsPane(model,current,category,current === 'bag' ? selectedItem : null);
+    : current === 'shop' && model.mago ? magoStock(model, tradeMode, category)
+    : shop ? townGoods(model,shop,tradeMode,category) : itemsPane(model,current,category,current === 'bag' ? selectedItem : null, tradeMode);
   const content = kitHeader(state,model,current,shop) + '<div class="kit-balance"><span>보유금</span>' +
     renderMoney(model.coins,{all:true,balance:true}) + '</div>' + (feedback ? '<p class="kit-feedback" role="status">' + h(feedback) + '</p>' : '') +
     pane + (current === 'shop' ? magoHistory(model.magoHistory) : '');

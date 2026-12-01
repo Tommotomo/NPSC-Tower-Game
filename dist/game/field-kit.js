@@ -605,16 +605,35 @@ export function fieldView(s) {
     }),
   }));
   if (market) stores.push({id:'local',name:market.merchant,offers:fieldStock.map(item=>({...item,action:'town-buy'}))});
-  const sellOffers=stores.length ? bag.map(item=>{
-    const basePrice=townShopPrice(item.id) ?? item.price ?? (item.wearSlot ? 6 : 2);
-    const price=Math.max(1,Math.floor(basePrice/2));
-    const worn=item.quantity===1 && equipment.some(slot=>slot.item?.id===item.id);
-    const blocked=pending || (item.categoryId==='quest' ? '맡은 의뢰품은 판매할 수 없어.'
-      : worn ? '장착 중인 장비는 해제한 뒤 판매할 수 있어.'
-      : item.id===firstRainItemId && item.quantity===1 && !s.tower?.firstRainZone ? '첫비를 내릴 구역을 선택할 때까지 간직해 줘.'
-      : !whole(s.field.coins+price) ? '보유금이 저장 한도에 도달했어.' : '');
-    return {...item,owned:item.quantity,price,action:'town-sell',actionLabel:'1개 판매',blocked};
-  }) : [];
+  const atTownShop = stores.length > 0;
+  const atMerchant = atTownShop || Boolean(mago) || at(s, 'prep');
+  const sellAction = atTownShop ? 'town-sell' : 'sell';
+  const sellOffers = bag.map(item => {
+    const basePrice = townShopPrice(item.id) ?? item.price ?? (item.wearSlot ? 6 : 2);
+    const price = Math.max(1, Math.floor(basePrice / 2));
+    const isEquipped = equipment.some(slot => slot.item?.id === item.id);
+    const reserveOne = isEquipped || (item.id === firstRainItemId && !s.tower?.firstRainZone);
+    const sellableQuantity = item.categoryId === 'quest' ? 0 : Math.max(0, item.quantity - (reserveOne ? 1 : 0));
+    const locationBlocked = !atMerchant ? placeById[shopPlace].name + ' 또는 마을 상점에서 되팔 수 있어.' : '';
+    const blocked = pending || locationBlocked || (item.categoryId === 'quest' ? '맡은 의뢰품은 판매할 수 없어.'
+      : isEquipped && item.quantity === 1 ? '장착 중인 장비는 해제한 뒤 판매할 수 있어.'
+      : item.id === firstRainItemId && item.quantity === 1 && !s.tower?.firstRainZone ? '첫비를 내릴 구역을 선택할 때까지 간직해 줘.'
+      : !whole(s.field.coins + price) ? '보유금이 저장 한도에 도달했어.' : '');
+    const allPrice = price * sellableQuantity;
+    const allBlocked = blocked || (sellableQuantity < 2 ? '판매할 수량이 부족해.'
+      : !whole(s.field.coins + allPrice) ? '보유금이 저장 한도에 도달했어.' : '');
+    return {
+      ...item,
+      owned: item.quantity,
+      sellableQuantity,
+      price,
+      allPrice,
+      action: sellAction,
+      actionLabel: '1개 판매',
+      blocked,
+      allBlocked,
+    };
+  });
   return {
     revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:mago?.name || market?.merchant || stores[0]?.name || '준비실 보급 상인',
     townShops:stores,sellOffers,tradeDay:stores.length ? elapsedWorldDays(s.clock.elapsedMinutes)+1 : null,
@@ -656,12 +675,21 @@ function useItem(s,item) {
   }
 }
 
-export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace}={}) {
+export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace,quantity:requestedQty}={}) {
   if (['mago-buy','mago-barter','mago-reserve','mago-collect'].includes(type)) return performMagoTrade(s,{type,id,expectedRevision,tradeDay});
   if (s.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (expectedRevision!==s.field.revision) throw Error('현장 상황이 바뀌었어. 다시 확인해 줘.');
   const previousDiscoveries=s.field.discoveries.length;
   let message, extra = {};
+  const resolveSellQty = (item) => {
+    const qty = requestedQty == null ? 1 : Number(requestedQty);
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > item.sellableQuantity) {
+      throw Error('판매할 수량을 다시 확인해 줘.');
+    }
+    const total = item.price * qty;
+    if (!whole(s.field.coins + total)) throw Error('보유금이 저장 한도에 도달했어.');
+    return {qty, total};
+  };
   if (type==='town-buy' || type==='town-sell') {
     const view=fieldView(s);
     const shop=view.townShops.find(store=>store.id===shopId);
@@ -673,16 +701,37 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     if (buying) {
       s.items[id]=item.owned+1;
       s.field.coins-=item.price;
+      message=shop.name+' · '+item.name+' ×1 구매 · '+formatMoney(item.price)+' 사용.';
+      extra={townTrade:{shopId,day:view.tradeDay,price:item.price}};
     } else {
+      const {qty, total} = resolveSellQty(item);
       if (item.dynamic) {
-        if (takeDynamicItem(s,id,1)?.removed!==1) throw Error('가방에 없는 물품이야.');
+        if (takeDynamicItem(s,id,qty)?.removed!==qty) throw Error('가방에 없는 물품이야.');
       } else {
-        s.items[id]=item.owned-1;
+        s.items[id]=item.owned-qty;
       }
-      s.field.coins+=item.price;
+      s.field.coins+=total;
+      message=shop.name+' · '+item.name+' ×'+qty+' 판매 · '+formatMoney(total)+' 획득.';
+      extra={townTrade:{shopId,day:view.tradeDay,price:total,quantity:qty}};
     }
-    message=shop.name+' · '+item.name+' ×1 '+(buying ? '구매 · ' : '판매 · ')+formatMoney(item.price)+(buying ? ' 사용.' : ' 획득.');
-    extra={townTrade:{shopId,day:view.tradeDay,price:item.price}};
+  } else if (type === 'sell') {
+    const view = fieldView(s);
+    if (!view.mago && !at(s, 'prep')) throw Error('현재 위치에 물건을 되팔 상인이 없어.');
+    if (view.mago && tradeDay && String(tradeDay) !== String(view.mago.day)) {
+      throw Error('마고의 영업일이 바뀌었어. 상점 화면을 다시 확인해 줘.');
+    }
+    const item = view.sellOffers.find(row => row.id === id);
+    if (!item || item.blocked) throw Error(item?.blocked || '지금 되팔 수 없는 물품이야.');
+    const {qty, total} = resolveSellQty(item);
+    if (item.dynamic) {
+      if (takeDynamicItem(s, id, qty)?.removed !== qty) throw Error('가방에 없는 물품이야.');
+    } else {
+      s.items[id] = item.owned - qty;
+    }
+    s.field.coins += total;
+    const merchantName = view.mago ? view.mago.name : view.merchant;
+    message = merchantName + ' · ' + item.name + ' ×' + qty + ' 판매 · ' + formatMoney(total) + ' 획득.';
+    extra = {sale: {merchant: merchantName, price: total, quantity: qty}};
   } else if (type === 'equip' || type === 'unequip') {
     const {equipment} = fieldView(s);
     message = changeEquipment(s,equipment,type,id);

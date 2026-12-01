@@ -105,18 +105,83 @@ html[data-theme="day"] .field-kit .kit-cover p { color: var(--ink-secondary, #47
 .field-kit .kit-item-list { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--kit-gap); margin-top: var(--kit-gap); }
 .field-kit .kit-stores { display: flex; flex-wrap: wrap; margin-top: var(--kit-gap); gap: 5px; }
 .field-kit .kit-store, .field-kit .kit-trade-switch {
-  min-height: 38px; padding: 6px 12px; border-radius: 0; cursor: pointer;
-  color: var(--console-secondary); font: 650 var(--ui-type-label)/1.4 var(--field-type);
+  min-height: 36px; padding: 6px 12px; border-radius: 0; cursor: pointer;
+  color: var(--console-secondary); font: 700 var(--ui-type-label)/1.35 var(--field-type);
 }
 .field-kit .kit-store { flex: 1 1 auto; border: 1px solid var(--field-line); background: var(--field-panel); }
 .field-kit .kit-store[aria-pressed="true"] {
   color: var(--console-accent-text); border-color: var(--field-accent); background: var(--console-selected);
 }
-.field-kit .kit-trade-modes { display: flex; margin-top: var(--kit-gap); border-bottom: 1px solid var(--field-line); }
-.field-kit .kit-trade-switch { background: transparent; border: 0; border-bottom: 2px solid transparent; }
-.field-kit .kit-trade-switch[aria-pressed="true"] { color: var(--field-ink); border-bottom-color: var(--field-accent); }
-.field-kit :is(.kit-store,.kit-trade-switch):hover { color: var(--field-ink); background: var(--field-faint); }
+.field-kit .kit-trade-modes {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+  margin-top: var(--kit-gap); padding: 3px;
+  border: 1px solid var(--border-strong, var(--field-line));
+  background: var(--bg-input, var(--console-well));
+}
+.field-kit .kit-trade-switch {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: transparent; border: 1px solid transparent;
+  color: var(--ink-secondary, var(--console-secondary));
+}
+.field-kit .kit-trade-switch[aria-pressed="true"] {
+  color: var(--ink-primary, var(--field-ink));
+  background: var(--bg-elevated, var(--field-panel));
+  border-color: var(--point-border, var(--field-accent));
+  box-shadow: inset 0 -2px 0 var(--point, var(--field-accent));
+}
+.field-kit .kit-trade-switch.is-sell[aria-pressed="true"] {
+  border-color: var(--sub-border, var(--field-accent));
+  box-shadow: inset 0 -2px 0 var(--sub, var(--field-accent));
+}
+.field-kit .kit-trade-count {
+  padding: 1px 5px; font-size: 10px; font-weight: 800; line-height: 1.3;
+  background: var(--sub-soft, var(--field-faint));
+  border: 1px solid var(--sub-border, var(--field-line));
+  color: var(--sub, var(--field-ink));
+}
+.field-kit :is(.kit-store,.kit-trade-switch):hover { color: var(--ink-primary, var(--field-ink)); background: var(--field-faint); }
 .field-kit :is(.kit-store,.kit-trade-switch):focus-visible { outline: 2px solid var(--field-accent); outline-offset: -3px; }
+.field-kit .kit-sell-summary {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  margin-top: var(--kit-gap); padding: 7px 10px;
+  background: var(--sub-soft, var(--field-faint));
+  border: 1px solid var(--sub-border, var(--field-line));
+  border-inline-start: 3px solid var(--sub, var(--field-accent));
+  font: 600 var(--ui-type-meta)/1.4 var(--field-type);
+  color: var(--ink-secondary, var(--field-muted));
+}
+.field-kit .kit-sell-summary b { color: var(--ink-primary, var(--field-ink)); font-weight: 800; }
+.field-kit .kit-sell-total { display: inline-flex; align-items: baseline; gap: 6px; }
+.field-kit .kit-sell-total small { font-size: 10.5px; color: var(--ink-muted, var(--field-muted)); }
+.field-kit .kit-price-total {
+  font-style: normal; font-size: 11px; color: var(--ink-muted, var(--field-muted));
+}
+.field-kit .kit-sell-all {
+  font-weight: 700;
+  color: var(--sub, var(--console-secondary));
+  border-color: var(--sub-border, var(--field-line));
+}
+.field-kit .kit-sell-all:enabled:hover {
+  border-color: var(--sub, var(--field-accent));
+  background: var(--sub-soft, var(--field-faint));
+  color: var(--ink-primary, var(--field-ink));
+}
+.bag-resale {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  margin-top: 7px; padding-top: 7px;
+  border-top: 1px dashed var(--border-hair, var(--field-line));
+  font-size: 11px;
+}
+.bag-resale-quote {
+  display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px;
+  color: var(--ink-secondary, var(--field-muted)); font-weight: 600;
+}
+.bag-resale-blocked { font-size: 10px; color: var(--ink-muted, var(--field-muted)); }
+.bag-resale-actions { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.bag-resale-btn.is-all {
+  border-color: var(--sub-border, var(--field-line));
+  color: var(--sub, var(--field-ink));
+}
 .field-kit .kit-daily { display: inline-block; margin-inline-start: 6px; color: var(--console-accent-text); }
 .field-kit .kit-town-item .kit-item-head > div { flex: 1; }
 .field-kit .kit-item { display: flex; flex-direction: column; }

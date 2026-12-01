@@ -401,10 +401,10 @@ function fieldInquiry(state,words) {
       /상점|대장간|판매\s*목록|상인.{0,10}(?:팔|파는|물건)/u.test(words) && /팔|파는|파나요|매물|물건|품목|상품|목록|가격|얼마|뭐|무엇|어디|있어/u.test(words)) {
     const field=fieldView(state);
     if (resale) {
-      if (!field.townShops?.length) return '소지품은 마을의 잡화점이나 무기·방어구점에서 팔 수 있다.';
+      if (!field.atShop) return '소지품은 마을 상점, 준비실 보급 상인 또는 마고의 짐수레에서 되팔 수 있다.';
       const named=field.sellOffers.filter(item=>words.includes(item.name));
       const quotes=named.length ? named : field.sellOffers.filter(item=>!item.blocked);
-      return '이곳의 매장에서는 가방 속 물건을 한 개씩 매입한다. '+
+      return '이곳의 상점에서는 가방 속 물건을 되팔 수 있다. '+
         (quotes.length ? quotes.map(item=>item.name+' · '+(item.blocked || formatMoney(item.price))).join(', ')+'.' : '지금 가방에는 팔 수 있는 물건이 없다.');
     }
     if (!field.atShop) return placeById[state.place].name+'에는 판매대가 없다.'+

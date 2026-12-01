@@ -11,6 +11,7 @@ import {operatorPortrait} from './tactical-intel.js';
 import {renderJobNotebook} from './job-notebook.js';
 import {statAllocation} from './stat-allocation.js';
 import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
+import {bagResaleControl} from './field-kit.js';
 
 const tabs = [
   ['status', '능력'],
@@ -420,7 +421,7 @@ function bagDetailDock(item, kit, bagById) {
       <span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>
       ${actionHTML}
     </footer>
-    ${bagEquipmentControl(live,kit)}${itemChoiceControls(live,kit.revision)}
+    ${bagEquipmentControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
   </section>`;
 }
 
