@@ -133,9 +133,8 @@ function prepare(state,target) {
   return {next,index,body};
 }
 
-// A replay stores the changes needed to get back to the scene before the reply.
-// Level-ups can move the two XP baselines by different amounts during migration.
-export function restoreCompletedSceneXp(state,restore) {
+// The replay's pre-reply state and the saved result can need different migrations.
+export function restoreCompletedSceneState(state,restore) {
   let replay;
   try {
     // Check the original stamp before restoring either copy of the player profile.

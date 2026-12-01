@@ -23,7 +23,7 @@ const take = (s,id)=>{s.items[id]=(s.items[id] || 0)+1;};
 function heal(s,amount) {
   return changePlayResource(s,'hp',amount);
 }
-const newTrail = ()=>({fatigue:0,wet:0,wind:0,wear:{},lining:null,brace:null});
+const newTrail = ()=>({environmentFloor:null,fatigue:0,wet:0,wind:0,wear:{},lining:null,brace:null});
 const ledger = s=>s.tower.npcTrail ||= newTrail();
 
 export function validNpcTrail(t) {
@@ -31,30 +31,65 @@ export function validNpcTrail(t) {
   const count = x=>Number.isSafeInteger(x) && x>=0;
   return t && ['fatigue','wet','wind'].every(key=>count(t[key])) && t.wear && typeof t.wear === 'object' &&
     !Array.isArray(t.wear) && Object.values(t.wear).every(n=>count(n) && n<=3) &&
-    [t.hazardFloor,t.stickyFloor].every(n=>n==null || Number.isSafeInteger(n) && n>=1 && n<=200) &&
+    [t.hazardFloor,t.stickyFloor,t.environmentFloor].every(n=>n==null || Number.isSafeInteger(n) && n>=1 && n<=200) &&
     (t.brace === null || typeof t.brace === 'string') && (t.lining === null ||
     t.lining && ['wet','wind'].includes(t.lining.kind) && /^Z\d{2}$/.test(t.lining.zoneId));
 }
-export function expireNpcLining(s,floor) {
+function clearExposure(t) {
+  t.environmentFloor=null;
+  t.fatigue=0;
+  t.wet=0;
+  t.wind=0;
+  t.hazardFloor=null;
+}
+
+export function enterFieldFloor(s,floor) {
   const t=s.tower?.npcTrail;
-  if (t?.lining && Number.isInteger(floor) && floorInfo.get(floor)?.zoneId !== t.lining.zoneId) t.lining=null;
+  if (t?.lining && floorInfo.get(floor)?.zoneId !== t.lining.zoneId) t.lining=null;
   if (s.tower.activeFloor!==floor) {
+    if (t) clearExposure(t);
     if (floor===163) ledger(s).stickyFloor=floor;
     else if (t?.stickyFloor!=null) t.stickyFloor=null;
   }
 }
+
+function floorExposure(s,f) {
+  const terrain=f.environment+' '+f.clueAndAction;
+  const wet=/빗물|빗방울|물살|물이|물길|수로|물웅덩이|젖은/u.test(terrain);
+  const wind=/강풍|바람|돌풍/u.test(terrain);
+  const hazard=wind || /서리|얼음|낙뢰|낙석|눈보라/u.test(terrain);
+  const lining=s.tower.npcTrail?.lining?.kind;
+  return {environmentFloor:f.floor,hazardFloor:hazard ? f.floor : null,
+    fatigue:wet || hazard ? 1-statBand(s,'VIT') : 0,wet:wet ? (lining==='wet' ? 1 : 2) : 0,
+    wind:wind ? (lining==='wind' ? 1 : 2) : 0};
+}
+
+// Older slots combined exposure from every cleared floor. Retain at most the
+// current visit's passage, including any relief the player already received.
+export function restoreFieldConditions(s,priorState) {
+  const t=s.tower?.npcTrail;
+  if (!t || Object.hasOwn(t,'environmentFloor') || !validNpcTrail(t)) return;
+  const floor=s.tower.activeFloor, f=floorInfo.get(floor);
+  if (t.lining && t.lining.zoneId!==f?.zoneId) t.lining=null;
+  if (t.stickyFloor!=null && t.stickyFloor!==floor) t.stickyFloor=null;
+  const passage=s.place+'-response';
+  const boundary=line=>line?.place!==s.place || line.sceneAction==='move' || line.cityEvent===passage;
+  const last=Array.isArray(s.log) && (s.log.findLast(boundary) || priorState?.log?.findLast(boundary));
+  if (!f || floor<1 || f.isNonCombat || last?.role!=='system' || last.cityEvent!==passage) {
+    clearExposure(t);
+    return;
+  }
+  const exposure=floorExposure({...s,player:s.player || priorState?.player},f);
+  t.environmentFloor=floor;
+  t.hazardFloor=exposure.hazardFloor;
+  for (const key of ['fatigue','wet','wind']) t[key]=Math.min(t[key],exposure[key]);
+}
+
 export function recordNpcFloorPassage(s,floor) {
   const f=floorInfo.get(floor);
   if (!f || floor < 1 || f.isNonCombat) return;
   const t=ledger(s);
-  const terrain=f.environment+' '+f.clueAndAction;
-  const wet=/빗물|빗방울|물살|물이|물길|수로|물웅덩이|젖은/u.test(terrain);
-  const wind=/강풍|바람|돌풍/u.test(terrain);
-  const hazard = wet || wind || /서리|얼음|낙뢰|낙석|눈보라/u.test(terrain);
-  t.hazardFloor = wind || /서리|얼음|낙뢰|낙석|눈보라/u.test(terrain) ? floor : null;
-  if (hazard) t.fatigue+=1-statBand(s,'VIT');
-  if (wet) t.wet+=t.lining?.kind === 'wet' ? 1 : 2;
-  if (wind) t.wind+=t.lining?.kind === 'wind' ? 1 : 2;
+  Object.assign(t,floorExposure(s,f));
   for(const id of new Set(Object.values(s.field.equipped || {}).filter(Boolean))) {
     if (t.brace === id) t.brace=null;
     else t.wear[id]=Math.min(3,(t.wear[id] || 0)+1);

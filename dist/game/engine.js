@@ -3,7 +3,7 @@ import { firstOpening } from './campaign-opening.js';
 import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners} from './party.js';
 import { thresholdModifiers } from './threshold.js';
 import {syncCharacterLevel,initialCareer,spendJobPreparation,upgradeLevelCurve,validCareer,validStagedGrowth} from './job-system.js';
-import {restoreCompletedSceneXp} from './completed-scene.js';
+import {restoreCompletedSceneState} from './completed-scene.js';
 import {growingCurve} from './level-xp.js';
 import {validStagedCombat} from './expedition-combat.js';
 import {recoverSavedTravel} from './recover-travel.js';
@@ -14,7 +14,7 @@ import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
 import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-db.js';
 import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} from './tower-npc.js';
-import {expireNpcLining} from './tower-npc-services.js';
+import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
 import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
@@ -174,8 +174,10 @@ function isValidPending(state) {
 }
 
 export function restoreRecord(state) {
-  if (state?.version===VERSION && state.completedScene && !state.pendingReply && state.career?.xpCurve!==growingCurve.version) {
-    return restoreCompletedSceneXp(state,restoreState);
+  const trail=state?.tower?.npcTrail;
+  if (state?.version===VERSION && state.completedScene && !state.pendingReply &&
+      (state.career?.xpCurve!==growingCurve.version || trail && !Object.hasOwn(trail,'environmentFloor'))) {
+    return restoreCompletedSceneState(state,restoreState);
   }
   return restoreState(state);
 }
@@ -202,6 +204,7 @@ function restoreState(state) {
     }
     if (!Object.hasOwn(state,'field')) state.field = initialField();
     restoreTower(state);
+    restoreFieldConditions(state);
     if (!Object.hasOwn(state,'career')) state.career = initialCareer(state,{legacy:true});
     const scene = state.pendingReply?.scene;
     if (scene && typeof scene==='object') {
@@ -220,6 +223,7 @@ function restoreState(state) {
       }
       if (!Object.hasOwn(scene,'tower')) scene.tower = structuredClone(state.tower);
       else restoreTower(scene,state.id,state.tower?.npcPlacements);
+      restoreFieldConditions(scene,state);
     }
     if (scene && typeof scene==='object' && !Object.hasOwn(scene,'field') && validField(state)) {
       scene.field = {...structuredClone(state.field), revision:state.field.revision + 1};
@@ -382,7 +386,7 @@ export function setLocation(state, placeId, {arriving=false,via=null}={}) {
     if (!state.tower.exploredFloors.includes(floor)) state.tower.exploredFloors.push(floor);
     state.tower.highestFloor = Math.max(state.tower.highestFloor, floor);
   }
-  expireNpcLining(state,floor);
+  enterFieldFloor(state,floor);
   state.tower.activeFloor = floor;
   state.place = placeId;
   state.encounter = null;
@@ -412,7 +416,7 @@ export function moveTo(state, placeId) {
   const firstVisits = [via,placeId].filter(id=>id && !state.visited.includes(id));
   for (const stop of visitedRoute.slice(1,-1)) {
     const floor=placeById[stop].towerFloor ?? null;
-    expireNpcLining(state,floor);
+    enterFieldFloor(state,floor);
     state.tower.activeFloor=floor;
   }
   setLocation(state,placeId,{arriving:true,via});

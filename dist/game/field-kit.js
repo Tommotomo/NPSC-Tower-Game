@@ -623,8 +623,8 @@ export function fieldView(s) {
     shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))
       : fieldStock.length ? fieldStock : stores[0]?.offers || [],
     bag,equipment,busy:Boolean(s.pendingReply),
-    effects:[...(found(s,'wick') ? ['통풍구 위치 기록'+(s.completed ? '' : ' · 문지방 판정 +1')] : []),
-      ...(s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : []),
+    effects:[...(at(s,'gate') && !s.completed && found(s,'wick') ? ['통풍구 위치 기록 · 문지방 판정 +1'] : []),
+      ...(at(s,'gate') && !s.completed && s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : []),
       ...(trail?.fatigue ? ['환경 피로 '+trail.fatigue] : []),
       ...(trail?.wet ? ['젖음 '+trail.wet] : []),
       ...(trail?.wind ? ['바람 피로 '+trail.wind] : []),
