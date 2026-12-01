@@ -1,6 +1,7 @@
 import {statGrowthView, investStat} from '../game/stat-growth.js';
 import {combatDamageProfile} from '../game/expedition-combat.js';
 import {actionButton, escapeHTML as h} from './shared.js';
+import {gameNumber} from './play-motion.js';
 
 export function statAllocation(state,attributes) {
   const growth=statGrowthView(state), damage=combatDamageProfile(state);
@@ -18,13 +19,13 @@ export function statAllocation(state,attributes) {
     const tipTitle=[finalText,sourceText,previewText].filter(Boolean).join(' · ');
     const command=actionButton('+','stat-invest','','tower-btn sb-stat-invest dossier-mono',
       `data-id="${code}" data-slot="${h(state.id)}" data-revision="${state.field.revision}" aria-label="${h(label)} 1포인트 투자" title="${h(canInvest ? `${label} +1 투자 (${previewText || sourceText})` : tipTitle)}"${canInvest ? '' : ' disabled'}`);
-    return `<div class="sb-stat-cell sb-growth-cell" title="${h(tipTitle)}">
+    return `<div class="sb-stat-cell sb-growth-cell" data-stat-code="${code}" title="${h(tipTitle)}">
       <div class="sb-stat-mini-left">
         <b class="sb-stat-code dossier-mono">${code}</b>
         <span class="sb-stat-kr">${h(label)}</span>
       </div>
       <div class="sb-stat-mini-right">
-        <strong class="sb-stat-v dossier-mono${score>=15 ? ' is-high' : ''}">${score ?? '—'}</strong>
+        <strong class="sb-stat-v dossier-mono${score>=15 ? ' is-high' : ''}">${Number.isFinite(score) ? gameNumber('stat:' + code, score) : '—'}</strong>
         ${command}
       </div>
       <span class="sr-only">${h(finalText)} · ${h(sourceText)}${previewText ? ' · ' + h(previewText) : ''}</span>
@@ -32,9 +33,9 @@ export function statAllocation(state,attributes) {
     </div>`;
   }).join('');
   return `<section class="sb-growth" aria-label="능력치 투자">
-    <header class="sb-growth-head"><h3 tabindex="-1" data-growth-heading title="경험치로 레벨이 오를 때마다 1P를 얻습니다. 1P를 쓰면 선택한 능력치가 1 오릅니다.">능력치 투자</h3><strong class="dossier-mono${growth.available>0 ? ' has-points' : ''}" data-growth-points>남은 ${growth.available}P</strong></header>
+    <header class="sb-growth-head"><h3 tabindex="-1" data-growth-heading title="경험치로 레벨이 오를 때마다 1P를 얻습니다. 1P를 쓰면 선택한 능력치가 1 오릅니다.">능력치 투자</h3><strong class="dossier-mono${growth.available>0 ? ' has-points' : ''}" data-growth-points data-game-number="stat:points" data-game-value="${growth.available}" data-game-prefix="남은 " data-game-suffix="P">남은 ${growth.available}P</strong></header>
     <div class="sb-stat-grid sb-attributes">${cards}</div>
-    <div class="sb-damage-row" aria-label="현재 공격 피해"><dl class="sb-damage-profile">${damage.map(m=>`<div><dt>${h(m.label)}</dt><dd>${m.damage}</dd></div>`).join('')}</dl></div>
+    <div class="sb-damage-row" aria-label="현재 공격 피해"><dl class="sb-damage-profile">${damage.map(m=>`<div data-damage-id="${h(m.id)}" data-game-number="dmg:${h(m.id)}" data-game-value="${m.damage}" data-number-selector="dd"><dt>${h(m.label)}</dt><dd>${m.damage}</dd></div>`).join('')}</dl></div>
     ${state.pendingReply ? '<p class="sb-growth-pending">진행 중인 장면을 마치면 투자할 수 있습니다.</p>' : ''}
   </section>`;
 }

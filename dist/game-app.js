@@ -40,6 +40,7 @@ import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './ui/field-kit.js
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {rememberRequestHistory} from './ui/request-history.js';
 import {bindPlayMotion} from './ui/play-motion.js';
+import {patchNode} from './ui/hud-patch.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown} from './ui/shared.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
 
@@ -542,7 +543,7 @@ function header() {
     const kit = fieldView(state);
     const supBadgeCount = kit.quests.filter(q => q.status === 'offered' || q.status === 'ready').length;
     const supBadge = supBadgeCount > 0
-      ? `<span class="top-sup-badge dossier-mono">${String(supBadgeCount).padStart(2, '0')}</span>`
+      ? `<span class="top-sup-badge dossier-mono" data-game-number="sup:count" data-game-value="${supBadgeCount}" data-game-pad="2">${String(supBadgeCount).padStart(2, '0')}</span>`
       : '';
 
     const activeObjective = isRpFocusMode(state) ? `롤플레잉 집중 · ${here.name}` : objective(state);
@@ -550,7 +551,7 @@ function header() {
       <button type="button" class="top-objective-bar" data-act="focus-objective" title="지도에서 목표 지점 포커스">
         <span class="diamond top-obj-diamond" aria-hidden="true"></span>
         <span class="dossier-mono top-obj-k">TARGET</span>
-        <span class="top-obj-v" id="top-objective">${h(activeObjective)}</span>
+        <span class="top-obj-v" id="top-objective" data-type-text="hud:objective" data-type-value="${h(activeObjective)}">${h(activeObjective)}</span>
         <span class="dossier-mono top-obj-link">[MAP ↗]</span>
       </button>`;
 
@@ -586,7 +587,7 @@ function header() {
   const settings = !fault ? btn('','open-panel',GAME_SETTINGS_ICON,'topbutton settings-toggle',
     'id="game-settings-button" data-id="settings" aria-label="게임 설정" title="게임 설정" aria-haspopup="dialog" aria-controls="map-dialog"') : '';
 
-  $('topbar').innerHTML = `<div class="topinner dossier-topinner">
+  const barMarkup = `<div class="topinner dossier-topinner" data-in-play="${inPlay ? '1' : '0'}">
     <div class="top-left">
       <div class="mastmark">
         <img class="dossier-emblem" src="./assets/icon.png" width="28" height="28" alt="">
@@ -611,6 +612,16 @@ function header() {
       </div>
     </div>
   </div>`;
+  const topbar = $('topbar');
+  const existingBar = topbar.firstElementChild;
+  if (inPlay && existingBar?.dataset?.inPlay === '1') {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = barMarkup;
+    patchNode(existingBar, tpl.content.firstElementChild);
+    motion.sync();
+  } else {
+    topbar.innerHTML = barMarkup;
+  }
   syncHeaderHeight();
 }
 
@@ -659,6 +670,7 @@ function showPlay() {
   const rail = $('play-status-rail');
   const openDetails = new Set([...rail.querySelectorAll('details[open][data-notebook-detail]')].map(node => node.dataset.notebookDetail));
   const focusedRailTab = document.activeElement?.closest('#play-status-rail [role="tab"]');
+  const livePatchSections = new Set(['.play-rail', '.vx-scene-art', '.vx-scene-meta']);
   for (const selector of sceneSections) {
     const current = content.querySelector(selector);
     const replacement = next.querySelector(selector);
@@ -667,9 +679,14 @@ function showPlay() {
     // belongs to the live view and must not invalidate otherwise identical content.
     const markup = replacement.outerHTML;
     if (sourceMarkup.get(current) === markup) continue;
+    if (livePatchSections.has(selector)) {
+      const patched = patchNode(current, replacement);
+      sourceMarkup.set(patched, markup);
+      if (selector === '.vx-scene-art' && shownPlace !== state.place) motion.reveal(patched);
+      continue;
+    }
     sourceMarkup.set(replacement,markup);
     current.replaceWith(replacement);
-    if (selector === '.vx-scene-art' && shownPlace !== state.place) motion.reveal(replacement);
     if (selector === '.stage-reading' && previousTurn !== state.turn) motion.reveal(replacement.querySelector('.stage-prose'));
   }
   shownPlace = state.place;

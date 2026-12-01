@@ -118,6 +118,8 @@ function renderStatRadar(attributes) {
     return `${(cx + Math.cos(a) * maxR * 0.5).toFixed(1)},${(cy + Math.sin(a) * maxR * 0.5).toFixed(1)}`;
   }).join(' ');
   const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const centerPoly = pts.map(() => `${cx.toFixed(1)},${cy.toFixed(1)}`).join(' ');
+  const targetPoly = hasAny ? poly : centerPoly;
 
   return `<svg viewBox="0 0 220 156" class="sb-radar-svg" role="img" aria-label="6능력치 레이더 차트">
     <line x1="10" y1="${cy}" x2="210" y2="${cy}" stroke="var(--border-hair)" stroke-dasharray="2 3"/>
@@ -125,11 +127,13 @@ function renderStatRadar(attributes) {
     <polygon points="${outer}" fill="rgba(126,168,190,0.04)" stroke="var(--border-strong)" stroke-width="1"/>
     <polygon points="${mid}" fill="none" stroke="var(--border-hair)" stroke-dasharray="3 2"/>
     ${pts.map(p => `<line x1="${cx}" y1="${cy}" x2="${p.ox.toFixed(1)}" y2="${p.oy.toFixed(1)}" stroke="var(--border-hair)"/>`).join('')}
-    ${hasAny
-      ? `<polygon points="${poly}" fill="rgba(237,81,53,0.18)" stroke="var(--point)" stroke-width="1.8"/>
-         ${pts.map(p => `<rect x="${(p.x - 2.5).toFixed(1)}" y="${(p.y - 2.5).toFixed(1)}" width="5" height="5" fill="var(--bg-panel)" stroke="${Number.isFinite(p.val) ? 'var(--point)' : 'var(--border-strong)'}" stroke-width="1.4"/>`).join('')}`
-      : `<text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink-muted)" letter-spacing="0.08em">UNRECORDED</text>`
-    }
+    <polygon data-radar-poly="stat-radar" data-radar-points="${targetPoly}" points="${targetPoly}" fill="rgba(237,81,53,0.18)" stroke="var(--point)" stroke-width="1.8"${hasAny ? '' : ' opacity="0"'}/>
+    ${pts.map((p, i) => {
+      const tx = hasAny ? (p.x - 2.5).toFixed(1) : (cx - 2.5).toFixed(1);
+      const ty = hasAny ? (p.y - 2.5).toFixed(1) : (cy - 2.5).toFixed(1);
+      return `<rect data-radar-vertex="${i}" data-radar-target-x="${tx}" data-radar-target-y="${ty}" x="${tx}" y="${ty}" width="5" height="5" fill="var(--bg-panel)" stroke="${Number.isFinite(p.val) ? 'var(--point)' : 'var(--border-strong)'}" stroke-width="1.4"${hasAny ? '' : ' opacity="0"'}/>`;
+    }).join('')}
+    ${hasAny ? '' : `<text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink-muted)" letter-spacing="0.08em">UNRECORDED</text>`}
     ${pts.map(p => `<text x="${p.lx.toFixed(1)}" y="${(p.ly + 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink-secondary)">${h(p.code)}</text>`).join('')}
   </svg>`;
 }
@@ -142,39 +146,45 @@ function cover(state, model) {
   const rank = fieldMap.get('rank') || 'NPSC';
   const lvLabel = 'LV.' + String(model.career.level).padStart(2, '0');
   const hasRealBio = Boolean(bio && bio !== '미정');
+  const expMax = model.progress.max;
+  const expLevel = expMax ? Number(Math.max(0, Math.min(100, (100 * model.progress.current) / expMax)).toFixed(2)) : 100;
+  const expRange = expMax ? ` data-number-range-for="xp" data-number-range-max="${h(expMax)}"` : '';
+  const genderText = identity.gender || '미설정';
+  const bioText = bio ? String(bio) : '미기록';
+  const abilityText = ability ? String(ability) : '미기록';
 
   return `
     <div class="dossier-panel-head hatch-strip">
       <span class="dossier-stamp">[ ↘ OPERATOR // 01 ]</span>
-      <span class="dossier-stamp is-point">${h(rank)}</span>
+      <span class="dossier-stamp is-point" data-type-text="op:rank" data-type-value="${h(rank)}">${h(rank)}</span>
     </div>
     <header class="sb-cover">
       <div class="sb-unit-row">
         <div class="sb-portrait-box">
           ${operatorPortrait(state?.player)}
-          <span class="sb-lv-badge dossier-mono" title="등반자 레벨">${h(lvLabel)}</span>
+          <span class="sb-lv-badge dossier-mono" title="등반자 레벨" data-game-number="level" data-game-value="${h(model.career.level)}" data-game-pad="2" data-game-prefix="LV.">${h(lvLabel)}</span>
         </div>
         <div class="sb-unit-info">
           <div class="sb-id-head">
-            <h2 ${emphasis}>${h(identity.name)}</h2>
+            <h2 ${emphasis} data-type-text="op:name" data-type-value="${h(identity.name)}">${h(identity.name)}</h2>
             ${actionButton('INFO ›', 'open-panel', '', 'sb-profile-link dossier-mono', 'data-id="character" aria-label="등반자 상세 보기"')}
           </div>
           <div class="sb-trait-tags">
-            <span class="split-tag"><span class="split-tag-k">성별</span><span class="split-tag-v">${h(identity.gender || '미설정')}</span></span>
-            <span class="split-tag${hasRealBio ? ' point' : ''}"><span class="split-tag-k">형질</span><span class="split-tag-v">${bio ? h(bio) : '미기록'}</span></span>
-            <span class="split-tag"><span class="split-tag-k">이능</span><span class="split-tag-v">${ability ? h(ability) : '미기록'}</span></span>
+            <span class="split-tag" data-type-text="op:gender" data-type-value="${h(genderText)}" data-type-selector=".split-tag-v"><span class="split-tag-k">성별</span><span class="split-tag-v">${h(genderText)}</span></span>
+            <span class="split-tag${hasRealBio ? ' point' : ''}" data-type-text="op:bio" data-type-value="${h(bioText)}" data-type-selector=".split-tag-v"><span class="split-tag-k">형질</span><span class="split-tag-v">${h(bioText)}</span></span>
+            <span class="split-tag" data-type-text="op:ability" data-type-value="${h(abilityText)}" data-type-selector=".split-tag-v"><span class="split-tag-k">이능</span><span class="split-tag-v">${h(abilityText)}</span></span>
           </div>
         </div>
       </div>
 
       <div class="sb-meters">
         ${model.vitals.map(vital).join('')}
-        <div class="sb-meter sb-progress">
+        <div class="sb-meter sb-progress" data-resource="xp"${expRange}>
           <span class="dossier-mono sb-exp-k" ${helper}>${h(model.progress.label)}</span>
           <span class="sb-exp-bracket dossier-mono">[</span>
-          <div class="sb-exp-track"><div class="sb-exp-fill" style="width:${model.progress.max ? Math.min(100, 100 * model.progress.current / model.progress.max) : 100}%"></div></div>
+          <div class="sb-exp-track"><div class="sb-exp-fill" style="--sb-exp-level:${expLevel}%"></div></div>
           <span class="sb-exp-bracket dossier-mono">]</span>
-          <b class="dossier-mono sb-exp-v" ${emphasis}>${model.progress.max ? h(model.progress.current) + '/' + h(model.progress.max) : 'MAX'}</b>
+          <b class="dossier-mono sb-exp-v" ${emphasis}${expMax ? ` data-game-number="xp" data-game-value="${h(model.progress.current)}" data-game-suffix="/${h(expMax)}"` : ''}>${expMax ? h(model.progress.current) + '/' + h(expMax) : 'MAX'}</b>
         </div>
       </div>
     </header>`;
@@ -182,11 +192,12 @@ function cover(state, model) {
 
 function statusSheet(state,model) {
   const numericVals = model.attributes.map(([, , v]) => v).filter(Number.isFinite);
-  const statSum = numericVals.length ? 'SUM // ' + numericVals.reduce((a, b) => a + b, 0) : 'UNRECORDED';
+  const statSumVal = numericVals.length ? numericVals.reduce((a, b) => a + b, 0) : null;
+  const statSumHTML = statSumVal !== null ? `SUM // ${gameNumber('stat:sum', statSumVal)}` : 'UNRECORDED';
 
   const conditions = [
-    ...model.effects.map(eff => `<span class="split-tag sub"><span class="split-tag-k">BUFF</span><span class="split-tag-v">${h(eff)}</span></span>`),
-    `<span class="split-tag"><span class="split-tag-k">ENV</span><span class="split-tag-v">${h(model.place.environment)}</span></span>`,
+    ...model.effects.map((eff, i) => `<span class="split-tag sub"><span class="split-tag-k">BUFF</span><span class="split-tag-v" data-type-text="buff:${i}" data-type-value="${h(eff)}">${h(eff)}</span></span>`),
+    `<span class="split-tag"><span class="split-tag-k">ENV</span><span class="split-tag-v" data-type-text="env:condition" data-type-value="${h(model.place.environment)}">${h(model.place.environment)}</span></span>`,
   ].join('');
 
   const secondary = model.identity.fields.filter(([id]) => id !== 'bio' && id !== 'ability' && id !== 'rank').map(([, label, text]) => [label, text]);
@@ -236,7 +247,7 @@ function statusSheet(state,model) {
     <div class="sb-radar-card">
       <div class="sb-radar-head dossier-mono">
         <span>STAT MATRIX</span>
-        <span class="sb-radar-sum">${h(statSum)}</span>
+        <span class="sb-radar-sum">${statSumHTML}</span>
       </div>
       ${renderStatRadar(model.attributes)}
       ${statAllocation(state,model.attributes)}

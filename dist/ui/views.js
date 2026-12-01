@@ -339,6 +339,7 @@ export function sceneArtwork(state,{controls=true}={}) {
   const here = chartedPlace(state,placeById[state.place]);
   const heading = controls ? 'h1' : 'h2';
   const floorBadge = here.region || '연습층';
+  const clockText = formatWorldClock(state);
   const weekday = worldWeekday(state);
   const weather = worldWeather(state);
   return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
@@ -348,21 +349,21 @@ export function sceneArtwork(state,{controls=true}={}) {
     <div class="scene-banner-inner">
       <div class="scene-banner-top">
         <div class="scene-banner-pills">
-          <span class="scene-floor-pill dossier-mono">${h(floorBadge)}</span>
+          <span class="scene-floor-pill dossier-mono" data-type-text="scene:region" data-type-value="${h(floorBadge)}">${h(floorBadge)}</span>
         </div>
         <div class="scene-banner-telemetry dossier-mono">
           <span class="vx-turn-count">${turnCaption(state)}</span>
           <span class="scene-tele-sep" aria-hidden="true">·</span>
-          <span class="scene-world-clock"><span class="sr-only">게임 내 날짜와 시간 </span>${h(formatWorldClock(state))}</span>
-          <span class="scene-world-weekday" aria-label="${h(weekday)}요일">(${h(weekday)})</span>
+          <span class="scene-world-clock"><span class="sr-only">게임 내 날짜와 시간 </span><span data-type-text="world:clock" data-type-value="${h(clockText)}">${h(clockText)}</span></span>
+          <span class="scene-world-weekday" aria-label="${h(weekday)}요일" data-type-text="world:weekday" data-type-value="(${h(weekday)})">(${h(weekday)})</span>
           <span class="scene-tele-sep" aria-hidden="true">·</span>
-          <span class="scene-world-weather" data-weather="${h(weather.id)}" title="현재 날씨 · ${h(weather.label)}">${icon(weather.icon)}<span>${h(weather.label)}</span></span>
+          <span class="scene-world-weather" data-weather="${h(weather.id)}" title="현재 날씨 · ${h(weather.label)}">${icon(weather.icon)}<span data-type-text="world:weather" data-type-value="${h(weather.label)}">${h(weather.label)}</span></span>
         </div>
       </div>
       <div class="scene-banner-bottom">
         <div class="vx-scene-caption">
           <span class="dossier-mono sector-kicker">[ ↘ CURRENT SECTOR ]</span>
-          <${heading}>${h(here.name)}</${heading}>
+          <${heading} data-type-text="scene:name" data-type-value="${h(here.name)}">${h(here.name)}</${heading}>
         </div>
         <p class="scene-banner-desc">${h(here.description)}</p>
       </div>
