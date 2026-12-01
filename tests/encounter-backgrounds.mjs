@@ -16,7 +16,11 @@ const mock={provider:'test',model:'test',text:JSON.stringify({gm:'미확인 인�
 
 test('unmet expedition names, even a custom namesake, disclose no background, role or possible stop',()=>{
   const state=createGame({name:'샘'},{firstMeeting:'핀'});
+  act(state,'남라온과 핀의 성별은?');
+  assert.match(state.log.at(-1).text,/남라온의 성별[\s\S]*여성[\s\S]*확인한 인물 성별 기록이 없다/u);
   for (const npc of towerNpcs) {
+    act(state,npc.name+'의 성별은?');
+    assert.equal(state.log.at(-1).text,'이번 원정에서 직접 확인한 인물 성별 기록이 없다.');
     act(state,npc.name+'의 배경을 읽고 싶어. 알려 줘.',true);
     const id=state.pendingReply.id;
     const context=JSON.parse(buildSceneRequest(state,id).prompt);
@@ -44,6 +48,7 @@ test('each of the ten actual floor meetings opens its full background in INFO an
       assert.ok(!panel(state).includes(npc.background[0]),'pending discovery does not unlock the archive');
       finishScene(state,state.pendingReply.id);
       assert.ok(panel(state).includes(npc.name+' · '+npc.role));
+      assert.equal(npc.gender,'남성');
       changeParty(state,'meet',npc.name);
       const html=panel(state);
       for (const paragraph of npc.background) assert.ok(html.includes(paragraph),npc.name);
@@ -63,6 +68,8 @@ test('each of the ten actual floor meetings opens its full background in INFO an
   state=reload(state);
   for (const npc of towerNpcs) {
     assert.ok(panel(state).includes(npc.background.at(-1)));
+    act(state,npc.name+'의 성별은?');
+    assert.equal(state.log.at(-1).text,npc.name+'의 성별은 '+npc.gender+'이다.');
     act(state,npc.name+'의 과거를 알려 줘.');
     assert.ok(state.log.at(-1).text.endsWith(npc.background.join('\n\n')));
   }

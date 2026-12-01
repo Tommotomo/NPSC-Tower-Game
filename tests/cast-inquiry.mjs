@@ -43,6 +43,30 @@ test('a level or job inquiry reads the named NPC instead of changing the climber
   assert.equal(castInquiry('남라온의 레벨은?', '남라온'), null);
 });
 
+test('gender questions read the named NPC or current listener and keep the player separate', () => {
+  const state = createGame({name:'이솔',gender:'여성'},{firstMeeting:'하늘'});
+  for (const [words, subject, answer] of [
+    ['남라온의 성별은?', '남라온', '여성'],
+    ['하늘의 성별', '하늘', '남성'],
+    ['당신의 성별은?', '하늘', '남성'],
+    ['하늘에게 편도아의 성별을 물어본다.', '편도아', '여성'],
+  ]) {
+    advanceScene(state,{kind:'act',expectedTurn:state.turn,text:words},false);
+    const reply=state.log.at(-1);
+    assert.equal(reply.topic,'cast.record',words);
+    assert.ok(reply.text.includes(subject+'의 성별') && reply.text.endsWith(answer),words);
+  }
+  for (const words of ['하늘에게 내 성별을 묻는다.','하늘에게 이솔의 성별을 묻는다.','남라온의 성별을 적는다.']) {
+    assert.equal(castInquiry(words,'이솔','하늘'),null,words);
+  }
+  const shortName = createGame({name:'온',gender:'남성'});
+  for (const words of ['남라온의 성별은?','내가 남라온의 성별을 묻는다.']) {
+    advanceScene(shortName,{kind:'act',expectedTurn:shortName.turn,text:words},false);
+    assert.equal(shortName.log.at(-1).topic,'cast.record',words);
+    assert.ok(shortName.log.at(-1).text.endsWith('여성'),words);
+  }
+});
+
 test('a question about two named people uses only their recorded connection, in either order', () => {
   const expected = castPerson('백해든').relationships.find(relation => relation.name === '남라온').paragraphs;
   for (const words of ['백해든과 남라온은 어떻게 알게 됐어?', '라온이랑 해든이의 첫 만남']) {

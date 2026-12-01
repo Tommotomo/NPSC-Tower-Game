@@ -8,7 +8,7 @@ const numericFields = new Map([...STAT_FIELDS, ...RESOURCE_FIELDS,
   {key:'level',label:'레벨',min:0,max:9999}].map(field => [field.key,field]));
 const statKeys=new Set(STAT_FIELDS.map(field=>field.key));
 const textFields = new Map([...PROFILE_FIELDS, ...SHEET_FIELDS].filter(field =>
-  !['name','relationships','notes','level'].includes(field.key)).map(field => [field.key,field]));
+  !field.options && !['name','relationships','notes','level'].includes(field.key)).map(field => [field.key,field]));
 const topFields = new Set(PROFILE_FIELDS.map(field => field.key));
 const appendFields = new Set(['description','appearance','personality','speech','background','skills','abilityDetail','limits']);
 const aliases = new Map();

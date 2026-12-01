@@ -8,7 +8,7 @@ import {operatorPortrait} from './tactical-intel.js';
 import {actionButton, escapeHTML as h, renderButton, renderDisclosure} from './shared.js';
 
 const groups = [
-  {key:'basic', label:'기본 정보', fields:['name','ability','bio','description','origin']},
+  {key:'basic', label:'기본 정보', fields:['name','gender','ability','bio','description','origin']},
   {key:'person', label:'인물상', fields:['appearance','personality','speech']},
   {key:'story', label:'배경·관계', fields:['background','relationships','notes']},
   {key:'aptitude', label:'이능·기술', fields:['job','level','rank','title','abilityDetail','limits','skills']},
@@ -75,6 +75,11 @@ function directField(player, key, currentLevel) {
   const field = basicFields.get(key) || sheetFields.get(key);
   if (!field) return '';
   const value = fieldValue(player, key) ?? '';
+  if (field.options) {
+    const choices = field.options.map(option => '<label><input type="radio" name="'+h(key)+'" value="'+h(option)+'"'+
+      (value === option ? ' checked' : '')+'>'+h(option)+'</label>').join('');
+    return '<fieldset class="player-choice-set"><legend data-side-type="emphasis">'+h(field.label)+'</legend>'+choices+'</fieldset>';
+  }
   const required = key === 'name' ? ' required' : '';
   const badge = key === 'name' ? '<small>필수</small>' : '';
   const placeholder = key === 'level' && currentLevel ? '현재 레벨 '+currentLevel : key === 'bio' || key === 'ability' ? '미정' : '';
@@ -157,7 +162,7 @@ function createForm(player) {
     bodyHTML:'<div class="player-direct-fields">'+content+'</div>'});
   return '<form id="create-form" class="player-editor player-creation" data-player-editor data-edit-mode="direct"'+
     ' data-preset-id="'+h(player.presetId || '')+'" autocomplete="off">'+
-    directField(player,'name')+ideaField(player,'job')+ideaField(player,'origin')+openingPreview(player)+
+    fields(['name','gender'])+ideaField(player,'job')+ideaField(player,'origin')+openingPreview(player)+
     '<div class="creation-details">'+
       section('기술·숙련과 약점',ideaField(player,'skills')+ideaField(player,'limits'))+
       section('인물 소개와 인연',fields(['description','appearance','personality','speech','background','relationships','notes'])+avatarField(player))+
@@ -371,8 +376,10 @@ function facts(rows) {
 
 export function playerAnswers(player, level) {
   return groups.map(group => {
-    const rows = group.fields.filter(key => key !== 'name' && key !== 'level').map(key =>
-      [labelFor(basicFields.get(key) || sheetFields.get(key)),fieldValue(player,key)]);
+    const rows = group.fields.filter(key => key !== 'name' && key !== 'level').map(key => {
+      const value = fieldValue(player,key);
+      return [labelFor(basicFields.get(key) || sheetFields.get(key)),key === 'gender' && !value ? '미설정' : value];
+    });
     if (group.key === 'basic') rows.unshift(['레벨',level]);
     if (group.key === 'stats') {
       for (const item of STAT_FIELDS) rows.push([item.key+' · '+item.label+' 기본값',player.sheet?.stats?.[item.key]]);

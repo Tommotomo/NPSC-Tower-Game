@@ -21,6 +21,7 @@ function request(words,state = createGame({name:'초행자'},withRaon)) {
 function assertComplete(ref,source) {
   const {title,background,appearance,behavior,speech,brief} = source.profile;
   assert.equal(ref.name,source.name);
+  assert.equal(ref.gender,source.gender);
   assert.equal(ref.title,title);
   assert.deepEqual(ref.background,background);
   assert.deepEqual(ref.appearance,appearance);
@@ -33,6 +34,8 @@ function assertComplete(ref,source) {
 
 const raon = castPerson('남라온');
 test('named NPCs keep their civilian roles and link only to eligible expedition classes', () => {
+  const women = ['편도아','남라온','채이레','위새봄','권파도','태사랑','탁나비','강서하','미리암'];
+  assert.deepEqual(new Set(castCanon.filter(person=>person.gender==='여성').map(person=>person.name)),new Set(women));
   const levels = castCanon.map(person => person.progression.level);
   assert.equal(Math.min(...levels),10);
   assert.equal(Math.max(...levels),50);
@@ -45,6 +48,8 @@ test('named NPCs keep their civilian roles and link only to eligible expedition 
     if (jobId !== null) assert.ok(job && level >= 15, source.name);
     if (branchId !== null) assert.ok(branch && level >= 30, source.name);
     const npc = partyPerson(source.name);
+    assert.equal(source.gender,women.includes(source.name) ? '여성' : '남성',source.name);
+    assert.equal(npc.gender,source.gender);
     assert.equal(npc.role, source.profile.title);
     assert.deepEqual(npc.progression, {level,job:job?.name ?? null,branch:branch?.name ?? null,note});
   }
@@ -62,6 +67,7 @@ test('all 27 individually named NPCs reach the selected-model request with their
   for (const person of castCanon) {
     const scene = request('인물 ' + person.name + '에 대해 알려 줘.');
     assert.equal(scene.companion.name,raon.name);
+    assert.equal(scene.companion.gender,'여성');
     assert.equal(scene.companion.role,raon.profile.title);
     assert.deepEqual(scene.companion.progression,partyPerson(raon.name).progression);
     assert.ok(scene.companion.craft.startsWith(raon.profile.background[0]));
@@ -125,6 +131,7 @@ test('the companion panel reads the same original text and distinguishes sample 
   const state = createGame({name:'초행자'},withRaon);
   const html = companionView({state,places:PLACES,companion:COMPANION});
   const profile = raon.profile;
+  assert.match(html,/여성 · /);
   assert.ok(html.includes('LV.42') && html.includes('기계공 → 인형사'));
   assert.ok(html.includes(escapeHTML(raon.progression.note)));
   for (const line of [...profile.background,...profile.appearance,...profile.behavior,...profile.speech,...raon.relationships.flatMap(r=>r.paragraphs)]) {

@@ -202,7 +202,8 @@ export function playerContext(actor, level) {
       .filter((sentence,index)=>!preset.descriptionFields[index]?.some(key=>sheet[key])).join(' ');
   }
   if (Object.values(sheet).includes(profile)) profile = '';
-  return {name:basic.name,level,profile,ability:basic.ability,bio:basic.bio,origin:basic.origin,...(Object.keys(sheet).length ? {sheet} : {})};
+  return {name:basic.name,...(basic.gender ? {gender:basic.gender} : {}),level,profile,
+    ability:basic.ability,bio:basic.bio,origin:basic.origin,...(Object.keys(sheet).length ? {sheet} : {})};
 }
 
 function sceneRoster(state, current, roster, chosenOpening, dossier) {
@@ -222,7 +223,7 @@ function sceneRoster(state, current, roster, chosenOpening, dossier) {
       if (remaining.has(tie.name)) priorTies.push({people:[name, tie.name], note:tie.note});
     }
   }
-  const otherVoices = relevant(present,8).map(name=>partyPerson(name));
+  const otherVoices = relevant(present,8).map(name=>partyPerson(name,state));
   if (priorTies.length) {
     const bonds = expeditionBonds(state);
     for (const tie of priorTies) {
@@ -233,11 +234,13 @@ function sceneRoster(state, current, roster, chosenOpening, dossier) {
   const voices = otherVoices.flatMap(person=>{
     if (!person.canon) {
       const introduction = storyIntroduction(state,person.name)?.evidence;
-      return introduction ? [{name:person.name,introduction:clip(introduction,240)}] : [];
+      if (!introduction && !person.expedition) return [];
+      return [{name:person.name,...(person.expedition ? {gender:person.gender,role:person.role} : {}),
+        ...(introduction ? {introduction:clip(introduction,240)} : {})}];
     }
     if (person.name===state.encounter || person.name===state.companion) return [];
     if (dossier.fullNames.has(person.name)) return [speakerDossier(person,dossier)];
-    return [{name:person.name,role:person.role,progression:person.progression,behavior:clip(person.manner,140)}];
+    return [{name:person.name,gender:person.gender,role:person.role,progression:person.progression,behavior:clip(person.manner,140)}];
   });
   return {present,travellers:roster.travellers,helpers:relevant(roster.helpers,20),
     partyCapacity:{maximum:MAX_PARTY_SIZE,occupied:roster.travellers.length+1,open:MAX_PARTY_SIZE-1-roster.travellers.length},

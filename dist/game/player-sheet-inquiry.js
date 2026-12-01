@@ -7,6 +7,7 @@ import {combatDamageProfile} from './expedition-combat.js';
 import {playerAffinityInquiry} from './affinity-inquiry.js';
 
 const profileTerms = {
+  gender:/성별/u,
   name:/이름|성명/u, ability:/이능(?!\s*(?:상세|설명|한계|제약|약점))|각성\s*(?:여부|판정)/u,
   bio:/형질|페로몬\s*(?:유형|형질)/u, origin:/동기|목적|(?:등반|탑에\s*(?:오른|온|올라온))\s*이유|왜\s*탑에/u,
   description:/소개문|기본\s*소개|프로필\s*소개|인물\s*소개/u,
@@ -55,11 +56,16 @@ export function playerSheetInquiry(words,player,otherName,careerState) {
   const affinity = playerAffinityInquiry(words,careerState,otherName);
   if (affinity) return affinity;
   const match = firstPerson.exec(words);
-  const named = [player.name+'의', player.name+' 시트', player.name+' 프로필'].find(term=>words.includes(term));
+  const escapedName = player.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const named = new RegExp('(?<![가-힣A-Za-z0-9])'+escapedName+'(?:의| 시트| 프로필)','u').exec(words);
   if (!match && !named) return null;
-  const subject = words.slice(match?.index ?? words.indexOf(named));
+  const subject = words.slice(match?.index ?? named.index);
+  if (match && !named && /(?:내가|제가)$/u.test(match[0])) {
+    const owner = subject.match(/([가-힣]+)의\s*성별/u)?.[1];
+    if (owner && !['나','저'].includes(owner)) return null;
+  }
   if (/^(?:내|제|나의|저의)\s*(?:친구|동료|일행|가족|스승|누나|형|아버지|어머니)(?:의|가|는|은|이)/u.test(subject.trim()) || /^(?:내가|제가)\s*(?:만난|만났던|봤던|본|아는)\s/u.test(subject.trim())) return null;
-  const direct = asking.test(words) || /(?:시트|스탯|능력치|프로필|설정|직업|레벨|랭크|등급|칭호|이명|말투|외모|성격|근력|민첩|지능|체력|지혜|행운)(?:은|는)?[.! ]*$/.test(subject);
+  const direct = asking.test(words) || /(?:시트|스탯|능력치|프로필|설정|성별|직업|레벨|랭크|등급|칭호|이명|말투|외모|성격|근력|민첩|지능|체력|지혜|행운)(?:은|는)?[.! ]*$/.test(subject);
   if (!direct) return null;
 
   // A proposed action or request for someone else's opinion is not a request to read the sheet.

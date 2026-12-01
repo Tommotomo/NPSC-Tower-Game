@@ -130,13 +130,12 @@ export function permitsMagoPresence(state, name) {
 }
 
 export function floorNpcScene(state,arriving = false) {
-  const merchant = magoAtFloor(state);
-  if (!merchant || state.place !== 'tower'+merchant.floor) {
-    const npc = floorNpc(state,state.tower?.activeFloor,arriving);
-    return npc && state.place === 'tower'+npc.floor ? (npc.met ? {name:npc.name,role:npc.role,situation:npc.sign} : {situation:npc.sign}) : null;
-  }
-  if (!merchant.met) return {situation:cartSign};
-  return {name:merchantName,role:'삼색고양이 수인 방랑 상인',situation:'마고가 갈림길의 짐수레에서 지나온 구역의 물건을 펼쳐 놓고 있다.'};
+  const npc = floorNpc(state,state.tower?.activeFloor,arriving);
+  if (!npc || state.place !== 'tower'+npc.floor) return null;
+  const merchant = npc.id === merchantId;
+  if (!npc.met) return {situation:merchant ? cartSign : npc.sign};
+  return {name:npc.name,gender:npc.gender,role:merchant ? npc.origin+' '+npc.role : npc.role,
+    situation:merchant ? '마고가 갈림길의 짐수레에서 지나온 구역의 물건을 펼쳐 놓고 있다.' : npc.sign};
 }
 
 export function magoScene(state) {

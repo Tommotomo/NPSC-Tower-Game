@@ -20,8 +20,9 @@ test('authored PC-only fields reach the next request without becoming events or 
     abilityDetail:'종의 진동을 듣는다.',limits:'물속에서는 쓸 수 없다.',skills:'악보를 수선한다.',
     notes:'언젠가 청람색 차를 선물하고 싶다.',stats:{STR:0,LUK:20},resources:{mp:0,maxHp:72},
   };
-  const state = createGame({name:'온',sheet});
+  const state = createGame({name:'온',gender:'여성',sheet});
   const {system,packet} = ask(state,'라온아, 어디에서 악보를 베꼈어?');
+  assert.equal(packet.player.gender,'여성');
   assert.deepEqual(packet.player.sheet,sheet);
   assert.ok(!JSON.stringify([packet.previousTurns,packet.recalledScenes,packet.localEncounters,packet.companion]).includes('청람색'));
   assert.ok(!Object.hasOwn(packet.player.sheet.resources,'hp'));

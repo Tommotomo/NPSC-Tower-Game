@@ -51,6 +51,11 @@ test('the status notebook reads only disclosed locations, actual party, and avai
   state.discovered=['hall','prep'];
   const before=structuredClone(state);
   const book=statusData(state);
+  const genderTag = '<span class="split-tag-k">성별</span><span class="split-tag-v">';
+  assert.ok(renderStatusNotebook(state).includes(genderTag+'미설정</span>'));
+  const edited = structuredClone(state);
+  updatePlayerProfile(edited,{gender:'여성'});
+  assert.ok(renderStatusNotebook(edited).includes(genderTag+'여성</span>'));
   assert.deepEqual(state,before);
   assert.deepEqual(book.place.visits.map(p=>p.id),['prep','hall']);
   assert.equal(book.place.visitedCount,1);

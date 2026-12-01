@@ -5,6 +5,7 @@ export {STAT_FIELDS};
 
 export const PROFILE_FIELDS = [
   {key:'name', label:'이름', maxLength:48},
+  {key:'gender', label:'성별', maxLength:2, options:['남성','여성']},
   {key:'bio', label:'생체 형질', maxLength:160},
   {key:'ability', label:'이능', maxLength:160},
   {key:'description', label:'인물 소개', maxLength:600},
@@ -69,6 +70,7 @@ function readText(value,field) {
   if (value==null) return '';
   if (typeof value!=='string') throw Error(field.label+' 항목에는 글을 적어 줘.');
   const text=value.trim();
+  if (field.options && text && !field.options.includes(text)) throw Error(field.label+' 항목은 '+field.options.join(' 또는 ')+' 중에서 선택해 줘.');
   if (text.length>field.maxLength) throw Error(field.label+' 항목은 '+field.maxLength+'자 안으로 적어 줘.');
   return text;
 }
@@ -125,6 +127,7 @@ export function createPlayerProfile(input,id) {
 // No old transcript rows or sealed history pages are rewritten.
 export function restorePlayerProfile(player) {
   if (!isRecord(player)) return;
+  if (!Object.hasOwn(player,'gender')) player.gender='';
   if (!Object.hasOwn(player,'description')) player.description='';
   if (!Object.hasOwn(player,'presetId')) player.presetId=null;
   if (!Object.hasOwn(player,'aliases')) player.aliases=[];
@@ -149,7 +152,7 @@ function validNumbers(values,fields) {
 }
 export function validPlayerProfile(player,turn) {
   if (!isRecord(player) || typeof player.name!=='string' || !player.name.trim()) return false;
-  if (!PROFILE_FIELDS.every(({key})=>typeof player[key]==='string')
+  if (!PROFILE_FIELDS.every(({key,options})=>typeof player[key]==='string' && (!options || player[key]==='' || options.includes(player[key])))
       || !(player.presetId===null || typeof player.presetId==='string')) return false;
   if (Object.hasOwn(player,'avatar') && !validAvatar(player.avatar)) return false;
   const {sheet,aliases}=player;

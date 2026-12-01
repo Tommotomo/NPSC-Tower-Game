@@ -346,6 +346,19 @@ db.execute('INSERT INTO save_tower_floor_state (save_id,floor,explored,cleared,c
 db.execute('UPDATE save_tower_progress SET gate100_opened=1,active_floor=101,highest_floor=101 WHERE save_id=?',(new_slot,))
 db.execute('INSERT INTO save_tower_floor_state (save_id,floor,explored,cleared) VALUES (?,101,1,0)',(new_slot,))
 assert value('SELECT count(*) FROM save_tower_floor_state WHERE save_id=?',(new_slot,)) == 3
+
+# Migrate a saved player, two registered cast members and a player-named companion.
+old_player = export_player(practice)
+db.executescript((MODEL/'12_character_gender.sql').read_text(encoding='utf-8'))
+assert export_player(practice) == old_player
+for gender in ('여성','남성'):
+    db.execute('UPDATE save_character SET gender=? WHERE save_id=?',(gender,practice))
+    assert export_player(practice) == {**old_player,'gender':gender}
+must_reject("UPDATE save_character SET gender='임의' WHERE save_id=?",(practice,))
+assert dict(db.execute('SELECT label,gender FROM training_companion')) == {
+    '남라온':'여성','백해든':'남성','소리':None,
+}
+must_reject("UPDATE training_companion SET gender='임의' WHERE id='nam-raon'")
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 assert value('PRAGMA integrity_check')=='ok'
 print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards, cascade, and 200-floor tower DB.')

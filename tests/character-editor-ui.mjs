@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gameSettingsView} from '../dist/ui/game-settings.js';
+import {playerAnswers} from '../dist/ui/player-editor.js';
 import {createView} from '../dist/ui/views.js';
 
 const form={name:'유담',origin:'<사라진 지도>의 항로를 복원한다.',
@@ -37,4 +38,20 @@ test('an existing profile still has direct fields and avatar controls without se
   assert.match(editing,/data-avatar-file/);
   assert.match(editing,/type="submit"/);
   assert.doesNotMatch(editing,/name="partyChoice"|name="guideAnswer"/);
+});
+
+test('gender offers the same two choices at registration and in the saved profile editor',()=>{
+  for (const gender of [undefined,'여성','남성']) {
+    const player = {...form,gender};
+    const create = createView({form:player});
+    const edit = gameSettingsView({state:{player},editDraft:player});
+    for (const markup of [create,edit]) {
+      const radios = [...markup.matchAll(/<input type="radio" name="gender" value="([^"]+)"( checked)?>/g)];
+      assert.deepEqual(radios.map(match=>match[1]),['남성','여성']);
+      assert.deepEqual(radios.filter(match=>match[2]).map(match=>match[1]),gender ? [gender] : []);
+    }
+    const basic = playerAnswers(player,1).split('</details>')[0];
+    assert.match(basic,/<details\b[^>]* open>/);
+    assert.ok(basic.includes('<dt>성별</dt><dd>'+(gender || '미설정')+'</dd>'));
+  }
 });

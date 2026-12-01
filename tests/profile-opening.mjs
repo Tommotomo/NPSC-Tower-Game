@@ -18,8 +18,9 @@ test('the prologue sends the chosen cast and only world lore tied to the climber
     await assert.rejects(generateProfileOpening(state,{async generate(input){request=input;throw stop;}}),error=>error===stop);
     return {system:request.system,scene:JSON.parse(request.prompt)};
   }
-  const solo=await capture(createGame({name:'미정',origin:'망가진 나침반을 고칠 부품을 찾는다.'}));
+  const solo=await capture(createGame({name:'미정',gender:'남성',origin:'망가진 나침반을 고칠 부품을 찾는다.'}));
   assert.equal(solo.scene.player.name,'미정');
+  assert.equal(solo.scene.player.gender,'남성');
   assert.match(solo.system,/800~1,500자, 6~10문단/);
   assert.match(solo.system,/혼자 시작/);
   assert.ok(!solo.scene.companion && !solo.scene.towerLore);

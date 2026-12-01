@@ -184,7 +184,7 @@ export function statusData(state) {
   return {
     turn:state.turn,
     identity:{
-      name:player.name, world:'NPSC', description:player.description || null,
+      name:player.name, gender:player.gender || null, world:'NPSC', description:player.description || null,
       fields:[
         ['bio','생체 형질',player.bio || null], ['ability','이능 판정',player.ability || null],
         ['job','직업',sheet.job || null], ['level','레벨',String(career.level)], ['rank','등급',sheet.rank || null], ['title','칭호',sheet.title || null],

@@ -44,6 +44,7 @@ test('new profiles keep explicit lore, preset identity and independent blank tem
 
 test('form schemas use the same length and integer boundaries as the domain',()=>{
   for (const field of [...PROFILE_FIELDS,...SHEET_FIELDS]) {
+    if (field.options) continue;
     const value='가'.repeat(field.maxLength);
     const patch=PROFILE_FIELDS.includes(field) ? {[field.key]:value} : {sheet:{[field.key]:value}};
     assert.doesNotThrow(()=>createGame({name:'검증',...patch}));
@@ -61,6 +62,37 @@ test('form schemas use the same length and integer boundaries as the domain',()=
       }
     }
   }
+});
+
+test('selected gender survives edits and reloads, and legacy characters can choose later',()=>{
+  storage();
+  const state=createGame({name:'단비',gender:'여성'});
+  assert.equal(state.player.gender,'여성');
+  const form=structuredClone(state.player);
+  form.gender='남성';
+  assert.deepEqual(playerEdits(state.player,form),{gender:'남성'});
+  updatePlayerProfile(state,playerEdits(state.player,form));
+  saveGame(state);
+  assert.equal(loadGame().player.gender,'남성');
+  assert.throws(()=>createGame({name:'단비',gender:'임의'}),/성별/);
+  assert.throws(()=>updatePlayerProfile(state,{gender:'임의'}),/성별/);
+  assert.equal(state.player.gender,'남성');
+  const corrupt=structuredClone(state);
+  corrupt.player.gender='임의';
+  assert.throws(()=>restoreRecord(corrupt));
+  delete state.player.gender;
+  restoreRecord(state);
+  assert.equal(state.player.gender,'');
+  updatePlayerProfile(state,{gender:'여성'});
+  saveGame(state);
+  assert.equal(loadGame().player.gender,'여성');
+  advanceScene(state,{kind:'act',text:'길을 살핀다.',expectedTurn:state.turn},true);
+  delete state.player.gender;
+  state.pendingReply.scene.player=structuredClone(state.player);
+  const pending=restoreRecord(state);
+  assert.equal(pending.pendingReply.scene.player.gender,'');
+  finishScene(pending,pending.pendingReply.id);
+  assert.equal(pending.player.gender,'');
 });
 
 test('edits are atomic, preserve status and source identity, and handle optional resource pairs',()=>{
@@ -99,7 +131,7 @@ test('old slots gain only blank fields in memory, preserve their original record
   for (const stage of [s=>advanceScene(s,{kind:'act',text:'약속하자',expectedTurn:0},true),s=>beginReplyTurn(s,'약속하자',true)]) {
     const memory=storage();const legacy=createGame({presetId:PRESETS[2].id});
     stage(legacy);
-    delete legacy.player.sheet;delete legacy.player.aliases;
+    delete legacy.player.gender;delete legacy.player.sheet;delete legacy.player.aliases;
     const raw=JSON.stringify(legacy),id=legacy.id,key='npsc:tower:training:save:'+id;
     memory.setItem(key,raw);memory.setItem('npsc:tower:training:active',id);
     const s=loadGame();assert.equal(memory.getItem(key),raw);assert.deepEqual(s.pendingReply,legacy.pendingReply);

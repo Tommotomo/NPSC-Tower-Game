@@ -7,6 +7,7 @@ import {metTowerNpcs} from './tower-npc.js';
 // A named subject and an explicit request are both needed. Merely mentioning
 // someone's face, voice or past as part of an action keeps the normal scene.
 const sections = [
+  {key:'gender', label:'성별', terms:/성별/u},
   {key:'relationships', label:'사전 관계', terms:/관계|인연|친분|첫\s*만남|(?:어떤|무슨|아는|친한)\s*사이|서로\s*(?:알아|아는|알고|친해)|동료(?:야|예요|였|인[가지])|(?:함께|같이|같은\s*곳에서)\s*일(?:해(?:요)?|했(?:어(?:요)?|나(?:요)?|니|는지)|하(?:니|나요|는지|는\s*사이(?:야|인지|예요)?))(?=\s*(?:[?？,.]|$|물어|묻|궁금|알려))|(?:어떻게|어디서|언제)\s*(?:처음\s*)?(?:알게|만났|만나|친해)|(?:알게|친해)\s*된\s*(?:계기|사연)/u},
   {key:'appearance', label:'외형', terms:/외형|외모|외견|생김새|인상착의|어떻게\s*생겼/u},
   {key:'behavior', label:'행동 양식', terms:/행동(?:\s*(?:양식|방식|패턴))?|(?<!말)버릇|습관|성격|평소.{0,6}(?:어떻|어때)/u},
@@ -26,20 +27,26 @@ const mimic = /(?:말투|어투|목소리)(?:를\s*(?:흉내|따라)|로\s*(?:�
 const firstPersonSubject = /(?:^|\s)(?:내|제|나의|저의)\s*$/u;
 const expeditionNames = towerNpcs.map(({name})=>({name,words:new RegExp('(?<![가-힣])'+name+
   '(?=$|[\\s,.!?？]|(?:에게|한테|씨|님|이랑|하고|은|는|이|가|의|도|과|와|을|를|야|아)(?=$|[\\s,.!?？]))','u')}));
-const listenerBackground = /(?:^|[\s,])(?:네|너의|당신(?:의)?|그쪽(?:의)?|그대(?:의)?)\s*(?:배경|내력|과거|사연|출신)/u;
+const listenerRecord = /(?:^|[\s,])(?:네|너의|당신(?:의)?|그쪽(?:의)?|그대(?:의)?)\s*(?:배경|내력|과거|사연|출신|성별)/u;
 
-function expeditionBackground(words,subjectWords,actorName,interlocutor,state) {
-  if (!state) return null;
+function expeditionRecord(words,subjectWords,actorName,interlocutor,state,selected) {
+  const fields = selected.filter(({key})=>key === 'gender' || key === 'background');
+  if (!state || !fields.length) return null;
   let targets = expeditionNames.filter(entry=>entry.name!==actorName && entry.words.test(subjectWords));
   if (!targets.length && !mentionedPeople(subjectWords,actorName,{includeCompanion:true}).length) {
     targets = expeditionNames.filter(entry=>entry.name!==actorName && (entry.words.test(words) ||
-      entry.name===interlocutor && listenerBackground.test(words)));
+      entry.name===interlocutor && listenerRecord.test(words)));
   }
   if (!targets.length) return null;
   const seen=metTowerNpcs(state);
   const records = targets.map(({name})=>seen.find(npc=>npc.name===name));
-  const passages = records.filter(Boolean).map(npc=>'원정 인물 기록에서 '+npc.name+'의 배경을 읽는다.\n\n'+npc.background.join('\n\n'));
-  if (records.some(npc=>!npc)) passages.push('이번 원정에서 직접 확인한 인물 배경 기록이 없다.');
+  const passages = records.filter(Boolean).flatMap(npc=>fields.map(({key})=>key === 'gender'
+    ? npc.name+'의 성별은 '+npc.gender+'이다.'
+    : '원정 인물 기록에서 '+npc.name+'의 배경을 읽는다.\n\n'+npc.background.join('\n\n')));
+  if (records.some(npc=>!npc)) {
+    const labels = fields.map(({key,label})=>key === 'background' ? '배경' : label).join('·');
+    passages.push('이번 원정에서 직접 확인한 인물 '+labels+' 기록이 없다.');
+  }
   return {role:'gm',topic:'cast.record',expeditionBackground:true,text:passages.join('\n\n')};
 }
 
@@ -64,6 +71,7 @@ export function castTestimony(words, speaker, present = []) {
 
 function record(person, section) {
   const profile = person.profile;
+  if (section.key === 'gender') return person.gender;
   if (section.key === 'progression') {
     const progression = castProgression(person);
     return [person.role, castProgressionLabel(progression), progression?.note].filter(Boolean).join('\n');
@@ -114,18 +122,18 @@ export function castInquiry(words, actorName, interlocutor, state) {
   const selected = sections.filter(({key,terms}) => {
     const match = terms.exec(words);
     if (!match || firstPersonSubject.test(words.slice(0,match.index))) return false;
+    if (key === 'gender' && actorName && (' '+words.slice(0,match.index).trimEnd()).endsWith(' '+actorName+'의')) return false;
     return asksForDetails.test(words) || topicEnding.test(words.slice(match.index + match[0].length)) ||
       (key === 'relationships' && relationshipQuestionEnding.test(words));
   });
   if (!selected.length) return null;
-  if (selected.some(section=>section.key==='background')) {
-    const entry=expeditionBackground(words,subjectWords,actorName,interlocutor,state);
-    if (entry) return entry;
-  }
+  const expedition = expeditionRecord(words,subjectWords,actorName,interlocutor,state,selected);
+  if (expedition && !selected.every(section=>section.key==='gender')) return expedition;
 
   const relationshipQuestion = selected.some(section => section.key === 'relationships');
   if (relationshipQuestion && playerInPair.test(actorName ? subjectWords.replaceAll(actorName, '나') : subjectWords)) return null;
   const subjects = mentionedPeople(subjectWords, actorName, {...options, relationshipQuestion});
+  if (expedition && !subjects.length) return expedition;
   if (!subjects.length && !relationshipQuestion) subjects.push(...mentionedPeople(words, actorName, options));
   // “라온에게 해든과 무슨 사이인지 묻는다” asks about the addressee and one named partner.
   if (relationshipQuestion && subjects.length === 1 && (listenerInPair.test(subjectWords) || asksPartner.test(subjectWords))) {
@@ -135,7 +143,7 @@ export function castInquiry(words, actorName, interlocutor, state) {
   }
   // A second-person request for a written detail refers to the person in this scene.
   if (!subjects.length && interlocutor && selected.some(section=>section.key!=='identity') &&
-      /(?:^|[\s,])(?:네|(?:너|당신|그쪽|그대)(?:의|은|는)?)\s*(?:(?:몇|어떤|무슨)\s*)?(?:말투|외모|외형|직업|레벨|렙|전직|전문직|기본직|배경|내력|과거|성격|습관|사연|관계)/u.test(subjectWords)) {
+      /(?:^|[\s,])(?:네|(?:너|당신|그쪽|그대)(?:의|은|는)?)\s*(?:(?:몇|어떤|무슨)\s*)?(?:말투|외모|외형|직업|레벨|렙|전직|전문직|기본직|배경|내력|과거|성격|습관|사연|관계|성별)/u.test(subjectWords)) {
     const person = castPerson(interlocutor);
     if (person) subjects.push(person);
   }
@@ -154,5 +162,6 @@ export function castInquiry(words, actorName, interlocutor, state) {
         : person.name + ' — ' + section.label + ' 기록 없음.');
     }
   }
+  if (expedition) return {...expedition,text:[...passages,expedition.text].join('\n\n')};
   return {role:'gm', topic:'cast.record', text:passages.join('\n\n')};
 }

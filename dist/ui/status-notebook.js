@@ -156,6 +156,7 @@ function cover(state, model) {
             ${actionButton('INFO ›', 'open-panel', '', 'sb-profile-link dossier-mono', 'data-id="character" aria-label="등반자 상세 보기"')}
           </div>
           <div class="sb-trait-tags">
+            <span class="split-tag"><span class="split-tag-k">성별</span><span class="split-tag-v">${h(identity.gender || '미설정')}</span></span>
             <span class="split-tag${hasRealBio ? ' point' : ''}"><span class="split-tag-k">형질</span><span class="split-tag-v">${bio ? h(bio) : '미기록'}</span></span>
             <span class="split-tag"><span class="split-tag-k">이능</span><span class="split-tag-v">${ability ? h(ability) : '미기록'}</span></span>
           </div>

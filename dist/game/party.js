@@ -84,11 +84,11 @@ export function partyPerson(name,state) {
   const person = castPerson(name);
   if (!person) {
     const npc=metTowerNpcs(state).find(record=>record.name===name);
-    return {name,role:npc?.role ?? customRole,canon:false,expedition:Boolean(npc),
+    return {name,role:npc?.role ?? customRole,...(npc ? {gender:npc.gender} : {}),canon:false,expedition:Boolean(npc),
       craft:npc?.background.join('\n\n') ?? '',appearance:'',manner:'',speech:[],relationships:[]};
   }
   const ref = characterReference(person);
-  return {name,role:ref.title,canon:true,progression:ref.progression,craft:ref.background.join('\n\n'),appearance:ref.appearance.join('\n\n'),
+  return {name,gender:ref.gender,role:ref.title,canon:true,progression:ref.progression,craft:ref.background.join('\n\n'),appearance:ref.appearance.join('\n\n'),
     manner:ref.behavior.join('\n\n'),speech:ref.speech,...(ref.voice ? {voice:ref.voice} : {}),relationships:ref.relationships,
     ...(ref.brief ? {brief:ref.brief} : {}),...(ref.summary ? {summary:ref.summary} : {}),
     ...(ref.records ? {records:ref.records} : {})};

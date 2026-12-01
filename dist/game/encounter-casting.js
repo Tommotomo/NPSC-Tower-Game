@@ -74,7 +74,7 @@ function candidate(name,playerName) {
   const speech=characterSpeechSamples(person);
   const progression = castProgression(person);
   const partner=travelPartner(name,playerName);
-  return {name, role:person.role, cue:observable[name]+(partner ? ' '+partner+'도 곁에 함께 있다.' : ''),
+  return {name, gender:person.gender, role:person.role, cue:observable[name]+(partner ? ' '+partner+'도 곁에 함께 있다.' : ''),
     ...(partner ? {accompaniedBy:partner} : {}),
     ...(progression ? {progression:{level:progression.level,job:progression.job,branch:progression.branch}} : {}),
     ...(speech.length ? {speech} : {})};

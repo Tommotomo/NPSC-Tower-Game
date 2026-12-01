@@ -31,7 +31,7 @@
 | 브라우저 데이터 | SQL에서 보관하는 곳 |
 |---|---|
 | 세이브 ID, 버전, 생성·수정 시각, 리비전 | `save_game`, `training_progress` |
-| 등반자 ID·이름·선택한 PC 프리셋·이능·생체 형질·등반 동기 | `save_character`와 `training_preset`. 프리셋을 고쳐도 저장한 등반자의 값이 남는다. |
+| 등반자 ID·이름·성별·선택한 PC 프리셋·이능·생체 형질·등반 동기 | `save_character`와 `training_preset`. 프리셋을 고쳐도 저장한 등반자의 값이 남는다. |
 | 등반자 소개·창작 설정·이름 변경 이력 | `save_character_sheet.description`, `sheet`, `aliases`. `sheet`는 직업·레벨·등급·칭호·외모·성격·말투·배경·관계·이능 상세·약점과 제약·기술과 숙련·기타 설정을 담고, `aliases` 배열은 변경 당시의 이름과 마지막 적용 턴을 순서대로 보존한다. |
 | 6개 능력치, 현재·최대 HP/MP | `sheet.stats`의 STR·DEX·INT·VIT·WIS·LUK는 정수 0~20, `sheet.resources`의 hp·maxHp·mp·maxMp는 정수 0~9999다. 미기록 값은 null이다. 현재와 최대를 각각 입력할 수 있고 둘 다 있으면 현재가 최대 이하여야 한다. |
 | 시작 장소·본편 도입 | `training_visit.ordinal=0`은 최초 방문지다. 본편 도입의 서술과 선택한 인물의 대사는 종문성의 `training_log`에 적고 `detail.topic`에 `campaign.opening`을 둔다. 새 슬롯의 0턴 도입 대사는 `event_id`가 NULL이다. 연습 도입 대사는 기존 장소와 원문을 유지한다. |
@@ -62,7 +62,7 @@
 
 ## SQLite에서 한 슬롯의 캐릭터 읽기
 
-브라우저 슬롯을 관계형 DB로 옮기는 어댑터에서는 `player.id`·`name`·`ability`·`bio`·`origin`·`presetId`를 기존 `save_character` 열에 기록한다. 같은 트랜잭션에서 같은 슬롯의 `description`, `sheet` 객체와 `aliases` 배열을 `save_character_sheet`에 보관한다. 객체와 배열은 JSON으로 직렬화하고, 이전 슬롯에 없던 필드는 SQL NULL로 둔다. 기존 DB에 기록되지 않았던 소개나 과거 이름은 이전 이름이나 현재 프리셋에서 추정할 수 없다.
+브라우저 슬롯을 관계형 DB로 옮기는 어댑터에서는 `player.id`·`name`·`gender`·`ability`·`bio`·`origin`·`presetId`를 `save_character` 열에 기록한다. 성별은 남성·여성 중 선택한 값을 저장하고 미선택은 SQL NULL로 둔다. 명부 인물을 등록할 때는 인물 DB의 성별을 `training_companion.gender`에 기록한다. 같은 트랜잭션에서 같은 슬롯의 `description`, `sheet` 객체와 `aliases` 배열을 `save_character_sheet`에 보관한다. 객체와 배열은 JSON으로 직렬화하고, 이전 슬롯에 없던 필드는 SQL NULL로 둔다. 기존 DB에 기록되지 않았던 소개나 과거 이름은 이전 이름이나 현재 프리셋에서 추정할 수 없다.
 
 선택한 슬롯의 PC를 가져올 때 다음 쿼리의 `?`에 세이브 ID를 바인딩한다. 반환된 `player`는 브라우저와 같은 키를 가진 JSON이다. 숫자 0, 미기록 null, 여러 줄의 문구, 비어 있는 배열과 이력 순서를 유지한다.
 

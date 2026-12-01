@@ -68,7 +68,7 @@ export function speakerDossier(person,{fullNames,subjects,words}) {
   if (!person) return null;
   const {speech,voice,...profile}=person;
   if (fullNames.has(person.name) || !person.canon) return profile;
-  const {name,role,canon,progression,craft,appearance,manner,relationships}=profile;
+  const {name,gender,role,canon,progression,craft,appearance,manner,relationships}=profile;
   // Literal topic terms can be any prop, field of work or story detail in
   // the canon (e.g. 수정 → 수정판). Always retain the introductory paragraph.
   const terms=(words.match(/[가-힣A-Za-z0-9]+/gu) || [])
@@ -76,5 +76,5 @@ export function speakerDossier(person,{fullNames,subjects,words}) {
     .filter(word=>word.length>=2);
   const background=craft.split('\n\n').filter((paragraph,i)=>!i || terms.some(term=>paragraph.includes(term))).join('\n\n');
   const ties=relationships.filter(tie=>subjects.has(tie.name) || words.includes(tie.name));
-  return {name,role,canon,progression,craft:background,appearance,manner,...(ties.length ? {relationships:ties} : {})};
+  return {name,gender,role,canon,progression,craft:background,appearance,manner,...(ties.length ? {relationships:ties} : {})};
 }

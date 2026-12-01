@@ -378,7 +378,7 @@ export function companionView({state, places}) {
   const controls = partyControls(state);
   const previous=metTowerNpcs(state).filter(npc=>npc.name!==person?.name);
   const expeditionArchive = previous.length ? archiveDisclosure('원정에서 만난 인물',
-    previous.map(npc=>archiveDisclosure(npc.name+' · '+npc.role,paragraphs(npc.background.join('\n\n')))).join('')) : '';
+    previous.map(npc=>archiveDisclosure([npc.name,npc.role,npc.gender].join(' · '),paragraphs(npc.background.join('\n\n')))).join('')) : '';
   if (!person) return '<section class="vx-sheet vx-partner">'+controls+expeditionArchive+'</section>';
   const here = places.find(place => place.id === state.place);
   const latest = state.log.findLast(entry => entry.role === 'companion' && sceneSpeaker(entry,state) === person.name &&
@@ -405,7 +405,7 @@ export function companionView({state, places}) {
     <div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name,state)}</div><div class="vx-person-title">
       <h3 class="vx-person-name">${h(person.name)}</h3>
       ${person.progression ? `<p class="vx-person-role">${h(castCareerLabel(person.progression))}</p>` : ''}
-      <p class="vx-person-role">${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
+      <p class="vx-person-role">${person.gender ? h(person.gender)+' · ' : ''}${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
     </div></div>
     ${affinity ? `<section class="vx-affinity"><h4>등반자와의 관계</h4>${affinityReading(affinity,{showNext:true})}
       <p class="affinity-hint">대화를 나누고 함께 탐사하면 가까워져. 모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 연인은 서로 마음을 확인한 장면에서 기록돼.</p></section>` : ''}
