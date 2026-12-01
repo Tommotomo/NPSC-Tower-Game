@@ -1,35 +1,83 @@
 .expedition-action-pad {
-  --expedition-accent: #ed5135;
-  display: grid;
-  gap: 6px;
+  --expedition-accent: var(--point, #ed5135);
+  --exp-ok: #68b684;
+  --exp-ok-soft: rgba(104, 182, 132, 0.12);
+  --exp-ok-border: rgba(104, 182, 132, 0.42);
+  --exp-warn: #e0a94f;
+  --exp-warn-soft: rgba(224, 169, 79, 0.13);
+  --exp-warn-border: rgba(224, 169, 79, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   container-type: inline-size;
   margin: 14px 0 2px;
+  padding: 10px 12px 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hair);
+  border-top: 2px solid var(--expedition-accent);
   font-family: var(--dossier-font);
 }
-.expedition-action-pad h3 {
+html[data-theme="day"] .expedition-action-pad {
+  --exp-ok: #2e8450;
+  --exp-ok-soft: rgba(46, 132, 80, 0.10);
+  --exp-ok-border: rgba(46, 132, 80, 0.36);
+  --exp-warn: #b57b1d;
+  --exp-warn-soft: rgba(181, 123, 29, 0.10);
+  --exp-warn-border: rgba(181, 123, 29, 0.38);
+}
+
+.expedition-pad-head {
   display: flex;
   align-items: center;
-  gap: 9px;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-hair);
+}
+.expedition-action-pad h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   margin: 0;
   color: var(--ink-primary);
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
 }
-.expedition-action-pad h3::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border-strong);
+.expedition-pad-count {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
+.expedition-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
 .expedition-action-pad .scene-icon {
   display: inline-flex;
   flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--point-text);
+  width: 15px;
+  height: 15px;
+  color: currentColor;
 }
-.expedition-action-pad h3 .scene-icon { color: var(--expedition-accent); }
-.expedition-action-pad .scene-icon svg { width: 100%; height: 100%; }
+.expedition-action-pad h3 .scene-icon {
+  color: var(--expedition-accent);
+}
+.expedition-action-pad .scene-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
 .expedition-action-pad button {
   min-width: 0;
   border-radius: 0;
@@ -42,78 +90,296 @@
   overflow-wrap: anywhere;
   cursor: pointer;
   touch-action: manipulation;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
+
+/* Primary Hero Route (Clue Counter / Main Investigation / Registration) */
 .expedition-route {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 46px;
-  padding: 5px 10px;
-  border: 1px solid var(--point-border);
-  border-inline-start: 3px solid var(--expedition-accent);
-  background: var(--point-soft);
-  line-height: 1.5;
+  width: 100%;
+  border: 1px solid var(--border-hair);
+  border-inline-start: 3px solid var(--sub);
+  background: var(--bg-elevated);
+  line-height: 1.45;
 }
-.expedition-route-label { flex: 1; min-width: 0; }
-.expedition-route-label strong, .expedition-route-label small { display: block; }
+.expedition-route.is-hero {
+  min-height: 52px;
+  padding: 9px 11px;
+  border-color: var(--sub-border);
+  border-inline-start: 3px solid var(--sub);
+  background: var(--sub-soft);
+}
+.expedition-route.is-hero[data-tone="risk"] {
+  border-color: var(--exp-warn-border);
+  border-inline-start-color: var(--exp-warn);
+  background: var(--exp-warn-soft);
+}
+.expedition-route-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hair);
+}
+.expedition-route.is-hero .expedition-route-ico {
+  width: 32px;
+  height: 32px;
+  border-color: var(--sub-border);
+  color: var(--sub);
+}
+.expedition-route.is-hero[data-tone="risk"] .expedition-route-ico {
+  border-color: var(--exp-warn-border);
+  color: var(--exp-warn);
+}
+.expedition-route-label {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.expedition-route-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .expedition-route-label small {
-  margin-bottom: 1px;
-  color: var(--point-text);
-  font-size: 11px;
-  line-height: 1.3;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--sub);
 }
+.expedition-route[data-tone="risk"] .expedition-route-label small { color: var(--point-text); }
+.expedition-route.is-hero[data-tone="risk"] .expedition-route-label small { color: var(--exp-warn); }
+.expedition-route[data-tone="gather"] .expedition-route-label small,
+.expedition-route[data-tone="rest"] .expedition-route-label small { color: var(--exp-ok); }
+.expedition-route[data-tone="side"] .expedition-route-label small { color: var(--exp-warn); }
+
+.exp-route-badge {
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.45;
+  background: var(--exp-ok-soft);
+  border: 1px solid var(--exp-ok-border);
+  color: var(--exp-ok);
+}
+.exp-route-badge.is-risk {
+  background: var(--point-soft);
+  border-color: var(--point-border);
+  color: var(--point-text);
+}
+.expedition-route.is-hero .expedition-route-label strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+.expedition-route-exec {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--sub);
+}
+.expedition-route.is-hero[data-tone="risk"] .expedition-route-exec {
+  color: var(--exp-warn);
+}
+
+/* 3-Column Tactical Strike Deck */
 .expedition-attack-grid {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 5px;
+  gap: 7px;
 }
 .expedition-attack {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: space-between;
-  gap: 5px;
-  min-height: 68px;
-  padding: 7px 9px;
+  padding: 0;
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
-  line-height: 1.35;
+  line-height: 1.3;
+  overflow: hidden;
 }
-.expedition-attack-name, .expedition-attack-power {
+.expedition-attack[data-lethal="true"] {
+  border-color: var(--point-border);
+  border-top: 2px solid var(--expedition-accent);
+}
+.expedition-attack-name {
   display: flex;
-  align-items: baseline;
-  gap: 5px;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px 6px;
+  border-bottom: 1px solid var(--border-hair);
 }
-.expedition-attack-name { justify-content: space-between; }
-.expedition-attack-name small, .expedition-attack-power {
+.expedition-attack-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.expedition-attack-title .scene-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--point-text);
+}
+.expedition-attack-title strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+.expedition-attack-name small {
+  flex: none;
+  padding: 1px 5px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hair);
   color: var(--ink-secondary);
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 800;
   line-height: 1.3;
 }
-.expedition-attack-power b {
-  color: var(--ink-primary);
-  font-size: 23px;
-  line-height: 1;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.06em;
+.expedition-attack-power {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 9px;
 }
-.expedition-action-pad button:enabled:hover {
-  background: color-mix(in srgb, var(--point) 15%, var(--bg-elevated));
-  border-color: var(--point);
+.expedition-attack-dmg {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.expedition-attack-dmg b {
+  color: var(--ink-primary);
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.expedition-attack-dmg span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.exp-lethal-pill {
+  padding: 2px 6px;
+  background: var(--expedition-accent);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.exp-rem-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.expedition-attack-foot {
+  display: block;
+  padding: 5px 9px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-hair);
+}
+.expedition-attack-foot small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--exp-warn);
+  line-height: 1.35;
+}
+
+/* 2-Column Role-Coded Field Utility Grid */
+.expedition-util-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.expedition-route.is-util {
+  min-height: 44px;
+  padding: 7px 9px;
+  border-inline-start-width: 2px;
+  border-inline-start-color: var(--border-strong);
+}
+.expedition-route.is-util:only-child {
+  grid-column: 1 / -1;
+}
+.expedition-route.is-util[data-tone="gather"],
+.expedition-route.is-util[data-tone="rest"] {
+  border-inline-start-color: var(--exp-ok);
+}
+.expedition-route.is-util[data-tone="support"],
+.expedition-route.is-util[data-tone="clue"] {
+  border-inline-start-color: var(--sub);
+}
+.expedition-route.is-util[data-tone="side"] {
+  border-inline-start-color: var(--exp-warn);
+}
+.expedition-route.is-util[data-tone="risk"] {
+  border-inline-start-color: var(--expedition-accent);
+}
+.expedition-route.is-util .expedition-route-ico {
+  width: 24px;
+  height: 24px;
+  background: var(--bg-input);
+  color: var(--ink-secondary);
+}
+.expedition-route.is-util .expedition-route-ico .scene-icon {
+  width: 13px;
+  height: 13px;
+}
+.expedition-route.is-util[data-tone="gather"] .expedition-route-ico,
+.expedition-route.is-util[data-tone="rest"] .expedition-route-ico { color: var(--exp-ok); }
+.expedition-route.is-util[data-tone="support"] .expedition-route-ico,
+.expedition-route.is-util[data-tone="clue"] .expedition-route-ico { color: var(--sub); }
+.expedition-route.is-util[data-tone="side"] .expedition-route-ico { color: var(--exp-warn); }
+.expedition-route.is-util[data-tone="risk"] .expedition-route-ico { color: var(--point-text); }
+.expedition-route.is-util .expedition-route-label strong {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* Interactive States */
+.expedition-route.is-hero:enabled:hover {
+  border-color: var(--sub);
+  background: color-mix(in srgb, var(--sub) 18%, var(--bg-elevated));
+}
+.expedition-route.is-hero[data-tone="risk"]:enabled:hover {
+  border-color: var(--exp-warn);
+  background: color-mix(in srgb, var(--exp-warn) 18%, var(--bg-elevated));
+}
+.expedition-route.is-util:enabled:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-panel);
+}
+.expedition-attack:enabled:hover {
+  border-color: var(--expedition-accent);
+  background: color-mix(in srgb, var(--expedition-accent) 9%, var(--bg-elevated));
 }
 .expedition-action-pad button:focus-visible {
-  outline: 2px solid var(--point-text);
-  outline-offset: 2px;
+  outline: 2px solid var(--sub);
+  outline-offset: 1px;
 }
-.expedition-action-pad button:disabled { opacity: .55; cursor: default; }
-@container (max-width: 450px) {
-  .expedition-attack { min-height: 72px; padding: 6px 7px; }
-  .expedition-attack-name { flex-direction: column; gap: 2px; font-size: 13px; }
+.expedition-action-pad button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
-@container (max-width: 245px) {
+
+@container (max-width: 540px) {
+  .expedition-util-grid { grid-template-columns: minmax(0, 1fr); }
+  .expedition-attack-name { flex-wrap: wrap; gap: 4px; }
+}
+@container (max-width: 340px) {
   .expedition-attack-grid { grid-auto-flow: row; }
-  .expedition-attack { flex-direction: row; align-items: center; min-height: 44px; }
 }

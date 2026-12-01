@@ -16,6 +16,18 @@ const sfxPreviews = [
   ['questClaim', '보상'],
   ['use', '물약'],
 ];
+const combatSfxPreviews = [
+  ['combatEncounter', '보스 조우', 'data-boss="true"'],
+  ['hitMelee', '근접 타격', ''],
+  ['hitPrecision', '정밀 타격', ''],
+  ['hitArcane', '마력 타격', ''],
+  ['playerHit', '아군 피격', ''],
+  ['enemyAmbush', '선제 기습', ''],
+  ['enemyDefeat', '적 격퇴', ''],
+  ['combatGuard', '방호', ''],
+  ['combatHeal', '치유', ''],
+  ['combatSkill', '기술 시전', ''],
+];
 
 function sfxSettingsSection(audio) {
   const enabled = Boolean(audio?.enabled);
@@ -24,8 +36,11 @@ function sfxSettingsSection(audio) {
   const previews = sfxPreviews.map(([id, label]) =>
     `<button type="button" class="tower-btn secondary sfx-preview-btn" data-act="test-sfx" data-id="${h(id)}"${id === 'use' ? ' data-item-id="item.potion.01"' : ''}${on ? '' : ' disabled'}>${h(label)}</button>`
   ).join('');
+  const combatPreviews = combatSfxPreviews.map(([id, label, extra]) =>
+    `<button type="button" class="tower-btn secondary sfx-preview-btn" data-act="test-sfx" data-id="${h(id)}"${extra ? ' ' + extra : ''}${on ? '' : ' disabled'}>${h(label)}</button>`
+  ).join('');
   return `<section class="sfx-settings-section"><h3>효과음</h3>
-    <p>클릭, 주사위 판정, 구역 이동 발걸음, 의뢰·상점·아이템 효과음을 켜거나 볼륨을 조절할 수 있어.</p>
+    <p>클릭, 주사위 판정, 이동 발걸음, 전투 타격·피격·조우 효과음을 켜거나 볼륨을 조절할 수 있어.</p>
     <div class="sfx-settings-controls">
       <button type="button" class="tower-btn ${on ? '' : 'secondary'} sfx-power-btn" data-act="toggle-sfx" aria-pressed="${on}">${on ? '효과음 켜짐' : '효과음 꺼짐'}</button>
       <label class="sfx-volume-row">
@@ -35,8 +50,12 @@ function sfxSettingsSection(audio) {
       </label>
     </div>
     <div class="sfx-preview-row" role="group" aria-label="효과음 미리듣기">
-      <small>미리듣기</small>
+      <small>기본 미리듣기</small>
       <div class="settings-actions">${previews}</div>
+    </div>
+    <div class="sfx-preview-row" role="group" aria-label="전투 효과음 미리듣기">
+      <small>전투 미리듣기</small>
+      <div class="settings-actions">${combatPreviews}</div>
     </div>
   </section>`;
 }

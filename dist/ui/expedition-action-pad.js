@@ -1,46 +1,152 @@
-import {combatDamageProfile} from '../game/expedition-combat.js';
+import {activeCombatTarget, combatDamageProfile} from '../game/expedition-combat.js';
 import {escapeHTML as h, icon, renderButton} from './shared.js';
 
-function fieldButton(id, label) {
-  let glyph='location-filled';
-  let kind='현장 행동';
+const EXTRA_ICONS = {
+  sword: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg></span>',
+  target: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>',
+  spark: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/></svg></span>',
+  heart: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.5-9-8.5C1.5 8.5 3.5 5 7 5c2 0 3.6 1 5 2.7C13.4 6 15 5 17 5c3.5 0 5.5 3.5 4 6.5-2 4-9 8.5-9 8.5z"/></svg></span>',
+  bolt: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg></span>',
+};
+
+const ATTACK_ICON = {
+  melee: EXTRA_ICONS.sword,
+  precision: EXTRA_ICONS.target,
+  arcane: EXTRA_ICONS.spark,
+};
+
+function classifyRoute(place, id, label, hasAttacks) {
+  const isSide = id.includes('-monster-');
+  const isMainResponse = id === place + '-response';
+  const isMainTrace = id === place + '-trace';
+  const isRegister = id.endsWith('-register');
+  const isAmbush = label.includes('선제공격');
+
+  let iconHTML = icon('location-filled');
+  let kind = '현장 행동';
+  let tone = 'support';
+  let hero = false;
+  let badge = '';
+
   if (id.endsWith('-response')) {
-    glyph='bulb';
-    kind='단서 대응';
+    iconHTML = icon('bulb');
+    kind = '단서 대응';
+    tone = isSide ? 'side' : 'clue';
+    if (isMainResponse) {
+      hero = true;
+      badge = hasAttacks ? '무피해 해결 · 추천' : '핵심 해결';
+    }
   } else if (id.endsWith('-trace') || id.endsWith('-survey')) {
-    glyph='search';
-    kind='흔적 조사';
+    iconHTML = icon('search');
+    kind = id.endsWith('-survey') ? '합동 조사' : '흔적 조사';
+    tone = isSide ? 'side' : isAmbush ? 'risk' : 'clue';
+    if (isMainTrace) {
+      hero = true;
+      badge = isAmbush ? '선제공격 주의' : '현장 관찰';
+    }
   } else if (id.includes('-gather')) {
-    glyph='stack';
-    kind='채집';
-  } else if (id.includes('-meet-') || id.includes('-support-') || id.startsWith('visit-')) {
-    glyph='users';
-  } else if (id.endsWith('-register')) {
-    glyph='notebook';
+    iconHTML = icon('stack');
+    kind = '채집';
+    tone = 'gather';
+  } else if (id.endsWith('-safe-rest')) {
+    iconHTML = EXTRA_ICONS.heart;
+    kind = '안전 휴식';
+    tone = 'rest';
+  } else if (id.endsWith('-rush')) {
+    iconHTML = EXTRA_ICONS.bolt;
+    kind = '급행 돌파';
+    tone = 'risk';
+  } else if (id.includes('-support-')) {
+    iconHTML = icon('users');
+    kind = '동료 도움';
+    tone = 'support';
+  } else if (id.includes('-meet-') || id.startsWith('visit-')) {
+    iconHTML = icon('users');
+    kind = '현장 만남';
+    tone = 'support';
+  } else if (isRegister) {
+    iconHTML = icon('notebook');
+    kind = '출정 등록';
+    tone = 'clue';
+    hero = true;
+    badge = '필수 준비';
   }
-  if (id.includes('-monster-')) kind='선택 조우 · '+kind;
-  return icon(glyph)+'<span class="expedition-route-label"><small>'+kind+'</small><strong>'+h(label)+'</strong></span>';
+
+  if (isSide) kind = '선택 조우 · ' + kind;
+  return {iconHTML, kind, tone, hero, badge};
 }
 
 export function expeditionActionPad(state, choices, action) {
   if (!choices.length) return '';
-  const profiles=choices.some(option=>Number.isFinite(option.damage)) ? combatDamageProfile(state) : [];
-  const routes=[], attacks=[];
-  for (const {id,label,damage,incomingDamage,incomingTarget,defeatsTarget} of choices) {
-    const attrs=`data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${state.pendingReply ? ' disabled' : ''}`;
-    const attack=profiles.find(entry=>id===state.place+'-attack-'+entry.id);
+  const hasAttacks = choices.some(option => Number.isFinite(option.damage));
+  const profiles = hasAttacks ? combatDamageProfile(state) : [];
+  const target = hasAttacks ? activeCombatTarget(state) : null;
+  const heroRoutes = [], utilRoutes = [], attacks = [];
+  let counterTargetName = '';
+
+  for (const {id, label, damage, incomingDamage, incomingTarget, defeatsTarget} of choices) {
+    const baseAttrs = `data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${state.pendingReply ? ' disabled' : ''}`;
+    const attack = profiles.find(entry => id === state.place + '-attack-' + entry.id);
     if (attack) {
-      const exchange=[defeatsTarget && '격퇴',incomingTarget && '반격 · '+incomingTarget.name+' HP −'+incomingDamage].filter(Boolean).join(' · ');
-      const contentHTML=`<span class="expedition-attack-name"><strong>${h(attack.label)}</strong><small>${h(attack.stat)}</small></span>
-        <span class="expedition-attack-power"><b>${h(damage)}</b> 예상 피해</span>
-        ${exchange ? '<small>'+h(exchange)+'</small>' : ''}`;
-      attacks.push(renderButton({action,attrs,className:'expedition-attack',contentHTML}));
+      if (!counterTargetName && incomingTarget?.name) counterTargetName = incomingTarget.name;
+      const exchange = [defeatsTarget && '격퇴', incomingTarget && '반격 · ' + incomingTarget.name + ' HP −' + incomingDamage].filter(Boolean).join(' · ');
+      const remHp = target ? Math.max(0, target.hp - damage) : null;
+      const statBadge = `${attack.stat}${Number.isFinite(attack.primary) ? ' ' + attack.primary : ''}`;
+      const statusPill = defeatsTarget
+        ? '<span class="exp-lethal-pill dossier-mono">격퇴 LETHAL</span>'
+        : (remHp !== null ? `<span class="exp-rem-pill dossier-mono">잔여 HP ${h(remHp)}</span>` : '');
+      const contentHTML = `<span class="expedition-attack-name">
+          <span class="expedition-attack-title">${ATTACK_ICON[attack.id] || ''}<strong>${h(attack.label)}</strong></span>
+          <small class="dossier-mono">${h(statBadge)}</small>
+        </span>
+        <span class="expedition-attack-power">
+          <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>예상 피해</span></span>
+          ${statusPill}
+        </span>
+        ${exchange ? '<span class="expedition-attack-foot dossier-mono"><small>' + h(exchange) + '</small></span>' : ''}`;
+      attacks.push(renderButton({
+        action,
+        attrs: `${baseAttrs} data-attack="${h(attack.id)}" data-lethal="${defeatsTarget ? 'true' : 'false'}"`,
+        className: 'expedition-attack',
+        contentHTML,
+      }));
     } else {
-      routes.push(renderButton({action,attrs,className:'expedition-route',contentHTML:fieldButton(id,label)}));
+      const meta = classifyRoute(state.place, id, label, hasAttacks);
+      const badgeHTML = meta.badge
+        ? `<span class="exp-route-badge dossier-mono${meta.tone === 'risk' ? ' is-risk' : ''}">${h(meta.badge)}</span>`
+        : '';
+      const contentHTML = `<span class="expedition-route-ico" aria-hidden="true">${meta.iconHTML}</span>
+        <span class="expedition-route-label">
+          <span class="expedition-route-kicker"><small class="dossier-mono">${h(meta.kind)}</small>${badgeHTML}</span>
+          <strong>${h(label)}</strong>
+        </span>${meta.hero ? '<span class="expedition-route-exec dossier-mono" aria-hidden="true">EXEC</span>' : ''}`;
+      const btn = renderButton({
+        action,
+        attrs: `${baseAttrs} data-tone="${h(meta.tone)}"`,
+        className: 'expedition-route' + (meta.hero ? ' is-hero' : ' is-util'),
+        contentHTML,
+      });
+      if (meta.hero) heroRoutes.push(btn);
+      else utilRoutes.push(btn);
     }
   }
+
+  const attackSection = attacks.length
+    ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투</span>${counterTargetName ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
+       <div class="expedition-attack-grid">${attacks.join('')}</div>`
+    : '';
+  const utilSection = utilRoutes.length
+    ? `${heroRoutes.length || attacks.length ? `<div class="expedition-subhead dossier-mono"><span>FIELD OPS // 현장 보조 행동</span><span>${utilRoutes.length}건</span></div>` : ''}
+       <div class="expedition-util-grid">${utilRoutes.join('')}</div>`
+    : '';
+
   return `<section class="expedition-action-pad" aria-label="원정 행동">
-    <h3>${icon('compass')}원정 행동</h3>
-    ${routes.join('')}${attacks.length ? '<div class="expedition-attack-grid">'+attacks.join('')+'</div>' : ''}
+    <div class="expedition-pad-head">
+      <h3 class="dossier-mono">${icon('compass')}<span>EXPEDITION // 원정 행동</span></h3>
+      <span class="expedition-pad-count dossier-mono">${choices.length} ACTIONS</span>
+    </div>
+    ${heroRoutes.join('')}
+    ${attackSection}
+    ${utilSection}
   </section>`;
 }

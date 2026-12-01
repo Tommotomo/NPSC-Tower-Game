@@ -12,7 +12,8 @@ import {advanceScene, buildSceneRequest, finishScene, needsSceneModel, campaignE
 import {openingRegenerationToken,buildRegenerateOpeningRequest,applyRegeneratedOpening} from './game/profile-opening.js';
 import {getComposerChoices} from './game/choices.js';
 import {fieldView, performFieldAction} from './game/field-kit.js';
-import {floorSceneContext} from './game/floor-world.js';
+import {activeEncounterDetails, floorSceneContext} from './game/floor-world.js';
+import {getJobView} from './game/job-system.js';
 import {canEnterFloor} from './game/tower-db.js';
 import {seasonalFloorForZone} from './game/expedition.js';
 import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
@@ -31,7 +32,7 @@ import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
 import {bindMapPanning, chartedPlace, mapTravelPlan, routeButtonLabel, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
-import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
+import {combatSfxForJob, combatSfxForTurn, looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
 import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
 import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
@@ -426,6 +427,8 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
   const sameTarget=()=>state?.id===slot && (pending ? state.pendingReply?.id===id :
     !state.pendingReply && currentRegenerationTarget(state)?.token===target.token);
   const beforePlace = state.place;
+  const beforeLogLen = state.log.length;
+  const beforeEncounters = activeEncounterDetails(state);
   const cached = !basic && answerCache.read(slot,id);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   if (basic) sending = true;
@@ -478,7 +481,15 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
         }
         if (basic) content.focus({preventScroll:true});
         const changePinged = notifyTurnFieldChanges(readyBefore, pending.id);
-        if (!changePinged) {
+        const turnAdded = state.log.slice(beforeLogLen);
+        const combatSteps = combatSfxForTurn(turnAdded, {
+          beforeEncounters,
+          afterEncounters: activeEncounterDetails(state),
+          phase: 'resolve',
+        });
+        if (combatSteps.length) {
+          sfx.playSequence(combatSteps);
+        } else if (!changePinged) {
           const turnRoll = state.log.findLast(entry => entry.turn === state.turn && entry.role === 'roll');
           if (turnRoll) sfx.play(turnRoll.success ? 'success' : 'fail');
           else if (state.place !== beforePlace && pending.scene?.place === beforePlace) sfx.play('footstep');
@@ -1056,6 +1067,7 @@ async function chooseScene(kind, destination, renderedTurn) {
   rememberDraft($('draft'));
   const prevPlace = state.place;
   const prevLogLen = state.log.length;
+  const beforeEncounters = activeEncounterDetails(state);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   sending = true;
   let committed;
@@ -1073,7 +1085,14 @@ async function chooseScene(kind, destination, renderedTurn) {
   const roll = added.find(entry => entry.role === 'roll');
   const nextPlace = state.pendingReply?.scene?.place || state.place;
   const moved = kind === 'move' || nextPlace !== prevPlace;
-  if (roll) {
+  const combatSteps = combatSfxForTurn(added, {
+    beforeEncounters,
+    afterEncounters: resolvedHere ? activeEncounterDetails(state) : beforeEncounters,
+    phase: resolvedHere ? 'local' : 'dispatch',
+  });
+  if (combatSteps.length) {
+    sfx.playSequence(combatSteps);
+  } else if (roll) {
     sfx.play('dice');
     if (!useAI) setTimeout(() => sfx.play(roll.success ? 'success' : 'fail'), 460);
   } else if (moved) {
@@ -1309,7 +1328,7 @@ document.addEventListener('click',async event => {
   if (button.disabled) return;
   const {act:action,id} = button.dataset;
   if (action === 'toggle-sfx') {toggleSfx(button); return;}
-  if (action === 'test-sfx') {sfx.play(id, {itemId: button.dataset.itemId}); return;}
+  if (action === 'test-sfx') {sfx.play(id, {itemId: button.dataset.itemId, boss: button.dataset.boss === 'true'}); return;}
   if (action === 'settings-tab') {
     if (id && id !== settingsTab) {
       settingsTab = id;
@@ -1429,6 +1448,7 @@ document.addEventListener('click',async event => {
   if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(action)) {
     if (!canAct()) return;
     rememberDraft($('draft'));
+    const usedSkill = action === 'job-use' ? getJobView(state).skills.find(s => s.id === id) : null;
     sending = true;
     let receipt, committed;
     try {
@@ -1447,7 +1467,8 @@ document.addEventListener('click',async event => {
       const label = {'job-use':'직업 기술 사용', 'job-equip':'직업 무기 교체', 'job-advance':'원정 직업 갱신','job-rest':'호흡 정비','stat-invest':'능력치 투자'}[action];
       announce(receipt || label);
       showToast(label, receipt || label);
-      sfx.play(action === 'job-use' ? 'use' : 'success');
+      const resolvedEvent = state.log.at(-1)?.cityEvent || '';
+      sfx.playSequence(combatSfxForJob(action, {skill: usedSkill, mode: button.dataset.mode, resolvedEvent}));
       const rail = $('play-status-rail');
       if (action==='stat-invest') {focusInvestedStat(rail,id);return;}
       const same = [...rail.querySelectorAll('[data-act="job-use"]:enabled')].find(node =>

@@ -19,6 +19,16 @@ export const SFX_CATALOG = [
   {id: 'buy', label: '상점 구매'},
   {id: 'use', label: '아이템 사용'},
   {id: 'ping', label: '지도 · 단서'},
+  {id: 'combatEncounter', label: '보스 · 적 조우'},
+  {id: 'hitMelee', label: '근접 타격'},
+  {id: 'hitPrecision', label: '정밀 타격'},
+  {id: 'hitArcane', label: '마력 타격'},
+  {id: 'playerHit', label: '아군 피격'},
+  {id: 'enemyAmbush', label: '선제공격 경고'},
+  {id: 'enemyDefeat', label: '적 격퇴 · 돌파'},
+  {id: 'combatGuard', label: '방호 · 무기 교체'},
+  {id: 'combatHeal', label: '치유 · 정비'},
+  {id: 'combatSkill', label: '전투 기술 · 각성기'},
 ];
 
 const SFX_SET = new Set(SFX_CATALOG.map(item => item.id));
@@ -351,6 +361,114 @@ function synthesize(ctx, dest, noiseBuffer, id, options = {}) {
       tone(ctx, dest, {type: 'sine', start: 0.0, duration: 0.07, freq: 2640, gain: 0.045, attack: 0.002});
       return;
     }
+    case 'combatEncounter': {
+      // Tense war-drum thump + low muted brass fifth when locking onto a boss or hostile monster.
+      const isBoss = Boolean(options.boss);
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.22, freq: isBoss ? 92 : 112, endFreq: isBoss ? 36 : 46, gain: isBoss ? 0.4 : 0.32, attack: 0.003, filterFreq: 320});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.045, gain: 0.18, attack: 0.002, freq: 1750, q: 1.8});
+      tone(ctx, dest, {type: 'sawtooth', start: 0.03, duration: isBoss ? 0.44 : 0.32, freq: 146.83, gain: 0.12, attack: 0.02, filterFreq: 480, q: 1.2});
+      tone(ctx, dest, {type: 'sawtooth', start: 0.05, duration: isBoss ? 0.42 : 0.3, freq: 220, gain: 0.1, attack: 0.025, filterFreq: 560, q: 1.2});
+      if (isBoss) {
+        tone(ctx, dest, {type: 'triangle', start: 0.16, duration: 0.28, freq: 73.42, endFreq: 38, gain: 0.34, attack: 0.004, filterFreq: 260});
+        tone(ctx, dest, {type: 'sine', start: 0.16, duration: 0.36, freq: 233.08, gain: 0.09, attack: 0.02});
+      }
+      return;
+    }
+    case 'hitMelee': {
+      // Crisp blade/weapon swing whoosh followed by heavy kinetic impact and brief steel ring.
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.055, gain: 0.22, attack: 0.006, freq: jitter(860, 0.07), endFreq: 2550, q: 1.3});
+      tone(ctx, dest, {type: 'triangle', start: 0.042, duration: 0.115, freq: jitter(188, 0.06), endFreq: 48, gain: 0.38, attack: 0.002, filterFreq: 540});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.042, duration: 0.068, gain: 0.3, attack: 0.002, freq: jitter(1380, 0.08), endFreq: 460, q: 1.15});
+      tone(ctx, dest, {type: 'sine', start: 0.045, duration: 0.09, freq: jitter(2280, 0.04), endFreq: 1820, gain: 0.085, attack: 0.001});
+      return;
+    }
+    case 'hitPrecision': {
+      // Taut bow/thrown whip followed by sharp vital-point puncture snap and glint.
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.044, freq: jitter(1560, 0.05), endFreq: 440, gain: 0.17, attack: 0.002});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.034, gain: 0.18, attack: 0.002, filterType: 'highpass', freq: 3100, q: 0.9});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.038, duration: 0.03, gain: 0.3, attack: 0.001, freq: jitter(2850, 0.06), q: 2.0});
+      tone(ctx, dest, {type: 'triangle', start: 0.038, duration: 0.078, freq: jitter(225, 0.05), endFreq: 68, gain: 0.27, attack: 0.001, filterFreq: 640});
+      tone(ctx, dest, {type: 'sine', start: 0.042, duration: 0.13, freq: jitter(2680, 0.03), gain: 0.095, attack: 0.001});
+      tone(ctx, dest, {type: 'sine', start: 0.042, duration: 0.08, freq: 4020, gain: 0.045, attack: 0.001});
+      return;
+    }
+    case 'hitArcane': {
+      // Rising aether charge into resonant pulse burst and crystalline harmonic shimmer.
+      tone(ctx, dest, {type: 'sine', start: 0.0, duration: 0.072, freq: jitter(340, 0.04), endFreq: 940, gain: 0.17, attack: 0.008});
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.068, freq: 510, endFreq: 1380, gain: 0.08, attack: 0.008});
+      tone(ctx, dest, {type: 'sine', start: 0.058, duration: 0.17, freq: jitter(158, 0.05), endFreq: 46, gain: 0.33, attack: 0.003, filterFreq: 480});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.058, duration: 0.125, gain: 0.23, attack: 0.004, freq: 2150, endFreq: 720, q: 1.7});
+      tone(ctx, dest, {type: 'sine', start: 0.064, duration: 0.24, freq: 1174.66, gain: 0.11, attack: 0.004});
+      tone(ctx, dest, {type: 'sine', start: 0.08, duration: 0.22, freq: 1760, gain: 0.075, attack: 0.006});
+      return;
+    }
+    case 'playerHit': {
+      // Blunt armor/body thud with darker low-mid grit and tense minor-second alert ring.
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.14, freq: jitter(132, 0.05), endFreq: 36, gain: 0.4, attack: 0.002, filterFreq: 350});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.095, gain: 0.28, attack: 0.002, freq: jitter(580, 0.08), endFreq: 175, q: 1.2});
+      tone(ctx, dest, {type: 'sawtooth', start: 0.012, duration: 0.11, freq: 277.18, endFreq: 215, gain: 0.095, attack: 0.003, filterFreq: 740});
+      tone(ctx, dest, {type: 'sawtooth', start: 0.012, duration: 0.11, freq: 293.66, endFreq: 228, gain: 0.09, attack: 0.003, filterFreq: 740});
+      return;
+    }
+    case 'enemyAmbush': {
+      // Sudden downward predator lunge warning sting + rushing wind snap.
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.135, freq: 880, endFreq: 235, gain: 0.22, attack: 0.003, filterFreq: 1800});
+      tone(ctx, dest, {type: 'sawtooth', start: 0.0, duration: 0.13, freq: 440, endFreq: 118, gain: 0.13, attack: 0.004, filterFreq: 1200});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.008, duration: 0.1, gain: 0.24, attack: 0.005, freq: 1650, endFreq: 420, q: 1.35});
+      return;
+    }
+    case 'enemyDefeat': {
+      // Weighty collapse thud followed by a crisp, restrained tactical victory triad.
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.14, freq: 118, endFreq: 38, gain: 0.32, attack: 0.003, filterFreq: 340});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.095, gain: 0.18, attack: 0.004, freq: 940, endFreq: 340, q: 1.2});
+      const notes = [587.33, 739.99, 880, 1174.66];
+      notes.forEach((freq, idx) => {
+        tone(ctx, dest, {type: 'sine', start: 0.065 + idx * 0.055, duration: idx === 3 ? 0.42 : 0.26, freq, gain: idx === 3 ? 0.18 : 0.14, attack: 0.005});
+        if (idx >= 2) {
+          tone(ctx, dest, {type: 'triangle', start: 0.065 + idx * 0.055, duration: 0.22, freq: freq * 2, gain: 0.035, attack: 0.005});
+        }
+      });
+      return;
+    }
+    case 'combatGuard': {
+      // Solid shield/weapon steel lock + stabilizing fifth resonance (shorter draw when swapping weapons).
+      const swap = Boolean(options.swap);
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.068, freq: jitter(245, 0.04), endFreq: 112, gain: 0.26, attack: 0.002, filterFreq: 680});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: swap ? 0.048 : 0.032, gain: 0.24, attack: 0.002, freq: swap ? 2900 : 2550, endFreq: swap ? 1500 : 1900, q: 2.1});
+      tone(ctx, dest, {type: 'sine', start: 0.012, duration: swap ? 0.14 : 0.25, freq: swap ? 1480 : 659.25, gain: swap ? 0.11 : 0.15, attack: 0.002});
+      if (!swap) {
+        tone(ctx, dest, {type: 'sine', start: 0.035, duration: 0.28, freq: 987.77, gain: 0.14, attack: 0.004});
+      }
+      return;
+    }
+    case 'combatHeal': {
+      // Gentle breath/balm shimmer + warm ascending major-seventh restorative arpeggio.
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.15, gain: 0.11, attack: 0.025, freq: 520, endFreq: 1260, q: 1.3});
+      const notes = [523.25, 659.25, 783.99, 987.77];
+      notes.forEach((freq, idx) => {
+        tone(ctx, dest, {type: 'sine', start: 0.02 + idx * 0.052, duration: 0.3, freq, gain: 0.13, attack: 0.014});
+      });
+      return;
+    }
+    case 'combatSkill': {
+      // Focused combat skill activation with mode/awakening harmonic accents.
+      const awakening = Boolean(options.awakening);
+      const mode = options.mode || 'standard';
+      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.072, freq: jitter(460, 0.04), endFreq: awakening ? 1180 : 940, gain: 0.2, attack: 0.004});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.038, duration: 0.085, gain: 0.22, attack: 0.004, freq: 2150, endFreq: 860, q: 1.5});
+      tone(ctx, dest, {type: 'sine', start: 0.048, duration: 0.22, freq: 783.99, gain: 0.15, attack: 0.004});
+      tone(ctx, dest, {type: 'sine', start: 0.065, duration: 0.26, freq: 1174.66, gain: 0.11, attack: 0.005});
+      if (mode === 'ability') {
+        tone(ctx, dest, {type: 'sine', start: 0.085, duration: 0.28, freq: 1567.98, gain: 0.095, attack: 0.008});
+      } else if (mode === 'trait') {
+        tone(ctx, dest, {type: 'triangle', start: 0.042, duration: 0.12, freq: 165, endFreq: 54, gain: 0.28, attack: 0.002, filterFreq: 460});
+      }
+      if (awakening) {
+        tone(ctx, dest, {type: 'triangle', start: 0.045, duration: 0.24, freq: 110, endFreq: 48, gain: 0.34, attack: 0.003, filterFreq: 340});
+        tone(ctx, dest, {type: 'sine', start: 0.11, duration: 0.38, freq: 1567.98, gain: 0.12, attack: 0.008});
+      }
+      return;
+    }
   }
 }
 
@@ -478,6 +596,22 @@ export function createSfx({storage = defaultStorage(), createContext} = {}) {
     return true;
   }
 
+  function playSequence(steps) {
+    if (!Array.isArray(steps) || !steps.length) return false;
+    let played = false;
+    for (const step of steps) {
+      if (!step || !SFX_SET.has(step.id)) continue;
+      const delay = Math.max(0, Number(step.delay) || 0);
+      if (delay <= 0) {
+        if (play(step.id, step.options)) played = true;
+      } else {
+        played = true;
+        setTimeout(() => { play(step.id, step.options); }, delay);
+      }
+    }
+    return played;
+  }
+
   function subscribe(listener) {
     if (typeof listener !== 'function') return () => {};
     listeners.add(listener);
@@ -491,11 +625,121 @@ export function createSfx({storage = defaultStorage(), createContext} = {}) {
     setVolume,
     unlock,
     play,
+    playSequence,
     subscribe,
   };
 }
 
 export const sfx = createSfx();
+
+const ATTACK_SFX = {
+  melee: 'hitMelee',
+  precision: 'hitPrecision',
+  arcane: 'hitArcane',
+};
+
+/**
+ * Resolve combat & encounter sound sequence for a committed or staged turn.
+ * phase: 'dispatch' (immediately on player click) | 'resolve' (after AI reply commits) | 'local' (non-AI instant resolve)
+ */
+export function combatSfxForTurn(entries = [], {beforeEncounters = [], afterEncounters = [], phase = 'local'} = {}) {
+  const list = Array.isArray(entries) ? entries : [];
+  const hit = list.find(entry => entry?.combatHit)?.combatHit || null;
+  const strike = list.find(entry => entry?.enemyStrike)?.enemyStrike || null;
+  const eventEntry = list.find(entry => typeof entry?.cityEvent === 'string');
+  const cityEvent = eventEntry?.cityEvent || '';
+  const beforeNames = new Set((beforeEncounters || []).map(e => e?.name).filter(Boolean));
+  const newEncounters = (afterEncounters || []).filter(e => e?.name && !beforeNames.has(e.name));
+  const newBoss = newEncounters.some(e => e?.kind === '구역 보스');
+
+  const steps = [];
+
+  if (phase === 'dispatch') {
+    if (hit) {
+      steps.push({id: ATTACK_SFX[hit.attack] || 'hitMelee', delay: 0});
+      return steps;
+    }
+    if (strike?.kind === 'opening') {
+      steps.push({id: 'enemyAmbush', delay: 0});
+      return steps;
+    }
+    if (cityEvent.endsWith('-rush')) {
+      steps.push({id: 'playerHit', delay: 0});
+      return steps;
+    }
+    if (cityEvent.endsWith('-safe-rest') || (cityEvent.includes('-support-') && /HP \+/.test(eventEntry?.text || ''))) {
+      steps.push({id: 'combatHeal', delay: 0});
+      return steps;
+    }
+    return steps;
+  }
+
+  if (phase === 'resolve') {
+    if (strike) {
+      steps.push({id: 'playerHit', delay: 0});
+    }
+    if (hit?.hp === 0) {
+      steps.push({id: 'enemyDefeat', delay: strike ? 240 : 0});
+      return steps;
+    }
+    if (!hit && (cityEvent.endsWith('-response') || cityEvent.endsWith('-monster-response') || cityEvent.endsWith('-rush'))) {
+      steps.push({id: 'enemyDefeat', delay: strike ? 220 : 0});
+      return steps;
+    }
+    if (!strike && newEncounters.length) {
+      steps.push({id: 'combatEncounter', delay: 0, options: {boss: newBoss}});
+    }
+    return steps;
+  }
+
+  // phase === 'local': play complete choreography in one smooth sequence.
+  if (hit) {
+    steps.push({id: ATTACK_SFX[hit.attack] || 'hitMelee', delay: 0});
+    if (strike) steps.push({id: 'playerHit', delay: 220});
+    if (hit.hp === 0) steps.push({id: 'enemyDefeat', delay: strike ? 450 : 250});
+    return steps;
+  }
+  if (strike?.kind === 'opening') {
+    steps.push({id: 'enemyAmbush', delay: 0});
+    steps.push({id: 'playerHit', delay: 145});
+    return steps;
+  }
+  if (cityEvent.endsWith('-rush')) {
+    steps.push({id: 'playerHit', delay: 0});
+    steps.push({id: 'enemyDefeat', delay: 230});
+    return steps;
+  }
+  if (cityEvent.endsWith('-response') || cityEvent.endsWith('-monster-response')) {
+    steps.push({id: 'enemyDefeat', delay: 0});
+    return steps;
+  }
+  if (cityEvent.endsWith('-safe-rest') || (cityEvent.includes('-support-') && /HP \+/.test(eventEntry?.text || ''))) {
+    steps.push({id: 'combatHeal', delay: 0});
+    return steps;
+  }
+  if (newEncounters.length) {
+    steps.push({id: 'combatEncounter', delay: 0, options: {boss: newBoss}});
+  }
+  return steps;
+}
+
+export function combatSfxForJob(action, {skill = null, mode = 'standard', resolvedEvent = ''} = {}) {
+  if (action === 'job-rest') return [{id: 'combatHeal', delay: 0}];
+  if (action === 'job-equip') return [{id: 'combatGuard', delay: 0, options: {swap: true}}];
+  if (action === 'job-advance') return [{id: 'enemyDefeat', delay: 0}];
+  if (action === 'job-use') {
+    const effect = skill?.effect || '';
+    const awakening = skill?.kind === '각성기';
+    const steps = [];
+    if (effect === 'guard') steps.push({id: 'combatGuard', delay: 0});
+    else if (effect === 'recover' || effect === 'rally') steps.push({id: 'combatHeal', delay: 0});
+    else steps.push({id: 'combatSkill', delay: 0, options: {mode, awakening}});
+    if (resolvedEvent.endsWith('-response')) steps.push({id: 'enemyDefeat', delay: 220});
+    else if (resolvedEvent.endsWith('-trace')) steps.push({id: 'combatEncounter', delay: 200});
+    return steps;
+  }
+  return [{id: 'success', delay: 0}];
+}
 
 export function sfxHeaderButton(settings = sfx.getSettings()) {
   const on = Boolean(settings.enabled && settings.volume > 0);
