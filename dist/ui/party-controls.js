@@ -87,6 +87,21 @@ export function partySizeText(travellers) {
   return (travellers.length+1)+'/'+MAX_PARTY_SIZE+'명 · 등반자 포함';
 }
 
+export function companionProfilePicker(names,selectedName) {
+  if (names.length < 2) return '';
+  const buttons = names.map(name => renderButton({
+    action:'select-companion', attrs:`data-id="${h(name)}" aria-pressed="${name===selectedName}"`,
+    contentHTML:`<span class="party-roster-portrait" aria-hidden="true">${npcPortrait(name)}</span>
+      <span>${h(name)}</span>${icon('check')}`,
+  })).join('');
+  return `<fieldset class="companion-profile-picker"><legend>동반자 상세 보기</legend>
+    <div>${buttons}</div></fieldset>`;
+}
+
+export function selectedCompanionName(host) {
+  return host.querySelector('[data-profile-selected]')?.dataset.companionProfile;
+}
+
 export function partyControls(state) {
   const roster = partyRoster(state);
   const locked = Boolean(state.pendingReply);

@@ -19,7 +19,7 @@ import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
 import {PLACES, createGame, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
-import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, syncPartyPicker} from './ui/party-controls.js';
+import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
 import {exitLabel, objective, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
 import {focusPresenceCard, objectiveTargetRoom, renderPresenceIntelPanel, setPresenceConfirmation, showToast} from './ui/tactical-intel.js';
 import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput} from './ui/player-editor.js';
@@ -762,7 +762,7 @@ function renderRightHud() {
   restoreMapViewport(host);
 }
 
-function renderInfoWindow(id,host) {
+function renderInfoWindow(id,host,selectedCompanion) {
   motion.sync();
   const ctx = {state,places:PLACES,companion:scenePerson(state),search:journalSearch.options()};
   let body;
@@ -772,7 +772,9 @@ function renderInfoWindow(id,host) {
       body = journalView(ctx);
       if (refreshOpenJournal(host,body)) return;
       break;
-    case 'companion': body = companionView(ctx); break;
+    case 'companion':
+      body = companionView({...ctx, selectedCompanion:selectedCompanion ?? selectedCompanionName(host)});
+      break;
     case 'character': body = characterView(ctx) + campaignEntryButton(); break;
     case 'atlas': body = atlasWindowView(state); break;
     default: return;
@@ -782,10 +784,13 @@ function renderInfoWindow(id,host) {
   const page = id === 'field' ? fieldTab : id;
   const saved = previous?.page === page ? captureWindowView(host) : null;
   const surface = host.querySelector('.tool-body');
+  const refocusProfile = id === 'companion' && host.contains(document.activeElement) &&
+    document.activeElement.matches('[data-act="select-companion"]');
   surface.innerHTML = body;
   toolRender.set(host,{page,markup:body});
   if (saved) restoreWindowView(host,saved);
   else surface.scrollTop = 0;
+  if (refocusProfile) surface.querySelector('[data-act="select-companion"][aria-pressed="true"]')?.focus({preventScroll:true});
 }
 
 function renderPanel(host = dialog.open ? peek : $('play-tool')) {
@@ -1438,6 +1443,14 @@ document.addEventListener('click',async event => {
     if (action === 'presence-confirm' && !canAct()) return;
     sfx.play('click');
     setPresenceConfirmation(button.closest('.presence-person'),action === 'presence-confirm' ? button.dataset.command : null,state);
+    return;
+  }
+  if (action === 'select-companion') {
+    const host = playWindows.get('companion');
+    if (host?.contains(button)) {
+      sfx.play('click');
+      renderInfoWindow('companion',host,id);
+    }
     return;
   }
   if (action === 'party-change') {

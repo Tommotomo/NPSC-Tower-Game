@@ -6,7 +6,7 @@ import {placeById, PLACES} from '../game/data.js';
 import {getSceneChoices} from '../game/choices.js';
 import {advanceScene, campaignEntry, finishScene, sceneAction} from '../game/reply-turn.js';
 import {changeParty, scenePerson} from '../game/party.js';
-import {campaignStartView, focusPartyMember, readPartyAction, readPartyStart, syncPartyPicker} from './party-controls.js';
+import {campaignStartView, focusPartyMember, readPartyAction, readPartyStart, selectedCompanionName, syncPartyPicker} from './party-controls.js';
 import {playerEdits} from '../game/player-profile.js';
 import {fieldView, performFieldAction} from '../game/field-kit.js';
 import {fieldKitPanel} from './field-kit.js';
@@ -167,7 +167,7 @@ bindModelPicker(scene,demoModel,async pair=>{
   state.ui.replyMode = pair ? 'ai' : 'practice';
   announcement.textContent = pair ? pair.model+' 모델을 선택했어.' : '기본 서술을 선택했어.';
 });
-function renderKit(force=false) {
+function renderKit(force=false,selectedCompanion) {
   const view = tool + '/' + (tool === 'field' ? tab : tool === 'settings' && editDraft ? 'edit' : '');
   const changedView = shownTool && shownTool !== view;
   shownTool = view;
@@ -184,7 +184,8 @@ function renderKit(force=false) {
   kit.setAttribute('aria-label',label);
   if (!force && tool === 'settings' && editDraft && kit.querySelector('#edit-player-form')) return;
   const slots = tool === 'settings' ? [...records.values()].map(({id,player,place,turn,updatedAt})=>({id,name:player.name,place,turn,updatedAt})) : [];
-  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft,preview:true,modelOpen});
+  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft,preview:true,modelOpen,
+    selectedCompanion:selectedCompanion ?? (tool === 'companion' ? selectedCompanionName(kit) : null)});
   if (tool === 'journal' && refreshOpenJournal(kit,body)) return;
   kit.innerHTML = '<header class="drawer-top"><h2>'+h(label)+'</h2></header>' +
     '<div class="tool-body">'+body+'</div>' +
@@ -309,6 +310,11 @@ async function onClick(event) {
     if (registering) renderKit(true);
     const control = registering ? kit.querySelector('[data-act="new"]') : scene.querySelector('[data-act="preview-move"][data-id="bellgate"]');
     control?.focus();
+    return;
+  }
+  if (act === 'select-companion' && tool === 'companion') {
+    renderKit(false,id);
+    refocus(button);
     return;
   }
   if (act === 'party-change') {

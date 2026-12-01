@@ -19,8 +19,8 @@ import { magoAtFloor } from '../game/tower-npc.js';
 import { journalArchive } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
-import { partyControls, partySizeText } from './party-controls.js';
-import { castIdentityKnown, partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
+import { companionProfilePicker, partyControls, partySizeText } from './party-controls.js';
+import { castIdentityKnown, partyPerson, partyRoster, storyIntroduction } from '../game/party.js';
 import {metTowerNpcs} from '../game/tower-npc.js';
 import { castCareerLabel, cleanSpeechSample } from '../game/cast-library.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
@@ -374,8 +374,13 @@ function bondArchive(records) {
   return archiveDisclosure('이번 원정에서 쌓은 인연', '<dl class="vx-facts">'+rows+'</dl>');
 }
 
-export function companionView({state, places}) {
-  const person = scenePerson(state);
+export function companionView({state, places, selectedCompanion=null}) {
+  const roster=partyRoster(state);
+  const focus=state.encounter || state.companion || roster.travellers[0];
+  const profileNames=roster.travellers.length > 1
+    ? roster.present.filter(name=>name===focus || roster.travellers.includes(name)) : [];
+  const hasSelection=profileNames.includes(selectedCompanion);
+  const person=partyPerson(hasSelection ? selectedCompanion : focus,state);
   const controls = partyControls(state);
   const previous=metTowerNpcs(state).filter(npc=>npc.name!==person?.name);
   const expeditionArchive = previous.length ? archiveDisclosure('원정에서 만난 인물',
@@ -384,7 +389,6 @@ export function companionView({state, places}) {
   const here = places.find(place => place.id === state.place);
   const latest = state.log.findLast(entry => entry.role === 'companion' && sceneSpeaker(entry,state) === person.name &&
     (!state.pendingReply || entry.turn !== state.pendingReply.turn));
-  const roster=partyRoster(state);
   const affinity=characterAffinities(state).get(person.name);
   const introduced=storyIntroduction(state,person.name);
   const travelling=roster.travellers.includes(person.name);
@@ -403,8 +407,9 @@ export function companionView({state, places}) {
     details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
   }
   return `<section class="vx-sheet vx-partner">
-    <header class="companion-profile"><div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name,state)}</div>
-      <div class="vx-person-title"><p class="companion-focus">${icon('chat')}대화 상대</p>
+    ${companionProfilePicker(profileNames,person.name)}
+    <header class="companion-profile" data-companion-profile="${h(person.name)}"${hasSelection ? ' data-profile-selected' : ''}><div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name,state)}</div>
+      <div class="vx-person-title"><p class="companion-focus">${person.name===focus ? icon('chat')+'대화 상대' : icon('users')+'동반자'}</p>
         <h3 class="vx-person-name">${h(person.name)}</h3>
         <p class="vx-person-role">${[person.gender,introduced ? '장면에서 만난 인물' : person.role,person.progression && castCareerLabel(person.progression)].filter(Boolean).map(h).join(' · ')}</p>
         <p class="companion-where">${icon('location-filled')}${h(here.name)}</p>

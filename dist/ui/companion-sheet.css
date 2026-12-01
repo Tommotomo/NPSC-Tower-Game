@@ -5,6 +5,45 @@ html[data-skin="field"] .vx-partner {
   color: var(--ink-primary);
   font-size: calc(1em - 1px);
 }
+.vx-partner .companion-profile-picker {
+  min-inline-size: 0;
+  margin: 0 0 11px;
+  padding: 0;
+  border: 0;
+}
+.companion-profile-picker legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+.companion-profile-picker > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.companion-profile-picker button {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 8px 4px 5px;
+  border: 1px solid var(--border-strong);
+  color: var(--ink-secondary);
+  background: var(--bg-elevated);
+  font: 400 12px/1.4 var(--dossier-font);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.companion-profile-picker button:hover { border-color: var(--sub); }
+.companion-profile-picker button[aria-pressed="true"] {
+  color: var(--ink-primary);
+  background: var(--sub-soft);
+  border-color: var(--sub);
+}
+.companion-profile-picker button:focus-visible { outline: 2px solid var(--sub); outline-offset: 2px; }
+.vx-partner .companion-profile-picker .party-roster-portrait { width: 22px; height: 22px; }
+.companion-profile-picker .scene-icon { width: 12px; height: 12px; color: var(--sub); }
+.companion-profile-picker [aria-pressed="false"] .scene-icon { visibility: hidden; }
 .vx-partner .companion-profile {
   margin-bottom: 18px;
   padding: 13px;
@@ -190,6 +229,7 @@ html[data-skin="field"] .vx-partner {
 }
 .vx-partner > .link-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 12px; font-size: 13px; }
 @media (pointer: coarse) {
+  .companion-profile-picker button,
   .vx-partner .party-actions .tower-btn,
   .vx-partner .party-picker > .tower-btn { min-height: 44px; }
 }
