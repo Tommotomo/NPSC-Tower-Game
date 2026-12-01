@@ -1,3 +1,5 @@
+import {TOWER_FLOORS} from './tower-db-data.js';
+
 export const PRESETS = [
   {
     id: 'baek-youngwon', name: '백영원', ability: '각성 여부 미정', bio: '우성 오메가',
@@ -36,7 +38,7 @@ export const PLACES = [
     suggestion: '문지방을 살펴본다.',
   },
   {
-    id:'bellgate', name:'종문성', region:'탑 바깥 · 맷돌골', exits:['redforge','hall'],
+    id:'bellgate', name:'종문성', region:'탑 바깥 · 맷돌골', exits:['redforge','hall','tower0'],
     label:'BELLGATE', art:'./assets/bellgate.webp',
     description:'종문성은 탑 바깥의 도시다. 황동장 아치를 등지면 맷돌골이다. 화덕 돌턱에는 빵을 덮는 천이 놓여 있고, 국병을 오래 내려놓은 자리만 돌빛이 옅다.',
   },
@@ -55,6 +57,20 @@ export const PLACES = [
     label:'FLOODGARDEN', art:'./assets/floodgarden.webp',
     description:'물 위의 집들이 버드나무 밧줄을 당기며 흔들린다. 배를 댈 말뚝 건너로 잠긴 돌담과 담장 끝의 마른 뜰이 보인다.',
   },
+  ...TOWER_FLOORS.filter(({zoneId}) => zoneId === 'Z00' || zoneId === 'Z01').map((entry, index, route) => {
+    const isHub = entry.floor === 0;
+    const name = isHub ? entry.zoneName : entry.dungeonName;
+    const exits = [isHub ? 'bellgate' : 'tower'+route[index - 1].floor];
+    const ascentTo = route[index + 1] ? 'tower'+route[index + 1].floor : null;
+    if (ascentTo) exits.push(ascentTo);
+    return {
+      id:'tower'+entry.floor, towerFloor:entry.floor, zoneId:entry.zoneId, name:entry.floor+'층 '+name,
+      aliases:[name, entry.floor+'층', ...(isHub ? [entry.dungeonName] : [])],
+      region:isHub ? '원정 거점 · '+entry.dungeonName : '탑 원정로 · '+entry.zoneName,
+      label:isHub ? 'EXPEDITION HUB' : entry.zoneId+' · '+entry.floor+'F', exits, ascentTo,
+      description:entry.environment,
+    };
+  }),
 ];
 
 export { COMPANION } from './companion.js';

@@ -1,5 +1,6 @@
 import {fieldView} from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
+import {magoScene} from './tower-npc.js';
 import {campaignOpeningReply} from './campaign-opening.js';
 import { placeById } from './data.js';
 import { localShopkeepers, partyRoster, scenePerson } from './party.js';
@@ -114,6 +115,17 @@ export function companionGesture(state, topic) {
 
 function speech(state, key) {
   const room = state.place;
+  if (placeById[room].towerFloor != null && ['notice','hint','debrief','scout'].includes(key)) {
+    const floor = floorSceneContext(state);
+    const detail = key === 'scout' ? streetDetail(room,'observe') : floor.boss?.evidence || floor.beat;
+    const lead = {
+      hint:'라온이 새를 손바닥에 앉히고 눈앞의 흔적을 가리킨다.',
+      notice:'라온이 발을 멈추고 조금 전부터 바라보던 곳을 짚는다.',
+      debrief:'라온이 수첩을 펴 이곳에서 확인한 것을 짚어 본다.',
+      scout:'라온이 태엽새를 가까이 날려 보낸다. 손목으로 돌아온 새의 수정판에 주변 모습이 비친다.',
+    };
+    return {role:'gm',topic:key+'.'+room,text:lead[key]+' '+detail};
+  }
   if (key === 'notice') {
     const details = {
       hall:['나는 경첩부터 봐. 그런데 여기서는 내 새가 먼저 멈추더라. 그다음에 보니까 청동 꽃잎 하나만 손때가 탄 것처럼 밝았어.', '난 발소리가 두 번 돌아온 쪽이야. 새는 한 번만 디뎠는데 두 번째 소리까지 귀를 쫑긋했거든.'],
@@ -262,7 +274,7 @@ export function arrivalNarration(state,placeId) {
   const place = placeById[placeId];
   if (!state.visited.includes(placeId)) return place.description;
   const previousArrivals = state.log.filter(entry => entry.place === placeId && entry.role === 'system' && entry.text.includes(' → ')).length;
-  if (scenePerson(state)?.name !== '남라온') return streetDetail(placeId,previousArrivals % 2 ? 'sound' : 'observe') || place.description;
+  if (place.towerFloor != null || scenePerson(state)?.name !== '남라온') return streetDetail(placeId,previousArrivals % 2 ? 'sound' : 'observe') || place.description;
   const details = localDetails[placeId];
   const lines = revisits[placeId] || (details && [details.observe,details.sound,details.light]);
   return lines?.[previousArrivals % lines.length] || place.description;
@@ -351,6 +363,22 @@ function fieldInquiry(state,words) {
   if (Object.values(placeById).some(place=>place.id!==state.place && words.includes(place.name))) return null;
   if (/(?:내|제|지금|현재).{0,9}(?:보유금|소지금|잔액|돈.{0,3}얼마)|(?:보유금|소지금|잔액).{0,6}얼마/u.test(words)) return '장부에 적힌 보유금은 '+formatMoney(state.field.coins)+'이다.';
   const local=/이\s*(?:층|곳|구역)|여기|현장/u.test(words);
+  if (placeById[state.place].towerFloor != null && /마고|방랑\s*상인|짐수레|물물교환/u.test(words)) {
+    const cart = magoScene(state);
+    if (!cart?.name) return cart?.situation || '이 층에는 쐐기를 받친 상인의 짐수레가 보이지 않는다.';
+    if (/교환|재료|재고|품목|가격|팔|파는|매물|얼마/u.test(words)) {
+      const {mago} = fieldView(state);
+      const offers = mago.offers.map(item=>{
+        const barter = item.id === mago.requested.id ? '' : ' 또는 '+mago.requested.name+' '+item.barterCost+'개';
+        return item.name+' · 재고 '+item.stock+'개 · '+formatMoney(item.price)+barter;
+      });
+      return '마고가 오늘 받는 재료는 '+mago.requested.name+'이다.\n'+offers.join('\n');
+    }
+    return cart.situation;
+  }
+  if (placeById[state.place].towerFloor != null && /일반\s*몬스터|주변\s*(?:몬스터|생물)|다른\s*흔적|선택\s*조우/u.test(words)) {
+    return floorSceneContext(state).sideEncounter?.evidence || '이곳의 원정 기록에는 따로 살필 생물의 흔적이 없다.';
+  }
   if ((local || /^\s*보스/u.test(words)) && /보스|우두머리/u.test(words)) {
     const floor=floorSceneContext(state);
     return floor.boss ? floor.boss.evidence : floor.zone+'의 현장 기록에는 보스 목격담이 없다. '+floor.beat;
@@ -361,7 +389,8 @@ function fieldInquiry(state,words) {
   }
   if (/상점|판매\s*목록|상인.{0,10}(?:팔|파는|물건)/u.test(words) && /팔|파는|파나요|매물|물건|품목|상품|목록|가격|얼마|뭐|무엇/u.test(words)) {
     const field=fieldView(state);
-    if (!field.atShop) return placeById[state.place].name+'에는 판매대가 없다. 연습 보급품은 준비실에서 살 수 있다.';
+    if (!field.atShop) return placeById[state.place].name+'에는 판매대가 없다.'+
+      (placeById[state.place].towerFloor == null ? ' 연습 보급품은 준비실에서 살 수 있다.' : '');
     return field.merchant+'의 판매대에 가격표가 놓여 있다. '+field.shop.map(item=>item.name+' '+formatMoney(item.price)).join(', ')+'.';
   }
   if (/의뢰/u.test(words) && (local || /받을|게시판|새로운|맡을/u.test(words))) {
@@ -475,7 +504,7 @@ function interpretHere(state, words, target, stay, absentAddressee) {
         : ['철살 밑에서 맞물린 황동까지 고른 빛이 이어진다. 열려 있는 함의 안쪽은 그늘이다.', '열린 함 뚜껑의 그림자가 바닥의 선과 비스듬히 만난다. 이제 두 화로의 빛이 같은 홈에 걸린다.'];
       return beat(state,'gm',key,[...open,...afterPerception[mode]]);
     }
-    const details = roomLines[state.place]?.[mode] || (local ? [local[mode]] : [placeById[state.place].description]);
+    const details = roomLines[state.place]?.[mode] || [local?.[mode] || streetDetail(state.place,mode) || placeById[state.place].description];
     const lines = [...details,...afterPerception[mode]];
     return beat(state,'gm',key,lines);
   }

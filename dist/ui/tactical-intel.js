@@ -67,6 +67,10 @@ export function npcPortrait(name = '') {
 export function objectiveTargetRoom(state) {
   if (!state) return 'bellgate';
   const here = placeById[state.place];
+  if (Number.isInteger(here?.towerFloor)) {
+    if (here.ascentTo && state.tower?.clearedFloors?.includes(here.towerFloor)) return here.ascentTo;
+    return state.place;
+  }
   const known = new Set([state.place, ...(state.discovered || []), ...(state.visited || []), ...(here?.exits || [])]);
   if (isCampaignOpening(state)) return known.has('redforge') ? 'redforge' : state.place;
   if (!here?.region) {
@@ -152,9 +156,9 @@ export function collectFieldClues(state) {
     clues.push({
       id: 'floor-threat',
       code: 'CL-02',
-      title: floor.boss.name || '외곽 징후 포착',
+      title: floor.boss.name || (Number.isInteger(here.towerFloor) ? '조우 단서' : '외곽 징후 포착'),
       desc: floor.boss.evidence,
-      hint: '동네 둘러보기로 외곽 현장을 확인하면 상세가 갱신된다.',
+      hint: Number.isInteger(here.towerFloor) ? '원정 행동에서 현장의 단서를 관찰할 수 있다.' : '동네 둘러보기로 외곽 현장을 확인하면 상세가 갱신된다.',
       unlocked: true,
     });
   } else if (state.place === 'bellgate') {
@@ -176,6 +180,13 @@ export function collectFieldClues(state) {
         unlocked: cityEvents.has('carry-bottle') || cityEvents.has('return-bottle'),
       },
     );
+  }
+  if (Number.isInteger(here.towerFloor)) {
+    if (floor.sideEncounter) {
+      clues.push({id:'forest-monster',code:'CL-03',title:'선택 조우 · '+(floor.sideEncounter.name || '숲의 흔적'),
+        desc:floor.sideEncounter.evidence,unlocked:true});
+    }
+    return clues;
   }
   const latestFieldFinding = (state.log || []).findLast(entry => entry.role === 'system' && entry.fieldAction === 'use' && entry.place === state.place);
   clues.push({

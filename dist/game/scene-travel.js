@@ -1,7 +1,17 @@
 import {PLACES, placeById} from './data.js';
 
 const compact = text => text.replace(/\s+/gu,'');
-const names = PLACES.map(({id,name})=>({id,pattern:new RegExp(name.replace(/ /gu,'\\s*'),'gu')}));
+const names = PLACES.map(({id,name,aliases = []}) => {
+  const labels = [name,...aliases].sort((a,b) => b.length - a.length);
+  const alternatives = labels.map(label => label.replace(/ /gu,'\\s*').replace(/(\d+)층/gu,'(?<![\\d-])$1\\s*층'));
+  return {id,pattern:new RegExp(alternatives.join('|'),'gu')};
+});
+const namedExit = new RegExp('(?:'+names.map(({pattern})=>pattern.source).join('|')+')[을를]','gu');
+const relativeFloors = [
+  {offset:1,pattern:/(?:다음|위|윗)\s*층/gu},
+  {offset:-1,pattern:/(?:이전|아래)\s*층/gu},
+];
+const unnumberedFloor = /(?:다음|위|윗|이전|아래)\s*층/u;
 // Filter a conditional clause before looking for its proposed destination.
 const conditionalClause = /(?:으면|다면|라면|하면|되면|일면|나면|리면|려면|서면|오면|가면|주면|보면|길면|열면|나서면|비치면|나오면|드리면)(?=[\s,，])/u;
 const speech = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
@@ -35,11 +45,12 @@ const arrived = pattern([
 const moving = pattern([
   '(?:이동|출발)(?:'+completed+'|'+active+')',
   walkPrefix+'(?:갑니다|간다|가요|간뒤|간후|가서|가며|가고|가니|가자마자|가)',
+  '떠납니다|떠난다|떠나요|올라온다|내려온다',
   '향했습니다|향했어요|향한다음|향한다|향했다|향합니다|향해요',
   '(?:걸음|발걸음|발길)(?:을|를)?(?:옮긴다|옮겼다|옮깁니다|옮겼어|옮겨요|옮겨)',
   '발걸음을돌(?:렸다|린다)|(?:이동|진입|입장|복귀)(?=$|[.!])',
 ]);
-const departed = /(?:문(?:밖|바깥)으로|방(?:밖|바깥)으로|문(?:을|을열고|을열어)|문턱[을를]|출입문[을를]|열린문[을를]|출구(?:를|로)|(?:준비실|중앙홀|통로입구|종문성|노을쇠|돛나루|물버들뜰)[을를])(?:열고|열어|천천히|조심스럽게|향해|밖으로|훌쩍|걸어|빠져|그대로){0,5}(?:나선다|나섰다|나간다|나갔다|나온다|나왔다|벗어난다|벗어났다|넘는다|넘었다|통과한다|통과했다|빠져나온다|빠져나왔다)(?=$|[.!…。！,，])/u;
+const departed = /(?:문(?:밖|바깥)으로|방(?:밖|바깥)으로|문(?:을|을열고|을열어)|문턱[을를]|출입문[을를]|열린문[을를]|출구(?:를|로))(?:열고|열어|천천히|조심스럽게|향해|밖으로|훌쩍|걸어|빠져|그대로){0,5}(?:나선다|나섰다|나간다|나갔다|나온다|나왔다|벗어난다|벗어났다|넘는다|넘었다|통과한다|통과했다|빠져나온다|빠져나왔다)(?=$|[.!…。！,，])/u;
 
 function sentences(input) {
   if (typeof input!=='string') return [];
@@ -112,11 +123,19 @@ function* withSubjects(state,words,gm) {
 
 function singleDestination(state,words,gm) {
   const targets=new Set();
+  const here = placeById[state.place];
+  const destinations = [...names];
+  if (Number.isInteger(here.towerFloor)) {
+    for (const {offset, pattern} of relativeFloors) {
+      const id = here.exits.find(exit => placeById[exit].towerFloor === here.towerFloor + offset);
+      if (id) destinations.push({id,pattern});
+    }
+  }
   for (const {line,priorPerson} of withSubjects(state,words,gm)) {
     const normalized=compact(line);
     if (withdrew(state,line,gm)) {targets.clear();continue;}
     if (uncertain.test(normalized) || interrupted.test(normalized) || conditionalClause.test(line)) continue;
-    for (const {id,pattern} of names) {
+    for (const {id,pattern} of destinations) {
       for (const mention of line.matchAll(pattern)) {
         if (!matchesMotion(state,line.slice(mention.index+mention[0].length),gm)) continue;
         const prefix=line.slice(0,mention.index);
@@ -142,12 +161,14 @@ export function possibleArrival(state,words) {
     if (actor==='other') continue;
     if (withdrew(state,line,false)) return null;
     const text=compact(line);
-    if (!uncertain.test(text) && !conditionalClause.test(line) && !interrupted.test(text) && departed.test(text)) leave.push(line);
+    if (!uncertain.test(text) && !conditionalClause.test(line) && !interrupted.test(text) && departed.test(text.replace(namedExit,'출구를'))) leave.push(line);
   }
   if (!leave.length) return null;
   const exits=placeById[state.place].exits;
   const mentioned=names.filter(({id,pattern})=>id!==state.place && leave.some(line=>[...line.matchAll(pattern)].length));
   if (mentioned.length===1 && exits.includes(mentioned[0].id)) return mentioned[0].id;
+  if (leave.some(line => unnumberedFloor.test(line) ||
+    [...line.matchAll(/(-?\d+)\s*층/gu)].some(match => Number(match[1]) !== placeById[state.place].towerFloor))) return null;
   return !mentioned.length && exits.length===1 ? exits[0] : null;
 }
 

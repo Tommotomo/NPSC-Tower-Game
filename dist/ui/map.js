@@ -16,7 +16,27 @@ const towerPoints = {
   sailport: [622, 76],
   floodgarden: [196, 76],
 };
+const expeditionPoints = {
+  tower1: [145, 112], tower0: [145, 222], bellgate: [388, 222],
+  redforge: [622, 222], sailport: [622, 86], floodgarden: [388, 86],
+  prep: [145, 366], hall: [388, 366], gate: [622, 366],
+};
 const lens = [1, 1.5, 2];
+
+// The forest trail continues above the city map. Add one row for each
+// discovered pair of floors, with the path turning back at each row end.
+function expeditionLayout(places) {
+  const points = {...expeditionPoints};
+  let top = 0;
+  for (const {id,towerFloor} of places) {
+    if (!(towerFloor >= 2)) continue;
+    const row = Math.floor((towerFloor - 2) / 2);
+    const y = -32 - 96 * row;
+    points[id] = [(towerFloor + row) % 2 === 0 ? 190 : 580, y];
+    top = Math.min(top, y - 78);
+  }
+  return {points, top};
+}
 
 export function knownRoute(places, from, to) {
   const byId = new Map(places.map(place => [place.id,place]));
@@ -41,15 +61,16 @@ function pinState(id, current, visited, regional) {
   return { key: 'visible', label: regional ? '발견한 곳' : '시야 안' };
 }
 
-function mapPins(places, current, visited, selected, target, readonly, points) {
+function mapPins(places, current, visited, selected, target, readonly, points, top) {
   return places.filter(place => points[place.id]).map(place => {
     const [x, y] = points[place.id];
-    const { key, label } = pinState(place.id, current, visited, points === towerPoints);
+    const regional = points !== trainingPoints;
+    const { key, label } = pinState(place.id, current, visited, regional);
     const chosen = place.id === selected;
     const isTarget = Boolean(target && place.id === target && place.id !== current);
     const region = place.region?.split(' · ')[0] || '연습층';
-    const title = [place.name, points === towerPoints ? region : '', label, isTarget ? '목표 지점' : '', chosen ? (readonly ? '열람 중' : '선택됨') : ''].filter(Boolean).join(' · ');
-    const position = `left:${(x / artSize.width * 100).toFixed(3)}%;top:${(y / artSize.height * 100).toFixed(3)}%`;
+    const title = [place.name, regional ? region : '', label, isTarget ? '목표 지점' : '', chosen ? (readonly ? '열람 중' : '선택됨') : ''].filter(Boolean).join(' · ');
+    const position = `left:${(x / artSize.width * 100).toFixed(3)}%;top:${((y-top) / (artSize.height-top) * 100).toFixed(3)}%`;
     return renderButton({
       action: 'pick',
       className: 'floor-map__pin' + (isTarget ? ' is-target' : ''),
@@ -61,14 +82,24 @@ function mapPins(places, current, visited, selected, target, readonly, points) {
   }).join('');
 }
 
-function floorGuides(places, regional) {
+function floorGuides(places, points, top) {
   const hasUpper = places.some(p => p.id === 'sailport' || p.id === 'floodgarden');
   const hasOuter = places.some(p => p.id === 'bellgate' || p.id === 'redforge');
   const hasPractice = places.some(p => p.id === 'prep' || p.id === 'hall' || p.id === 'gate');
-  if (!regional) {
+  if (points.tower0) {
+    return `<g fill="rgba(180,196,208,.84)" font-size="22" font-weight="800">
+      ${top < 0 ? '<text x="32" y="'+(top+32)+'">녹종의 숲</text>' : ''}
+      <text x="32" y="40">탑 원정로</text>
+      <text x="322" y="40">도시 생활권</text>
+      ${hasPractice ? '<text x="32" y="316">연습층</text>' : ''}
+      </g><g stroke="rgba(126,168,190,.28)" stroke-width="2" stroke-dasharray="8 8">
+      <path d="M266 24V278"/>${hasPractice ? '<path d="M24 278H746"/>' : ''}
+      </g>`;
+  }
+  if (points === trainingPoints) {
     return `
       <line x1="24" y1="148" x2="746" y2="148" stroke="rgba(126,168,190,0.28)" stroke-width="2" stroke-dasharray="10 10"/>
-      <text x="26" y="130" fill="rgba(237,81,53,0.92)" font-size="24" font-weight="800" letter-spacing="1.6">FLOOR 00 // 연습층</text>`;
+      <text x="26" y="130" fill="rgba(237,81,53,0.92)" font-size="24" font-weight="800" letter-spacing="1.6">연습층</text>`;
   }
   let svg = '';
   if (hasUpper) {
@@ -80,7 +111,7 @@ function floorGuides(places, regional) {
   }
   if (hasPractice) {
     svg += `<line x1="24" y1="276" x2="746" y2="276" stroke="rgba(126,168,190,0.32)" stroke-width="2" stroke-dasharray="10 10"/>`;
-    svg += `<text x="26" y="308" fill="rgba(237,81,53,0.92)" font-size="22" font-weight="800" letter-spacing="1.4">FLOOR 00 // 연습층</text>`;
+    svg += `<text x="26" y="308" fill="rgba(237,81,53,0.92)" font-size="22" font-weight="800" letter-spacing="1.4">연습층</text>`;
   }
   return svg;
 }
@@ -91,7 +122,7 @@ function routes(places, current, visited, selected, points) {
   const paths = [];
   for (const {id, exits} of places) {
     for (const next of exits) {
-      if (id >= next || !visible.has(next) || !points[id] || !points[next]) continue;
+      if (id.localeCompare(next,'en',{numeric:true}) >= 0 || !visible.has(next) || !points[id] || !points[next]) continue;
       const key = id + ':' + next;
       const d = 'M' + points[id].join(' ') + 'L' + points[next].join(' ');
       const a = route.indexOf(id), b = route.indexOf(next);
@@ -137,7 +168,9 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const inList = view === 'list';
   const scale = lens.includes(Number(zoom)) ? Number(zoom) : 1;
   const regional = places.some(place => place.region);
-  const points = regional ? towerPoints : trainingPoints;
+  const expedition = places.some(place => Number.isInteger(place.towerFloor));
+  const {points, top} = expedition ? expeditionLayout(places) : {points:regional ? towerPoints : trainingPoints,top:0};
+  const height = artSize.height - top;
   const mapName = regional ? '탑 안팎 경로도' : '연습층 경로도';
   const tabs = renderTabs({
     id: base, label: mapName + ' 표시 방식', items: [['map', '지도'], ['list', '목록']],
@@ -147,10 +180,10 @@ export function renderMap({ places, current, visited, selected, target = null, v
     '" role="tabpanel" aria-labelledby="' + base + '-tab-' + key + '"' +
     (active ? '' : ' hidden') + '>' + content + '</div>';
   const graphic = '<div class="floor-map__viewport" tabindex="0" aria-label="' + mapName + '. 노드를 클릭해 선택할 수 있어.">' +
-    '<div class="floor-map__world" style="--map-zoom:' + scale + '"><div class="floor-map__art">' +
-    '<svg class="floor-map__routes" viewBox="0 0 770 440" preserveAspectRatio="none" aria-hidden="true">' +
-    floorGuides(places, regional) + routes(places, current, visited, selected, points) + '</svg>' +
-    mapPins(places, current, visited, selected, target, readonly, points) +
+    '<div class="floor-map__world" style="--map-zoom:' + scale + ';height:'+(scale * height / artSize.height * 100)+'%"><div class="floor-map__art">' +
+    '<svg class="floor-map__routes" viewBox="0 '+top+' '+artSize.width+' '+height+'" preserveAspectRatio="none" aria-hidden="true">' +
+    floorGuides(places, points, top) + routes(places, current, visited, selected, points) + '</svg>' +
+    mapPins(places, current, visited, selected, target, readonly, points, top) +
     '</div></div></div><div class="floor-map__bottom"><div class="floor-map__key dossier-mono" aria-label="지도 기호">' +
     '<span><i class="diamond key-dot is-here"></i>현재</span><span><i class="diamond key-dot is-target"></i>목표</span>' +
     '<span><i class="diamond key-dot is-visited"></i>방문</span></div>' + mapControls(scale) + '</div>';
@@ -160,4 +193,17 @@ export function renderMap({ places, current, visited, selected, target = null, v
     section('map', inList ? '' : graphic, !inList) +
     section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional) : '', inList) +
     '</section>';
+}
+
+export function revealMapSelection(viewport) {
+  const pin = viewport?.querySelector('.floor-map__pin[aria-pressed="true"]');
+  if (!pin) return;
+  const area = viewport.getBoundingClientRect();
+  const node = pin.getBoundingClientRect();
+  if (node.top < area.top || node.bottom > area.top + viewport.clientHeight) {
+    viewport.scrollTop += node.top - area.top - (viewport.clientHeight - node.height)/2;
+  }
+  if (node.left < area.left || node.right > area.left + viewport.clientWidth) {
+    viewport.scrollLeft += node.left - area.left - (viewport.clientWidth - node.width)/2;
+  }
 }

@@ -7,7 +7,9 @@ import { renderMoney } from './money.js';
 import { fieldView } from '../game/field-kit.js';
 import { renderStatusNotebook } from './status-notebook.js';
 import { cityActions, cityObjective } from '../game/city-exploration.js';
-import { floorSceneContext } from '../game/floor-world.js';
+import { floorActions, floorSceneContext } from '../game/floor-world.js';
+import { canEnterFloor, floorByNumber } from '../game/tower-db.js';
+import { magoAtFloor } from '../game/tower-npc.js';
 import { journalArchive } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
@@ -23,7 +25,18 @@ import { sceneFontSelectHTML } from './display-prefs.js';
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
 
-export const objective = state => isCampaignOpening(state) ? campaignOpeningTitle(state) : cityObjective(state) || (state.completed ? '문지방 조사 완료' : '통로 입구의 문지방 조사');
+export function objective(state) {
+  const floor = placeById[state.place]?.towerFloor;
+  if (Number.isInteger(floor)) {
+    if (state.tower?.clearedFloors?.includes(floor)) {
+      if (floor === 0) return '출정 준비 완료 · 1층으로 이동 가능';
+      const record = floorByNumber(floor);
+      return record.isZoneBoss ? record.zoneName+' 원정 완료' : record.boss+' 조우 완료 · '+(floor + 1)+'층 개방';
+    }
+    return floorActions(state)[0]?.label || floorSceneContext(state).situation;
+  }
+  return isCampaignOpening(state) ? campaignOpeningTitle(state) : cityObjective(state) || (state.completed ? '문지방 조사 완료' : '통로 입구의 문지방 조사');
+}
 
 export function createView({presets,form,guide,preview=false}) {
   const start = placeById.bellgate;
@@ -180,10 +193,24 @@ export function stayButton(state) {
 
 export function cityDiscoveryControls(state, action = 'discover-city') {
   const discoveries = cityActions(state);
-  if (!discoveries.length) return '';
-  const options = discoveries.map(({id,label}) => actionButton(label,action,'','tower-btn secondary',
+  const mago = magoAtFloor(state);
+  let cart = '';
+  if (mago) {
+    const title = mago.met ? '마고의 짐수레' : '갈림길의 짐수레';
+    const meeting = discoveries.find(({id}) => id.endsWith('-meet-mago'));
+    const disabled = state.pendingReply ? ' disabled' : '';
+    const control = mago.met
+      ? actionButton('마고와 거래','open-panel','stack','tower-btn secondary','data-id="field" data-field-tab="shop" data-mago-shop'+disabled)
+      : meeting ? actionButton('짐수레에 다가가기',action,'','tower-btn secondary',
+        'data-id="'+h(meeting.id)+'" data-turn="'+h(state.turn)+'"'+disabled) : '';
+    cart = '<aside class="mago-stop" aria-label="'+title+'"><div><strong>'+title+'</strong><p>원정로 옆 안전한 쉼터</p></div>'+control+'</aside>';
+  }
+  const nearby = discoveries.filter(({id}) => !id.endsWith('-meet-mago'));
+  if (!nearby.length) return cart;
+  const options = nearby.map(({id,label}) => actionButton((id.includes('-monster-') ? '선택 조우 · ' : '')+label,action,'','tower-btn secondary',
     `data-id="${h(id)}" data-turn="${state.turn}"${state.pendingReply ? ' disabled' : ''}`)).join('');
-  return renderDisclosure({className:'city-discoveries',summary:'동네 둘러보기',bodyHTML:'<div>'+options+'</div>'});
+  const summary = Number.isInteger(placeById[state.place].towerFloor) ? '원정 행동' : '동네 둘러보기';
+  return renderDisclosure({className:'city-discoveries',summary,bodyHTML:'<div>'+options+'</div>'})+cart;
 }
 
 export function sceneStoryBody(state,companion,discoveryAction='discover-city') {
@@ -200,7 +227,8 @@ export function exitLabel(from,to) {
   const name = placeById[to].name;
   if (from === 'bellgate' && to === 'redforge') return '탑 진입 · '+name;
   if (from === 'bellgate' && to === 'hall') return '연습층 · '+name;
-  if (from === 'redforge' && to === 'bellgate') return '탑 밖 · '+name;
+  if (from === 'bellgate' && to === 'tower0') return '원정로 · '+name;
+  if ((from === 'redforge' || from === 'tower0') && to === 'bellgate') return '탑 밖 · '+name;
   return name;
 }
 
@@ -212,11 +240,13 @@ export function sceneExitButtons(state,action='move') {
     const entry = here.id === 'bellgate' && to === 'redforge';
     const isTarget = to === target && target !== here.id;
     const accessible = label === placeById[to].name ? label+' 이동' : label;
+    const floor = placeById[to].towerFloor;
+    const locked = Number.isInteger(floor) ? canEnterFloor(state,floor).reason : '';
     return renderButton({
       action,
       className:'tower-btn secondary linked-chip'+(entry ? ' tower-entry' : '')+(isTarget ? ' is-target' : ''),
-      attrs:`data-id="${h(to)}" data-turn="${state.turn}" aria-label="${h(accessible)}"${state.pendingReply ? ' disabled' : ''}`,
-      contentHTML:`<span class="dossier-mono linked-arrow" aria-hidden="true">↗</span><span>${h(label)}</span>${isTarget ? '<span class="dossier-mono linked-target-tag">[TARGET]</span>' : ''}`,
+      attrs:`data-id="${h(to)}" data-turn="${state.turn}" aria-label="${h(locked ? label+' · '+locked : accessible)}"${locked ? ' title="'+h(locked)+'"' : ''}${state.pendingReply || locked ? ' disabled' : ''}`,
+      contentHTML:`<span class="dossier-mono linked-arrow" aria-hidden="true">${floor < here.towerFloor ? '↘' : '↗'}</span><span>${h(label)}${locked ? ' · 잠김' : ''}</span>${isTarget ? '<span class="dossier-mono linked-target-tag">[TARGET]</span>' : ''}`,
     });
   }).join('');
 }
@@ -253,8 +283,8 @@ export function sceneArtwork(state,{expanded=false,controls=true}={}) {
     })
     : '';
 
-  return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner" data-scene-art="${h(here.id)}">
-    <img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">
+  return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
+    ${here.art ? `<img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">` : ''}
     <div class="scene-banner-scrim" aria-hidden="true"></div>
     <div class="scene-reticle-frame" aria-hidden="true"></div>
     <div class="scene-banner-inner">

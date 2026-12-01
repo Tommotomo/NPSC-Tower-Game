@@ -1,4 +1,6 @@
 import {sceneInvitation} from './scene-initiative.js';
+import {placeById} from './data.js';
+import {streetDetail} from './party-story.js';
 
 // Offline turns keep the authored answer, then develop a detail specific to this scene.
 // Narrator beats stay out of quoted speech and the rules engine's evidence.
@@ -107,6 +109,11 @@ function extraParagraph(state, player, aftermath, topic) {
   const gesture = (state.encounter || state.companion) === '남라온' && raonConversation[topic];
   if (gesture && !state.log.some(line => line.text.includes(gesture))) return gesture;
   const recent = state.log.filter(line => line.place === state.place && line.role === 'gm');
+  if (placeById[state.place].towerFloor != null) {
+    const details = ['light','scent','sound','touch'].map(mode=>streetDetail(state.place,mode));
+    const lastUse = text => recent.findLastIndex(line=>line.text.includes(text));
+    return details.sort((a,b)=>lastUse(a)-lastUse(b))[0];
+  }
   const close = closeDetails[state.place][topic.split('.').at(-1) === 'sound' ? 'sound' : 'observe'];
   if (!recent.some(line => line.text.includes(close))) return close;
   // Rotate the setting details by their last appearance, including after a reload.

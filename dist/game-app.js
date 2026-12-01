@@ -8,6 +8,7 @@ import {advanceScene, buildSceneRequest, finishScene, campaignEntry, travelFromD
 import {getSceneChoices} from './game/choices.js';
 import {fieldView, performFieldAction} from './game/field-kit.js';
 import {floorSceneContext} from './game/floor-world.js';
+import {canEnterFloor} from './game/tower-db.js';
 import {PRESETS, PLACES, createGame, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
@@ -20,7 +21,7 @@ import {requestCharacterGuide} from './game/character-guide-model.js';
 import {requestDemoCharacterGuide} from './ui/character-guide-demo.js';
 import {selectStatusTab} from './ui/status-notebook.js';
 import {bindJournalSearch,refreshOpenJournal} from './ui/scene-archive.js';
-import {knownRoute, renderMap} from './ui/map.js';
+import {knownRoute, renderMap, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
@@ -86,13 +87,15 @@ const motion = bindPlayMotion(document, () => playing() ? state.id : null);
 const sceneSections = ['.play-rail','.vx-scene-art','.vx-scene-meta','.stage-reading','.scene-choices'];
 const sourceMarkup = new WeakMap();
 const toolRender = new WeakMap();
+const mapSelections = new WeakMap();
 let shownPlace = null;
 const sidebarMode = () => playing() && !compact.matches;
 const mapUI = () => playing() ? state.ui : preview;
 const canEditPlayer = () => Boolean(state && !fault && !switching && !changingParty && !savingProfile && !sending && !changingModel && !state.pendingReply && !generating);
 const canAct = () => playing() && canEditPlayer();
 const journalSearch = bindJournalSearch(document,() => playing() ? state : null);
-const canMove = id => canAct() && places[state.place].exits.includes(id);
+const canMove = id => canAct() && places[state.place].exits.includes(id)
+  && (!Number.isInteger(places[id].towerFloor) || canEnterFloor(state,places[id].towerFloor).ok);
 const panelHost = () => dialog.open ? peek : $('play-tool');
 const modelClient = designPreview ? createDemoModelClient() : createModelClient({onChange:paintReplyControls, localFallback:true});
 
@@ -624,6 +627,19 @@ function readPan() {
   if (viewport) peekScroll = {left:viewport.scrollLeft,top:viewport.scrollTop};
 }
 
+function restoreMapViewport(host) {
+  const viewport = host.querySelector('.floor-map__viewport');
+  if (!viewport) { mapSelections.delete(host); return; }
+  viewport.scrollLeft = peekScroll.left;
+  viewport.scrollTop = peekScroll.top;
+  const selection = [state?.id, state?.place, mapUI().mapPick].join('/');
+  if (mapSelections.get(host) !== selection) {
+    revealMapSelection(viewport);
+    peekScroll = {left:viewport.scrollLeft,top:viewport.scrollTop};
+    mapSelections.set(host,selection);
+  }
+}
+
 function mapContent() {
   const ui = mapUI();
   const current = playing() ? state.place : 'bellgate';
@@ -638,6 +654,7 @@ function mapContent() {
   const adjacent = places[current].exits.includes(place.id);
   const floorLabel = (place.region || '연습층').split('·')[0].trim();
   const route = !here && !adjacent && playing() ? knownRoute(knownPlaces,current,place.id) : [];
+  const lockReason = !here && playing() && Number.isInteger(place.towerFloor) ? canEnterFloor(state,place.towerFloor).reason : '';
   const move = playing()
     ? here
       ? '<span class="dest-current-pill dossier-mono">CURRENT</span>'
@@ -648,6 +665,7 @@ function mapContent() {
     <div class="loc-detail">
       <div class="loc-detail-head"><h3>${h(place.name)}</h3><span class="dossier-mono loc-floor-tag">${h(floorLabel)}</span></div>
       <p>${h(place.description)}</p>
+      ${lockReason ? '<p class="transition-note">'+h(lockReason)+'</p>' : ''}
       ${route.length ? '<p class="transition-note dossier-mono">ROUTE // '+route.slice(1).map(id => h(places[id].name)).join(' → ')+'</p>' : ''}
     </div>${move}</div></section>`;
 }
@@ -667,8 +685,7 @@ function renderRightHud() {
     const nextPresence = host.querySelector('.presence-body');
     if (nextPresence) nextPresence.scrollTop = prevPresenceScroll;
   }
-  const viewport = host.querySelector('.floor-map__viewport');
-  if (viewport) { viewport.scrollLeft = peekScroll.left; viewport.scrollTop = peekScroll.top; }
+  restoreMapViewport(host);
 }
 
 function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=false) {
@@ -723,8 +740,7 @@ function renderPanel(host = dialog.open ? peek : $('play-tool'),refreshEditor=fa
     if (previous && previous.view !== view) motion.reveal(host.querySelector('.kit-page') || host.querySelector('.tool-body'));
   }
   dialog.dataset.panel = activePanel;
-  const viewport = host.querySelector('.floor-map__viewport');
-  if (viewport) { viewport.scrollLeft = peekScroll.left; viewport.scrollTop = peekScroll.top; }
+  restoreMapViewport(host);
 }
 
 function changeFieldTab(tab) {
@@ -771,12 +787,16 @@ function selectFieldBagItem(id) {
 
 async function transactField(button) {
   if (!canAct()) return;
-  const {command:type, id, revision} = button.dataset;
+  const {command:type, id, revision, tradeDay} = button.dataset;
+  const magoTrade = type === 'mago-buy' || type === 'mago-barter';
   const fromModal = dialog.open && peek.contains(button);
   const scroll = fromModal ? peek.querySelector('.tool-body')?.scrollTop ?? 0 : 0;
   const gridScroll = fromModal ? peek.querySelector('.kit-bag-grid-scroll')?.scrollTop ?? 0 : 0;
   let receipt;
-  if (!await update(next => { receipt = performFieldAction(next,{type,id,expectedRevision:Number(revision)}); })) return;
+  if (!await update(next => { receipt = performFieldAction(next,{type,id,expectedRevision:Number(revision),tradeDay}); })) {
+    if (magoTrade && dialog.open && activePanel === 'field') renderPanel(peek);
+    return;
+  }
   if (type === 'use') {
     const stillOwned = fieldView(state).bag.some(item => item.id === id);
     if (!stillOwned) {
@@ -787,17 +807,17 @@ async function transactField(button) {
   if (type === 'accept') sfx.play('questAccept');
   else if (type === 'cancel') sfx.play('questCancel');
   else if (type === 'claim') sfx.play('questClaim');
-  else if (type === 'buy') sfx.play('buy');
+  else if (type === 'buy' || magoTrade) sfx.play('buy');
   else if (type === 'use') sfx.play('use', {itemId: id});
   fieldFeedback = receipt;
   show();
-  showToast(type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST', receipt);
+  showToast(magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST', receipt);
   if (fromModal) {
     const body = peek.querySelector('.tool-body');
     if (body) body.scrollTop = scroll;
     const nextGrid = peek.querySelector('.kit-bag-grid-scroll');
     if (nextGrid) nextGrid.scrollTop = gridScroll;
-    const next = [...peek.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id);
+    const next = [...peek.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && (!magoTrade || node.dataset.command === type));
     (next || peek.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || peek.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
   }
 }

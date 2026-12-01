@@ -33,7 +33,7 @@ export function sceneInvitation(state,current) {
   if (player.sceneAction==='discover') {
     // Follow only a lead made possible by the action the player just took.
     const event=aftermath.find(line=>line.cityEvent)?.cityEvent;
-    const follow=event===state.place+'-trace' ? state.place+'-response' :
+    const follow=event?.endsWith('-trace') ? event.replace(/-trace$/u,'-response') :
       ['water-view','dry-view'].includes(event) ? 'old-door' : null;
     return available.find(action=>action.id===follow) || null;
   }

@@ -1795,6 +1795,12 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner::aft
   pointer-events: none;
   background: linear-gradient(180deg, rgba(13, 15, 19, 0.62) 0%, rgba(13, 15, 19, 0.34) 35%, rgba(13, 15, 19, 0.84) 70%, rgba(13, 15, 19, 0.97) 100%);
 }
+.vx-scene-art-tower0 .scene-banner-scrim {
+  background: radial-gradient(ellipse at 78% 18%, #665238 0%, #2b2621 45%, #131416 85%);
+}
+.vx-scene-art[data-zone="Z01"] .scene-banner-scrim {
+  background: radial-gradient(ellipse at 72% 22%, #3a5e45 0%, #1c3028 44%, #121819 85%);
+}
 .scene-reticle-frame {
   position: absolute;
   inset: 9px;
@@ -2262,6 +2268,15 @@ html[data-skin="field"] .stage-history h3 {
 }
 
 /* City Discovery Controls */
+.mago-stop {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:8px 16px; margin-bottom:12px; padding:9px 12px;
+  border:1px solid var(--sub-border); background:var(--sub-soft);
+  font-family:var(--dossier-font);
+}
+.mago-stop strong { font-size:14px; color:var(--sub); }
+.mago-stop p { margin:3px 0 0; font-size:12px; }
+.mago-stop .tower-btn { min-height:36px; }
 html[data-skin="field"] .city-discoveries {
   margin: 0 0 12px;
   padding: 5px 10px;

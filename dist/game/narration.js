@@ -11,6 +11,7 @@ import { applyItemUpdates } from './item-updates.js';
 import { denominations, moneyParts } from './currency.js';
 import { fieldView } from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
+import {permitsMagoPresence} from './tower-npc.js';
 import {allowsSceneInitiative, sceneInvitation} from './scene-initiative.js';
 import { readChoicePair } from './choices.js';
 import { castPerson, characterSpeechSamples, offstageReferences } from './cast-library.js';
@@ -126,14 +127,16 @@ function recalledExchanges(state, words, beforeTurn) {
 }
 
 function recentCityEncounters(state, turn, place) {
-  if (!cityName(place)) return [];
+  const expedition = placeById[place].towerFloor != null;
+  if (!expedition && !cityName(place)) return [];
   const seen = new Set();
   const encounters = [];
   for (let i=state.log.length-1; i>=0 && encounters.length<10; i--) {
     const entry=state.log[i];
     // A promise can be made in one town and fulfilled in another. Only
     // receipts for actual events are eligible, in most-recent-first order.
-    if (entry.turn < turn && entry.role==='system' && entry.cityEvent && !seen.has(entry.cityEvent)) {
+    if (entry.turn < turn && entry.role==='system' && entry.cityEvent && !seen.has(entry.cityEvent)
+        && (!expedition || entry.place === place)) {
       seen.add(entry.cityEvent);
       encounters.push({turn:entry.turn,place:placeById[entry.place]?.name,atCurrentPlace:entry.place===place,people:entry.people,text:clip(entry.text,320)});
     }
@@ -157,7 +160,7 @@ function confirmedRelationships(state, declaration, names) {
   return matches;
 }
 
-const towerCities = new Set(['redforge','sailport','floodgarden']);
+const towerCities = new Set(['redforge','sailport','floodgarden', ...PLACES.filter(place=>place.towerFloor > 0).map(place=>place.id)]);
 
 function journeyContext(state,current) {
   const opening = state.log[0];
@@ -310,8 +313,9 @@ export function buildTurnRequest(state, playerEntryId) {
   const cityLore = sheetInquiry ? [] : cityLoreForScene(current.player.text,{
     cityId:here.id,previousWords:publicContext.at(-1)?.entries.map(x=>x.text).join(' ') ?? '',
   });
+  const expedition = Number.isInteger(here.towerFloor);
   const scene = {
-    adventure: here.id==='bellgate' ? '탑 바깥 · '+city : city ? '탑 등반 · '+city : '선택 연습 · 연습층',
+    adventure: expedition ? '탑 원정 · '+here.name : here.id==='bellgate' ? '탑 바깥 · '+city : city ? '탑 등반 · '+city : '선택 연습 · 연습층',
     journey: journeyContext(state,current),
     stay: state.ui.stay === true,
     player: playerContext(actor),
@@ -322,7 +326,8 @@ export function buildTurnRequest(state, playerEntryId) {
     location: { name: here.name, region:here.region || '선택 연습 · 연습층', description: here.description, adjacent: here.exits.map(id => placeById[id].name) },
     ...(!sheetInquiry ? {floor:floorSceneContext(state)} : {}),
     knownPlaces: PLACES.filter(place => state.discovered.includes(place.id)).map(place => ({ name: place.name, visited: state.visited.includes(place.id) })),
-    progress: city ? {trainingThresholdCompleted:state.completed} : { objective: PRACTICE.objective, documentRead: state.practice.prepared, previousOrCurrentAttempts: state.practice.attempts, completed: state.completed, potionCount: state.items[PRACTICE.rewardId] },
+    progress: expedition ? {activeFloor:here.towerFloor, observedFloors:state.tower.observedFloors, clearedFloors:state.tower.clearedFloors}
+      : city ? {trainingThresholdCompleted:state.completed} : { objective: PRACTICE.objective, documentRead: state.practice.prepared, previousOrCurrentAttempts: state.practice.attempts, completed: state.completed, potionCount: state.items[PRACTICE.rewardId] },
     fieldKit: { coins: field.coins, wallet:Object.fromEntries(moneyParts(field.coins,true).map(unit=>[unit.label,unit.amount])),
       items: field.bag.map(item=>({name:item.name,quantity:item.quantity,category:item.category,subcategory:item.subcategory})), effects: field.effects,
       quests: field.quests.filter(q=>q.status==='active' || q.status==='ready').map(q=>({
@@ -335,7 +340,8 @@ export function buildTurnRequest(state, playerEntryId) {
       })),
       shop: !sheetInquiry && field.atShop ? {merchant:field.merchant,items:field.shop.map(item=>({
         name:item.name, price:item.price, category:item.category, subcategory:item.subcategory, ...(item.blocked ? {blocked:item.blocked} : {}),
-      }))} : null,
+        ...(field.mago ? {stock:item.stock,barterCost:item.id === field.mago.requested.id ? null : item.barterCost} : {}),
+      })), ...(field.mago ? {day:field.mago.day,requestedMaterial:field.mago.requested.name} : {})} : null,
     },
     previousTurns,
     recalledScenes: chosenOpening ? [] : recalledExchanges(state,current.player.text,previousTurns[0]?.turn ?? current.player.turn),
@@ -366,6 +372,8 @@ export function buildTurnRequest(state, playerEntryId) {
   }
   const arrangedScene = ['move','inspect','discover','start-campaign'].includes(current.player.sceneAction);
   let instruction = arrangedScene ? SCENE_INSTRUCTION : DECLARATION_INSTRUCTION;
+  if (expedition) instruction += ' 지금은 원정 중이다. floor.boss는 층을 통과하는 조우, floor.sideEncounter는 원하면 살필 수 있는 별개의 흔적이다. 각 조우의 signs 단계에는 보이는 단서만, sighted 단계에는 확인한 정체와 행동만 묘사한다. 길드 등록, 공략, 전리품은 이번 턴에 확정된 사건을 따른다. 장부에 기록된 보상은 itemUpdates에 다시 넣지 않는다.';
+  if (expedition) instruction += ' 갈림길 수레는 floor.roadsideCart가 있는 곳에서만 묘사한다. 처음에는 수레에 난 표식만 보인다. 현재 층에서 상인을 만났을 때만 이름과 거래 목록을 알 수 있고, 거래 결과는 현장 수첩에 기록된다. 손님과 상인은 각자의 길을 간다.';
   if (current.player.sceneAction==='start-campaign') {
     instruction += chosenOpening
       ? ' 플레이어가 종문성 본편의 첫 만남과 동행 여부를 방금 골랐다. party와 sceneNotes에 적힌 선택으로 서술과 다음 행동 두 개를 구성한다. 이전 연습 상대와 그 소지품은 그 사람을 이번에 다시 선택했을 때만 현장에 등장시킨다. 이름을 고른 경우에는 선택한 사람과 만나는 상황을 그린다. 동행은 travellingWith로 확인한다.'
@@ -553,7 +561,7 @@ export function applyTurnReply(state, playerEntryId, text) {
     const departedThisTurn = new Set(
       receipts.filter(line => line.partyAction === 'dismiss' || line.partyAction === 'leave').map(line => line.person),
     );
-    const narratedPresent = extractScenePresence(next, gm.text).filter(name => !departedThisTurn.has(name));
+    const narratedPresent = extractScenePresence(next, gm.text).filter(name => !departedThisTurn.has(name) && permitsMagoPresence(next,name));
     if (narratedPresent.length) includeScenePeople(next, narratedPresent);
   }
   const cityPeople = current.aftermath
@@ -578,6 +586,7 @@ export function applyTurnReply(state, playerEntryId, text) {
     if (!clean || clean === state.player.name || nonSpeakers.has(clean)) return null;
     const matchedPresent = resolveSpeakerAlias(clean, presentCandidates);
     if (matchedPresent) return matchedPresent;
+    if (!permitsMagoPresence(state,clean)) return null;
     if (resolveSpeakerAlias(clean, canonNames)) return null;
     if (before.known.includes(clean)) {
       return (gm?.text?.includes(clean) || current.player.text.includes(clean)) ? clean : null;

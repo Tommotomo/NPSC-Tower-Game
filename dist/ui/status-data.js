@@ -1,5 +1,6 @@
 import { PLACES, PRACTICE, placeById } from '../game/data.js';
 import { floorSceneContext } from '../game/floor-world.js';
+import { floorByNumber } from '../game/tower-db.js';
 import { cityObjective } from '../game/city-exploration.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { fieldView } from '../game/field-kit.js';
@@ -9,6 +10,20 @@ import {extractScenePresence, isNonSceneLookup} from '../game/party-events.js';
 import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
 
 const questStatuses = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
+
+function currentMission(state, here, floor) {
+  if (isCampaignOpening(state)) {
+    return {name:campaignOpeningTitle(state), text:'탑문을 건너면 첫 하층 도시 노을쇠야. 원정은 0층 문턱도시에서, 연습은 중앙 홀에서 시작할 수 있어.', reward:null, status:'opening', statusLabel:'프롤로그'};
+  }
+  if (Number.isInteger(here.towerFloor)) {
+    const entry = floorByNumber(here.towerFloor);
+    const done = state.tower?.clearedFloors?.includes(entry.floor);
+    return {name:floor.situation, text:floor.beat, reward:entry.reward, status:done ? 'completed' : 'active', statusLabel:done ? '완료' : '진행 중'};
+  }
+  if (here.region) return {name:cityObjective(state), text:floor.beat, reward:'발견과 만남을 일지에 기록', status:'explore', statusLabel:'자유 탐방'};
+  return {name:PRACTICE.title, text:PRACTICE.objective, reward:'첫 성공 시 '+PRACTICE.rewardName+' ×1',
+    status:state.completed ? 'completed' : 'active', statusLabel:state.completed ? '완료' : '진행 중'};
+}
 
 function notebookLog(state) {
   const pendingTurn = state.pendingReply && !state.pendingReply.scene ? state.pendingReply.turn : null;
@@ -147,12 +162,7 @@ export function statusData(state) {
     id:place.id, name:place.name, visited:state.visited.includes(place.id), here:place.id===here.id,
   }));
   const floor = floorSceneContext(state);
-  const mission = isCampaignOpening(state)
-    ? {name:campaignOpeningTitle(state), text:'탑문을 건너면 첫 하층 도시 노을쇠야. 연습을 하고 싶다면 중앙 홀로 가면 돼.', reward:null, status:'opening', statusLabel:'프롤로그'}
-    : here.region
-      ? {name:cityObjective(state), text:floor.beat, reward:'발견과 만남을 일지에 기록', status:'explore', statusLabel:'자유 탐방'}
-      : {name:PRACTICE.title, text:PRACTICE.objective, reward:'첫 성공 시 '+PRACTICE.rewardName+' ×1',
-        status:state.completed ? 'completed' : 'active', statusLabel:state.completed ? '완료' : '진행 중'};
+  const mission = currentMission(state,here,floor);
 
   return {
     turn:state.turn,
@@ -175,7 +185,7 @@ export function statusData(state) {
     ],
     progress:{key:'exp',label:'EXP',current:null,max:null},
     attributes:STAT_FIELDS.map(({key,label}) => [key,label,sheet.stats?.[key] ?? null]),
-    mission:{...mission, boss:floor.boss,
+    mission:{...mission, boss:floor.boss, sideEncounter:floor.sideEncounter,
       quests:field.quests.map(quest => ({
         id:quest.id, name:quest.name, description:quest.description, objective:quest.objective,
         status:quest.status, statusLabel:questStatuses[quest.status],

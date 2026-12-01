@@ -1,10 +1,12 @@
 import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
 import { firstOpening } from './campaign-opening.js';
-import {changeParty,readPartyName,restorePartyRoster,validPartyName,validPartyRoster} from './party.js';
+import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster} from './party.js';
 import { thresholdModifiers } from './threshold.js';
 import {recoverSavedTravel} from './recover-travel.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
+import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-db.js';
+import {magoScene, metMagoHere, validStagedNpcPlacements} from './tower-npc.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
 export { PRESETS, PLACES, COMPANION, PRACTICE };
 
@@ -39,11 +41,12 @@ function addLine(state, role, text, extra = {}) {
 function newSlot(profile, place, discovered, explorePick=place) {
   const player = createPlayerProfile(profile,uid());
   const now = new Date().toISOString();
+  const id = uid();
   return {
-    version: VERSION, id: uid(), revision: 0, createdAt: now, updatedAt: now,
+    version: VERSION, id, revision: 0, createdAt: now, updatedAt: now,
     player, place, visited: [place], discovered,
     encounter:null, companion:null, partyMembers:[], scenePeople:[], collaborators:[], items: { [PRACTICE.rewardId]: 0 }, turn: 0, completed: false,
-    practice: { id: PRACTICE.id, prepared: false, attempts: 0 }, field: initialField(),
+    practice: { id: PRACTICE.id, prepared: false, attempts: 0 }, field: initialField(), tower: initialTower(id),
     log: [], ui: {
       screen: 'scene', replyMode: 'practice', draft: '', target: place, explorePick, mapPick: place,
       mapView: 'map', scrollTop: 0, cursorStart: 0, cursorEnd: 0,
@@ -94,7 +97,9 @@ function isValidState(s) {
     && hasPlace(s.place) && Array.isArray(s.visited) && s.visited.every(hasPlace) && s.visited.includes(s.place)
     && Array.isArray(s.discovered) && s.discovered.every(hasPlace) && s.visited.every(id => s.discovered.includes(id))
     && validPartyName(s.companion) && validPartyName(s.encounter) && validPartyRoster(s) && whole(s.items?.[PRACTICE.rewardId])
-    && validField(s) && whole(s.turn) && typeof s.completed === 'boolean' && s.practice?.id === PRACTICE.id
+    && validField(s) && validTower(s) && s.tower.activeFloor === (placeById[s.place].towerFloor ?? null)
+    && PLACES.every(p => p.towerFloor == null || s.visited.includes(p.id) === s.tower.exploredFloors.includes(p.towerFloor))
+    && whole(s.turn) && typeof s.completed === 'boolean' && s.practice?.id === PRACTICE.id
     && typeof s.practice.prepared === 'boolean' && whole(s.practice.attempts)
     && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn))
     && s.ui && scenes.has(s.ui.screen) && isText(s.ui.draft)
@@ -124,8 +129,9 @@ function isValidPending(state) {
   }
   return pending.turn === state.turn + 1 && action?.role === 'player' && action.id === pending.id
     && ['move','inspect','act','discover','start-campaign'].includes(action.sceneAction)
-    && scene.field?.revision === state.field.revision + 1
+    && scene.field?.revision === state.field.revision + 1 && Object.hasOwn(scene,'tower')
     && isValidState({...state, ...scene, turn:pending.turn})
+    && validStagedNpcPlacements(state,scene)
     && scene.log.length > 1 && scene.log.every(line => line.turn === pending.turn && line.place === scene.place);
 }
 
@@ -148,8 +154,13 @@ export function restoreRecord(state) {
       }
     }
     if (!Object.hasOwn(state,'field')) state.field = initialField();
+    restoreTower(state);
     const scene = state.pendingReply?.scene;
-    if (scene && typeof scene==='object') restorePartyRoster(scene,state.player?.name,state.pendingReply.turn);
+    if (scene && typeof scene==='object') {
+      restorePartyRoster(scene,state.player?.name,state.pendingReply.turn);
+      if (!Object.hasOwn(scene,'tower')) scene.tower = structuredClone(state.tower);
+      else restoreTower(scene,state.id,state.tower?.npcPlacements);
+    }
     if (scene && typeof scene==='object' && !Object.hasOwn(scene,'field') && validField(state)) {
       scene.field = {...structuredClone(state.field), revision:state.field.revision + 1};
     }
@@ -158,6 +169,10 @@ export function restoreRecord(state) {
   recoverSavedTravel(state, setLocation);
   for (const place of placeById[state.place].exits) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
+  }
+  const pendingScene = state.pendingReply?.scene;
+  if (pendingScene) {
+    pendingScene.discovered = [...new Set([...pendingScene.discovered, ...state.discovered, ...placeById[pendingScene.place].exits])];
   }
   return state;
 }
@@ -259,9 +274,18 @@ export function saveGame(state) {
 
 // Apply the location to all world and map fields without spending a turn.
 export function setLocation(state, placeId) {
+  const floor = placeById[placeId].towerFloor ?? null;
+  if (floor !== null) {
+    const access = canEnterFloor(state, floor);
+    if (!access.ok) throw new Error(access.reason);
+    if (!state.tower.exploredFloors.includes(floor)) state.tower.exploredFloors.push(floor);
+    state.tower.highestFloor = Math.max(state.tower.highestFloor, floor);
+  }
+  state.tower.activeFloor = floor;
   state.place = placeId;
   state.encounter = null;
   state.scenePeople = [];
+  if (metMagoHere(state)) includeScenePeople(state,['마고']);
   state.collaborators = [];
   state.discovered = [...new Set([...state.discovered, placeId, ...placeById[placeId].exits])];
   if (!state.visited.includes(placeId)) state.visited.push(placeId);
@@ -278,7 +302,8 @@ export function moveTo(state, placeId) {
   state.turn += 1;
   state.field.revision += 1;
   addLine(state, 'system', place.name + ' → ' + placeById[placeId].name);
-  addLine(state, 'gm', arrival);
+  const cart = magoScene(state);
+  addLine(state, 'gm', cart ? arrival+'\n\n'+cart.situation : arrival);
 }
 
 function d6() {

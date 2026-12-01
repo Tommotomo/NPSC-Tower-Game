@@ -1,4 +1,6 @@
 import {grantDynamicItem, takeDynamicItem} from './field-kit.js';
+import {isExpeditionGrant} from './expedition.js';
+import {isMagoBellAtCart} from './mago-trade.js';
 
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
 const commonUncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|풍문|전해\s*들|상상|꿈속|회상|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:하|오|가|주|보|되|찾으|끝나)면|(?:겠|지도\s*모르|듯\s*싶|예정|계획)|(?:인가|일까|할까|될까|있을까|어떨까)/u;
@@ -67,6 +69,8 @@ export function applyItemUpdates(state, {gm = '', itemUpdates = [], turn = state
         : delta !== null ? Math.max(1, Math.min(99, Math.abs(delta))) : 1;
 
       if (action === 'add') {
+        if (isExpeditionGrant(state, name) || isExpeditionGrant(state, targetId)) continue;
+        if (isMagoBellAtCart(state, name) || isMagoBellAtCart(state, targetId)) continue;
         if (!evidenceMatches(gm, addLines, update.evidence)) continue;
         const granted = grantDynamicItem(state, {
           id: targetId || undefined,

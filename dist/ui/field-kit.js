@@ -53,7 +53,7 @@ function kitHeader(state, model, tab) {
     sub = h(currentPlace) + ' · 진행 중 ' + gameNumber('quest:active',active) + '건';
     art = pixel(kitArt('book'),'kit-cover-book');
   }
-  return '<header class="kit-cover" data-section="' + tab + '"><div class="kit-cover-copy">' +
+  return '<header class="kit-cover" data-section="' + tab + '"'+(tab === 'shop' && model.mago ? ' data-mago-cart' : '')+'><div class="kit-cover-copy">' +
     '<h3>' + h(title) + '</h3><p>' + sub + '</p></div><div class="kit-cover-art" aria-hidden="true">' +
     art + '</div></header>';
 }
@@ -135,6 +135,41 @@ function itemCard(model, item, tab) {
     '<p class="kit-description" data-pixel-type>' + h(item.description) + '</p><div class="kit-settle">' +
     (shop ? '<span class="kit-price"><small>가격</small>' + renderMoney(item.price) + '</span>' : '') +
     button + '</div>' + (canShowReason ? '<p class="kit-hint">' + h(item.blocked) + '</p>' : '') + '</article>';
+}
+
+function magoOffer(model, item) {
+  const {day, requested} = model.mago;
+  const payment = (type,label,cost,blocked) => {
+    const attrs = `data-command="${type}" data-id="${h(item.id)}" data-revision="${h(model.revision)}" data-trade-day="${h(day)}" aria-label="${h(item.name+' · '+label)}"${blocked ? ' disabled' : ''}`;
+    return '<div class="mago-method"><p>'+cost+'</p>'+ actionButton(label,'field-action','','tower-btn kit-action',attrs)+
+      (blocked ? '<p class="kit-hint">'+h(blocked)+'</p>' : '')+'</div>';
+  };
+  const cost = item.barterCost > 0 ? h(requested.name)+' ×'+h(item.barterCost) : '재료 교환 불가';
+  return '<article class="kit-item mago-offer" data-mago-offer="'+h(item.id)+'"><header class="kit-item-head">'+
+    '<span class="kit-item-slot">'+pixel(item.icon,'kit-item-art')+'</span><div><span class="kit-card-meta">'+h(item.category)+' · '+h(item.subcategory)+'</span>'+
+    '<h4>'+h(item.name)+'</h4></div><span class="kit-quantity">재고 <b>'+h(item.stock)+'</b>개 · 보유 '+h(item.owned)+'개</span></header>'+
+    '<p class="kit-description">'+h(item.description)+'</p><div class="mago-methods">'+
+    payment('mago-buy','동화로 구매',renderMoney(item.price),item.buyBlocked)+
+    payment('mago-barter','재료로 교환',cost,item.barterBlocked)+'</div></article>';
+}
+
+function magoStock(model) {
+  const {day,requested,offers} = model.mago;
+  return '<section class="mago-request" aria-label="오늘의 교환 재료"><div><h4>오늘 마고가 찾는 재료</h4>'+
+    '<span>'+h(day)+' · 한국 시간</span></div><p><strong>'+h(requested.name)+'</strong> · 보유 '+h(requested.owned)+'개</p></section>'+
+    '<div class="kit-item-list" aria-label="마고의 거래 물품">'+offers.map(item => magoOffer(model,item)).join('')+'</div>';
+}
+
+function magoHistory(entries = []) {
+  if (!entries.length) return '';
+  const rows = entries.map(receipt => {
+    const bought = receipt.mode === 'buy';
+    const paid = bought ? '동화 '+receipt.coinsPaid+'닢' : receipt.materialName+' ×'+receipt.materialQuantity;
+    return '<li data-mago-receipt="'+h(receipt.id)+'"><span>'+h(receipt.day)+' · '+h(receipt.floor)+'층 · '+h(receipt.turn)+'턴</span>'+
+      '<strong>'+h(receipt.itemName)+' ×'+h(receipt.quantity)+'</strong><p>'+ (bought ? '구매' : '교환')+' · '+h(paid)+' 지급</p></li>';
+  }).join('');
+  return renderDisclosure({className:'kit-finished mago-history',summary:'마고 거래 기록 · '+entries.length+'건',
+    bodyHTML:'<ol>'+rows+'</ol>'});
 }
 
 function bagSlot(item, selectedItemId) {
@@ -285,9 +320,11 @@ export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field
   const current = tabs.some(([key]) => key === tab) ? tab : 'quests';
   const model = fieldView(state);
   const nav = renderTabs({id, label:'현장 수첩', items:tabs, value:current, action:'field-tab', className:'kit-tabs'});
+  const pane = current === 'quests' ? questList(model,state.place)
+    : current === 'shop' && model.mago ? magoStock(model) : itemsPane(model,current,category,current === 'bag' ? selectedItem : null);
   const content = kitHeader(state,model,current) + '<div class="kit-balance"><span>보유금</span>' +
     renderMoney(model.coins,{all:true,balance:true}) + '</div>' + (feedback ? '<p class="kit-feedback" role="status">' + h(feedback) + '</p>' : '') +
-    (current === 'quests' ? questList(model,state.place) : itemsPane(model,current,category,current === 'bag' ? selectedItem : null));
+    pane + (current === 'shop' ? magoHistory(model.magoHistory) : '');
   return '<div class="field-kit">' + nav + tabs.map(([key]) => '<div id="' + h(id) + '-panel-' + key +
     '" role="tabpanel" aria-labelledby="' + h(id) + '-tab-' + key + '"' +
     (key === current ? ' class="kit-page">' + content : ' hidden>') + '</div>').join('') + '</div>';

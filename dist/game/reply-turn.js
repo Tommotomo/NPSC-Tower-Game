@@ -162,7 +162,7 @@ export function advanceScene(state, command, useAI) {
 
   const next = {
     ...state, log:state.log.slice(), ui:{...state.ui}, visited:[...state.visited], discovered:[...state.discovered],
-    items:{...state.items}, practice:{...state.practice}, field:structuredClone(state.field),
+    items:{...state.items}, practice:{...state.practice}, field:structuredClone(state.field), tower:structuredClone(state.tower),
   };
   const start = next.log.length;
   const declaration = command.kind === 'act' && typeof command.text === 'string' ? command.text.trim() : undefined;
@@ -178,7 +178,8 @@ export function advanceScene(state, command, useAI) {
     stageReturningOpening(next,readOpeningChoice(command.partyStart,state.player.name),declaration);
   } else if (command.kind === 'move' || typedMove) {
     const firstAscent = state.place === 'bellgate' && destination === 'redforge'
-      && !state.visited.includes('redforge') && campaignStarted(state);
+      && !state.visited.includes('redforge') && !state.tower.exploredFloors.some(floor => floor > 0)
+      && campaignStarted(state);
     moveTo(next,destination);
     if (firstAscent) {
       next.log.findLast(line => line.role === 'gm').text = FIRST_ASCENT_TEXT;
@@ -207,7 +208,7 @@ export function advanceScene(state, command, useAI) {
     scene:{
       place:next.place, encounter:next.encounter, companion:next.companion, visited:next.visited, discovered:next.discovered, completed:next.completed,
       partyMembers:next.partyMembers, scenePeople:next.scenePeople, collaborators:next.collaborators,
-      practice:next.practice, items:next.items, field:next.field, log:next.log.slice(start),
+      practice:next.practice, items:next.items, field:next.field, tower:next.tower, log:next.log.slice(start),
     },
   };
   if (command.kind === 'act' && state.ui.draft.trim() === entry.text) {
@@ -254,6 +255,7 @@ export function finishScene(state, id, result) {
     state.completed = next.completed;
     state.practice = next.practice;
     state.field = next.field;
+    state.tower = next.tower;
     state.log = next.log;
     state.ui.target = state.ui.explorePick = state.ui.mapPick = next.place;
     state.ui.scrollTop = 0;

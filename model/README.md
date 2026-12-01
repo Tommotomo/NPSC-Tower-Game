@@ -48,6 +48,7 @@
 | 현장 장부의 보유금·리비전·집중 효과·운반 횟수 | `training_field`에 세이브당 한 행을 둔다. 기존 `coins` 값은 동화 단위의 총액이다. 시작 지원금은 동화 8닢이고 기존 세이브의 잔액과 구매력은 그대로 복원한다. 보석·금화·은화·동화의 표시와 정산은 `dist/game/currency.js`의 단위를 따른다. |
 | 수락·정산한 의뢰와 발견한 단서 | `training_field_quest`와 `training_field_discovery`. 의뢰를 제안할 수 있는 장소와 완료 조건은 게임 규칙에서 판정한다. |
 | 연습층·네 도시의 상품과 가격, 의뢰의 지급 내용 | `field_shop_stock`과 `field_quest_definition`. 상품과 보상은 기존 `game_definition`의 아이템을 가리킨다. |
+| 200층 탑 정보 DB (21구역 · 201층 · 60몬스터 · 61구역 전리품) 및 세이브 원정 진척 | `11_tower_atlas.sql`의 `tower_zone`, `tower_floor`, `tower_monster`, `tower_loot`와 `save_tower_progress`, `save_tower_floor_state`. 0~100층은 원정 기록 구간이며 101~200층 미답지는 `gate100_opened=1` 이후 탐사 시 기록된다. 브라우저 슬롯의 `state.tower`에 대응한다. |
 
 한 행동에 해당하는 이벤트, 대사, 진행도, 보상은 같은 트랜잭션에 기록한다. 보상은 해당 이벤트에서 통로 입구의 성공 판정이 기록된 뒤 지급할 수 있다. 같은 세이브의 같은 턴이나 같은 임무 보상에는 두 번째 기록이 들어가지 않는다.
 

@@ -263,16 +263,17 @@ function questSheet(state, model) {
       </div>
     </article>`;
 
-  const boss = mission.boss;
   const bossStage = {signs: '징후', sighted: '목격', responded: '대응 기록'};
-  const threatCard = boss
-    ? renderDisclosure({
+  const threatCard = [mission.boss, mission.sideEncounter].map((encounter,index) => {
+    if (!encounter) return '';
+    const title = index === 1 ? '선택 조우 · '+(encounter.name || '숲의 흔적') : (encounter.name || '현장의 징후');
+    return renderDisclosure({
       className: 'sb-detail sb-threat-detail',
-      attrs: 'data-notebook-detail="floor-threat"',
-      summaryHTML: `<strong ${emphasis}>${h(boss.name || '외곽 소식')}</strong><span class="dossier-mono" ${helper}>${h(bossStage[boss.stage])}</span>`,
-      bodyHTML: `<p ${helper}>${h(boss.evidence)}</p>`,
-    })
-    : '';
+      attrs: 'data-notebook-detail="'+(index === 1 ? 'forest-monster' : 'floor-threat')+'"',
+      summaryHTML: `<strong ${emphasis}>${h(title)}</strong><span class="dossier-mono" ${helper}>${h(bossStage[encounter.stage])}</span>`,
+      bodyHTML: `<p ${helper}>${h(encounter.evidence)}</p>`,
+    });
+  }).join('');
 
   const questCards = mission.quests.length
     ? mission.quests.map(quest => {

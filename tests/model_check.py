@@ -322,4 +322,30 @@ db.execute("INSERT INTO training_party_role VALUES (?,'custom-sori','helper',0)"
 db.execute("UPDATE training_progress SET place_id='sailport',turn=turn+1 WHERE save_id=?",(new_slot,))
 assert party_roles() == [('traveller','baek-haedeun'),('traveller','custom-sori')]
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
-print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards and cascade.')
+
+# Apply 200-floor Tower DB atlas schema, seed rows, and save expedition progress tables.
+db.executescript((MODEL/'11_tower_atlas.sql').read_text(encoding='utf-8'))
+assert value('SELECT count(*) FROM tower_zone') == 21
+assert value("SELECT count(*) FROM tower_zone WHERE tier='threshold'") == 1
+assert value("SELECT count(*) FROM tower_zone WHERE tier='recorded'") == 10
+assert value("SELECT count(*) FROM tower_zone WHERE tier='uncharted'") == 10
+assert value('SELECT count(*) FROM tower_floor') == 201
+assert value("SELECT count(*) FROM tower_floor WHERE encounter_type='구역 최종'") == 20
+assert value('SELECT count(*) FROM tower_monster') == 60
+assert value('SELECT count(*) FROM tower_loot') == 61
+assert value("SELECT name FROM tower_zone WHERE id='Z00'") == '문턱도시'
+assert value("SELECT final_boss FROM tower_zone WHERE id='Z10'") == '귀환을 기다리는 문지기 세온'
+assert value("SELECT reward_name FROM tower_floor WHERE floor=98") == '수문장의 귀환패'
+assert value("SELECT reward_name FROM tower_floor WHERE floor=100") == '귀환자의 인장'
+assert value("SELECT reward_name FROM tower_floor WHERE floor=200") == '첫비의 물뿌리개'
+assert value('SELECT gate100_opened FROM save_tower_progress WHERE save_id=?',(new_slot,)) == 0
+must_reject('INSERT INTO save_tower_floor_state (save_id,floor,explored,cleared) VALUES (?,101,1,0)',(new_slot,))
+must_reject('UPDATE save_tower_progress SET active_floor=101 WHERE save_id=?',(new_slot,))
+db.execute('INSERT INTO save_tower_floor_state (save_id,floor,explored,cleared,cleared_turn) VALUES (?,98,1,1,2)',(new_slot,))
+db.execute('INSERT INTO save_tower_floor_state (save_id,floor,explored,cleared,cleared_turn) VALUES (?,100,1,1,3)',(new_slot,))
+db.execute('UPDATE save_tower_progress SET gate100_opened=1,active_floor=101,highest_floor=101 WHERE save_id=?',(new_slot,))
+db.execute('INSERT INTO save_tower_floor_state (save_id,floor,explored,cleared) VALUES (?,101,1,0)',(new_slot,))
+assert value('SELECT count(*) FROM save_tower_floor_state WHERE save_id=?',(new_slot,)) == 3
+assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
+assert value('PRAGMA integrity_check')=='ok'
+print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards, cascade, and 200-floor tower DB.')

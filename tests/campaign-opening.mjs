@@ -20,7 +20,7 @@ const openingLines=s=>s.log.filter(line=>line.topic===CAMPAIGN_OPENING.topic);
 test('new games open alone at Bellgate at turn zero with only immediately adjacent routes known',()=>{
   const state=createGame({name:'해솔',sheet:{job:'도예가'}});
   assert.equal(state.place,'bellgate');assert.equal(placeById.bellgate.region,'탑 바깥 · 맷돌골');
-  assert.deepEqual(state.visited,['bellgate']);assert.deepEqual(state.discovered,['bellgate','redforge','hall']);
+  assert.deepEqual(state.visited,['bellgate']);assert.deepEqual(state.discovered,['bellgate','redforge','hall','tower0']);
   assert.deepEqual([state.ui.target,state.ui.explorePick,state.ui.mapPick],['bellgate','bellgate','bellgate']);
   assert.deepEqual([state.encounter,state.companion],[null,null]);
   const opening=sceneOutcome(state);

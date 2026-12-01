@@ -2,6 +2,8 @@ import {placeById, PRACTICE} from './data.js';
 import {formatMoney} from './currency.js';
 import {cityMarkets} from './city-markets.js';
 import {hasBorrowedBottle} from './city-exploration.js';
+import {expeditionItems,isReservedForestReward} from './expedition.js';
+import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
 import {
   isValidStoredCategory,
   isValidSubcategory,
@@ -11,6 +13,7 @@ import {
 } from './item-categories.js';
 
 const prefix = 'item.field.';
+const towerBagItems = [...expeditionItems, magoBell];
 function decorateItem(item) {
   const meta = itemCategoryMeta(item);
   return {
@@ -77,8 +80,10 @@ const quests = [
 // completed local work even when the player opens or accepts the contract later.
 function cityRecords(s) {
   const events=new Set(), used=new Set(), questSteps=new Set(), completedQuests=new Set();
+  const magoJournal=[];
   for (const entry of s.log) {
     if (entry.role!=='system') continue;
+    if (entry.magoTrade) magoJournal.push(entry);
     if (entry.cityEvent) events.add(entry.cityEvent);
     if (entry.fieldAction==='use') used.add(entry.fieldId);
     if ((entry.fieldAction==='accept' || entry.fieldAction==='claim') && entry.fieldId==='courier') {
@@ -95,7 +100,7 @@ function cityRecords(s) {
       else if (Number.isInteger(stepIndex)) questSteps.add(questId+':'+stepIndex);
     }
   }
-  return {events,used,questSteps,completedQuests};
+  return {events,used,questSteps,completedQuests,magoJournal};
 }
 
 for (const [place,{visit,supply,items:stock}] of Object.entries(cityMarkets)) {
@@ -194,6 +199,10 @@ function dynamicItemList(s) {
   return Array.isArray(s.field?.dynamicItems) ? s.field.dynamicItems : [];
 }
 
+function reservedReward(raw) {
+  return isReservedForestReward(typeof raw === 'string' ? raw : raw?.name) || isReservedForestReward(raw?.id);
+}
+
 function dynamicQuestAsDefinition(dq) {
   return {
     id: dq.id,
@@ -203,7 +212,7 @@ function dynamicQuestAsDefinition(dq) {
     place: dq.place,
     returnTo: dq.returnTo,
     coins: dq.coins,
-    rewardItemSpec: dq.rewardItem || null,
+    rewardItemSpec: reservedReward(dq.rewardItem) ? null : dq.rewardItem || null,
     issuer: dq.issuer || '',
     dynamic: true,
     steps: dq.steps.map(label => [label, () => false]),
@@ -217,6 +226,7 @@ function findQuestDefinition(s, id) {
 }
 
 export function addDynamicQuest(s, spec = {}, {accept = false} = {}) {
+  if (reservedReward(spec.rewardItem)) return null;
   const name = cleanText(spec.name, 60);
   const objective = cleanText(spec.objective || spec.description, 220);
   if (!name || !objective) return null;
@@ -264,6 +274,7 @@ export function removeDynamicQuest(s, id) {
 }
 
 export function grantDynamicItem(s, spec = {}) {
+  if (reservedReward(spec)) return null;
   const rawName = cleanText(typeof spec === 'string' ? spec : spec.name, 40);
   const qty = Number.isInteger(spec?.quantity) ? Math.max(1, Math.min(99, spec.quantity)) : 1;
   const fixed = findFixedItem(spec?.id || rawName);
@@ -373,7 +384,7 @@ export function validField(state) {
       && (status==='active' || (status==='claimed' && id!=='courier')))
     && Array.isArray(f.discoveries) && new Set(f.discoveries).size===f.discoveries.length
     && f.discoveries.every(id=>discoveryKeys.has(id)) && record(state.items)
-    && items.every(item=>!Object.hasOwn(state.items,item.id) || whole(state.items[item.id]));
+    && [...items,...towerBagItems].every(item=>!Object.hasOwn(state.items,item.id) || whole(state.items[item.id]));
 }
 
 function locationBlock(state,id) { return at(state,id) ? '' : placeById[id].name+'에서 사용할 수 있어.'; }
@@ -450,12 +461,17 @@ function questView(s,q,records) {
 
 export function fieldView(s) {
   const records=cityRecords(s);
+  const {mago,magoHistory} = magoMarket(s,records.magoJournal);
   const market=cityMarkets[s.place];
-  const shopPlace=market ? s.place : 'prep';
+  const shopPlace=market || mago ? s.place : 'prep';
   const pending=s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
   const bag=items.filter(item=>quantity(s,item.key)>0).map(item=>({
     ...item,quantity:quantity(s,item.key),action:'use',blocked:pending || useBlock(s,item,records),
   }));
+  for (const item of towerBagItems) {
+    if (s.items[item.id] > 0) bag.push(decorateItem({...item,quantity:s.items[item.id],action:null,blocked:'',
+      icon:itemIconForCategory(item.category,item.subcategory)}));
+  }
   if (hasBorrowedBottle(s,records.events)) {
     bag.push(decorateItem({id:'item.city.soup-bottle', name:'푸른 끈 국병', category:'의뢰품', subcategory:'맡은 물건', quantity:1,
       description:'맷돌골 제분공이 맡긴 병. 돛나루 푸른 돛 아래 식당에서 딸에게 돌려줄 수 있다.',
@@ -472,9 +488,11 @@ export function fieldView(s) {
   }
   const allQuests = [...quests, ...dynamicQuestList(s).map(dynamicQuestAsDefinition)];
   return {
-    revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:market?.merchant || '준비실 보급 상인',
+    revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:mago?.name || market?.merchant || '준비실 보급 상인',
+    mago,magoHistory,
     quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
-    shop:items.filter(item=>item.place===shopPlace).map(item=>({...item,owned:quantity(s,item.key),action:'buy',blocked:pending || buyBlock(s,item,records)})),
+    shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))
+      : items.filter(item=>item.place===shopPlace).map(item=>({...item,owned:quantity(s,item.key),action:'buy',blocked:pending || buyBlock(s,item,records)})),
     bag,
     effects:[...(found(s,'wick') ? ['통풍구 위치 기록'+(s.completed ? '' : ' · 문지방 판정 +1')] : []),
       ...(s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : [])],
@@ -505,7 +523,8 @@ function useItem(s,item) {
   }
 }
 
-export function performFieldAction(s,{type,id,expectedRevision}={}) {
+export function performFieldAction(s,{type,id,expectedRevision,tradeDay}={}) {
+  if (type === 'mago-buy' || type === 'mago-barter') return performMagoTrade(s,{type,id,expectedRevision,tradeDay});
   if (s.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (expectedRevision!==s.field.revision) throw Error('현장 상황이 바뀌었어. 다시 확인해 줘.');
   let message;

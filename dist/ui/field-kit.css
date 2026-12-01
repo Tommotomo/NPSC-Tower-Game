@@ -402,6 +402,20 @@
 }
 
 /* Carry focus and pressure from the actual action to the item or quest it affects. */
+.field-kit .kit-cover[data-mago-cart]::before {
+  background:linear-gradient(100deg,#30271e,#211f1c 65%,#342f24);
+}
+.field-kit .mago-request { margin-block:var(--kit-gap); padding:10px 13px; border-inline-start:3px solid var(--sub); background:var(--field-faint); }
+.field-kit .mago-request > div { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:2px 12px; }
+.field-kit .mago-request span, .field-kit .mago-history li > span { font-size:var(--ui-type-meta); color:var(--console-secondary); }
+.field-kit .mago-offer .kit-item-head { display:flex; flex-wrap:wrap; }
+.field-kit .mago-methods { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:10px; margin-top:12px; }
+.field-kit .mago-method { display:grid; align-content:start; gap:6px; min-width:0; padding:9px; border:1px solid var(--field-line); }
+.field-kit .mago-method .kit-action { min-height:40px; margin:0; }
+.field-kit .mago-method .kit-hint { margin:0; }
+.field-kit .mago-history ol { display:grid; gap:8px; list-style:none; margin:0; padding:6px 0; }
+.field-kit .mago-history li { display:grid; gap:3px; padding:7px 10px; border-inline-start:2px solid var(--field-line); }
+
 .field-kit :is(.kit-item,.kit-quest):has(.kit-action:enabled:is(:active,:focus-visible)) {
   border-color: var(--console-accent-text);
 }

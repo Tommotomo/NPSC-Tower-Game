@@ -16,7 +16,7 @@ import {createView, characterView, companionView, journalView, stayButton, cityD
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, refreshOpenJournal} from './scene-archive.js';
-import {renderMap} from './map.js';
+import {renderMap, revealMapSelection} from './map.js';
 import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {themeButton} from './theme.js';
 import {objectiveTargetRoom, showToast} from './tactical-intel.js';
@@ -128,6 +128,7 @@ function renderScene() {
     '<div class="preview-field-controls">'+(training ? '<p>'+h(here.description)+'</p>' : '')+'<nav aria-label="현장 행동">'+controls.join('')+'</nav>'+(training ? cityDiscoveryControls(state,'preview-discover') : '')+
     (sceneNote ? '<p class="preview-scene-note">'+h(sceneNote)+'</p>' : '')+'</div>' + reading +
     (routeMap ? '<div class="preview-map">'+route+actionButton('지도 닫기','preview-close-map','x','tower-btn secondary')+'</div>' : '');
+  if (routeMap) revealMapSelection(scene.querySelector('.floor-map__viewport'));
   paintPreviewPicker();
   if (shownPlace && shownPlace !== state.place) motion.reveal(scene.querySelector('.vx-scene-art'));
   if (shownTurn != null && shownTurn !== state.turn) motion.reveal(scene.querySelector('.stage-prose, .preview-scene-note'));
@@ -203,7 +204,7 @@ function refocus(button) {
   const scope = ['pick','map-view','zoom','show-place'].includes(button.dataset.act) || (button.dataset.act.startsWith('preview-') || button.dataset.act === 'toggle-stay') ? scene : kit;
   const matches = [...scope.querySelectorAll('button[data-act]:enabled')];
   const same = matches.find(b => b.dataset.act === button.dataset.act && b.dataset.id === button.dataset.id && b.dataset.command === button.dataset.command);
-  const next = same || matches.find(b => button.dataset.id && b.dataset.id === button.dataset.id) ||
+  const next = same || matches.find(b => !button.dataset.tradeDay && button.dataset.id && b.dataset.id === button.dataset.id) ||
     matches.find(b => b.getAttribute('aria-selected') === 'true') || matches[0];
   next?.focus({preventScroll:true});
 }
@@ -414,7 +415,7 @@ function onClick(event) {
       feedback = '';
       renderKit();
     } else if (act === 'field-action') {
-      feedback = performFieldAction(state,{type:command,id,expectedRevision:Number(revision)});
+      feedback = performFieldAction(state,{type:command,id,expectedRevision:Number(revision),tradeDay:button.dataset.tradeDay});
       if (command === 'use' && !fieldView(state).bag.some(item => item.id === id)) {
         if (bagItem === id) bagItem = null;
         if (kitBagItem === id) kitBagItem = null;
@@ -464,6 +465,7 @@ function onClick(event) {
     }
     refocus(button);
   } catch (error) {
+    if (button.dataset.tradeDay) renderKit(true);
     errorBox.hidden = false;
     errorBox.textContent = error.message;
   }

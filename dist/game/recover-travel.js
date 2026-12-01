@@ -22,6 +22,8 @@ export function recoverSavedTravel(state, setLocation) {
 
   const to = declaredDestination(state, action.text);
   if (!placeById[from].exits.includes(to) || !confirmsArrival(state, narration.text, to)) return;
+  // Expeditions did not exist in v21. Keep old prose mentioning these places in its original city.
+  if (placeById[from].towerFloor != null || placeById[to].towerFloor != null) return;
   const needsOpening = from === 'hall' && to === 'bellgate' &&
     !state.log.some(line => line.topic === CAMPAIGN_OPENING.topic || line.campaignStart);
   const firstAscent = from === 'bellgate' && to === 'redforge' && !state.visited.includes(to);

@@ -1,5 +1,6 @@
 import {castCanon} from './cast-canon-data.js';
 import {castPerson,characterReference} from './cast-library.js';
+import {metMagoHere,permitsMagoPresence} from './tower-npc.js';
 
 const customRole = '직접 등록한 인물';
 const roleSuffixes = ['상인','사공','짐꾼','주인','장인','당번','주민','아이','종지기','돛지기','제분공','점원'];
@@ -230,5 +231,7 @@ export function applyScenePartyAction(state,action,name,meta) {
   const player=state.log.findLast(line=>line.role==='player');
   if (player?.id!==meta.replyTo || player.turn!==state.turn || player.place!==state.place) return false;
   const person=readPartyName(name,state.player.name);
+  if (!permitsMagoPresence(state,person)) return false;
+  if (person === '마고' && metMagoHere(state) && action === 'join' && player.sceneAction !== 'act') return false;
   return applyAction(state,action,person,meta);
 }

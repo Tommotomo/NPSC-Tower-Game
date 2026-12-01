@@ -1,6 +1,8 @@
 import {partyChoices} from './party-story.js';
 import {scenePerson} from './party.js';
 import {campaignChoices} from './campaign-opening.js';
+import {cityActions} from './city-exploration.js';
+import {placeById} from './data.js';
 
 // A choice is a declaration in the player's voice. It never applies a game effect itself.
 export function readChoicePair(value) {
@@ -132,7 +134,7 @@ export function getSceneChoices(state) {
   }
   const pair=localChoices(state,current);
   const offer=!state.ui.stay && current.find(line=>line.localOfferLabel);
-  if (!offer) return pair;
+  if (!offer || offer.localOffer === state.place+'-meet-mago' || (placeById[state.place].towerFloor != null && pair.includes(offer.localOfferLabel))) return pair;
   const other=pair.findLast(text=>text!==offer.localOfferLabel);
   return other ? [offer.localOfferLabel, other] : pair;
 }
@@ -142,6 +144,18 @@ function localChoices(state,current) {
   const response = current.findLast(entry => entry.role === 'companion' || entry.role === 'gm');
   const opening = campaignChoices(state,response);
   if (opening) return opening;
+  const here = placeById[state.place];
+  if (here?.towerFloor != null) {
+    const pair = partyChoices(state);
+    if (state.ui.stay) return pair;
+    const actions = cityActions(state);
+    const encounter = actions.find(action => !action.id.includes('-monster-') && !action.id.endsWith('-meet-mago'));
+    const optional = actions.find(action => action.id.includes('-monster-'));
+    const destination = placeById[here.ascentTo || here.exits[0]];
+    const move = here.ascentTo ? destination.name+'에 들어간다.' : destination.towerFloor+'층으로 내려간다.';
+    const next = encounter?.label || move;
+    return [next, optional?.label || pair.findLast(label => label !== next)];
+  }
   if (scenePerson(state)?.name !== '남라온') return partyChoices(state);
   const answers = responsePair(response);
   if (answers) return answers;
