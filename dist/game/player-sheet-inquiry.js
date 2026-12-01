@@ -1,6 +1,7 @@
 import {PROFILE_FIELDS, RESOURCE_FIELDS, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
 import {THRESHOLD_WISDOM_HELP} from './threshold.js';
 import {getJobView} from './job-system.js';
+import {playerAffinityInquiry} from './affinity-inquiry.js';
 
 const profileTerms = {
   name:/이름|성명/u, ability:/이능(?!\s*(?:상세|설명|한계|제약|약점))|각성\s*(?:여부|판정)/u,
@@ -48,6 +49,8 @@ function shown(value) {
 
 // Profile answers are GM records. A companion need not know what the player wrote privately.
 export function playerSheetInquiry(words,player,otherName,careerState) {
+  const affinity = playerAffinityInquiry(words,careerState,otherName);
+  if (affinity) return affinity;
   const match = firstPerson.exec(words);
   const named = [player.name+'의', player.name+' 시트', player.name+' 프로필'].find(term=>words.includes(term));
   if (!match && !named) return null;

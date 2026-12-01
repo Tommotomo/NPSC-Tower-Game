@@ -18,8 +18,14 @@ for (const place of Object.values(placeById)) {
   upwardRoutes.set(place.id, routes);
 }
 
-// Old movement entries have an exact route but no passenger list. Replay only
-// explicit joins and leaves for them, never today's party or a local visitor.
+// Older movement receipts have the exact upward route but no passenger list.
+export function ascentTravellers(line, travellers) {
+  const routes = upwardRoutes.get(line.place);
+  if (!routes || line.role !== 'system') return null;
+  if (Array.isArray(line.ascentParty)) return new Set(line.ascentParty);
+  return routes.has(line.text) ? travellers : null;
+}
+
 export function bondProgress(state) {
   const progress = new Map(BOND_STORIES.map(story => [story.id, {
     floors:new Set(), heard:new Set(), offers:new Set(), completedQuests:new Set(), lastTurn:-1, firstQuestDone:false,
@@ -31,14 +37,11 @@ export function bondProgress(state) {
       if (line.partyAction === 'leave') travellers.delete(line.person);
       if (line.fieldAction === 'bond-task') worked.add(line.fieldId);
       if (line.fieldAction === 'cancel') worked.delete(line.fieldId);
-      const routes = upwardRoutes.get(line.place);
-      if (routes && (Array.isArray(line.ascentParty) || routes.has(line.text))) {
-        const party = Array.isArray(line.ascentParty) ? new Set(line.ascentParty) : travellers;
-        if (party.size >= 2) {
-          const floor = placeById[line.place].towerFloor;
-          for (const story of BOND_STORIES) {
-            if (story.people.every(name => party.has(name))) progress.get(story.id).floors.add(floor);
-          }
+      const party = ascentTravellers(line,travellers);
+      if (party && party.size >= 2) {
+        const floor = placeById[line.place].towerFloor;
+        for (const story of BOND_STORIES) {
+          if (story.people.every(name => party.has(name))) progress.get(story.id).floors.add(floor);
         }
       }
     }

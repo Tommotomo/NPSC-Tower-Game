@@ -6,6 +6,7 @@ import { cityObjective } from '../game/city-exploration.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { fieldView } from '../game/field-kit.js';
 import {getJobView} from '../game/job-system.js';
+import {characterAffinities} from '../game/affinity.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
 import {castPerson, castProgression} from '../game/cast-library.js';
 import {towerNpcs} from '../game/tower-npc-data.js';
@@ -92,6 +93,7 @@ function currentStayNarratedPeople(state) {
 
 function peopleRecord(state,field,log) {
   const roster = partyRoster(state);
+  const affinities = characterAffinities(state);
   const nearby = new Map(), seen = new Map(), relations = new Map(), speech = new Map();
   const here = placeById[state.place].name;
   const currentCityPeople = new Set(), currentSpeakers = new Set(), departed = new Set();
@@ -133,7 +135,7 @@ function peopleRecord(state,field,log) {
     const canon = castPerson(name);
     const knownNpc = recordedNpcs.has(name) || towerNpcRoles.has(name) || canon;
     const kind = roster.travellers.includes(name) ? 'party' : knownNpc ? 'npc' : 'extra';
-    nearby.set(name,{name,kind,role:towerNpcRoles.get(name) ?? role,...(canon ? {progression:castProgression(canon)} : {}),affection:null,thought:null,speech:speech.get(name) ?? null});
+    nearby.set(name,{name,kind,role:towerNpcRoles.get(name) ?? role,...(canon ? {progression:castProgression(canon)} : {}),affection:affinities.get(name) ?? null,thought:null,speech:speech.get(name) ?? null});
   }
   for (const name of new Set([state.encounter,...roster.present])) {
     if (!name) continue;
@@ -154,7 +156,7 @@ function peopleRecord(state,field,log) {
     present(name, profile.canon ? profile.role : '이 장면에서 만남');
   }
   return {
-    nearby:[...nearby.values()], party:roster.travellers, helpers:roster.helpers,
+    affinities, nearby:[...nearby.values()], party:roster.travellers, helpers:roster.helpers,
     pastPeople:[...seen.values()].filter(({name}) => !nearby.has(name)).map(record=>({
       ...record, travelled:travelled.has(record.name), helped:helped.has(record.name),
     })), reportedRelationships:[...relations.values()],

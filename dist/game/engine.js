@@ -408,6 +408,8 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
       const gesture = companionGesture(reply.speaker ? {...state,encounter:reply.speaker} : state,reply.topic);
       if (gesture) addLine(state,'gm',gesture);
     }
-    addLine(state, reply.role, reply.text, {topic:reply.topic,...(reply.speaker ? {speaker:reply.speaker} : {})});
+    addLine(state, reply.role, reply.text, {topic:reply.topic,...(reply.speaker ? {speaker:reply.speaker} : {}),
+      ...(reply.affinityLookup ? {affinityLookup:true} : {}),
+      ...(reply.affinityAction ? {affinityAction:reply.affinityAction} : {})});
   }
 }

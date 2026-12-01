@@ -1,4 +1,5 @@
 import {editedPlayerProfile, PROFILE_FIELDS, RESOURCE_FIELDS, restorePlayerProfile, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
+import {partyRoster,resolveSpeakerAlias} from './party.js';
 
 const numericFields = new Map([...STAT_FIELDS, ...RESOURCE_FIELDS,
   {key:'level',label:'레벨',min:0,max:9999}].map(field => [field.key,field]));
@@ -24,7 +25,8 @@ const uncertain = /[?？]|(?:다면|라면|이면|으면|일까|될까|올랐을
 const quote = /“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』|"[^"]*"/gu;
 const proseEnd = /[.!。！]+$/u;
 const personName = '[\\p{L}\\p{N}·ㆍ -]{1,48}?';
-const relationStatus = /^(?:절친(?:한 친구)?|가까운 친구|친구|동료|연인|파트너|약혼자|부부|가족|스승|제자|라이벌|경쟁자|적대 관계|협력 관계|동맹|원수|친밀한 사이|서로 신뢰하는 사이)$/u;
+const relationStatus = /^(?:얼굴만 아는 사이|아는 사이|절친(?:한 친구)?|가까운 친구|친구|동료|연인|파트너|약혼자|부부|가족|스승|제자|라이벌|경쟁자|서먹한 사이|경계하는 사이|적대 관계|협력 관계|동맹|원수|친밀한 사이|서로 신뢰하는 사이|헤어진 사이)$/u;
+const romanticRelations = new Set(['연인','약혼자','부부']);
 const factEnd = '(?:됐(?:다|어(?:요)?)|되었(?:다|어(?:요)?)|되었다|된다|되었다고 확정했다|바뀌었(?:다|어(?:요)?)|변했(?:다|어(?:요)?)|확정(?:됐다|되었다))';
 const labelEnd = new RegExp('(?:\\s*(?:으?로|이|가)\\s*'+factEnd+'|(?:이다|입니다|이야|예요|이에요))$','u');
 
@@ -95,7 +97,10 @@ function relationFact(body,pc,gm) {
   const person = match[1].trim();
   if (/(?:은|는|의|을|를|이|가|도|와|과|에서|에게|하고)\s/u.test(person) ||
       /^(?:그|그녀|그들|누군가|나|너|저|우리|친구|사람)$/u.test(person)) return null;
-  const value = match[2].replace(/^(?:이제|서로|정식으로)\s+/u,'').replace(labelEnd,'').trim();
+  const outcome = match[2].replace(/^(?:(?:이제|서로|다시|정식으로|마음을 확인하고|서로의 마음을 확인하고|화해하고)\s+)+/u,'');
+  let value = outcome.replace(labelEnd,'').trim();
+  if (/^(?:사귀기로 (?:했다|했어(?:요)?)|연인(?:이 되기|으로 지내기)로 (?:했다|했어(?:요)?)|사귀기 시작했다)$/u.test(outcome)) value='연인';
+  if (/^(?:연인 관계를 (?:끝냈다|정리했다|(?:끝내기|정리하기)로 했다)|헤어지기로 (?:했다|했어(?:요)?))$/u.test(outcome)) value='헤어진 사이';
   if (person===pc || !relationStatus.test(value)) return null;
   return {field:'relationship',person,value};
 }
@@ -182,10 +187,40 @@ function restatedDelta(remaining,delta) {
   return false;
 }
 
+// A narrated acceptance can complete the player's actual offer. An unsolicited
+// GM statement cannot choose a romance, breakup, or partner for the player.
+function offeredRelationship(state,person,value,declarations,known) {
+  const decision = '(?:(?:말|제안|고백|이야기)(?:한다|했다|했어(?:요)?)|물었다|묻는다)';
+  const offer = value==='헤어진 사이' ? '(?:헤어지자고|연인 관계를 끝내자고)' :
+    value==='연인' ? '(?:좋아한다고|사귀자고|연인이 되자고)' : '(?:결혼하자고|약혼하자고)';
+  const starter = new RegExp('^'+offer+'\\s*'+decision+'$','u');
+  const acceptance = value==='연인' ? /^사귀자는\s*제안을?\s*(?:받아들였다|받아들인다|수락했다|수락한다)$/u :
+    value==='헤어진 사이' ? /^헤어지자는\s*제안을?\s*(?:받아들였다|받아들인다|수락했다|수락한다)$/u :
+    /^청혼(?:을 수락)?(?:했다|한다)$/u;
+  return declarations.some(line=>{
+    if (uncertain.test(line) || /거절|장난|연습|척(?:했|한다|하는)/u.test(line)) return false;
+    const body = subjectBody(line.replace(proseEnd,''),state.player.name,false);
+    const to = /^(.{1,40}?)(?:에게|한테|와|과|랑|하고|의)\s+(.+)$/u.exec(body);
+    const addressee = to ? resolveSpeakerAlias(to[1],known) : state.encounter || state.companion;
+    const action=to?.[2] || body;
+    return addressee===person && (starter.test(action) || acceptance.test(action));
+  });
+}
+
 function collectChanges(state,declarations,narration,updates) {
   const proposals = new Map();
-  const remember = (change,evidence) => {
+  const remember = (change,evidence,gm) => {
     if (!change) return;
+    if (change.field==='relationship' && (romanticRelations.has(change.value) || change.value==='헤어진 사이')) {
+      // A romance must have an identifiable partner from the player's history.
+      const recorded = state.log.filter(line=>line.role==='system' && line.rpChange?.field==='relationship').map(line=>line.rpChange.person);
+      const known = [...partyRoster(state).known,...recorded];
+      const partner = resolveSpeakerAlias(change.person,known);
+      if (!partner) return;
+      if (change.value==='헤어진 사이' && !romanticRelations.has(currentValue(state,'relationship',partner))) return;
+      if (gm && proposals.get('relationship\n'+partner)?.value!==change.value && !offeredRelationship(state,partner,change.value,declarations,known)) return;
+      change = {...change,person:partner};
+    }
     const key=change.field+'\n'+(appendFields.has(change.field) ? change.value : change.person || '');
     proposals.set(key,{...change,evidence});
   };
@@ -207,7 +242,7 @@ function collectChanges(state,declarations,narration,updates) {
       if (uncertain.test(line)) continue;
       const parsed=statement(state,line,gm,proposals);
       if (!parsed) {
-        for (const update of candidates) remember(modelFact(state,update,line,gm),line);
+        for (const update of candidates) remember(modelFact(state,update,line,gm),line,gm);
         continue;
       }
       if (parsed.delta!==undefined) {
@@ -218,7 +253,7 @@ function collectChanges(state,declarations,narration,updates) {
           declarationDeltas.set(parsed.field,deltas);
         }
       }
-      remember(parsed,line);
+      remember(parsed,line,gm);
     }
   }
   for (const [current,max] of [['hp','maxHp'],['mp','maxMp']]) {

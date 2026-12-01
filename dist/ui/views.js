@@ -22,6 +22,8 @@ import { partyRoster, scenePerson, storyIntroduction } from '../game/party.js';
 import { castCareerLabel, cleanSpeechSample } from '../game/cast-library.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
 import { expeditionBonds } from '../game/bond-records.js';
+import { characterAffinities } from '../game/affinity.js';
+import { affinityReading } from './affinity.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { gameNumber } from './play-motion.js';
 import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-intel.js';
@@ -376,6 +378,7 @@ export function companionView({state, places}) {
   const latest = state.log.findLast(entry => entry.role === 'companion' && sceneSpeaker(entry,state) === person.name &&
     (!state.pendingReply || entry.turn !== state.pendingReply.turn));
   const roster=partyRoster(state);
+  const affinity=characterAffinities(state).get(person.name);
   const introduced=storyIntroduction(state,person.name);
   const status=[roster.travellers.includes(person.name) ? '동행 중' : '대화 중', roster.helpers.includes(person.name) && '현장 협력 중'].filter(Boolean).join(' · ');
   const details = introduced ? [] : [
@@ -394,6 +397,8 @@ export function companionView({state, places}) {
       ${person.progression ? `<p class="vx-person-role">${h(castCareerLabel(person.progression))}</p>` : ''}
       <p class="vx-person-role">${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
     </div></div>
+    ${affinity ? `<section class="vx-affinity"><h4>등반자와의 관계</h4>${affinityReading(affinity,{showNext:true})}
+      <p class="affinity-hint">대화를 나누고 함께 탐사하면 가까워져. 모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 연인은 서로 마음을 확인한 장면에서 기록돼.</p></section>` : ''}
     ${introduced?.evidence ? '<section><h4>첫 만남</h4>'+paragraphs(introduced.evidence)+'</section>' : ''}
     ${details.length ? '<section class="companion-record">'+details.join('')+'</section>' : ''}
     ${latest ? `<section class="vx-last-words"><h4>최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}

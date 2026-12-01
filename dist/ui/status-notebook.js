@@ -1,5 +1,6 @@
 import {actionButton, escapeHTML as h, renderDisclosure, renderTabs, setActiveTab} from './shared.js';
 import {statusData} from './status-data.js';
+import {affinityReading} from './affinity.js';
 import {moneyParts} from '../game/currency.js';
 import {fieldView} from '../game/field-kit.js';
 import {groupItemsByCategory, summarizeItemCategories} from '../game/item-categories.js';
@@ -200,18 +201,30 @@ function statusSheet(model) {
     bodyHTML: facts(secondary) + (model.identity.description ? `<p class="sb-profile-text">${h(model.identity.description)}</p>` : ''),
   });
 
-  // Preserve full relationship data cleanly inside a collapsible dossier section
   const partyText = model.party.length ? model.party.join(', ') : '혼자 이동 중';
   const relRows = [['동행 중', partyText]];
   if (model.helpers.length) relRows.push(['현장 협력 중', model.helpers.join(', ')]);
   for (const r of model.reportedRelationships) relRows.push([r.name + ' (역할극 기록)', r.value]);
-  const pastRows = model.pastPeople.map(({name, place, turn, travelled, helped}) => [
+  const nearbyNames = new Set(model.nearby.map(person=>person.name));
+  const pastRows = new Map(model.pastPeople.map(({name, place, turn, travelled, helped}) => [
     name,
     [travelled && '이전 동행', helped && '이전 협력', place, turn ? turn + '턴' : '프롤로그'].filter(Boolean).join(' · '),
-  ]);
+  ]));
+  const currentRows = new Map();
+  for (const name of model.affinities.keys()) {
+    if (nearbyNames.has(name)) currentRows.set(name,'');
+    else if (!pastRows.has(name)) pastRows.set(name,'');
+  }
+  function relationshipGroup(title,rows) {
+    if (!rows.size) return '';
+    const people = [...rows].map(([name,history]) => `<div><dt ${helper}>${h(name)}</dt><dd>
+      ${affinityReading(model.affinities.get(name),{showNext:true})}${history ? '<small>'+h(history)+'</small>' : ''}</dd></div>`).join('');
+    return `<div class="sb-sub-block"><span class="sb-sub-k dossier-mono" ${helper}>${h(title)}</span><dl class="sb-facts sb-affinities">${people}</dl></div>`;
+  }
   const relSummaryParts = [
     facts(relRows),
-    pastRows.length ? `<div class="sb-sub-block"><span class="sb-sub-k dossier-mono" ${helper}>이전에 만난 인물</span>${facts(pastRows)}</div>` : '',
+    relationshipGroup('현재 만난 인물',currentRows),
+    relationshipGroup('이전에 만난 인물',pastRows),
     model.relationships ? `<div class="sb-sub-block"><span class="sb-sub-k dossier-mono" ${helper}>등반자가 기록한 관계</span><p class="sb-profile-text">${h(model.relationships)}</p></div>` : '',
     actionButton('만남·동행 관리 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="companion"'),
   ].join('');
@@ -219,7 +232,7 @@ function statusSheet(model) {
   const relationsDetail = renderDisclosure({
     className: 'sb-detail',
     attrs: 'data-notebook-detail="dossier-relations"',
-    summaryHTML: `<strong ${emphasis}>인연 · 관계</strong><span class="dossier-mono" ${helper}>${model.party.length + model.helpers.length + model.reportedRelationships.length}</span>`,
+    summaryHTML: `<strong ${emphasis}>인연 · 관계</strong><span class="dossier-mono" ${helper}>${currentRows.size + pastRows.size}명</span>`,
     bodyHTML: relSummaryParts,
   });
 

@@ -6,6 +6,7 @@ import {isCampaignOpening} from '../game/campaign-opening.js';
 import {npcPortraitUrl} from '../game/portraits.js';
 import {npcPortraitLevel} from '../game/party.js';
 import {statusData} from './status-data.js';
+import {affinityReading} from './affinity.js';
 import {castCareerLabel} from '../game/cast-library.js';
 import {actionButton, escapeHTML as h} from './shared.js';
 
@@ -213,7 +214,6 @@ export function collectFieldClues(state) {
 export function renderPresenceIntelPanel(state) {
   const model = statusData(state);
   const nearby = model.nearby.slice().sort((left,right) => presenceOrder[left.kind] - presenceOrder[right.kind]);
-  const relationMap = new Map((model.reportedRelationships || []).map(row => [row.name, row.value]));
   const activeCount = nearby.length;
 
   const badgeHTML = activeCount > 0
@@ -231,12 +231,8 @@ export function renderPresenceIntelPanel(state) {
     `;
   } else {
     peopleHTML = nearby.map(person => {
-      const isTraveller = person.kind === 'party';
       const isHelper = model.helpers.includes(person.name);
       const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, castCareerLabel(person.progression)].filter(Boolean).join(' · ');
-      const relLabel = relationMap.get(person.name);
-      const bondPct = relLabel ? 78 : isTraveller ? 68 : isHelper ? 60 : 45;
-      const bondText = relLabel || (isTraveller ? '동행' : isHelper ? '협력' : '조우');
       return `
         <article class="presence-card" data-kind="${person.kind}">
           <div class="presence-card-top">
@@ -247,11 +243,7 @@ export function renderPresenceIntelPanel(state) {
                 <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
               </div>
               <div class="dossier-mono presence-role">${h(description)}</div>
-              <div class="presence-bond">
-                <span class="dossier-mono presence-bond-k">REL</span>
-                <div class="presence-bond-track"><div class="presence-bond-fill" style="width:${bondPct}%"></div></div>
-                <span class="dossier-mono presence-bond-v">${h(bondText)}</span>
-              </div>
+              ${affinityReading(person.affection)}
             </div>
           </div>
           ${person.speech ? `<p class="presence-quote">"${h(person.speech)}"</p>` : ''}

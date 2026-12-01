@@ -1,5 +1,6 @@
 import {narratedArrival} from './scene-travel.js';
 import {expeditionBonds} from './bond-records.js';
+import {characterAffinities} from './affinity.js';
 import { extendLocalScene } from './local-prose.js';
 import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
 import { includeScenePeople, localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
@@ -7,6 +8,7 @@ import { addressedPartyName } from './party-story.js';
 import { encounterCasting } from './encounter-casting.js';
 import { applyPartyEvents, extractScenePresence, isNonSceneLookup } from './party-events.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
+import {recordAffinityAction} from './affinity-actions.js';
 import { applyQuestProgress } from './quest-progress.js';
 import { applyItemUpdates } from './item-updates.js';
 import { denominations, moneyParts } from './currency.js';
@@ -372,10 +374,16 @@ export function buildTurnRequest(state, playerEntryId) {
   if (state.career?.stage) {
     scene.player.career = {level:career.level,title:career.title,weapon:career.equippedWeapon,skills:career.skills.map(s=>s.name),lastUse:career.lastUse};
   }
+  const interaction = current.aftermath.find(line=>line.affinityAction)?.affinityAction;
+  if (interaction) scene.thisTurn.affinityAction = {person:interaction.person,action:interaction.label};
   if (state.encounter && state.companion && state.encounter!==state.companion) {
     scene.fellowTraveller = partyPerson(state.companion);
   }
-  if (sheetInquiry) scene.thisTurn.sheetInquiry = true;
+  if (sheetInquiry) {
+    scene.thisTurn.sheetInquiry = true;
+    const record = current.aftermath.find(line=>line.affinityLookup);
+    if (record) scene.thisTurn.affinityRecord = record.text;
+  }
   const presentWithMerchants = [...new Set([...roster.present, ...localShopkeepers(state.place)])];
   if (!sheetInquiry && presentWithMerchants.includes(addressed)) scene.thisTurn.addressedTo = addressed;
   if (!sheetInquiry) {
@@ -395,7 +403,9 @@ export function buildTurnRequest(state, playerEntryId) {
   }
   const arrangedScene = ['move','inspect','discover','start-campaign'].includes(current.player.sceneAction);
   let instruction = arrangedScene ? SCENE_INSTRUCTION : DECLARATION_INSTRUCTION;
-  if (sheetInquiry) instruction += ' 등반자의 현재 레벨은 player.level의 확정된 숫자로 답한다.';
+  if (interaction) instruction += ' thisTurn.affinityAction은 지금 등반자가 그 인물에게 한 행동이다. 상대의 반응을 장면으로 보여 준다. 사과만으로 용서·화해·연애를 확정하지 않는다.';
+  if (sheetInquiry) instruction += ' 관계 조회는 thisTurn.affinityRecord에 적힌 단계와 점수대로, 등반자의 현재 레벨은 player.level의 확정된 숫자로 답한다.';
+  instruction += ' playerAffinities는 등반자와 각 인물의 현재 관계다. 말투와 친밀감에 반영하되 우정 점수만으로 연인이 되지는 않는다. 새 연애나 이별은 당사자 쌍방의 확정된 선택을 따르고, 일방적인 고백이나 질문을 관계 확정으로 취급하지 않는다.';
   if (scene.player.career) instruction += ' player.career는 게임에서 확정한 원정 직업·장비·사용 가능한 기술이다. 직업 습득과 스킬 발동 결과는 수첩과 확정된 사건을 따르고, 전직만으로 캐릭터의 형질이나 이능을 바꾸지 않는다.';
   if (expedition) instruction += ' 지금은 원정 중이다. floor.boss는 층을 통과하는 조우, floor.sideEncounter는 원하면 살필 수 있는 별개의 흔적이다. 각 조우의 signs 단계에는 보이는 단서만, sighted 단계에는 확인한 정체와 행동만 묘사한다. 길드 등록, 공략, 전리품은 이번 턴에 확정된 사건을 따른다. 장부에 기록된 보상은 itemUpdates에 다시 넣지 않는다.';
   if (expedition) instruction += ' 갈림길 수레는 floor.roadsideCart가 있는 곳에서만 묘사한다. 처음에는 수레에 난 표식만 보인다. 현재 층에서 상인을 만났을 때만 이름과 거래 목록을 알 수 있고, 거래 결과는 현장 수첩에 기록된다. 손님과 상인은 각자의 길을 간다.';
@@ -424,6 +434,12 @@ export function buildTurnRequest(state, playerEntryId) {
     [...roster.present,...casting.candidates.map(person=>person.name)]);
   const relatedNames = new Set([...roster.present,...scene.offstageReferences.people.map(person=>person.name)]);
   scene.confirmedRelationships = confirmedRelationships(state,current.player.text,relatedNames);
+  const affinities = characterAffinities(state);
+  const affinityNames = [...new Set([addressed,state.encounter,state.companion,...relatedNames])].filter(name=>affinities.has(name));
+  scene.playerAffinities = affinityNames.slice(0,8).map(name=>{
+    const {stage,score} = affinities.get(name);
+    return {person:name,stage,score};
+  });
   let prompt = JSON.stringify(scene);
   const tooLong = () => system.length + prompt.length > 32_000;
   while (scene.previousTurns.length > 1 && tooLong()) {
@@ -439,7 +455,7 @@ export function buildTurnRequest(state, playerEntryId) {
   }
   // Keep the latest exchange, active speaker voices, and full current input.
   // Trim supplementary evidence farthest from the player's immediate subject first.
-  for (const optional of [scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.roster.priorTies,scene.confirmedRelationships,scene.roster.voices]) {
+  for (const optional of [scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.roster.priorTies,scene.confirmedRelationships,scene.playerAffinities,scene.roster.voices]) {
     while (optional.length && tooLong()) {
       optional.pop();
       prompt = JSON.stringify(scene);
@@ -507,7 +523,8 @@ export function parseReply(text) {
 
 // Evaluate only this turn's declaration and committed GM text. A copy keeps a
 // malformed reply or a failed validation from touching the visible save.
-function commitTurnUpdates(state, player, log, source, updates, questUpdates = [], itemUpdates = []) {
+function commitTurnUpdates(state, current, log, source, updates, questUpdates = [], itemUpdates = []) {
+  const player = current.player;
   const confirmed = {...state, log, field: structuredClone(state.field), items: {...state.items}};
   delete confirmed.pendingReply;
   const turnLines = log.slice(log.indexOf(player)+1).filter(line=>line.turn===player.turn);
@@ -515,6 +532,7 @@ function commitTurnUpdates(state, player, log, source, updates, questUpdates = [
   const dialogue = turnLines.filter(line=>line.role==='companion').map(line=>line.text).join('\n');
   if (!gm.some(line=>line.topic==='player.sheet')) {
     const gmText = gm.map(line=>line.text).join('\n\n');
+    recordAffinityAction(confirmed,player,current.aftermath.find(line=>line.affinityAction)?.affinityAction);
     applyConfirmedUpdates(confirmed,{
       declaration:player.text, gm:gmText, updates,
       turn:player.turn, id:player.id, source,
@@ -557,7 +575,7 @@ export function commitLocalTurnUpdates(state, id) {
   if (!current) return;
   const gm = current.aftermath.filter(line=>line.role==='gm').map(line=>line.text).join('\n\n');
   const next = projectParty(state,current,gm,[],'local');
-  commitTurnUpdates(next,current.player,next.log,'local');
+  commitTurnUpdates(next,current,next.log,'local');
   extendLocalScene(next,current);
   commitProjection(state,next);
 }
@@ -638,7 +656,9 @@ export function applyTurnReply(state, playerEntryId, text) {
   const openingDialogue = current.aftermath.some(line=>line.role==='companion' && line.campaignOpeningDialogue);
   const originalLines = current.aftermath.filter(line=>narrativeRole(line.role));
   const returningOpening = current.player.sceneAction==='start-campaign' && originalLines.find(line=>line.role==='gm' && line.openingTitle);
-  const generated = lines.map(line=>{
+  // A journal lookup keeps the value the game calculated before contacting the narrator.
+  const affinityRecord = current.aftermath.find(line=>line.affinityLookup);
+  const generated = affinityRecord ? [{...affinityRecord,replyTo:playerEntryId}] : lines.map(line=>{
     const index = originalLines.findIndex(entry=>entry.role===line.role && (entry.role==='gm' || entry.speaker===line.speaker));
     const id = index>=0 ? originalLines.splice(index,1)[0].id : crypto.randomUUID();
     return {...line,id,...(returningOpening && line.role==='gm' ? {openingTitle:returningOpening.openingTitle,profileOpening:'model',choices:parsed.choices || returningOpening.choices} : {}),...(openingDialogue && line.speaker && line.speaker===state.encounter ? {campaignOpeningDialogue:true} : {}),
@@ -653,7 +673,7 @@ export function applyTurnReply(state, playerEntryId, text) {
   const insertAt = firstProse < 0 ? current.aftermath.length : firstProse;
   const systemTail = current.aftermath.slice(insertAt).filter(entry => !narrativeRole(entry.role));
   const log = state.log.slice(0,current.index + 1 + insertAt).concat(generated,systemTail,receipts);
-  commitTurnUpdates(next,current.player,log,'ai',parsed.updates,parsed.questUpdates,parsed.itemUpdates);
+  commitTurnUpdates(next,current,log,'ai',parsed.updates,parsed.questUpdates,parsed.itemUpdates);
   commitProjection(state,next);
   return true;
 }

@@ -50,7 +50,8 @@ test('the status notebook reads only disclosed locations, actual party, and avai
   assert.deepEqual(book.party,['남라온']);
   assert.deepEqual(book.nearby.map(p=>p.name),book.party);
   assert.equal(book.nearby[0].speech,state.log.at(-1).text);
-  assert.equal(book.nearby[0].affection,null);
+  assert.equal(book.nearby[0].affection.stage,'얼굴만 아는 사이');
+  assert.equal(book.nearby[0].affection.score,0);
   assert.equal(book.nearby[0].thought,null);
   assert.deepEqual(book.vitals.map(v=>v.current),[null,null]);
   assert.equal(book.progress.current,0);

@@ -3237,24 +3237,38 @@ html[data-skin="field"] .tower-app .dest-move-btn {
   color: var(--ink-secondary);
   overflow-wrap: anywhere;
 }
-.presence-bond {
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.affinity-reading {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 11px;
+  white-space: normal;
 }
-.presence-bond-k { font-size: 9.5px; color: var(--ink-muted); }
-.presence-bond-track {
-  flex: 1 1 0;
+.presence-meta .affinity-reading { margin-top: 5px; }
+.affinity-labels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  flex-wrap: wrap;
+}
+.affinity-labels strong { color: var(--ink-primary); }
+.affinity-labels span, .affinity-next, .affinity-hint { color: var(--ink-secondary); }
+.affinity-labels span { font-variant-numeric: tabular-nums; }
+.affinity-track {
+  position: relative;
   height: 5px;
   background: var(--bg-input);
   border: 1px solid var(--border-hair);
 }
-.presence-bond-fill {
-  height: 100%;
-  background: var(--presence-line);
-}
-.presence-bond-v { font-size: 10px; font-weight: 700; color: var(--presence-ink); }
+.affinity-track > div { position: absolute; top: 0; bottom: 0; }
+.affinity-track .is-positive { left: 50%; background: var(--sub); }
+.affinity-track .is-negative { right: 50%; background: var(--point); }
+.affinity-track::after { content: ""; position: absolute; inset: -1px auto -1px 50%; width: 1px; background: var(--ink-muted); }
+.affinity-next { font-size: 11px; }
+.affinity-hint { margin: 6px 0 0; font-size: 12px; }
+.status-notebook .sb-affinities dd { white-space: normal; }
+.status-notebook .sb-affinities dt { overflow-wrap: anywhere; }
 .presence-quote {
   margin: 0;
   padding: 6px 8px;

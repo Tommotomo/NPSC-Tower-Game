@@ -8,6 +8,7 @@ import {addressedPartyName, socialReply, streetDetail} from './party-story.js';
 import { RAON, quietBeats } from './raon.js';
 import { castInquiry } from './cast-inquiry.js';
 import { playerSheetInquiry } from './player-sheet-inquiry.js';
+import {affinityActionReply} from './affinity-actions.js';
 
 import { recallScenes } from './scene-memory.js';
 import {formatMoney} from './currency.js';
@@ -420,6 +421,8 @@ function interpretHere(state, words, target, stay, absentAddressee) {
   const report = fieldInquiry(state,words);
   if (report) return {role:'gm',topic:'floor.report',text:report};
   if (absentAddressee) return {role:'gm',topic:'party.address',text:'주위를 돌아보지만 '+absentAddressee+'의 모습은 보이지 않는다.'};
+  const interaction = affinityActionReply(state,words);
+  if (interaction) return interaction;
   const opening = campaignOpeningReply(state,words);
   if (opening) return opening;
   const raon = person?.name === '남라온';
