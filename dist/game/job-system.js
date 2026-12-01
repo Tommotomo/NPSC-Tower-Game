@@ -5,8 +5,9 @@ import {expeditionEncounter, nearestScoutTrace, recordExpeditionEncounter} from 
 import {matchSkillProfile,traitProfile} from './job-aptitude.js';
 import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,validStatGrowth} from './stat-growth.js';
 import {FIRST_VISIT_XP,RP_DISCOVERY_XP} from './rp-exploration.js';
+import {BASE_LEVEL_XP,flatCurve,growingCurve,MAX_LEVEL,xpToNextLevel} from './level-xp.js';
 
-const levels = [1,15,30,50,75,100,150,200];
+const levels = [1,15,30,50,75,100,150,MAX_LEVEL];
 const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
 const arms = new Map();
 for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
@@ -49,62 +50,77 @@ function sheetLevel(sheet) {
   return match ? Number(match[1]) : null;
 }
 
-const supportedLevel = value=>value === null ? null : Math.min(200,Math.max(1,value));
+const supportedLevel = value=>value === null ? null : Math.min(MAX_LEVEL,Math.max(1,value));
+const curveFor = career=>career.xpCurve===growingCurve.version ? growingCurve : flatCurve;
 
-export function initialCareer(state) {
+export function initialCareer(state,{legacy=false}={}) {
   const start = supportedLevel(sheetLevel(state.player?.sheet));
   const receipts=earnedXp(state);
-  return {stage:0,jobId:null,branchId:null,weaponSlot:'main',syncedSheetLevel:start,xpOffset:start===null ? 0 : (start-1)*100-receipts,
+  const curve=legacy ? flatCurve : growingCurve;
+  return {stage:0,jobId:null,branchId:null,weaponSlot:'main',syncedSheetLevel:start,
+    xpCurve:curve.version,xpOffset:start===null ? 0 : curve.xpAt(start)-receipts,
     bonusXp:0,prepared:null,readyAt:{},lastUse:null,masteredId:null,
-    statGrowth:initialStatGrowth(Math.min(Number.MAX_SAFE_INTEGER,receipts),start===null ? levelAt(receipts)-1 : 0)};
+    statGrowth:initialStatGrowth(Math.min(Number.MAX_SAFE_INTEGER,receipts),start===null ? curve.levelAt(receipts)-1 : 0)};
 }
 
-const levelAt = xp=>Math.min(200,1+Math.floor(Math.max(0,xp)/100));
-
 function progression(state,career) {
+  const curve=curveFor(career);
   const earned = earnedXp(state)+career.bonusXp;
   let offset = career.xpOffset;
   const raw = Math.max(0,earned+offset);
+  const previousLevel=curve.levelAt(raw);
   const entered = sheetLevel(state.player?.sheet);
   const recorded = supportedLevel(entered);
   const legacy = career.syncedSheetLevel === undefined;
-  if (recorded !== null && recorded !== career.syncedSheetLevel && (!legacy || levelAt(raw) !== recorded)) {
+  if (recorded !== null && recorded !== career.syncedSheetLevel && (!legacy || previousLevel !== recorded)) {
     // A numeric setting is the player's chosen level, even after advancement.
-    offset = (recorded-1)*100-earned;
-  } else if (legacy && recorded === null && levelAt(raw)<levels[career.stage]) {
+    offset = curve.xpAt(recorded)-earned;
+  } else if (legacy && recorded === null && previousLevel<levels[career.stage]) {
     // An unnumbered old sheet keeps its previously displayed career level.
-    offset = (levels[career.stage]-1)*100+raw%100-earned;
+    const withinLevel=raw-curve.xpAt(previousLevel);
+    offset = curve.xpAt(levels[career.stage])+withinLevel-earned;
   }
   const xp = Math.max(0,earned+offset);
-  return {offset,xp,level:levelAt(xp),entered,receipts:Math.min(Number.MAX_SAFE_INTEGER,earned)};
+  return {curve,offset,xp,level:curve.levelAt(xp),entered,receipts:Math.min(Number.MAX_SAFE_INTEGER,earned)};
 }
 
-function historicalGrowth(state,{receipts,offset,level}) {
+// Rebase only the cost of levels already reached. Unspent XP (including
+// post-cap mastery XP), permanent receipts and allocated points stay intact.
+export function upgradeLevelCurve(state) {
+  if (state.career.xpCurve===growingCurve.version) return;
+  const {level,offset}=progression(state,state.career);
+  state.career={...state.career,xpCurve:growingCurve.version,xpOffset:offset+(growingCurve.xpAt(level)-flatCurve.xpAt(level))};
+}
+
+function historicalGrowth(state,{receipts,offset,level,curve}) {
   if (offset!==state.career.xpOffset) return 0;
   const changes=(state.log || []).filter(line=>line.role==='system' && line.rpUpdateOf && line.rpChange?.field==='level')
     .map(({rpChange})=>({before:supportedLevel(sheetLevel({level:rpChange.previous})),after:supportedLevel(sheetLevel({level:rpChange.value}))}))
     .filter(change=>change.after!==null);
-  const xpLimit=Math.min(MAX_GROWTH_POINTS,Math.floor(receipts/100));
-  if (!changes.length) return Math.min(xpLimit,Math.max(0,level-levelAt(offset)));
+  const xpLimit=Math.min(MAX_GROWTH_POINTS,Math.floor(receipts/BASE_LEVEL_XP));
+  if (!changes.length) return Math.min(xpLimit,Math.max(0,level-curve.levelAt(offset)));
   // A recorded RP change fixes a new starting level. XP spent at the old cap
   // cannot become points when that change lowers the sheet level.
   const last=changes.at(-1);
-  const xpAtLastEdit=(last.after-1)*100-offset;
+  const xpAtLastEdit=curve.xpAt(last.after)-offset;
   if (xpAtLastEdit<0 || xpAtLastEdit>receipts) return 0;
   let confirmed=Math.max(0,level-last.after);
   for (let i=1;i<changes.length;i++) {
     confirmed+=Math.max(0,(changes[i].before ?? 0)-changes[i-1].after);
   }
   const first=changes[0];
-  if (changes.length===1 && first.before!==null && first.before<200) {
-    confirmed+=Math.min(first.before-1,Math.floor(xpAtLastEdit/100));
+  if (changes.length===1 && first.before!==null && first.before<MAX_LEVEL) {
+    // Find the earliest starting level from which those receipts could pay for the climb.
+    const minStartXp=curve.xpAt(first.before)-xpAtLastEdit;
+    const earliestStart=minStartXp>0 ? curve.levelAt(minStartXp-1)+1 : 1;
+    confirmed+=first.before-earliestStart;
   }
   return Math.min(xpLimit,confirmed);
 }
 
 function recordGrowth(state,progress,announce) {
   const {career}=state;
-  const {receipts,offset}=progress;
+  const {receipts,offset,curve}=progress;
   if (!career.statGrowth) {
     // Historical XP and its offset distinguish a paid climb from a chosen starting level.
     // A newly reconciled manual level has no confirmed intervening climbs.
@@ -116,7 +132,7 @@ function recordGrowth(state,progress,announce) {
   // Use the baseline in force while these receipts were earned. A sheet edit
   // rebases only future rewards. Old sheets first reconcile their recorded level.
   const previousOffset=career.syncedSheetLevel===undefined ? offset : career.xpOffset;
-  const from=levelAt(growth.receiptXp+previousOffset), to=levelAt(receipts+previousOffset);
+  const from=curve.levelAt(growth.receiptXp+previousOffset), to=curve.levelAt(receipts+previousOffset);
   const gain=Math.min(to-from,MAX_GROWTH_POINTS-growth.earned);
   growth.receiptXp=receipts;
   growth.earned+=gain;
@@ -142,6 +158,8 @@ export function syncCharacterLevel(state,{announce=true}={}) {
 }
 
 export function validStagedGrowth(state,scene) {
+  const curve=curveFor(state.career);
+  if (scene.career && curve!==curveFor(scene.career)) return false;
   const before=state.career?.statGrowth, after=scene.career?.statGrowth;
   if (!before || !after) return true; // Older snapshots inherit the committed ledger on restore.
   if (after.receiptXp<before.receiptXp || after.earned<before.earned ||
@@ -150,7 +168,7 @@ export function validStagedGrowth(state,scene) {
   const staged={...state,...scene,log:state.log.concat(scene.log)};
   const progress=progression(staged,scene.career);
   const offset=state.career.syncedSheetLevel===undefined ? progression(state,state.career).offset : state.career.xpOffset;
-  const gainedLevels=levelAt(after.receiptXp+offset)-levelAt(before.receiptXp+offset);
+  const gainedLevels=curve.levelAt(after.receiptXp+offset)-curve.levelAt(before.receiptXp+offset);
   return after.receiptXp===progress.receipts && after.earned===Math.min(MAX_GROWTH_POINTS,before.earned+gainedLevels);
 }
 
@@ -169,11 +187,12 @@ function acquired(job,branch,stage) {
 export function validCareer(state) {
   const c = state.career;
   if (!c || !Number.isInteger(c.stage) || c.stage<0 || c.stage>=levels.length ||
+      (c.xpCurve!==undefined && c.xpCurve!==flatCurve.version && c.xpCurve!==growingCurve.version) ||
       (c.reserveMp !== undefined && (!Number.isSafeInteger(c.reserveMp) || c.reserveMp<0 || c.reserveMp>9999)) ||
       !Number.isSafeInteger(c.xpOffset) || !Number.isSafeInteger(c.bonusXp) || c.bonusXp<0 ||
       (Object.hasOwn(c,'statGrowth') && (!validStatGrowth(c.statGrowth) || !Array.isArray(state.log) ||
         c.statGrowth.receiptXp>earnedXp(state)+c.bonusXp)) ||
-      (c.syncedSheetLevel != null && (!Number.isInteger(c.syncedSheetLevel) || c.syncedSheetLevel<1 || c.syncedSheetLevel>200)) ||
+      (c.syncedSheetLevel != null && (!Number.isInteger(c.syncedSheetLevel) || c.syncedSheetLevel<1 || c.syncedSheetLevel>MAX_LEVEL)) ||
       !['main','side'].includes(c.weaponSlot) || !c.readyAt || typeof c.readyAt !== 'object' || Array.isArray(c.readyAt)) return false;
   const job = byId.get(c.jobId);
   const branch = job?.branches.find(b=>b.id===c.branchId);
@@ -208,7 +227,8 @@ function unavailable(state,level,target,stage) {
 
 export function getJobView(state) {
   const c = state.career || initialCareer(state);
-  const {xp:rawXp,level} = progression(state,c);
+  const {xp:rawXp,level,curve} = progression(state,c);
+  const withinLevel=rawXp-curve.xpAt(level);
   const job = byId.get(c.jobId) || null;
   const branch = job?.branches.find(b=>b.id===c.branchId) || null;
   const active = branch || job;
@@ -222,7 +242,7 @@ export function getJobView(state) {
   const mana = playResource(state,'mp');
   const discipline=job?.training;
   const trained=discipline && effectiveStat(state,discipline.stat)>=15;
-  const surplusXp=Math.max(0,rawXp-19900);
+  const surplusXp=level===MAX_LEVEL ? withinLevel : 0;
   const masteryBonus=c.masteredId ? Math.min(2,Math.floor(surplusXp/masteryStep)) : 0;
   const skills = acquired(job,branch,c.stage).map(skill=>{
     const remaining = Math.max(0,(c.readyAt[skill.id] || 0)-state.turn);
@@ -254,7 +274,7 @@ export function getJobView(state) {
   else if (c.stage===6) options = [{id:c.masteredId,name:skills.find(s=>s.mastered).name,text:'개척기 전승 · 위력 추가 +1',weapon:active.weapon,sidearm:active.sidearm}];
   const nextLevel = levels[c.stage+1] || null;
   const reason = unavailable(state,level,nextLevel,c.stage);
-  return {level,xp:level===200 ? 0 : rawXp%100,nextXp:level===200 ? 0 : 100,totalXp:rawXp,surplusXp,masteryBonus,masteryStep,
+  return {level,xp:level===MAX_LEVEL ? 0 : withinLevel,nextXp:xpToNextLevel(level),totalXp:growingCurve.xpAt(level)+withinLevel,surplusXp,masteryBonus,masteryStep,
     mana,traits,training:discipline,stage:c.stage,job,branch,title,weapon,sidearm,
     equippedWeapon:equipped?.name || null,activeWeaponSlot,weaponSlot:c.weaponSlot,
     canClaimWeapons:c.stage===0 && !state.items?.[primary.id] && !state.items?.[secondary.id],

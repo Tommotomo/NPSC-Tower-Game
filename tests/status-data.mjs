@@ -14,14 +14,20 @@ const field = (state,type,id) => performFieldAction(state,{type,id,expectedRevis
 
 test('INFO, notebook, profile editor and replies agree after restoring a level-one climber with old XP',()=>{
   const old=createGame({name:'혜원',sheet:{level:'1'}});
+  delete old.career.xpCurve;
   delete old.career.syncedSheetLevel;
   old.career.bonusXp=1500;
   const state=restoreRecord(structuredClone(old));
-  const check=level=>{
-    assert.equal(statusData(state).identity.fields.find(([key])=>key==='level')[2],String(level));
-    assert.ok(renderStatusNotebook(state).includes('LV.'+String(level).padStart(2,'0')+'</span>'));
+  const check=(level,current,max)=>{
+    const {identity,progress}=statusData(state);
+    assert.equal(identity.fields.find(([key])=>key==='level')[2],String(level));
+    assert.deepEqual([progress.current,progress.max],[current,max]);
+    const notebook=renderStatusNotebook(state);
+    assert.ok(notebook.includes('LV.'+String(level).padStart(2,'0')+'</span>'));
+    assert.ok(notebook.includes('>'+current+'/'+max+'</b>'));
     assert.ok(renderStatusNotebook(state,'gear').includes('원정 직업 · Lv.'+level+'</small>'));
-    assert.ok(characterView({state}).includes('<dt>레벨</dt><dd>'+level+'</dd>'));
+    const info=characterView({state});
+    assert.ok(info.includes('<dt>레벨</dt><dd>'+level+'</dd>'));
     const settings=gameSettingsView({state,editDraft:state.player});
     assert.ok(new RegExp('name="level"[^>]*value="'+level+'"').test(settings));
     advanceScene(state,{kind:'act',text:'내 레벨을 알려 줘.',expectedTurn:state.turn},true);
@@ -32,10 +38,12 @@ test('INFO, notebook, profile editor and replies agree after restoring a level-o
     finishScene(state,id);
     assert.match(state.log.findLast(line=>line.topic==='player.sheet').text,new RegExp('레벨 · '+level+'$'));
   };
-  check(1);
+  check(1,0,100);
   go(state,'tower0');
   advanceScene(state,{kind:'discover',discovery:'tower0-register',expectedTurn:state.turn},false);
-  check(2);
+  check(2,10,110);
+  updatePlayerProfile(state,{sheet:{level:'3'}});
+  check(3,0,120);
 });
 
 test('the status notebook reads only disclosed locations, actual party, and available or owned goods', () => {

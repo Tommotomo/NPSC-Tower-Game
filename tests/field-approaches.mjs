@@ -59,6 +59,26 @@ test('지혜·지능 합동 조사로 본길과 샛길을 각각 기록하고 �
   }
 });
 
+test('3층의 일반 대응과 급행은 첫 완료 때만 120 XP를 정산한다',()=>{
+  const normal=enter(3,{STR:17});
+  let rush=structuredClone(normal);
+  const before=getJobView(normal).totalXp;
+  action(normal,'trace');
+  action(normal,'response');
+  assert.match(normal.log.at(-1).text,/원정 \+120 XP/);
+  assert.equal(getJobView(normal).totalXp,before+25+120);
+
+  action(rush,'rush',true);
+  assert.equal(getJobView(rush).totalXp,before);
+  rush=restoreRecord(structuredClone(rush));
+  const id=rush.pendingReply.id;
+  finishScene(rush,id);
+  assert.match(rush.log.at(-1).text,/원정 \+145 XP/);
+  assert.throws(()=>finishScene(rush,id));
+  assert.throws(()=>action(rush,'response'));
+  assert.equal(getJobView(restoreRecord(structuredClone(rush))).totalXp,getJobView(normal).totalXp);
+});
+
 test('체력 구간은 환경 피로를 바꾸고 행운 채집 결과는 슬롯과 채집지에 고정된다',()=>{
   for (const [vit,expected] of [[4,2],[10,1],[16,0]]) {
     const s=enter(5,{VIT:vit});

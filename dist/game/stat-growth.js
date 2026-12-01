@@ -1,9 +1,10 @@
 import {STAT_FIELDS} from './stat-fields.js';
+import {BASE_LEVEL_XP,MAX_LEVEL} from './level-xp.js';
 
 const statNames = new Map(STAT_FIELDS.map(({key,label})=>[key,label]));
 const emptyAllocation = ()=>Object.fromEntries(STAT_FIELDS.map(({key})=>[key,0]));
 const whole = value=>Number.isSafeInteger(value) && value>=0;
-export const MAX_GROWTH_POINTS=199;
+export const MAX_GROWTH_POINTS=MAX_LEVEL-1;
 
 export function initialStatGrowth(receiptXp=0,earned=0) {
   return {earned,receiptXp,allocated:emptyAllocation()};
@@ -11,7 +12,7 @@ export function initialStatGrowth(receiptXp=0,earned=0) {
 
 export function validStatGrowth(growth) {
   if (!growth || !whole(growth.earned) || !whole(growth.receiptXp) ||
-      growth.earned>Math.min(MAX_GROWTH_POINTS,Math.floor(growth.receiptXp/100)) || !growth.allocated ||
+      growth.earned>Math.min(MAX_GROWTH_POINTS,Math.floor(growth.receiptXp/BASE_LEVEL_XP)) || !growth.allocated ||
       typeof growth.allocated!=='object' || Array.isArray(growth.allocated)) return false;
   const entries=Object.entries(growth.allocated);
   return entries.length===statNames.size && entries.every(([key,n])=>statNames.has(key) && whole(n)) &&

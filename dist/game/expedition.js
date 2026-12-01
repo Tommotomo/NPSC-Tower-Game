@@ -240,7 +240,10 @@ export function recordExpeditionEncounter(state, encounter) {
     if (!completion.ok) throw Error(completion.reason);
     state.tower.clearedFloors.push(encounter.completeFloor);
     delete state.tower.enemyHp[encounter.completeFloor];
-    floorXp+=100;
+    // The cleared-floor record already earns 100 XP. Bank the extra only on this clear.
+    const floorBonus=10*Math.max(0,encounter.completeFloor-1);
+    state.career.bonusXp+=floorBonus;
+    floorXp+=100+floorBonus;
     if (encounter.completeFloor > 0) recordNpcFloorPassage(state,encounter.completeFloor);
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
   }

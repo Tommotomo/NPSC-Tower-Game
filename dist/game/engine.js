@@ -2,7 +2,9 @@ import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
 import { firstOpening } from './campaign-opening.js';
 import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners} from './party.js';
 import { thresholdModifiers } from './threshold.js';
-import {syncCharacterLevel,initialCareer,spendJobPreparation,validCareer,validStagedGrowth} from './job-system.js';
+import {syncCharacterLevel,initialCareer,spendJobPreparation,upgradeLevelCurve,validCareer,validStagedGrowth} from './job-system.js';
+import {restoreCompletedSceneXp} from './completed-scene.js';
+import {growingCurve} from './level-xp.js';
 import {validStagedCombat} from './expedition-combat.js';
 import {recoverSavedTravel} from './recover-travel.js';
 import {leavesLocalSite} from './scene-travel.js';
@@ -165,6 +167,13 @@ function isValidPending(state) {
 }
 
 export function restoreRecord(state) {
+  if (state?.version===VERSION && state.completedScene && !state.pendingReply && state.career?.xpCurve!==growingCurve.version) {
+    return restoreCompletedSceneXp(state,restoreState);
+  }
+  return restoreState(state);
+}
+
+function restoreState(state) {
   if (state?.version > VERSION) throw new Error('더 새 버전에서 저장한 모험이야. 페이지를 업데이트해 줘.');
   // The field ledger is additive within the existing v1 slot format. Upgrade
   // in memory so simply listing slots never rewrites a player's record.
@@ -186,9 +195,10 @@ export function restoreRecord(state) {
     }
     if (!Object.hasOwn(state,'field')) state.field = initialField();
     restoreTower(state);
-    if (!Object.hasOwn(state,'career')) state.career = initialCareer(state);
+    if (!Object.hasOwn(state,'career')) state.career = initialCareer(state,{legacy:true});
     const scene = state.pendingReply?.scene;
     if (scene && typeof scene==='object') {
+      restorePlayerProfile(scene.player);
       if (!Object.hasOwn(scene,'partyMembers') && Array.isArray(previousTravellers) &&
           previousTravellers.length>state.partyMembers.length && previousTravellers[0]===scene.companion &&
           scene.log?.[0]?.sceneAction!=='start-campaign') {
@@ -216,6 +226,8 @@ export function restoreRecord(state) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
   }
   const pendingScene = state.pendingReply?.scene;
+  // Honor rewards already staged under the old curve. finishScene upgrades
+  // their snapshot before applying any newly confirmed rewards.
   if (pendingScene) {
     pendingScene.discovered = [...new Set([...pendingScene.discovered, ...state.discovered, ...placeById[pendingScene.place].exits])];
     // Pending turns hold a partial journal and may predate career tracking.
@@ -240,7 +252,7 @@ export function restoreRecord(state) {
     syncCharacterLevel(staged);
     pendingScene.log=staged.log.slice(state.log.length);
     if (staged.player !== state.player) pendingScene.player = staged.player;
-  }
+  } else upgradeLevelCurve(state);
   // Old saves could already be higher in the forest with both ends of the gate mapped.
   for (const record of [state,pendingScene].filter(Boolean)) {
     if (record.visited.includes('tower0') && !record.discovered.includes('forestEntrance')) record.discovered.push('forestEntrance');

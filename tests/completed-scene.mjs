@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,createTrainingGame,moveTo,restoreRecord,updatePlayerProfile} from '../dist/game/engine.js';
-import {advanceScene,beginReplyTurn,buildSceneRequest,completedSceneTarget,buildCompletedSceneRequest,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
+import {advanceScene,beginReplyTurn,buildSceneRequest,completedSceneTarget,buildCompletedSceneRequest,finishAIReply,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
+import {captureStagedScene,rememberCompletedScene} from '../dist/game/completed-scene.js';
+import {getJobView,syncCharacterLevel} from '../dist/game/job-system.js';
 import {changeParty} from '../dist/game/party.js';
 import {statusData} from '../dist/ui/status-data.js';
 
@@ -12,6 +14,49 @@ const reload=state=>restoreRecord(JSON.parse(JSON.stringify(state)));
 const vitals=state=>{const hud=statusData(state);return [...hud.vitals.map(row=>row.current),hud.progress.current];};
 const cast=state=>advanceScene(state,{expectedTurn:state.turn,kind:'act',text:'나는 염동력을 사용해 돌을 들어 올린다.'},true);
 const slot=()=>createGame({name:'해솔',ability:'염동력'},{firstMeeting:'권파도',travelTogether:true});
+
+test('old replayable replies retain their pre-reply level and XP while stale or damaged undo records stay prose-only',()=>{
+  const state=slot();
+  updatePlayerProfile(state,{sheet:{level:'3'}});
+  delete state.career.xpCurve;
+  delete state.player.description;
+  state.career.xpOffset=200;
+  state.career.bonusXp=95;
+  syncCharacterLevel(state);
+  cast(state);
+  const {id,scene,turn}=state.pendingReply;
+  const old={...state,...scene,turn,log:state.log.concat(scene.log)};
+  // Capture the reply on the original 100-XP curve as the older game did.
+  const stage=captureStagedScene(old,id);
+  finishAIReply(old,id,hit);
+  delete old.player.description;
+  delete stage.before.player.description;
+  rememberCompletedScene(old,stage);
+  const progress=s=>{
+    const {level,xp,nextXp}=getJobView(s);
+    return [level,xp,nextXp,s.career.statGrowth.earned];
+  };
+  assert.equal(completedSceneTarget(old).mode,'replay');
+  const migrated=reload(old);
+  const target=completedSceneTarget(migrated);
+  assert.equal(target.mode,'replay');
+  assert.deepEqual(progress(migrated),[4,20,130,1]);
+  assert.deepEqual(reload(old),migrated);
+  assert.deepEqual(reload(migrated),migrated);
+  replaceCompletedScene(migrated,target,missed);
+  assert.deepEqual(progress(migrated),[3,95,120,0]);
+  replaceCompletedScene(migrated,completedSceneTarget(migrated),hit);
+  assert.deepEqual(progress(reload(migrated)),[4,0,130,1]);
+
+  const stale=structuredClone(old);
+  updatePlayerProfile(stale,{bio:'새로 적은 인물 기록'});
+  assert.equal(completedSceneTarget(reload(stale)).mode,'prose');
+  const damaged=structuredClone(old);
+  damaged.completedScene.undo.push([['unknownField'],true]);
+  const fallback=reload(damaged);
+  assert.equal(completedSceneTarget(fallback).mode,'prose');
+  assert.deepEqual(progress(fallback),[4,20,130,1]);
+});
 
 test('regenerating replaces RP outcomes from their pre-reply values; failures, reloads and repeated requests are atomic',()=>{
   let state=slot();

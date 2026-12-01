@@ -42,6 +42,8 @@ function restoreChanges(next,changes) {
 function currentStamp(state,index) {
   const payload=domain(state);
   const {avatar,...player}=state.player;
+  // Keep replay stamps from saves made before the player could choose a gender.
+  if (!player.gender) delete player.gender;
   payload.player=player;
   const text=JSON.stringify([state.id,state.turn,index,payload,state.log.slice(index)]);
   let a=2166136261,b=5381;
@@ -129,6 +131,29 @@ function prepare(state,target) {
     next.log=state.log.slice(0,index).concat(tail);
   }
   return {next,index,body};
+}
+
+// A replay stores the changes needed to get back to the scene before the reply.
+// Level-ups can move the two XP baselines by different amounts during migration.
+export function restoreCompletedSceneXp(state,restore) {
+  let replay;
+  try {
+    // Check the original stamp before restoring either copy of the player profile.
+    const target=completedSceneTarget(state);
+    if (target?.mode==='replay') {
+      const {next,index}=prepare(state,target);
+      replay={next:restore(next),index};
+    }
+  } catch {
+    // An unreadable optional undo record must not prevent loading the slot.
+  }
+  restore(state);
+  if (replay) {
+    const undo=[];
+    reverseChanges(domain(replay.next),domain(state),[],undo);
+    state.completedScene={...state.completedScene,undo,stamp:currentStamp(state,replay.index)};
+  }
+  return state;
 }
 
 export function buildCompletedSceneRequest(state,target) {

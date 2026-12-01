@@ -9,6 +9,7 @@ import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates, hasRecordedTu
 import {settleBondEvent} from './bond-events.js';
 import {advanceWorldClock,formatWorldClock,restPlan,WORLD_MINUTES} from './world-clock.js';
 import {captureStagedScene,rememberCompletedScene} from './completed-scene.js';
+import {upgradeLevelCurve} from './job-system.js';
 
 export { needsOpeningChoice };
 export {completedSceneTarget,buildCompletedSceneRequest,replaceCompletedScene} from './completed-scene.js';
@@ -297,6 +298,7 @@ export function needsSceneModel(state,id) {
 
 export function finishScene(state, id, result) {
   const next = pendingState(state,id);
+  upgradeLevelCurve(next);
   const stage=captureStagedScene(next,id);
   if (result !== undefined) finishAIReply(next,id,result);
   else commitLocalTurnUpdates(next,id);

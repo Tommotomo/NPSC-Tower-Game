@@ -10,8 +10,8 @@ const reload=s=>restoreRecord(structuredClone(s));
 const step=(s,a,wait=false)=>advanceScene(s,{...a,expectedTurn:s.turn},wait);
 const earned=s=>statGrowthView(s).earned;
 const invest=(s,key)=>investStat(s,key,s.field.revision);
-function trips(s,n) {
-  s.field.trips+=n;
+function awardXp(s,amount) {
+  s.career.bonusXp+=amount;
   syncCharacterLevel(s);
 }
 
@@ -20,7 +20,7 @@ test('경험치를 받은 레벨만 일괄 지급하고 직접 입력·RP 변경
   assert.equal(earned(s),0);
   updatePlayerProfile(s,{sheet:{level:'140'}});
   assert.equal(earned(s),0);
-  trips(s,3);
+  awardXp(s,1490+1500+1510);
   assert.equal(getJobView(s).level,143);
   assert.equal(earned(s),3);
   assert.match(s.log.at(-1).text,/Lv\.140 → Lv\.143.*\+3P/);
@@ -29,20 +29,22 @@ test('경험치를 받은 레벨만 일괄 지급하고 직접 입력·RP 변경
   assert.equal(getJobView(s).level,90);
   assert.equal(earned(s),3);
   assert.deepEqual(reload(reload(s)),s);
-  trips(s,1);
+  awardXp(s,989);
+  assert.equal(earned(s),3);
+  awardXp(s,1);
   assert.equal(earned(s),4);
 });
 
 test('200레벨을 넘는 XP와 수동으로 낮췄다가 다시 오른 뒤의 평생 199P 상한',()=>{
   const cap=create('199');
-  trips(cap,8);
+  awardXp(cap,2080);
   assert.equal(earned(cap),1);
-  trips(cap,15);
+  awardXp(cap,1500);
   assert.equal(earned(cap),1);
   const s=create();
-  trips(s,198);
+  awardXp(s,214830); // Lv.1 → Lv.199
   updatePlayerProfile(s,{sheet:{level:'1'}});
-  trips(s,2);
+  awardXp(s,220); // Lv.3, with 10 XP carried into the registration scene.
   assert.equal(earned(s),199);
   assert.equal(s.log.at(-1).statPointsGained,199);
   step(s,{kind:'move',place:'tower0'});
@@ -55,7 +57,7 @@ test('200레벨을 넘는 XP와 수동으로 낮췄다가 다시 오른 뒤의 �
 
 test('배분은 사본에서 0턴·1회만 처리되며 미기록·0·20의 의미와 기본값이 유지된다',()=>{
   const s=create('1',{DEX:20,VIT:0});
-  trips(s,3);
+  awardXp(s,330);
   const snapshot=structuredClone(s);
   assert.equal(effectiveStat(s,'STR'),null);
   assert.equal(effectiveStat(s,'VIT'),0);
@@ -81,18 +83,18 @@ test('배분은 사본에서 0턴·1회만 처리되며 미기록·0·20의 의�
 });
 
 test('구형 장부는 시작 레벨과 만렙 초과분을 제외한 실적만 한 번 소급한다',()=>{
-  for (const [start,rewards,expected] of [['145',0,0],['',3,3],['190',3,3],['199',7,1],['200',7,0]]) {
+  for (const [start,xp,expected] of [['145',0,0],['',330,3],['190',6000,3],['199',3000,1],['200',3000,0]]) {
     const s=create(start);
-    trips(s,rewards);
+    awardXp(s,xp);
     delete s.career.statGrowth;
     const restored=reload(s);
     assert.equal(earned(restored),expected);
     assert.deepEqual(reload(restored),restored);
   }
   const capped=create('200');
-  trips(capped,9);
+  awardXp(capped,900);
   step(capped,{kind:'act',text:'내 레벨이 120이 됐다.'});
-  trips(capped,2);
+  awardXp(capped,1290+1300);
   delete capped.career.statGrowth;
   assert.equal(earned(reload(capped)),2);
 });
@@ -100,7 +102,7 @@ test('구형 장부는 시작 레벨과 만렙 초과분을 제외한 실적만 
 test('이전 버전 및 현재 대기 장면을 여러 번 열어도 확정 전후 장부가 섞이지 않는다',()=>{
   for (const legacy of [false,true]) {
     const s=create();
-    trips(s,2);
+    awardXp(s,220);
     let state=legacy ? s : invest(s,'LUK').state;
     step(state,{kind:'move',place:'tower0'});
     step(state,{kind:'discover',discovery:'tower0-register'},true);
@@ -128,7 +130,7 @@ test('이전 버전 및 현재 대기 장면을 여러 번 열어도 확정 전�
 
 test('잘못된 분배·지급과 대기 중 배분 변경이나 이전 탭의 쓰기를 거부한다',()=>{
   const s=create();
-  trips(s,2);
+  awardXp(s,210);
   for (const mutate of [g=>g.allocated.STR=-1,g=>g.allocated.INT=3,g=>g.allocated.LUK=0.5,
     g=>g.allocated.EXTRA=0,g=>g.earned=200,g=>g.receiptXp=99,g=>g.receiptXp=300]) {
     const copy=structuredClone(s);
@@ -144,7 +146,7 @@ test('잘못된 분배·지급과 대기 중 배분 변경이나 이전 탭의 �
   globalThis.localStorage={getItem:key=>values.get(key) ?? null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
   try {
     const game=create();
-    trips(game,1);
+    awardXp(game,100);
     saveGame(game);
     const other=loadGame();
     saveGame(invest(game,'STR').state);

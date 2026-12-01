@@ -36,7 +36,7 @@ test('the horn, silk and pole have different field outcomes, survive save/load a
       use(s,'floor-reward.4');
       assert.throws(()=>use(s,'item.floor-craft.4'),/먼저 관찰/);
       discover(s,'monster-trace');
-      const xp=()=>{const v=getJobView(s);return (v.level-1)*100+v.xp;};
+      const xp=()=>getJobView(s).totalXp;
       const before=xp();
       use(s,'item.floor-craft.4');
       assert.equal(s.items['loot.Z01.2'],1);
