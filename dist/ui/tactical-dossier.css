@@ -1082,7 +1082,7 @@ html[data-skin="field"] .status-notebook .sb-progress {
   color: var(--ink-secondary);
 }
 
-/* Consolidated 4-Tab Bar — clean pure text, larger crisp typography */
+/* Consolidated 5-Tab Bar (능력 · 임무 · 가방 · 전직 · 장비) */
 html[data-skin="field"] .status-notebook .sb-index {
   padding: 0;
   border-top: 0;
@@ -1091,20 +1091,30 @@ html[data-skin="field"] .status-notebook .sb-index {
 }
 html[data-skin="field"] .status-notebook .sb-tabs[role="tablist"] {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
 }
 html[data-skin="field"] .tower-app .status-notebook .sb-tabs > button[role="tab"] {
+  position: relative;
   min-height: 36px;
-  padding: 7px 3px;
+  padding: 7px 2px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   box-shadow: none;
+}
+html[data-skin="field"] .tower-app .status-notebook .sb-tabs.has-job-ready > button[data-id="job"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 5px;
+  height: 5px;
+  background: var(--point);
 }
 html[data-skin="field"] .tower-app .status-notebook .sb-tabs > button[role="tab"]:hover {
   color: var(--ink-primary);
@@ -1960,168 +1970,995 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
   text-align: center;
 }
 
-/* Tab 04: Equipment & Skills */
+/* Tab 04 & 05: Visual Equipment Rack & Career/Skill Deck */
 .character-loadout, .equipment-panel {
   display: grid;
   align-content: start;
   min-width: 0;
-  gap: 0;
+  gap: 7px;
 }
-.character-loadout { gap: 20px; }
-.equipment-panel { margin-bottom: 10px; }
-.equipment-panel > h4 { margin: 0 0 8px; font-size: 14px; font-weight: 800; }
-.equipment-slot {
-  min-width: 0;
-  padding: 9px 0;
-  border-top: 1px solid var(--border-hair);
-}
-.equipment-slot > h5 {
-  margin: 0 0 3px;
-  font: inherit;
-  font-weight: 650;
-  font-size: .78rem;
-  line-height: 1.45;
-}
-.equipment-current, .bag-equipment, .equipment-options li {
+.character-loadout { gap: 18px; }
+.equipment-panel { margin-bottom: 4px; }
+.equip-panel-head {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 5px 8px;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
 }
-.equipment-current strong, .equipment-options li > span {
-  flex: 1 1 6em;
+.equip-panel-head h4 {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+.equip-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.equip-slot-card {
   min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: .88rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
+  border-left: 3px solid var(--border-strong);
+  transition: border-color 120ms ease;
 }
-.equipment-slot img, .sb-job > p > img {
+.equip-slot-card.is-equipped { border-left-color: var(--sub); }
+.equip-slot-card[data-equipment-slot="weapon"].is-equipped { border-left-color: var(--point); }
+.equip-slot-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+}
+.equip-ico-frame {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+}
+.equip-slot-card:not(.is-equipped) .equip-ico-frame {
+  border-style: dashed;
+  border-color: var(--border-hair);
+}
+.equipment-slot img,
+img.px {
   width: 16px;
   height: 16px;
   flex: none;
   object-fit: contain;
   image-rendering: pixelated;
+  display: block;
 }
-.equipment-current img { width: 32px; height: 32px; }
-.equipment-empty, .equipment-description {
-  color: var(--ink-secondary);
-  font-size: .78rem;
-  line-height: 1.55;
+.equip-ico-frame img,
+.job-emblem img.px,
+.skill-ico-box img.px {
+  width: 32px;
+  height: 32px;
 }
-.equipment-panel .equipment-description { margin: 4px 0; }
-.equipment-panel .equipment-condition { margin: 5px 0 0; font-size: .8rem; color: var(--ink-secondary); }
-.floor-map__head > [data-map-zone] { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.equipment-button, .equipment-options > summary {
+.equip-empty-glyph {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-muted);
+  opacity: 0.45;
+}
+.equip-slot-info {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.equip-slot-kicker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+.equip-slot-kicker h5.slot-code {
+  margin: 0;
   font: inherit;
-  font-size: .8rem;
-  line-height: 1.45;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.equip-slot-card[data-equipment-slot="weapon"].is-equipped .equip-slot-kicker .slot-code { color: var(--point-text); }
+.equip-slot-card.is-equipped .equip-slot-kicker .slot-code { color: var(--sub); }
+.cond-dot {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: rgba(104, 182, 132, 0.14);
+  color: #68b684;
+  border: 1px solid rgba(104, 182, 132, 0.4);
+}
+html[data-theme="day"] .cond-dot {
+  background: rgba(46, 132, 80, 0.11);
+  color: #2e8450;
+  border-color: rgba(46, 132, 80, 0.36);
+}
+.cond-dot.is-warn {
+  background: rgba(224, 169, 79, 0.14);
+  color: #e0a94f;
+  border-color: rgba(224, 169, 79, 0.45);
+}
+html[data-theme="day"] .cond-dot.is-warn {
+  background: rgba(181, 123, 29, 0.11);
+  color: #b57b1d;
+  border-color: rgba(181, 123, 29, 0.38);
+}
+.equipment-current {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.equip-slot-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.equip-slot-name.is-empty {
+  color: var(--ink-muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.equip-slot-sub {
+  font-size: 11px;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.equip-slot-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+}
+.equipment-button,
+html[data-skin="field"] .tower-app .eq-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  color: var(--ink-secondary);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  font: 700 11px/1 var(--dossier-font);
+  white-space: nowrap;
   cursor: pointer;
 }
-.equipment-button {
-  max-width: 100%;
-  min-height: 34px;
-  padding: 4px 11px;
+.equipment-button:enabled:hover,
+html[data-skin="field"] .tower-app .eq-mini-btn:enabled:hover {
+  border-color: var(--sub-border);
   color: var(--ink-primary);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  overflow-wrap: anywhere;
+  background: var(--sub-soft);
 }
-.equipment-button:enabled:hover { border-color: currentColor; }
-.equipment-button:disabled { opacity: .6; cursor: default; }
-.equipment-options { min-width: 0; }
-.equipment-options > summary { width: fit-content; max-width: 100%; padding: 7px 1px; }
-.equipment-options ul { margin: 0; padding: 0; max-height: 15rem; overflow: auto; list-style: none; }
-.equipment-options li { padding: 4px 2px; }
-.bag-equipment { margin-top: 8px; justify-content: space-between; }
-.bag-equipment > span, .equipment-options small { font-size: .8rem; }
-.rain-options .equipment-button { text-align: start; width: 100%; }
-.equipment-button:focus-visible, .equipment-options summary:focus-visible, [data-equipment-heading]:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
+html[data-skin="field"] .tower-app .eq-mini-btn.is-unequip:enabled:hover {
+  border-color: var(--point-border);
+  color: var(--point-text);
+  background: var(--point-soft);
 }
-@media (pointer: coarse) {
-  .equipment-button, .equipment-options > summary { min-height: 44px; }
+html[data-skin="field"] .tower-app .eq-mini-btn.is-primary {
+  background: var(--point-soft);
+  border-color: var(--point-border);
+  color: var(--point-text);
 }
+html[data-skin="field"] .tower-app .eq-mini-btn.is-primary:enabled:hover {
+  background: var(--point);
+  border-color: var(--point);
+  color: #ffffff;
+}
+.equipment-button:disabled { opacity: .5; cursor: default; }
 
-.sb-skill-list {
+.equip-drawer-details {
+  border-top: 1px solid var(--border-hair);
+  background: var(--bg-input);
+}
+.equip-drawer-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+.equip-drawer-summary::-webkit-details-marker { display: none; }
+.equip-drawer-summary::after {
+  content: "▾";
+  font-size: 10px;
+  color: var(--ink-muted);
+  transition: transform 130ms ease;
+}
+.equip-drawer-details[open] > .equip-drawer-summary {
+  color: var(--ink-primary);
+  border-bottom: 1px solid var(--border-hair);
+}
+.equip-drawer-details[open] > .equip-drawer-summary::after {
+  transform: rotate(180deg);
+}
+.equip-drawer {
+  padding: 8px 9px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.sb-skill-card {
-  padding: 8px 9px;
+.equipment-description,
+.equip-full-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.equipment-condition {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+.equip-cand-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.equip-cand-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-hair);
-  border-left: 2px solid var(--border-strong);
+}
+.equip-cand-meta {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.equip-cand-meta strong {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.equip-cand-meta small {
+  display: block;
+  font-size: 10px;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bag-equipment {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  margin-top: 8px;
 }
-.sb-skill-card.is-primary { border-left-color: var(--sub); }
-.sb-skill-name {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-primary);
-  min-width: 0;
-  overflow-wrap: anywhere;
+.bag-equipment > span, .equipment-options small { font-size: 11px; }
+.rain-options .equipment-button { text-align: start; width: 100%; }
+.equipment-button:focus-visible, .equipment-options summary:focus-visible, [data-equipment-heading]:focus-visible {
+  outline: 2px solid var(--sub);
+  outline-offset: 1px;
 }
-.sb-skill-tag {
-  flex: none;
-  padding: 2px 5px;
-  font-size: 9px;
-  font-weight: 700;
-  background: var(--bg-panel);
-  color: var(--ink-secondary);
-}
-.sb-skill-card.is-primary .sb-skill-tag {
-  background: var(--sub-soft);
-  color: var(--sub);
-}
-.sb-ability-box {
-  padding: 8px;
+.floor-map__head > [data-map-zone] { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+
+/* Personal Traits & Ability Box inside 장비 tab */
+.kit-dossier-card {
+  padding: 9px 10px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-hair);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-
-.sb-job {
+.trait-chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.trait-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hair);
+  border-left: 2px solid var(--sub);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.ability-kv {
+  margin: 0;
   display: grid;
-  gap: 7px;
+  gap: 5px;
+}
+.ability-kv-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11.5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-hair);
+}
+.ability-kv-row:first-child { border-top: 0; padding-top: 0; }
+.ability-kv-row dt { color: var(--ink-muted); font-size: 10.5px; font-weight: 700; }
+.ability-kv-row dd { margin: 0; color: var(--ink-primary); line-height: 1.45; }
+
+/* ============================================================================
+   TAB 04: 전직 (VISUAL CAREER HERO, 7-TIER STEPPER, STANCES & SKILL DECK)
+   ============================================================================ */
+.sb-job {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
   min-width: 0;
   color: var(--ink-primary);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 .sb-job :is(h3, h4, p, ol, ul) { margin: 0; }
-.sb-job h3 { font-size: 14px; font-weight: 800; }
-.sb-job h4 { margin-top: 5px; font-size: 13px; }
-.sb-job-header {
+.job-hero {
+  padding: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
+  border-left: 3px solid var(--point);
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.job-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.job-emblem {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+}
+.job-emblem::before, .job-emblem::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+}
+.job-emblem::before { top: -1px; left: -1px; border-top: 2px solid var(--point); border-left: 2px solid var(--point); }
+.job-emblem::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--sub); border-right: 2px solid var(--sub); }
+.job-emblem-slot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 0 3px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  background: var(--bg-panel);
+  color: var(--sub);
+  border-top: 1px solid var(--border-hair);
+  border-left: 1px solid var(--border-hair);
+}
+.job-hero-meta { flex: 1 1 0; min-width: 0; }
+.job-hero-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.job-hero-kicker small {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--sub);
+  letter-spacing: 0.04em;
+}
+.job-xp-pill {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.job-hero-title {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink-primary);
+}
+.job-crumb {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.job-crumb .stat-chip {
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--sub-soft);
+  border: 1px solid var(--sub-border);
+  color: var(--sub);
+}
+.job-mastery-note {
+  font-size: 11px;
+  color: var(--sub);
+  line-height: 1.45;
+}
+
+/* 7-Tier Visual Milestone Stepper */
+.milestone-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-hair);
+}
+.milestone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.milestone-next-pill { color: var(--ink-secondary); font-weight: 700; }
+.milestone-next-pill.is-ready { color: var(--point-text); font-weight: 800; }
+.milestone-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0;
+}
+.milestone-track::before {
+  content: "";
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 9px;
+  height: 2px;
+  background: var(--border-hair);
+  z-index: 0;
+}
+.milestone-progress-line {
+  position: absolute;
+  left: 7%;
+  top: 9px;
+  height: 2px;
+  background: var(--sub);
+  z-index: 1;
+}
+.ms-node {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink-muted);
+}
+.ms-dot {
+  width: 11px;
+  height: 11px;
+  background: var(--bg-panel);
+  border: 1.5px solid var(--border-strong);
+  transform: rotate(45deg);
+}
+.ms-node.is-done .ms-dot { background: var(--sub); border-color: var(--sub); }
+.ms-node.is-current .ms-dot {
+  background: var(--point);
+  border-color: var(--point);
+  box-shadow: 0 0 0 3px var(--point-soft);
+}
+.ms-node.is-ready .ms-dot {
+  background: var(--point-soft);
+  border-color: var(--point);
+  box-shadow: 0 0 0 3px var(--point-soft);
+}
+.ms-lv { font-size: 9.5px; font-weight: 700; line-height: 1; }
+.ms-node.is-done .ms-lv { color: var(--sub); }
+.ms-node.is-current .ms-lv, .ms-node.is-ready .ms-lv { color: var(--point-text); font-weight: 800; }
+
+.job-info-details {
+  border-top: 1px solid var(--border-hair);
+  border-bottom: 0 !important;
+  padding-top: 4px;
+}
+.job-info-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+  list-style: none;
+}
+.job-info-summary::-webkit-details-marker { display: none; }
+.job-info-summary > span { text-align: start !important; }
+.job-info-summary::after {
+  content: "▾";
+  font-size: 10px;
+  color: var(--ink-muted);
+  transition: transform 130ms ease;
+}
+.job-info-details[open] > .job-info-summary::after { transform: rotate(180deg); }
+.job-info-summary:hover { color: var(--sub); }
+.job-rule-drawer {
+  margin-top: 6px;
+  padding: 7px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hair);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sb-job-roadmap {
+  list-style: none;
+  padding: 5px 0 0;
+  margin-top: 3px !important;
+  border-top: 1px dashed var(--border-hair);
+  display: grid;
+  gap: 3px;
+}
+.sb-job-roadmap [aria-current] { color: var(--point-text); font-weight: 700; }
+
+/* 2-Column Interactive Weapon Stance Switcher */
+.weapon-stance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.weapon-stance-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  text-align: left;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+button.weapon-stance-btn { cursor: pointer; }
+button.weapon-stance-btn:enabled:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+button.weapon-stance-btn:disabled { opacity: 0.5; cursor: default; }
+.weapon-stance-btn.is-active {
+  background: var(--bg-input);
+  border-color: var(--point-border);
+  border-left: 3px solid var(--point);
+  color: var(--ink-primary);
+}
+.weapon-stance-btn.is-side.is-active {
+  border-color: var(--sub-border);
+  border-left-color: var(--sub);
+}
+.weapon-stance-ico {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hair);
+}
+.weapon-stance-info {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.weapon-stance-role {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border-strong);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ink-muted);
 }
-.sb-job :is(small, .sb-job-header span) { color: var(--ink-secondary); font-size: 11px; }
-.sb-job details > summary { cursor: pointer; }
-.sb-job-list, .sb-job-roadmap { list-style: none; padding: 0; }
-.sb-job-list { display: grid; gap: 5px; }
-.sb-job details .sb-job-list, .sb-job-roadmap { padding: 6px; }
-.sb-job-roadmap li { margin: 3px 0; }
-.sb-job-roadmap [aria-current] { color: var(--sub); }
-.sb-job-card {
-  display: grid;
-  gap: 4px;
-  padding: 8px;
-  border: 1px solid var(--border-hair);
+.weapon-stance-btn.is-active .weapon-stance-role { color: var(--point-text); }
+.weapon-stance-btn.is-side.is-active .weapon-stance-role { color: var(--sub); }
+.weapon-stance-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.weapon-stance-buff {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact Mana & Rest Strip */
+.job-mana-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
   background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
 }
-.sb-job-card p, .sb-job > p { line-height: 1.5; }
-.sb-job-skill-name { display: flex; align-items: center; gap: 6px; }
-.sb-job-skill-name img { width: 32px; height: 32px; flex: none; object-fit: contain; image-rendering: pixelated; }
-.sb-job-branches { padding-inline-start: 15px; line-height: 1.5; }
-.sb-job-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.job-mana-meta {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.job-mana-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.job-mana-top span { color: var(--ink-muted); }
+.job-mana-top b { color: var(--sub); }
+.job-mana-bar { height: 5px; background: var(--bg-input); border: 1px solid var(--border-hair); }
+.job-mana-fill { height: 100%; background: var(--sub); }
+html[data-skin="field"] .tower-app .sb-job-button.job-rest-btn {
+  flex: none;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  background: var(--sub-soft);
+  border: 1px solid var(--sub-border);
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 800;
+}
+html[data-skin="field"] .tower-app .sb-job-button.job-rest-btn:enabled:hover {
+  background: var(--sub);
+  color: var(--sub-ink);
+}
+
+/* Candidate Advancement Comparison Box */
+.advance-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
+}
+.advance-box.is-ready {
+  border-color: var(--point-border);
+  background: linear-gradient(180deg, var(--point-soft) 0%, var(--bg-elevated) 44%);
+}
+.advance-head,
+.advance-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.advance-details { border-bottom: 0 !important; }
+.advance-summary {
+  padding: 0 !important;
+  min-height: 22px !important;
+  cursor: pointer;
+  list-style: none;
+}
+.advance-summary::-webkit-details-marker { display: none; }
+.advance-summary-left {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: start !important;
+}
+.advance-head strong, .advance-summary strong { font-size: 12px; font-weight: 800; color: var(--ink-primary); }
+.advance-badge {
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--point);
+  color: #ffffff;
+  flex: none;
+}
+.advance-badge.is-lock {
+  background: var(--bg-input);
+  color: var(--ink-muted);
+  border: 1px solid var(--border-hair);
+}
+.advance-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 7px;
+}
+.advance-reason {
+  font-size: 11px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+.cand-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+.cand-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hair);
+  color: var(--ink-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+.cand-chip:hover { border-color: var(--border-strong); color: var(--ink-primary); }
+.cand-chip[aria-pressed="true"] {
+  border-color: var(--point);
+  background: var(--point-soft);
+  color: var(--ink-primary);
+}
+.cand-chip-meta { min-width: 0; flex: 1 1 0; }
+.cand-chip-name {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cand-chip-stat {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.cand-detail {
+  padding: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hair);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cand-detail[hidden] { display: none; }
+.cand-detail-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.cand-detail-desc { font-size: 11.5px; color: var(--ink-secondary); line-height: 1.48; }
+.cand-training-note, .cand-titles { font-size: 10.5px; color: var(--ink-muted); line-height: 1.45; }
+.cand-skill-preview { display: flex; flex-direction: column; gap: 3px; }
+.cand-skill-preview p { font-size: 11px; color: var(--ink-secondary); line-height: 1.45; }
+.cand-sub-k { display: block; font-size: 10px; font-weight: 800; color: var(--sub); margin-bottom: 3px; }
+.sb-job-branches { padding-inline-start: 15px; font-size: 11px; color: var(--ink-secondary); line-height: 1.48; }
+.sb-job-branches li + li { margin-top: 3px; }
+.micro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
+  color: var(--ink-secondary);
+}
+.micro-pill.is-point { background: var(--point-soft); border-color: var(--point-border); color: var(--point-text); }
+.micro-pill.is-sub { background: var(--sub-soft); border-color: var(--sub-border); color: var(--sub); }
+.micro-pill.is-ok { background: rgba(104, 182, 132, 0.14); border-color: rgba(104, 182, 132, 0.42); color: #68b684; }
+.micro-pill.is-warn { background: rgba(224, 169, 79, 0.14); border-color: rgba(224, 169, 79, 0.45); color: #e0a94f; }
+html[data-theme="day"] .micro-pill.is-ok { color: #2e8450; }
+html[data-theme="day"] .micro-pill.is-warn { color: #b57b1d; }
+
+html[data-skin="field"] .tower-app .sb-job-button.cand-confirm-btn {
+  width: 100%;
+  min-height: 30px;
+  height: 30px;
+  border: 0;
+  background: var(--point);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+html[data-skin="field"] .tower-app .sb-job-button.cand-confirm-btn:disabled {
+  background: var(--bg-elevated);
+  color: var(--ink-muted);
+  border: 1px solid var(--border-hair);
+  opacity: 0.65;
+}
+
+/* Icon-First Compact Skill Deck */
+.job-sec-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.job-syn-missing { font-size: 10.5px; color: var(--ink-muted); }
+.skill-deck { display: flex; flex-direction: column; gap: 6px; }
+.skill-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
+  border-left: 2px solid var(--sub-border);
+}
+.skill-card.is-awakening { border-left-color: var(--point); }
+.skill-card[open] { border-color: var(--border-strong); }
+.skill-summary {
+  padding: 7px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.skill-summary::-webkit-details-marker { display: none; }
+.skill-ico-box {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+}
+.skill-lv-tag {
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  padding: 0 3px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  background: var(--bg-panel);
+  color: var(--ink-secondary);
+  border-top: 1px solid var(--border-hair);
+  border-left: 1px solid var(--border-hair);
+}
+.skill-card.is-awakening .skill-lv-tag { background: var(--point); color: #ffffff; border: 0; }
+.skill-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.skill-title-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.skill-title-row strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-leds { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.syn-led {
+  padding: 1px 4px;
+  font-size: 9px;
+  font-weight: 800;
+  border: 1px solid var(--border-hair);
+  color: var(--ink-muted);
+  background: var(--bg-input);
+}
+.syn-led.is-on-ability { border-color: var(--sub-border); color: var(--sub); background: var(--sub-soft); }
+.syn-led.is-on-trait { border-color: var(--point-border); color: var(--point-text); background: var(--point-soft); }
+.skill-pills { display: flex; flex-wrap: wrap; gap: 3px; }
+.skill-chev {
+  color: var(--ink-muted);
+  font-size: 12px;
+  flex: none;
+  transition: transform 140ms ease;
+}
+.skill-card[open] .skill-chev { transform: rotate(90deg); color: var(--ink-primary); }
+.skill-drawer {
+  padding: 8px;
+  border-top: 1px solid var(--border-hair);
+  background: var(--bg-input);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.skill-desc { font-size: 11.5px; line-height: 1.5; color: var(--ink-secondary); }
+.skill-syn-list { display: flex; flex-direction: column; gap: 3px; }
+.skill-syn-row {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+.skill-syn-row b { flex: none; font-weight: 800; }
+.skill-syn-row.is-match { color: var(--ink-secondary); }
+.skill-syn-row.is-match.ability b { color: var(--sub); }
+.skill-syn-row.is-match.trait b { color: var(--point-text); }
+.skill-block-reason { font-size: 10.5px; color: var(--point-text); }
+.skill-cast-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+html[data-skin="field"] .tower-app .sb-job-button.cast-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 36px;
+  padding: 4px 3px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+}
+.sb-job-button.cast-btn span { font-size: 11px; font-weight: 800; line-height: 1.2; }
+.sb-job-button.cast-btn small { font-size: 9.5px; color: var(--ink-muted); font-weight: 700; line-height: 1.2; }
+html[data-skin="field"] .tower-app .sb-job-button.cast-btn:enabled:hover {
+  border-color: var(--point);
+  background: var(--point-soft);
+}
+html[data-skin="field"] .tower-app .sb-job-button.cast-btn.is-ability:enabled:hover {
+  border-color: var(--sub);
+  background: var(--sub-soft);
+}
+html[data-skin="field"] .tower-app .sb-job-button.cast-btn:disabled { opacity: 0.38; cursor: default; }
+
+.job-status-foot {
+  padding: 7px 9px;
+  background: var(--sub-soft);
+  border: 1px solid var(--sub-border);
+  font-size: 11px;
+  color: var(--ink-primary);
+}
+.job-last-use {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
 .sb-job-button {
   justify-self: start;
   padding: 4px 8px;
@@ -2132,7 +2969,7 @@ html[data-skin="field"] .status-notebook .sb-page[data-sb-page="bag"] {
   cursor: pointer;
 }
 .sb-job-button:not(:disabled):hover { color: var(--sub); border-color: var(--sub); }
-.sb-job-button:disabled { opacity: .55; cursor: default; }
+.sb-job-button:disabled { opacity: .5; cursor: default; }
 
 /* Bottom Fixed Currency Strip */
 .sb-currency-bar {
@@ -2186,8 +3023,8 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .vx-scene-art.is-compac
   flex: none;
   display: block;
   width: 100%;
-  height: var(--scene-banner-height, 138px);
-  min-height: 116px;
+  height: auto;
+  min-height: 122px;
   padding: 0;
   overflow: hidden;
   background: #101318;
@@ -2255,12 +3092,13 @@ html[data-skin="field"] .is-compact-banner[data-zone="Z01"] :is(
 .scene-banner-inner {
   position: relative;
   z-index: 3;
-  height: 100%;
-  padding: 10px 16px;
+  height: auto;
+  min-height: 122px;
+  padding: 12px 16px 13px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 14px;
 }
 .scene-banner-top {
   display: flex;
@@ -2419,7 +3257,7 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
 @media (max-width: 760px) {
   html[data-skin="field"] :is(.play-stage, .preview-scene) .vx-scene-art.is-compact-banner {
     height: auto;
-    min-height: max(116px, var(--scene-banner-height, 138px));
+    min-height: 116px;
   }
   .scene-banner-inner { height: auto; min-height: inherit; }
   .scene-banner-top { flex-wrap: wrap; row-gap: 4px; }
@@ -2429,13 +3267,13 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: 18px;
 }
 html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-scene-caption {
   position: static;
   width: auto;
   min-width: 0;
-  flex: 1 1 0;
+  flex: none;
   pointer-events: auto;
 }
 .sector-kicker {
@@ -2453,16 +3291,38 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
   letter-spacing: -0.02em;
   color: #ffffff;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
 }
 .scene-banner-desc {
-  margin: 2px 0 0;
-  font-size: 12px;
-  line-height: 1.35;
-  color: #cfd5dc;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 0 2px 14px;
+  border-left: 2px solid rgba(126, 168, 190, 0.58);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(235, 240, 246, 0.94);
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.92);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: keep-all;
+}
+@media (max-width: 1080px) {
+  .scene-banner-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-scene-caption :is(h1, h2) {
+    white-space: normal;
+  }
+  .scene-banner-desc {
+    flex: none;
+    width: 100%;
+    padding: 0;
+    border-left: 0;
+  }
 }
 
 /* Inline Banner Quick Actions */
@@ -4408,7 +5268,6 @@ html[data-skin="field"] .kit-preview .preview-scene .scene-writer {
   html[data-skin="field"] .tower-app .top-actions .sfx-toggle { min-width: 28px; width: 28px; padding: 0; }
   html[data-skin="field"] .tower-app .top-actions .sfx-toggle .sfx-toggle-label { display: none; }
   html[data-skin="field"] .scene-choices { grid-template-columns: minmax(0, 1fr); }
-  html[data-skin="field"] .scene-banner-desc { display: none; }
   html[data-skin="field"] .scene-banner-bottom { flex-direction: column; align-items: flex-start; gap: 6px; }
   html[data-skin="field"] .scene-writer .vx-compose-box { flex-wrap: wrap; padding: 6px; }
   html[data-skin="field"] .scene-writer .composer-actions { width: 100%; justify-content: flex-start; }

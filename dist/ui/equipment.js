@@ -1,25 +1,71 @@
 import {actionButton, escapeHTML as h} from './shared.js';
 
-function wearButton(item, slot, revision, worn, busy) {
+const SLOT_CODES = {weapon:'WPN', armor:'ARM', accessory:'ACC'};
+
+function emptySlotSvg(id) {
+  if (id === 'weapon') return '<svg class="equip-empty-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>';
+  if (id === 'armor') return '<svg class="equip-empty-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/></svg>';
+  return '<svg class="equip-empty-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M9 5l3-2 3 2-1.5 3h-3L9 5z"/></svg>';
+}
+
+function wearButton(item, slot, revision, worn, busy, extraClass = '') {
   const label = worn ? '해제' : '장착';
-  return actionButton(label, 'field-action', '', 'equipment-button',
+  const cls = ['equipment-button', extraClass].filter(Boolean).join(' ');
+  return actionButton(label, 'field-action', '', cls,
     `data-command="${worn ? 'unequip' : 'equip'}" data-id="${h(item.id)}" data-revision="${h(revision)}" aria-label="${h(item.name+' · '+slot.label+' '+label)}"${busy ? ' disabled title="진행 중인 장면을 먼저 마쳐 주세요."' : ''}`);
 }
 
 export function equipmentPanel(equipment, revision, busy) {
+  const equippedCount = equipment.filter(slot => Boolean(slot.item)).length;
   const slots = equipment.map(slot => {
     const {item} = slot;
+    const code = SLOT_CODES[slot.id] || 'EQP';
     const available = slot.candidates.filter(candidate => candidate.id !== item?.id);
-    const items = available.map(candidate => `<li><img src="${h(candidate.icon)}" width="16" height="16" alt="" loading="lazy" draggable="false"><span>${h(candidate.name)}</span>${wearButton(candidate,slot,revision,false,busy)}</li>`).join('');
-    return `<section class="equipment-slot" data-equipment-slot="${h(slot.id)}" aria-label="${h(slot.label)}">
-      <h5 tabindex="-1" data-equipment-heading>${h(slot.label)}</h5>
-      <div class="equipment-current">${item ? `<img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false"><strong>${h(item.name)}</strong>${wearButton(item,slot,revision,true,busy)}` : '<span class="equipment-empty">미착용</span>'}</div>
-      ${item?.description ? `<p class="equipment-description">${h(item.description)}</p>` : ''}
-      ${item?.condition ? `<p class="equipment-condition">장비 상태 · ${h(item.condition)}</p>` : ''}
-      ${items ? `<details class="equipment-options"><summary>장착 가능한 ${h(slot.label)} · ${available.length}</summary><ul>${items}</ul></details>` : ''}
+    const isWarn = Boolean(item?.condition && /마모|손상|주의|파손|금/.test(item.condition));
+    const candRows = available.map(candidate => `
+      <li class="equip-cand-row">
+        <img src="${h(candidate.icon)}" width="16" height="16" alt="" loading="lazy" draggable="false">
+        <div class="equip-cand-meta">
+          <strong>${h(candidate.name)}</strong>
+          ${candidate.condition || candidate.description ? `<small>${h(candidate.condition || candidate.description)}</small>` : ''}
+        </div>
+        ${wearButton(candidate, slot, revision, false, busy, 'eq-mini-btn is-primary')}
+      </li>`).join('');
+    const drawerSummary = item
+      ? (available.length ? `교체 (${available.length})` : '상세 보기')
+      : `장착 (${available.length})`;
+    const hasDrawer = Boolean(item?.description || item?.condition || available.length);
+    return `<section class="equipment-slot equip-slot-card${item ? ' is-equipped' : ''}" data-equipment-slot="${h(slot.id)}" aria-label="${h(slot.label)}">
+      <div class="equip-slot-top">
+        <div class="equip-ico-frame">
+          ${item ? `<img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false">` : emptySlotSvg(slot.id)}
+        </div>
+        <div class="equip-slot-info">
+          <div class="equip-slot-kicker dossier-mono">
+            <h5 tabindex="-1" data-equipment-heading class="slot-code">${h(code)} · ${h(slot.label)}</h5>
+            ${item?.condition ? `<span class="cond-dot${isWarn ? ' is-warn' : ''}">${h(item.condition)}</span>` : ''}
+          </div>
+          <div class="equipment-current">
+            ${item ? `<strong class="equip-slot-name">${h(item.name)}</strong>` : '<span class="equipment-empty equip-slot-name is-empty">비어 있음 · 미착용</span>'}
+          </div>
+          <div class="equip-slot-sub">${item ? h(item.description || '장착 중인 장비') : (available.length ? `가방에 장착 가능 ${available.length}종` : '장착 가능한 보유 장비 없음')}</div>
+        </div>
+        ${item ? `<div class="equip-slot-btns">${wearButton(item, slot, revision, true, busy, 'eq-mini-btn is-unequip')}</div>` : ''}
+      </div>
+      ${hasDrawer ? `<details class="equipment-options equip-drawer-details" data-notebook-detail="equip-slot-${h(slot.id)}">
+        <summary class="equip-drawer-summary dossier-mono"><span>${h(drawerSummary)}</span></summary>
+        <div class="equip-drawer">
+          ${item?.description ? `<p class="equipment-description equip-full-desc">${h(item.description)}</p>` : ''}
+          ${item?.condition ? `<p class="equipment-condition">장비 상태 · ${h(item.condition)}</p>` : ''}
+          ${candRows ? `<ul class="equip-cand-list">${candRows}</ul>` : ''}
+        </div>
+      </details>` : ''}
     </section>`;
   }).join('');
-  return `<section class="equipment-panel" aria-label="착용 장비"><h4>착용 장비</h4>${slots}</section>`;
+  return `<section class="equipment-panel" aria-label="착용 장비">
+    <div class="equip-panel-head dossier-mono"><h4>EQUIPPED LOADOUT</h4><span>${equippedCount} / ${equipment.length} 장착</span></div>
+    <div class="equip-rack">${slots}</div>
+  </section>`;
 }
 
 export function bagEquipmentControl(item, field) {

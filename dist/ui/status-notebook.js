@@ -16,7 +16,8 @@ const tabs = [
   ['status', '능력'],
   ['quest', '임무'],
   ['bag', '가방'],
-  ['gear', '전직·장비'],
+  ['job', '전직'],
+  ['gear', '장비'],
 ];
 
 const tabAliases = {
@@ -24,6 +25,8 @@ const tabAliases = {
   inventory: 'bag',
   currency: 'bag',
   log: 'quest',
+  career: 'job',
+  equip: 'gear',
 };
 
 const normalizeTab = key => {
@@ -486,29 +489,31 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
     </div>`;
 }
 
-function gearSheet(state, model) {
-  const {career} = model;
+function jobSheet(state, model) {
+  return renderJobNotebook(state, model.career);
+}
 
+function gearSheet(state, model) {
   const skillLines = model.skills
     ? String(model.skills).split(/\n+/).map(s => s.trim()).filter(Boolean)
     : [];
 
   const skillsHTML = skillLines.length
-    ? `<div class="sb-skill-list">${skillLines.map(line => `
-      <div class="sb-skill-card">
-        <div class="sb-skill-name" ${emphasis}>${h(line)}</div>
-        <span class="sb-skill-tag dossier-mono">기록한 특기</span>
-      </div>`).join('')}</div>`
-    : `<div class="sb-skill-card"><div class="sb-skill-name">${value(null)}</div><span class="sb-skill-tag dossier-mono">UNRECORDED</span></div>`;
+    ? `<section class="kit-dossier-card"><div class="trait-chip-wrap">${skillLines.map(line =>
+        `<span class="trait-pill" ${emphasis}>${h(line)}</span>`
+      ).join('')}</div></section>`
+    : `<section class="kit-dossier-card"><span class="sb-missing" ${helper}>시트에 기록한 특기·숙련이 없습니다</span></section>`;
 
   const abilityHTML = model.abilityDetails.length
-    ? `<div class="sb-block-label dossier-mono">ABILITY // 이능 상세</div><div class="sb-ability-box">${facts(model.abilityDetails.map(([, label, text]) => [label, text]))}</div>`
+    ? `<div class="sb-block-label dossier-mono">ABILITY · 이능 상세</div>
+       <section class="kit-dossier-card"><dl class="ability-kv">${model.abilityDetails.map(([, label, text]) =>
+         `<div class="ability-kv-row"><dt>${h(label)}</dt><dd>${value(text)}</dd></div>`
+       ).join('')}</dl></section>`
     : '';
 
   return `
     ${equipmentPanel(model.equipment,model.fieldRevision,state.pendingReply)}
-    ${renderJobNotebook(state, career)}
-    <div class="sb-block-label dossier-mono">시트에 기록한 특기·숙련</div>
+    <div class="sb-block-label dossier-mono">TRAITS · 시트 특기 및 숙련</div>
     ${skillsHTML}
     ${abilityHTML}`;
 }
@@ -533,12 +538,13 @@ export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-st
   const selected = normalizeTab(activeTab);
   const model = statusData(state);
   const prefix = id + '-notebook';
-  const index = renderTabs({id: prefix, label: '오퍼레이터 도시에 탭', items: tabs, value: selected, action: 'status-tab', className: 'sb-tabs'});
+  const index = renderTabs({id: prefix, label: '오퍼레이터 도시에 탭', items: tabs, value: selected, action: 'status-tab', className: 'sb-tabs' + (model.career?.canAdvance ? ' has-job-ready' : '')});
 
   const renderByKey = {
     status: () => statusSheet(state,model),
     quest: () => questSheet(state, model),
     bag: () => bagSheet(state, model, bagCategory, bagItem),
+    job: () => jobSheet(state, model),
     gear: () => gearSheet(state, model),
   };
 

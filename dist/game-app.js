@@ -1528,6 +1528,19 @@ document.addEventListener('click',async event => {
     }
     return;
   }
+  if (action === 'job-cand-pick') {
+    const box = button.closest('.advance-box');
+    if (box && id) {
+      sfx.play('click');
+      for (const chip of box.querySelectorAll('[data-act="job-cand-pick"]')) {
+        chip.setAttribute('aria-pressed', String(chip.dataset.id === id));
+      }
+      for (const panel of box.querySelectorAll('[data-cand-panel]')) {
+        panel.hidden = panel.dataset.candPanel !== id;
+      }
+    }
+    return;
+  }
   if (action === 'cycle-stance') {
     sfx.play('click');
     stanceIdx = (stanceIdx + 1) % stances.length;

@@ -243,7 +243,7 @@ test('shop, field bag, and status notebook render detailed category tags, groups
   assert.equal(itemCategoryMeta(data.inventory[0]).categoryCode, 'CON');
 
   const hudAll = renderStatusNotebook(state, 'bag');
-  const hudBagAll = hudAll.match(/data-sb-page="bag">([\s\S]*?)<div role="tabpanel"[^>]*data-sb-page="gear"/)[1];
+  const hudBagAll = hudAll.match(/data-sb-page="bag">([\s\S]*?)<div role="tabpanel"[^>]*data-sb-page="job"/)[1];
   assert.match(hudBagAll, /sb-bag-filters/);
   assert.match(hudBagAll, /sb-bag-groups/);
   assert.match(hudBagAll, /sb-bag-grid/);
@@ -254,7 +254,7 @@ test('shop, field bag, and status notebook render detailed category tags, groups
 
   const docItem = data.inventory.find(item => item.name === '수습생 기록장');
   const hudSelected = renderStatusNotebook(state, 'bag', {bagItem: docItem.id});
-  const hudBagSelected = hudSelected.match(/data-sb-page="bag">([\s\S]*?)<div role="tabpanel"[^>]*data-sb-page="gear"/)[1];
+  const hudBagSelected = hudSelected.match(/data-sb-page="bag">([\s\S]*?)<div role="tabpanel"[^>]*data-sb-page="job"/)[1];
   assert.match(hudBagSelected, /sb-bag-dock is-open/);
   assert.match(hudBagSelected, /item-cat-tag is-compact/);
   assert.match(hudBagSelected, /장부·서적/);
@@ -263,7 +263,7 @@ test('shop, field bag, and status notebook render detailed category tags, groups
   assert.match(hudBagSelected, /USE · 사용/);
 
   const hudDocs = renderStatusNotebook(state, 'bag', {bagCategory: 'document'});
-  const bagPanelMatch = hudDocs.match(/data-sb-page="bag">([\s\S]*?)<div role="tabpanel"[^>]*data-sb-page="gear"/);
+  const bagPanelMatch = hudDocs.match(/data-sb-page="bag">([\s\S]*?)<div role="tabpanel"[^>]*data-sb-page="job"/);
   assert.ok(bagPanelMatch, 'bag panel markup should exist');
   const bagPanel = bagPanelMatch[1];
   assert.match(bagPanel, /수습생 기록장/);

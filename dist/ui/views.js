@@ -332,8 +332,8 @@ export function sceneArtwork(state,{controls=true}={}) {
         <div class="vx-scene-caption">
           <span class="dossier-mono sector-kicker">[ ↘ CURRENT SECTOR ]</span>
           <${heading}>${h(here.name)}</${heading}>
-          <p class="scene-banner-desc">${h(here.description)}</p>
         </div>
+        <p class="scene-banner-desc">${h(here.description)}</p>
       </div>
     </div>
   </header>`;

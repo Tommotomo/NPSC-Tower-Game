@@ -4,116 +4,293 @@ import {resolveSkillIcon} from '../game/icon-db.js';
 import {actionButton, escapeHTML as h, renderDisclosure} from './shared.js';
 
 const milestones = [
+  [15, '기본직'], [30, '전문직'], [50, '1차 각성'], [75, '2차 각성'],
+  [100, '최종 각성'], [150, '개척기'], [200, '전승'],
+];
+
+const milestoneFullLabels = [
   [15, '기본직 선택'], [30, '전문직 선택'], [50, '1차 각성'], [75, '2차 각성'],
   [100, '최종 각성'], [150, '개척기 창안'], [200, '개척기 전승'],
 ];
 
-function command(label, action, id, state, view, locked, mode) {
+function command(label, action, id, state, view, locked, mode, extraClass = 'sb-job-button') {
   const attrs = [`data-id="${h(id)}"`, `data-turn="${h(state.turn)}"`, `data-job-stage="${h(view.stage)}"`];
   if (mode) attrs.push(`data-mode="${h(mode)}"`);
   if (locked) attrs.push('data-job-locked');
   if (locked || state.pendingReply) attrs.push('disabled');
-  return actionButton(label, action, '', 'sb-job-button', attrs.join(' '));
+  return actionButton(label, action, '', extraClass, attrs.join(' '));
 }
 
 function arms(weapon, sidearm) {
   return [weapon && '주무기 ' + weapon, sidearm && '보조 무기 ' + sidearm].filter(Boolean).join(' · ');
 }
 
-function trainingText(discipline) {
+function trainingBadge(discipline) {
+  if (!discipline) return '';
+  return `${discipline.stat} 15+ · MP -1`;
+}
+
+function trainingDetail(discipline) {
   if (!discipline) return '';
   return '주 능력치 '+discipline.stat+' · 15 이상이면 기술 MP 비용 1 감소'+
-    (discipline.mentor ? ' · 수련 참고 인물 '+discipline.mentor+(discipline.place ? ' ('+discipline.place+')' : '') : '')+
+    (discipline.mentor ? ' · 수련 참고 '+discipline.mentor+(discipline.place ? ' ('+discipline.place+')' : '') : '')+
     (discipline.specialty ? ' · '+discipline.specialty : '');
 }
 
 function choiceList(state, view) {
   if (!view.options.length) return '';
-  const cards = view.options.map(option => {
-    const branches = option.branches?.map(branch =>
-      `<li><strong>${h(branch.name)}</strong> · ${h(branch.action)}
-        <small>${h(arms(branch.weapon, branch.sidearm))}</small></li>`
-    ).join('') || '';
+  const nextLabel = milestoneFullLabels.find(([level]) => level === view.nextLevel)?.[1] || '다음 전직';
+  const chips = view.options.length > 1
+    ? `<div class="cand-chips" role="group" aria-label="전직 후보 선택">${view.options.map((option, idx) => {
+        const optIcon = equipmentIcon(option.weapon || view.weapon);
+        const statHint = option.training ? `${option.training.stat} 15+` : (option.weapon || '각성');
+        return `<button type="button" class="cand-chip" data-act="job-cand-pick" data-id="${h(option.id)}" aria-pressed="${idx === 0}">
+          ${optIcon ? `<img class="px" src="${h(optIcon)}" width="16" height="16" alt="" loading="lazy">` : ''}
+          <span class="cand-chip-meta"><b class="cand-chip-name">${h(option.name)}</b><small class="cand-chip-stat dossier-mono">${h(statHint)}</small></span>
+        </button>`;
+      }).join('')}</div>`
+    : '';
+
+  const panels = view.options.map((option, idx) => {
+    const branches = option.branches?.length
+      ? `<div class="cand-branches"><span class="dossier-mono cand-sub-k">전문직 분기</span><ul class="sb-job-branches" aria-label="이후 전문직">${option.branches.map(branch =>
+          `<li><strong>${h(branch.name)}</strong> · ${h(branch.action)} <small>${h(arms(branch.weapon, branch.sidearm))}</small></li>`
+        ).join('')}</ul></div>`
+      : '';
     const titles = option.titles?.map((name, index) => 'Lv.' + [50,75,100][index] + ' ' + name).join(' → ');
-    const button = command(option.name + ' 선택', 'job-advance', option.id, state, view, !view.canAdvance);
-    return `<li class="sb-job-card"><strong>${h(option.name)}</strong>
-      <p>${h(option.text)}</p>${option.weapon ? `<small>${h(arms(option.weapon, option.sidearm))}</small>` : ''}
-      ${option.training ? `<small>${h(trainingText(option.training))}</small>` : ''}
-      ${option.skill ? `<p><b>${h(option.skill.name)}</b> · ${h(option.skill.text)}</p>` : ''}
-      ${titles ? `<small>${h(titles)}</small>` : ''}
-      ${branches ? `<ul class="sb-job-branches" aria-label="이후 전문직">${branches}</ul>` : ''}${button}</li>`;
+    const confirmLabel = view.canAdvance ? `${option.name} 선택` : `${option.name} (Lv.${view.nextLevel || ''} 해금)`;
+    const button = command(confirmLabel, 'job-advance', option.id, state, view, !view.canAdvance, null, 'sb-job-button cand-confirm-btn');
+    return `<div class="cand-detail" data-cand-panel="${h(option.id)}"${idx === 0 ? '' : ' hidden'}>
+      <div class="cand-detail-row">
+        <span class="micro-pill is-point">${h(option.name)}</span>
+        ${option.weapon ? `<span class="micro-pill">${h(arms(option.weapon, option.sidearm))}</span>` : ''}
+        ${option.training ? `<span class="micro-pill is-sub dossier-mono">${h(trainingBadge(option.training))}</span>` : ''}
+      </div>
+      <p class="cand-detail-desc">${h(option.text)}</p>
+      ${option.training ? `<small class="cand-training-note">${h(trainingDetail(option.training))}</small>` : ''}
+      ${option.skill ? `<div class="cand-skill-preview"><span class="micro-pill is-ok">대표 기술 · ${h(option.skill.name)}</span><p>${h(option.skill.text)}</p></div>` : ''}
+      ${titles ? `<small class="cand-titles dossier-mono">${h(titles)}</small>` : ''}
+      ${branches}
+      ${button}
+    </div>`;
   }).join('');
-  const label = view.options.length === 1 ? view.options[0].name : `후보 ${view.options.length}개 비교`;
-  return renderDisclosure({className:'sb-detail', summary:label,
-    attrs:`data-notebook-detail="job-choices-${h(view.stage)}"`, open:view.canAdvance,
-    bodyHTML:`<ul class="sb-job-list">${cards}</ul>`});
+
+  const badgeText = view.canAdvance ? '전직 가능' : (view.nextLevel ? `Lv.${view.nextLevel} 해금` : '조건 필요');
+  const bodyHTML = `${view.reason ? `<p class="advance-reason">${h(view.reason)}</p>` : ''}${chips}${panels}`;
+
+  if (!view.canAdvance) {
+    return `<section class="advance-box">
+      <details class="sb-detail advance-details" data-notebook-detail="job-choices-${h(view.stage)}">
+        <summary class="advance-summary">
+          <span class="advance-summary-left"><strong>Lv.${h(view.nextLevel || '')} · ${h(nextLabel)}</strong></span>
+          <span class="advance-badge is-lock dossier-mono">${h(badgeText)}</span>
+        </summary>
+        <div class="advance-body">${bodyHTML}</div>
+      </details>
+    </section>`;
+  }
+
+  return `<section class="advance-box is-ready" aria-label="전직 선택">
+    <div class="advance-head">
+      <strong>Lv.${h(view.nextLevel || '')} · ${h(nextLabel)}</strong>
+      <span class="advance-badge dossier-mono">${h(badgeText)}</span>
+    </div>
+    ${bodyHTML}
+  </section>`;
 }
 
 function skillList(state, view) {
   if (!view.skills.length) return '';
   const effects = {
-    insight:'원정 단서 조사', focus:'단서가 있는 원정 조우 해결', guard:'다음 판정·발견 준비와 HP 회복',
-    recover:'HP 회복', rally:'다음 판정·발견 준비와 MP 회복',
+    insight:'단서 조사', focus:'조우 해결', guard:'방호 · HP 회복',
+    recover:'HP 회복', rally:'준비 · MP 회복',
   };
-  const cards = view.skills.map(skill => {
+  const cards = view.skills.map((skill, idx) => {
     const skillIcon = resolveSkillIcon(skill);
+    const isAwakening = skill.kind === '각성기';
+    const onCd = skill.remaining > 0;
     const modes = [
-      ['standard', '기본 사용', true],
-      ['ability', '이능 응용', skill.canAbility && view.mana.current>=skill.abilityCost],
-      ['trait', '형질 응용', skill.canTrait],
+      ['standard', '기본 사용', `${skill.cost} MP`, true, ''],
+      ['ability', '이능 응용', `${skill.abilityCost} MP`, skill.canAbility && view.mana.current >= skill.abilityCost, 'is-ability'],
+      ['trait', '형질 응용', `${skill.cost} MP`, skill.canTrait, 'is-trait'],
     ];
-    const commands = modes.map(([mode, label, available]) =>
-      command(label, 'job-use', skill.id, state, view, !skill.canUse || !available, mode)
-    ).join('');
-    const mastery = skill.mastered ? (view.stage === 7 ? ' · 개척기 전승' : ' · 개척기 창안') : '';
-    return `<li class="sb-job-card"><strong class="sb-job-skill-name"><img src="${h(skillIcon)}" width="32" height="32" alt="">${h(skill.name)}</strong>
-      <small>Lv.${h(skill.level)} · ${h(skill.kind)}${mastery}</small><p>${h(skill.text)}</p>
-      <small>${h(effects[skill.effect])} · 위력 ${h(skill.effectivePower)} · 기본/형질 ${h(skill.cost)} MP · 이능 ${h(skill.abilityCost)} MP · 재사용 ${h(skill.cooldown)}턴</small>
-      ${skill.ability ? `<p><b>이능 · ${h(skill.abilitySource || '조건 미충족')}</b> ${h(skill.ability)}${skill.canAbility && view.mana.current<skill.abilityCost ? ' (MP 부족)' : ''}</p>` : ''}
-      ${skill.trait ? `<p><b>형질 · ${h(skill.traitSource || '조건 미충족')}</b> ${h(skill.trait)}${skill.minimumStrength ? ' (강도 수치 기입 시 '+skill.minimumStrength+' 이상)' : ''}</p>` : ''}
-      ${!skill.canUse && skill.reason ? `<small>${h(skill.reason)}</small>` : ''}
-      <div class="sb-job-actions" role="group" aria-label="${h(skill.name)} 사용 방식">${commands}</div></li>`;
+    const castButtons = modes.map(([mode, label, costLabel, available, cls]) => {
+      const locked = !skill.canUse || !available;
+      const attrs = [`data-id="${h(skill.id)}"`, `data-turn="${h(state.turn)}"`, `data-job-stage="${h(view.stage)}"`, `data-mode="${h(mode)}"`];
+      if (locked) attrs.push('data-job-locked');
+      if (locked || state.pendingReply) attrs.push('disabled');
+      return `<button type="button" class="sb-job-button cast-btn ${cls}" data-act="job-use" ${attrs.join(' ')}>
+        <span>${h(label)}</span><small class="dossier-mono">${h(costLabel)}</small>
+      </button>`;
+    }).join('');
+    const mastery = skill.mastered ? (view.stage === 7 ? '전승' : '개척기') : '';
+    return `<details class="skill-card${isAwakening ? ' is-awakening' : ''}" data-notebook-detail="job-skill-${h(skill.id)}"${idx === 0 ? ' open' : ''}>
+      <summary class="skill-summary">
+        <div class="skill-ico-box">
+          <img class="px" src="${h(skillIcon)}" width="32" height="32" alt="" loading="lazy">
+          <span class="skill-lv-tag dossier-mono">${h(skill.level)}</span>
+        </div>
+        <div class="skill-main">
+          <div class="skill-title-row">
+            <strong>${h(skill.name)}</strong>
+            <span class="skill-leds dossier-mono">
+              <span class="syn-led${skill.canAbility ? ' is-on-ability' : ''}" title="${h(skill.abilitySource || '이능 조건 미충족')}">이능</span>
+              <span class="syn-led${skill.canTrait ? ' is-on-trait' : ''}" title="${h(skill.traitSource || '형질 조건 미충족')}">형질</span>
+            </span>
+          </div>
+          <div class="skill-pills">
+            <span class="micro-pill is-sub">${h(effects[skill.effect] || skill.kind)}</span>
+            <span class="micro-pill dossier-mono">위력 ${h(skill.effectivePower)}</span>
+            <span class="micro-pill dossier-mono">${h(skill.cost)} MP</span>
+            ${onCd ? `<span class="micro-pill is-warn dossier-mono">대기 ${h(skill.remaining)}T</span>` : `<span class="micro-pill dossier-mono">쿨 ${h(skill.cooldown)}T</span>`}
+            ${mastery ? `<span class="micro-pill is-point">${h(mastery)}</span>` : ''}
+          </div>
+        </div>
+        <span class="skill-chev" aria-hidden="true">›</span>
+      </summary>
+      <div class="skill-drawer">
+        <p class="skill-desc">${h(skill.text)}</p>
+        <div class="skill-syn-list">
+          ${skill.ability ? `<div class="skill-syn-row ability${skill.canAbility ? ' is-match' : ''}"><b>이능</b><span>${h(skill.abilitySource || '조건 미충족')} · ${h(skill.ability)}${skill.canAbility && view.mana.current < skill.abilityCost ? ' (MP 부족)' : ''}</span></div>` : ''}
+          ${skill.trait ? `<div class="skill-syn-row trait${skill.canTrait ? ' is-match' : ''}"><b>형질</b><span>${h(skill.traitSource || '조건 미충족')} · ${h(skill.trait)}${skill.minimumStrength ? ' (강도 수치 기입 시 ' + skill.minimumStrength + ' 이상)' : ''}</span></div>` : ''}
+        </div>
+        ${!skill.canUse && skill.reason ? `<small class="skill-block-reason">${h(skill.reason)}</small>` : ''}
+        <div class="skill-cast-bar sb-job-actions" role="group" aria-label="${h(skill.name)} 사용 방식">${castButtons}</div>
+      </div>
+    </details>`;
   }).join('');
+
   const missing = [!view.affinities.ability && '이능', !view.affinities.trait && '생체 형질'].filter(Boolean);
-  return `<h4>직업 기술</h4><p>기술 사용은 1턴입니다. 이능 응용은 위력이 1 오르고, 형질 응용은 재사용 대기가 1턴 줄어듭니다.</p>
-    ${missing.length ? `<small>${h(missing.join(' · '))} 응용은 해당 등반자 설정이 필요합니다.</small>` : ''}
-    <ul class="sb-job-list">${cards}</ul>`;
+  return `<div class="sb-block-label dossier-mono job-sec-kicker"><span>JOB SKILLS · 직업 기술</span><span>${view.skills.length}개 습득</span></div>
+    ${missing.length ? `<small class="job-syn-missing">${h(missing.join(' · '))} 응용은 해당 등반자 설정이 필요합니다.</small>` : ''}
+    <div class="skill-deck">${cards}</div>`;
+}
+
+function weaponStanceGrid(state, view) {
+  if (view.canClaimWeapons) {
+    return `<div class="weapon-claim-row">${command('견습 무기 받기', 'job-equip', 'main', state, view, false, null, 'sb-job-button cand-confirm-btn')}</div>`;
+  }
+  const mainIcon = equipmentIcon(view.weapon);
+  const sideIcon = equipmentIcon(view.sidearm);
+  const slots = [
+    ['main', '주무기', view.weapon, mainIcon, '관찰·해결 XP +5', ''],
+    ['side', '보조 무기', view.sidearm, sideIcon, '유료 MP·쿨 -1', 'is-side'],
+  ];
+  return `<div class="weapon-stance-grid" role="group" aria-label="전직 무기 스탠스 교체">${slots.map(([slot, role, name, ico, buff, cls]) => {
+    const active = view.activeWeaponSlot === slot;
+    const inner = `
+      <div class="weapon-stance-ico">${ico ? `<img class="px" src="${h(ico)}" width="16" height="16" alt="" loading="lazy">` : ''}</div>
+      <div class="weapon-stance-info">
+        <div class="weapon-stance-role dossier-mono"><span>${h(role)}</span><span>${active ? '● 장착' : '교체'}</span></div>
+        <span class="weapon-stance-name">${h(name)}</span>
+        <span class="weapon-stance-buff">${h(buff)}</span>
+      </div>`;
+    if (active) {
+      return `<div class="weapon-stance-btn ${cls} is-active" aria-current="true">${inner}</div>`;
+    }
+    const disabled = state.pendingReply ? ' disabled' : '';
+    return `<button type="button" class="weapon-stance-btn ${cls}" data-act="job-equip" data-id="${slot}" data-turn="${h(state.turn)}" data-job-stage="${h(view.stage)}" aria-label="${h(role + ' ' + name + '로 교체')}"${disabled}>${inner}</button>`;
+  }).join('')}</div>`;
 }
 
 export function renderJobNotebook(state, view) {
-  const nextLabel = milestones.find(([level]) => level === view.nextLevel)?.[1] || '';
+  const nextLabel = milestoneFullLabels.find(([level]) => level === view.nextLevel)?.[1] || '';
   const career = [view.job?.name, view.branch?.name].filter(name => name && name !== view.title);
   const conditions = {100:'100층 귀환자의 인장 획득', 150:'101층 이후 첫 탐사', 200:'200층 정상 조우 완료'};
-  const roadmap = milestones.map(([level, label], index) =>
-    `<li${index + 1 === view.stage ? ' aria-current="step"' : ''}><b>Lv.${level}</b> ${h(label)}${conditions[level] ? ' · ' + conditions[level] : ''}</li>`
+  const progressPct = view.stage > 0 ? Math.min(86, ((view.stage - 1) / 6) * 86) : 0;
+
+  const milestoneNodes = milestones.map(([level, shortLabel], index) => {
+    const step = index + 1;
+    const isDone = step < view.stage;
+    const isCurrent = step === view.stage;
+    const isReady = step === view.stage + 1 && view.canAdvance;
+    const cls = isDone ? 'is-done' : isCurrent ? 'is-current' : isReady ? 'is-ready' : '';
+    const full = milestoneFullLabels[index][1];
+    const cond = conditions[level] ? ` · ${conditions[level]}` : '';
+    return `<div class="ms-node ${cls}" title="Lv.${level} ${h(full)}${h(cond)}"${isCurrent ? ' aria-current="step"' : ''}>
+      <span class="ms-dot"></span><span class="ms-lv dossier-mono">${level}</span>
+    </div>`;
+  }).join('');
+
+  const roadmapItems = milestoneFullLabels.map(([level, label], index) =>
+    `<li${index + 1 === view.stage ? ' aria-current="step"' : ''}><b class="dossier-mono">Lv.${level}</b> ${h(label)}${conditions[level] ? ' · ' + h(conditions[level]) : ''}</li>`
   ).join('');
-  const schedule = renderDisclosure({className:'sb-detail', summary:'레벨별 전직 조건',
-    attrs:'data-notebook-detail="job-milestones"', bodyHTML:`<ol class="sb-job-roadmap">${roadmap}</ol>`});
-  const swap = view.canClaimWeapons ? command('견습 무기 받기','job-equip','main',state,view,false)
-    : [['main','주무기'],['side','보조 무기']].filter(([slot])=>slot!==view.activeWeaponSlot)
-        .map(([slot,label])=>command(label+'로 교체','job-equip',slot,state,view,false)).join('');
+
+  const activeIcon = equipmentIcon(view.equippedWeapon || view.weapon);
   const lastUse = view.lastUse;
-  const icon = equipmentIcon(view.equippedWeapon || view.weapon);
   const modeNames = {standard:'기본', ability:'이능 응용', trait:'형질 응용'};
+  const xpText = view.nextXp ? `${view.xp}/${view.nextXp} XP` : `MAX (+${view.surplusXp} XP)`;
+
+  const manaStrip = view.stage ? (() => {
+    const maxMp = view.mana.maximum;
+    const pct = maxMp ? Math.min(100, Math.round(100 * view.mana.current / maxMp)) : 0;
+    const label = view.mana.sheet ? '시트 MP' : '원정 마나';
+    return `<div class="job-mana-strip">
+      <div class="job-mana-meta">
+        <div class="job-mana-top dossier-mono"><span>${label} (호흡 정비 +4)</span><b>${h(view.mana.current)} / ${h(maxMp ?? '미기록')} MP</b></div>
+        <div class="job-mana-bar"><div class="job-mana-fill" style="width:${pct}%"></div></div>
+      </div>
+      ${command('호흡 정비', 'job-rest', 'mana', state, view, maxMp === null || view.mana.current >= maxMp, null, 'sb-job-button job-rest-btn')}
+    </div>`;
+  })() : '';
+
+  const sheetTraitsText = view.traits.type || view.traits.strength !== null || view.traits.senses.length
+    ? [view.traits.type, ...view.traits.senses, view.traits.strength === null ? '' : '강도 ' + view.traits.strength].filter(Boolean).join(' · ')
+    : '';
+
   return `<section class="sb-job" aria-label="원정 직업과 기술">
-    <header class="sb-job-header"><div><small>원정 직업 · Lv.${h(view.level)}</small>
-      <h3 tabindex="-1" data-job-heading>${h(view.title || view.branch?.name || view.job?.name || '견습 등반자')}</h3></div>
-      <span>${view.nextXp ? `${h(view.xp)} / ${h(view.nextXp)} XP` : '최고 레벨 · 초과 '+h(view.surplusXp)+' XP'}</span></header>
-    ${view.level===200 ? `<p>초과 ${h(view.masteryStep)} XP마다 선택한 개척기의 위력 +1 (최대 +2) · 현재 +${h(view.masteryBonus)}</p>` : ''}
-    ${career.length ? `<p>${h(career.join(' → '))}</p>` : ''}
-    <p>${icon ? `<img src="${h(icon)}" width="16" height="16" alt=""> ` : ''}${h(arms(view.weapon, view.sidearm))}</p>
-    ${view.training ? `<p>${h(trainingText(view.training))}</p>` : ''}
-    ${view.traits.type || view.traits.strength!==null || view.traits.senses.length ? `<p>시트 형질 · ${h([view.traits.type,...view.traits.senses,view.traits.strength===null ? '' : '강도 '+view.traits.strength].filter(Boolean).join(' · '))}</p>` : ''}
-    <p>주무기 관찰·해결 기술로 주 단서나 조우를 마치면 경험치가 5 더 오릅니다. 보조 무기는 유료 기술의 MP 비용과 각성기 대기를 1씩 줄입니다. 최소 비용은 1 MP입니다.</p>
-    ${view.stage ? `<p>${view.mana.sheet ? '시트 MP' : '원정 마나 (현재 MP 미기록)'} · ${h(view.mana.current)} / ${h(view.mana.maximum ?? '미기록')} · 호흡 정비는 1턴에 최대 4 회복</p>
-      ${command('호흡 정비','job-rest','mana',state,view,view.mana.maximum===null || view.mana.current>=view.mana.maximum)}` : ''}
-    <div class="sb-job-actions">${view.equippedWeapon ? `<b>장착 중 · ${h(view.equippedWeapon)}</b>` : ''}${swap}</div>
-    ${schedule}
-    ${view.nextLevel ? `<h4>Lv.${h(view.nextLevel)} · ${h(nextLabel)}</h4>` : ''}
-    ${view.nextLevel && view.reason ? `<p>${h(view.reason)}</p>` : ''}
-    ${choiceList(state, view)}${skillList(state, view)}
-    ${view.prepared ? `<p>다음 판정·현장 발견에 적용 · ${h(view.prepared.name)} (위력 ${h(view.prepared.power)})</p>` : ''}
-    ${lastUse ? `<small>최근 사용 · ${h(lastUse.turn)}턴 · ${h(lastUse.name)} · ${h(modeNames[lastUse.mode])}</small>` : ''}</section>`;
+    <section class="job-hero">
+      <div class="job-hero-top">
+        <div class="job-emblem">
+          ${activeIcon ? `<img class="px" src="${h(activeIcon)}" width="32" height="32" alt="" loading="lazy">` : ''}
+          <span class="job-emblem-slot dossier-mono">${view.activeWeaponSlot === 'side' ? 'SIDE' : 'MAIN'}</span>
+        </div>
+        <div class="job-hero-meta">
+          <div class="job-hero-kicker dossier-mono">
+            <small>원정 직업 · Lv.${h(view.level)}</small>
+            <span class="job-xp-pill">${h(xpText)}</span>
+          </div>
+          <h3 class="job-hero-title" tabindex="-1" data-job-heading>${h(view.title || view.branch?.name || view.job?.name || '견습 등반자')}</h3>
+          <div class="job-crumb">
+            ${career.length ? `<span>${h(career.join(' › '))}</span>` : ''}
+            ${view.training ? `<span class="stat-chip dossier-mono">${h(trainingBadge(view.training))}</span>` : ''}
+          </div>
+        </div>
+      </div>
+
+      ${view.level === 200 ? `<p class="job-mastery-note">초과 ${h(view.masteryStep)} XP마다 선택한 개척기 위력 +1 (최대 +2) · 현재 +${h(view.masteryBonus)}</p>` : ''}
+
+      <div class="milestone-wrap">
+        <div class="milestone-head dossier-mono">
+          <span>ADVANCEMENT TRACK</span>
+          <span class="milestone-next-pill${view.canAdvance ? ' is-ready' : ''}">${view.nextLevel ? `NEXT · Lv.${h(view.nextLevel)} ${h(nextLabel)}` : 'MAX TIER'}</span>
+        </div>
+        <div class="milestone-track" aria-label="전직 7단계 진행도">
+          <div class="milestone-progress-line" style="width:${progressPct}%"></div>
+          ${milestoneNodes}
+        </div>
+      </div>
+
+      <details class="sb-detail job-info-details" data-notebook-detail="job-milestones">
+        <summary class="job-info-summary dossier-mono"><span>전직 조건 · 무기/기술 규칙 ⓘ</span></summary>
+        <div class="job-rule-drawer">
+          <div><b>주무기</b>: 관찰·해결 기술로 주 단서나 조우 완료 시 경험치 +5</div>
+          <div><b>보조 무기</b>: 유료 기술 MP 비용·각성기 대기 -1 (최소 1 MP)</div>
+          <div><b>기술 응용</b>: 이능 응용 위력 +1 · 형질 응용 대기 -1턴 (1턴 소모)</div>
+          ${view.training ? `<div><b>수련</b>: ${h(trainingDetail(view.training))}</div>` : ''}
+          ${sheetTraitsText ? `<div><b>시트 형질</b>: ${h(sheetTraitsText)}</div>` : ''}
+          <ol class="sb-job-roadmap">${roadmapItems}</ol>
+        </div>
+      </details>
+    </section>
+
+    ${weaponStanceGrid(state, view)}
+    ${manaStrip}
+    ${choiceList(state, view)}
+    ${skillList(state, view)}
+    ${view.prepared ? `<div class="job-status-foot is-buff"><b>준비됨</b> · 다음 판정·현장 발견에 ${h(view.prepared.name)} (위력 ${h(view.prepared.power)}) 적용</div>` : ''}
+    ${lastUse ? `<small class="job-last-use dossier-mono">최근 사용 · ${h(lastUse.turn)}턴 · ${h(lastUse.name)} · ${h(modeNames[lastUse.mode])}</small>` : ''}
+  </section>`;
 }
 
 export function applyNotebookJobAction(state, data) {
