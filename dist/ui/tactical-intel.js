@@ -298,7 +298,6 @@ export function renderPresenceIntelPanel(state) {
                   <div class="presence-name-row">
                     <strong class="presence-name">${h(person.name)}</strong>
                     <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
-                    <span class="presence-chevron" aria-hidden="true"></span>
                   </div>
                   <div class="dossier-mono presence-role">${h(description)}</div>
                   ${affinityReading(person.affection)}

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createTrainingGame, loadGame, PLACES, saveGame} from '../dist/game/engine.js';
+import {createGame, createTrainingGame, loadGame, PLACES, saveGame} from '../dist/game/engine.js';
+import {changeParty} from '../dist/game/party.js';
+import {leavesLocalSite} from '../dist/game/scene-travel.js';
 import {advanceScene, buildSceneRequest, finishScene} from '../dist/game/reply-turn.js';
 import {createAnswerCache} from '../dist/game/answer-cache.js';
 import {renderMap} from '../dist/ui/map.js';
@@ -23,6 +25,38 @@ function declare(s,text,ai=false) {
 function answer(s,gm) {
   finishScene(s,s.pendingReply.id,{text:JSON.stringify({gm,companion:''}),provider:'fixture',model:'fixture'});
 }
+
+test('a free departure to a different terrain leaves local people behind within the same map area', () => {
+  const s=createGame({name:'이솔'},{firstMeeting:'원새벽',travelTogether:true});
+  changeParty(s,'meet','권파도');
+  changeParty(s,'cooperate','권파도');
+  const location=s.place;
+  const visited=[...s.visited];
+  declare(s,'나는 숲을 떠나 비탈 아래로 내려간다.',true);
+  assert.ok(s.scenePeople.includes('권파도'));
+  const id=s.pendingReply.id;
+  const action=s.pendingReply.scene.log.find(line=>line.role==='player');
+  assert.equal(action.localDeparture,true);
+  assert.ok(action.departurePeople.includes('권파도'));
+  answer(s,'비탈 아래에 도착하자 얕은 물소리가 들린다.');
+  assert.deepEqual(s.partyMembers,['원새벽']);
+  assert.equal(s.encounter,null);
+  assert.deepEqual(s.scenePeople,[]);
+  assert.deepEqual(s.collaborators,[]);
+  assert.equal(s.place,location);
+  assert.deepEqual(s.visited,visited);
+  assert.ok(s.log.some(line=>line.replyTo===id));
+  assert.ok(!statusData(s).nearby.some(person=>person.name==='권파도'));
+});
+
+test('only the player actually leaving a site ends the encounter', () => {
+  const s=createGame({name:'이솔'},{firstMeeting:'권파도'});
+  for (const text of ['다음 지형으로 이동한다.','나는 자리를 떠난다.','숲 속으로 들어간다.','비탈을 내려간다.']) assert.equal(leavesLocalSite(s,text),true,text);
+  for (const text of ['권파도는 샛길로 향한다.','“다음 구역으로 이동한다.”라고 말한다.','다른 지형이 어디인지 묻는다.',
+    '야영지로 가지 않는다.','나는 숲으로 한 걸음 다가가 주변을 살핀다.','다른 구역으로 이동한다. 하지만 마음을 바꿔 여기에 머문다.']) {
+    assert.equal(leavesLocalSite(s,text),false,text);
+  }
+});
 
 function memorySave() {
   const records = new Map();

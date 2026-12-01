@@ -9,6 +9,7 @@ const itemClasses='재료|소모품|식료품|도구|장비|문서·단서|의�
 
 function partyRules(scene,rules) {
   const turn=scene.thisTurn, roster=scene.roster || {}, casting=scene.casting || {};
+  if (roster.leftBehind?.length) rules.push('roster.leftBehind의 인물은 이전 현장에 남았다. 장소를 옮긴 등반자와 함께 온 인물은 roster.travellers뿐이다. 이전 대화나 협력을 도착지의 대사·행동으로 잇지 않는다. 이곳에서 별도로 다시 만나는 장면이라면 처음 마주치는 순간을 지문에 명확히 쓴다.');
   const present=Boolean(roster.present?.length || scene.companion || scene.fellowTraveller || scene.fieldKit?.shop?.merchant || turn.sceneNotes?.some(line=>line.speaker));
   const casts=casting.mode==='chance' || casting.mode==='sought';
   if (casts) {

@@ -53,6 +53,7 @@ async function inspect(width,page) {
   changeParty(state,'join','권파도');
   changeParty(state,'meet',guest);
   changeParty(state,'meet','하나');
+  state.log.push({id:crypto.randomUUID(),role:'companion',speaker:'원새벽',turn:state.turn,place:state.place,text:'여기서 기다릴게.'});
   const key='npsc:tower:training:save:'+state.id;
   const local=storage([[key,JSON.stringify(state)],['npsc:tower:training:active',state.id]]);
   const session=storage();
@@ -76,7 +77,20 @@ async function inspect(width,page) {
   const action=(name,command)=>findAction(name,'party-change',command);
   const confirm=(name,command)=>findAction(name,'presence-confirm',command);
   await load();
+  check(!summary('원새벽').querySelector('.presence-chevron') && getComputedStyle(summary('원새벽')).listStyleType==='none','인물 카드의 펼침 아이콘 숨김');
   open('원새벽');
+  const member=card('원새벽');
+  for (const selector of ['.presence-name','.affinity-labels strong','.presence-status']) {
+    check(Number(getComputedStyle(member.querySelector(selector)).fontWeight)>=700,selector+' 강조');
+  }
+  for (const selector of ['.presence-role','.affinity-labels span','.presence-quote','.sb-lv-badge','.presence-action','.presence-action-note']) {
+    const style=getComputedStyle(member.querySelector(selector));
+    check(style.fontWeight==='400' && style.fontFamily.includes('Paperlogy'),selector+' 본문 글꼴 및 보통 굵기');
+  }
+  for (const weight of ['400','700']) {
+    const faces=await doc().fonts.load(weight+' 12px Paperlogy','원새벽');
+    check(faces.some(face=>face.weight===weight && face.status==='loaded'),'한글 글꼴 '+weight+' 로드');
+  }
   open(guest);
   check(!card('원새벽').open && visible(action(guest,'join')),'한 번에 선택한 인물의 메뉴만 열기');
   check(!visible(confirm(guest,'disband')) && !visible(confirm(guest,'leave')),'미합류 인물에게 가능한 행동');
@@ -114,6 +128,12 @@ async function inspect(width,page) {
   check(saved().turn===state.turn,'파티 관리 중 기존 장면 턴 유지');
   await load('하나');
   check(!card('원새벽') && !card(guest) && !card('권파도') && !card('단우주'),'재접속 후 추방과 해산 유지');
+  const draft=doc().getElementById('draft');
+  draft.value='나는 다음 지형으로 이동한다.';
+  draft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  draft.form.requestSubmit();
+  await until(()=>saved().turn===state.turn+1 && !card('하나'),'지형 이동 후 미합류 인물 카드 정리');
+  check(!saved().scenePeople.includes('하나'),'이동 후 현장 인물 명단 저장');
 }
 try {
   const html=new DOMParser().parseFromString(await (await fetch(new URL('index.html',app))).text(),'text/html');
@@ -122,7 +142,7 @@ try {
   html.head.prepend(base,init);
   const page='<!doctype html>'+html.documentElement.outerHTML;
   for (const width of [1440,1024]) await inspect(width,page);
-  report.textContent='PASS · 1440px/1024px 인물별 파티 맺기·추방·해산, 확인 취소 및 재접속';
+  report.textContent='PASS · 1440px/1024px 인물별 파티 행동, 재접속 및 지형 이동';
 } catch (error) {
   report.textContent='FAIL · '+error.message;
   throw error;

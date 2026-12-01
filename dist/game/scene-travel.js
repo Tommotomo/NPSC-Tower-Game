@@ -153,6 +153,28 @@ export function declaredDestination(state,words) {
   return singleDestination(state,words,false);
 }
 
+// A free action can leave the encounter site without crossing a named map exit.
+// A destination with a travel verb or an explicit departure ends the encounter.
+// Looking around or taking a few steps beside a visitor keeps it in the same scene.
+const localSite = /(?:다른|다음|새로운|새)\s*(?:지형|구역|지역|장소|곳|방|골목|길|야영지)|(?:야영지|숲(?:\s*(?:속|안쪽)|길|가)?|샛길|산길|개울가?|계곡|강가|공터|동굴|골목|광장|비탈\s*(?:아래|위|너머))(?=\s*(?:으?로|에|까지))|(?:비탈|고개|능선|강|개울|다리)(?=\s*[을를]\s*(?:내려|올라|건너)(?:간다|갔다))/gu;
+const leavingSite = /(?:이곳|그곳|현장|이\s*자리|자리|야영지|숲|동굴|골목|광장)[을를]\s*(?:떠난다|떠났다|벗어난다|벗어났다|빠져나간다|빠져나왔다)(?=$|[.!…。！])/u;
+
+export function leavesLocalSite(state,words) {
+  let leaves = false;
+  for (const {line,priorPerson} of withSubjects(state,words,false)) {
+    if (withdrew(state,line,false)) return false;
+    const normalized = compact(line);
+    if (uncertain.test(normalized) || interrupted.test(normalized) || conditionalClause.test(line)) continue;
+    const departure = leavingSite.exec(line);
+    if (departure && (subjectOf(state,line.slice(0,departure.index),false) || priorPerson) !== 'other') leaves = true;
+    for (const site of line.matchAll(localSite)) {
+      const actor = subjectOf(state,line.slice(0,site.index),false) || priorPerson;
+      if (actor !== 'other' && matchesMotion(state,line.slice(site.index + site[0].length),false)) leaves = true;
+    }
+  }
+  return leaves;
+}
+
 // With no named destination an actual departure may be confirmed by the GM
 // only when there is a single possible exit. Multiple exits need a choice.
 export function possibleArrival(state,words) {

@@ -5,6 +5,7 @@ import { thresholdModifiers } from './threshold.js';
 import {syncCharacterLevel,initialCareer,spendJobPreparation,validCareer,validStagedGrowth} from './job-system.js';
 import {validStagedCombat} from './expedition-combat.js';
 import {recoverSavedTravel} from './recover-travel.js';
+import {leavesLocalSite} from './scene-travel.js';
 import {rpAbilityCost} from './rp-resources.js';
 import {playResource} from './play-resources.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
@@ -13,6 +14,7 @@ import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-d
 import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} from './tower-npc.js';
 import {expireNpcLining} from './tower-npc-services.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
+import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
 import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,travelMinutes,validWorldClock,WORLD_MINUTES} from './world-clock.js';
 import {FIRST_VISIT_XP} from './rp-exploration.js';
@@ -208,6 +210,7 @@ export function restoreRecord(state) {
   }
   if (state?.version !== VERSION || !isValidState(state) || !isValidPending(state)) throw new Error('저장 기록을 읽을 수 없어. 기존 기록은 보관돼 있어.');
   recoverSavedTravel(state, setLocation);
+  restoreLocalPresence(state);
   syncCharacterLevel(state,{announce:false});
   for (const place of placeById[state.place].exits) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
@@ -224,6 +227,10 @@ export function restoreRecord(state) {
       pendingScene.career.syncedSheetLevel = state.career.syncedSheetLevel;
     }
     const staged = {...state,...pendingScene,turn:state.pendingReply.turn,log:state.log.concat(pendingScene.log)};
+    restoreLocalPresence(staged);
+    pendingScene.scenePeople=staged.scenePeople;
+    pendingScene.collaborators=staged.collaborators;
+    pendingScene.encounter=staged.encounter;
     const action=pendingScene.log[0];
     if (pendingScene.place!==state.place && ['move','start-campaign'].includes(action.sceneAction) &&
         !pendingScene.log.some(line=>line.firstVisits)) {
@@ -239,6 +246,15 @@ export function restoreRecord(state) {
     if (record.visited.includes('tower0') && !record.discovered.includes('forestEntrance')) record.discovered.push('forestEntrance');
   }
   return state;
+}
+
+function restoreLocalPresence(state) {
+  if (!state.scenePeople.length) return;
+  const departed=new Set(departurePeople(state));
+  if (!state.scenePeople.some(name=>departed.has(name))) return;
+  state.scenePeople=state.scenePeople.filter(name=>!departed.has(name));
+  state.collaborators=state.collaborators.filter(name=>!departed.has(name));
+  if (departed.has(state.encounter)) state.encounter=null;
 }
 
 function decode(raw) {
@@ -371,6 +387,7 @@ export function moveTo(state, placeId) {
   if (!hasPlace(placeId) || (!via && !exits.includes(placeId) && !visitedRoute.length)) {
     throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }
+  const departurePeople = localPeopleAtDeparture(state);
   const arrival = arrivalNarration({...state,encounter:null}, placeId);
   const firstVisits = [via,placeId].filter(id=>id && !state.visited.includes(id));
   for (const stop of visitedRoute.slice(1,-1)) {
@@ -386,7 +403,8 @@ export function moveTo(state, placeId) {
     [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
   const ascent = placeById[placeId].towerFloor > 0 &&
     (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
-  addLine(state, 'system', route.join(' → '), visitedRoute.length ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {});
+  addLine(state, 'system', route.join(' → '), {departurePeople,...(visitedRoute.length
+    ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {})});
   if (firstVisits.length) {
     recordFirstVisits(state,firstVisits);
     syncCharacterLevel(state);
@@ -440,11 +458,18 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
     const mana=playResource(state,'mp').current;
     if (mana<cost) throw new Error('이능을 쓰려면 MP '+cost+'이 필요해. 현재 MP는 '+mana+'야.');
   }
+  const leaveSite = !inspect && !state.ui.stay && leavesLocalSite(state,words);
+  const departure = leaveSite ? {localDeparture:true,departurePeople:localPeopleAtDeparture(state)} : {};
+  if (leaveSite) {
+    state.encounter = null;
+    state.scenePeople = [];
+    state.collaborators = [];
+  }
   state.turn += 1;
   state.field.revision += 1;
   state.ui.draft = '';
   state.ui.target = target;
-  addLine(state, 'player', words, { target });
+  addLine(state, 'player', words, {target,...departure});
 
   const stay = state.ui.stay === true && !inspect;
   const reply = interpret(state, words, target, {stay});

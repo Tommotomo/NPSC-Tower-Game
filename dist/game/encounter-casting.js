@@ -105,7 +105,7 @@ function soughtNames(text, state, roster, mentions, incoming) {
   return [...new Set(names)].filter(name=>name!==state.player.name && !roster.present.includes(name));
 }
 
-export function encounterCasting(state,{player,aftermath=[]}={}) {
+export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
   const pool=routes[state.place];
   const original=player?.text || '';
   const appeal=crowdAppeal.test(original) && !reportedAppeal.test(original);
@@ -138,7 +138,8 @@ export function encounterCasting(state,{player,aftermath=[]}={}) {
       player.sceneAction!=='move' && !publicWalk.test(text) || stableRank(seed)%3!==0)) return noCasting();
 
   const known=new Set(roster.known);
-  const candidates=pool.filter(name=>name!==state.player.name && !roster.present.includes(name))
+  const candidates=pool.filter(name=>name!==state.player.name && !roster.present.includes(name) &&
+      !leftBehind.includes(name) && !leftBehind.includes(travelPartner(name,state.player.name)))
     .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
       stableRank(seed+'|'+left)-stableRank(seed+'|'+right))
     .slice(0,2).map(name=>candidate(name,state.player.name));

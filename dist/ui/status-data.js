@@ -13,6 +13,7 @@ import {castPerson, castProgression} from '../game/cast-library.js';
 import {towerNpcs} from '../game/tower-npc-data.js';
 import {localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
 import {extractScenePresence, isNonSceneLookup} from '../game/party-events.js';
+import {departurePeople} from '../game/travel-presence.js';
 import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
 import {playResourceValues} from '../game/play-resources.js';
 
@@ -64,7 +65,7 @@ function currentStayNarratedPeople(state) {
     if (!entry || entry.turn === pendingTurn) continue;
     if (entry.place !== state.place) break;
     stayStart = i;
-    if (entry.role === 'player' && ['move', 'start-campaign'].includes(entry.sceneAction)) break;
+    if (entry.role === 'player' && (entry.localDeparture || ['move', 'start-campaign'].includes(entry.sceneAction))) break;
   }
   if (stayStart >= state.log.length) return [];
   const skippedTurns = new Set();
@@ -95,6 +96,7 @@ function currentStayNarratedPeople(state) {
 
 function peopleRecord(state,field,log) {
   const roster = partyRoster(state);
+  const offstage = new Set(departurePeople(state));
   const affinities = characterAffinities(state);
   const nearby = new Map(), seen = new Map(), relations = new Map(), speech = new Map();
   const here = placeById[state.place].name;
@@ -102,20 +104,20 @@ function peopleRecord(state,field,log) {
   const travelled = new Set(), helped = new Set(), introductions = new Map();
   const recordedNpcs = new Set([...roster.helpers,...localShopkeepers(state.place),state.encounter]);
   const narratedHere = currentStayNarratedPeople(state);
-  const presentNames = [...new Set([state.encounter, ...roster.present, ...narratedHere, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
+  const speakerCandidates = [...new Set([state.encounter, ...roster.present, ...narratedHere, ...offstage, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
   for (const entry of log) {
     const {turn,place,label,text,person,rpChange,cityPeople=[]} = entry;
+    const speaker = entry.role === 'companion' && label ? resolveSpeakerAlias(label,speakerCandidates) || label : null;
     if (entry.partyAction) recordedNpcs.add(person);
     for (const name of cityPeople) recordedNpcs.add(name);
     if (entry.partyAction==='meet') introductions.set(person,entry.partySource);
     if (entry.partyAction==='join' || entry.partyAction==='leave') travelled.add(person);
     if (entry.partyAction==='cooperate' || entry.partyAction==='end-cooperation') helped.add(person);
-    if (entry.role === 'companion' && label) {
-      const canonical = resolveSpeakerAlias(label, presentNames) || label;
-      if (!speech.has(canonical)) speech.set(canonical, text);
-      if (canonical !== label && !speech.has(label)) speech.set(label, text);
+    if (speaker) {
+      if (!speech.has(speaker)) speech.set(speaker, text);
+      if (speaker !== label && !speech.has(label)) speech.set(label, text);
     }
-    const meeting = person ? [person] : entry.role === 'companion' ? [resolveSpeakerAlias(label, presentNames) || label] : cityPeople;
+    const meeting = person ? [person] : speaker ? [speaker] : cityPeople;
     for (const name of meeting) {
       if (name && name !== state.player.name && !seen.has(name)) seen.set(name,{name,turn,place});
     }
@@ -125,14 +127,11 @@ function peopleRecord(state,field,log) {
     if (turn === state.turn && place === here) {
       if (['leave','dismiss'].includes(entry.partyAction)) departed.add(person);
       for (const name of cityPeople) if (!departed.has(name)) currentCityPeople.add(name);
-      if (entry.role === 'companion' && label) {
-        const canonical = resolveSpeakerAlias(label, presentNames) || label;
-        if (!departed.has(canonical)) currentSpeakers.add(canonical);
-      }
+      if (speaker && !departed.has(speaker)) currentSpeakers.add(speaker);
     }
   }
   function present(name,role) {
-    if (!name || name === state.player.name || nearby.has(name)) return;
+    if (!name || name === state.player.name || offstage.has(name) || nearby.has(name)) return;
     // Dialogue alone establishes presence. The cast lists and encounter records establish an NPC's identity.
     const canon = castPerson(name);
     const knownNpc = recordedNpcs.has(name) || towerNpcRoles.has(name) || canon;
@@ -158,7 +157,7 @@ function peopleRecord(state,field,log) {
     present(name, profile.canon ? profile.role : '이 장면에서 만남');
   }
   return {
-    affinities, nearby:[...nearby.values()], party:roster.travellers, helpers:roster.helpers,
+    affinities, nearby:[...nearby.values()], party:roster.travellers, helpers:roster.helpers.filter(name=>!offstage.has(name)),
     pastPeople:[...seen.values()].filter(({name}) => !nearby.has(name)).map(record=>({
       ...record, travelled:travelled.has(record.name), helped:helped.has(record.name),
     })), reportedRelationships:[...relations.values()],

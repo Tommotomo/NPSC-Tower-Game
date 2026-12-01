@@ -3668,23 +3668,11 @@ html[data-skin="field"] .tower-app .dest-move-btn {
   list-style: none;
 }
 .presence-summary::-webkit-details-marker { display: none; }
+.presence-summary > *, .presence-avatar .sb-lv-badge { font-weight: 400; }
 .presence-summary:hover { background: var(--sub-soft); }
 .presence-summary:focus-visible, .presence-action:focus-visible {
   outline: 2px solid var(--sub);
   outline-offset: -2px;
-}
-.presence-chevron {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  margin: 0 2px 3px 4px;
-  border: solid var(--sub);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-}
-.presence-person[open] .presence-chevron {
-  margin-bottom: -3px;
-  transform: rotate(225deg);
 }
 .presence-party-menu {
   margin: 0 10px;
@@ -3704,7 +3692,7 @@ html[data-skin="field"] .tower-app .dest-move-btn {
   border: 1px solid var(--border-strong);
   background: var(--bg-panel);
   color: var(--ink-primary);
-  font: 700 12px/1.4 var(--dossier-font);
+  font: 400 12px/1.4 var(--dossier-font);
   cursor: pointer;
 }
 .presence-action.is-join { color: var(--sub); border-color: var(--sub-border); }
@@ -3715,7 +3703,7 @@ html[data-skin="field"] .tower-app .dest-move-btn {
 .presence-action-note {
   flex: 1 1 100%;
   margin: 0;
-  font: 500 12px/1.55 var(--dossier-font);
+  font: 400 12px/1.55 var(--dossier-font);
   color: var(--ink-secondary);
   overflow-wrap: anywhere;
 }

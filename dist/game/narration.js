@@ -8,7 +8,8 @@ import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
 import { includeScenePeople, localShopkeepers, MAX_PARTY_SIZE, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
 import { addressedPartyName } from './party-story.js';
 import { encounterCasting } from './encounter-casting.js';
-import { applyPartyEvents, extractScenePresence, isNonSceneLookup } from './party-events.js';
+import { applyPartyEvents, checkVisitorArrivals, extractScenePresence, isNonSceneLookup } from './party-events.js';
+import {departurePeople} from './travel-presence.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
 import {playResourceValues} from './play-resources.js';
 import {applyRpResources} from './rp-resources.js';
@@ -331,7 +332,8 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
   }));
   const sheetInquiry = current.aftermath.some(line=>line.topic==='player.sheet');
   const roster = partyRoster(state);
-  const cast = encounterCasting(unlocked,current);
+  const leftBehind = departurePeople(state);
+  const cast = encounterCasting(unlocked,current,leftBehind);
   const casting = {...cast,candidates:cast.candidates.map(({speech,...candidate})=>candidate)};
   const addressed = addressedPartyName(state,current.player.text);
   const city = cityName(here.id);
@@ -371,6 +373,7 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
     }),
     thisTurn: { turn: current.player.turn, action:current.player.sceneAction || 'act', declaration: clip(current.player.text, 2000), target: target.name, physicallyAtTarget: target.id === here.id, confirmedEvents: events },
   };
+  if (leftBehind.length) scene.roster.leftBehind=leftBehind.slice(0,28);
   const accounts = roster.present.flatMap(speaker=>{
     const testimony = castPerson(speaker)?.profile.testimony;
     return testimony?.length ? [{speaker,testimony}] : [];
@@ -584,13 +587,13 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
   state.log = confirmed.log;
 }
 
-function projectParty(state,current,gm,events,source) {
+function projectParty(state,current,gm,events,source,absent=departurePeople(state),meetings=new Map()) {
   const next = {...state,log:state.log.slice()};
   delete next.pendingReply;
   const privateScene = current.aftermath.some(line=>line.topic==='player.sheet' || line.topic==='cast.record');
   if (gm && !privateScene && current.player.sceneAction!=='start-campaign') {
-    const casting = encounterCasting(next,current);
-    applyPartyEvents(next,{player:current.player,aftermath:current.aftermath,gm,partyEvents:events,casting,source});
+    const casting = encounterCasting(next,current,absent);
+    applyPartyEvents(next,{player:current.player,aftermath:current.aftermath,gm,partyEvents:events,casting,source,absent,meetings});
   }
   return next;
 }
@@ -686,8 +689,20 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
       return true;
     }
   }
-  const next = proseOnly ? {...state,log:state.log.slice()} : projectParty(state,current,gmText,parsed.partyEvents,'ai');
+  const absent = departurePeople(state);
+  const {unexpected,meetings} = checkVisitorArrivals(state,sheetInquiry ? '' : gmText,absent);
+  const next = proseOnly || unexpected ? {...state,log:state.log.slice()} : projectParty(state,current,gmText,parsed.partyEvents,'ai',absent,meetings);
   const receipts = next.log.slice(state.log.length);
+  const returned = new Set(receipts.filter(line=>line.arrivalMeeting).map(line=>line.person));
+  const missing = unexpected || [...meetings.keys()].find(name=>!returned.has(name));
+  if (missing) {
+    if (fixedLocation || proseOnly) throw Error('이전 장소에 남은 인물('+missing+')이 등장했어. 현재 장면을 다시 요청해 줘.');
+    // Keep a successfully staged move or player action. This answer cannot
+    // add a speaker, grant a reward, or change relationships at the new site.
+    commitLocalTurnUpdates(state,playerEntryId);
+    return true;
+  }
+  const offstage = absent.filter(name=>!returned.has(name));
   if (receipts.some(line=>line.partyFullFor)) {
     const settled=new Set();
     for (const line of gmLines) line.text=settlePartyLimits(line.text,receipts,settled);
@@ -698,7 +713,7 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     const departedThisTurn = new Set(
       receipts.filter(line => line.partyAction === 'dismiss' || line.partyAction === 'leave').map(line => line.person),
     );
-    const narratedPresent = extractScenePresence(next, gmText).filter(name => !departedThisTurn.has(name) && permitsMagoPresence(next,name));
+    const narratedPresent = extractScenePresence(next, gmText).filter(name => !offstage.includes(name) && !departedThisTurn.has(name) && permitsMagoPresence(next,name));
     if (narratedPresent.length) includeScenePeople(next, narratedPresent);
   }
   const cityPeople = current.aftermath
@@ -711,7 +726,7 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     ...cityPeople,
     ...localShopkeepers(state.place),
     ...(proseOnly ? current.aftermath.filter(line=>line.role==='companion').map(line=>line.speaker) : []),
-  ])];
+  ])].filter(name=>!offstage.includes(name));
   const presentSet = new Set(presentCandidates);
   const addressed = addressedPartyName(state,current.player.text);
   const focused = presentSet.has(addressed) ? addressed : scenePerson(state)?.name || scenePerson(next)?.name;
@@ -724,6 +739,7 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     if (!clean || clean === state.player.name || nonSpeakers.has(clean)) return null;
     const matchedPresent = resolveSpeakerAlias(clean, presentCandidates);
     if (matchedPresent) return matchedPresent;
+    if (resolveSpeakerAlias(clean,offstage)) return null;
     if (proseOnly) return null;
     if (!permitsMagoPresence(state,clean)) return null;
     if (resolveSpeakerAlias(clean, canonNames)) return null;
