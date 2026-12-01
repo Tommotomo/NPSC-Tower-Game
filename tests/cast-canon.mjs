@@ -33,6 +33,10 @@ function assertComplete(ref,source) {
 
 const raon = castPerson('남라온');
 test('named NPCs keep their civilian roles and link only to eligible expedition classes', () => {
+  const levels = castCanon.map(person => person.progression.level);
+  assert.equal(Math.min(...levels),10);
+  assert.equal(Math.max(...levels),50);
+  assert.equal(levels.reduce((sum, level) => sum + level, 0),40 * castCanon.length);
   for (const source of castCanon) {
     const {level,jobId,branchId,note} = source.progression;
     const job = JOB_CATALOG.find(record => record.id === jobId);
@@ -118,7 +122,7 @@ test('the companion panel reads the same original text and distinguishes sample 
   const state = createGame({name:'초행자'},withRaon);
   const html = companionView({state,places:PLACES,companion:COMPANION});
   const profile = raon.profile;
-  assert.ok(html.includes('Lv.34') && html.includes('기계공 → 인형사'));
+  assert.ok(html.includes('Lv.42') && html.includes('기계공 → 인형사'));
   assert.ok(html.includes(escapeHTML(raon.progression.note)));
   for (const line of [...profile.background,...profile.appearance,...profile.behavior,...profile.speech,...raon.relationships.flatMap(r=>r.paragraphs)]) {
     assert.ok(html.includes(escapeHTML(line)),line);

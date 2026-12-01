@@ -35,10 +35,10 @@ test('a level or job inquiry reads the named NPC instead of changing the climber
   advanceScene(state, {kind:'act',expectedTurn:state.turn,text:'남라온의 레벨과 직업은?'}, false);
   const reply = state.log.at(-1);
   assert.equal(reply.topic, 'cast.record');
-  for (const text of ['34','기계공','인형사']) assert.ok(reply.text.includes(text));
+  for (const text of ['Lv.42','기계공','인형사']) assert.ok(reply.text.includes(text));
   assert.deepEqual(state.career, career);
   const keeper = castInquiry('명이한의 직업은?', '이솔');
-  assert.ok(keeper.text.includes('31') && keeper.text.includes('문지기'));
+  assert.ok(keeper.text.includes('Lv.45') && keeper.text.includes('문지기'));
   assert.ok(castInquiry('하늘은 무슨 직업이야?', '이솔').text.includes('점성술사'));
   assert.equal(castInquiry('남라온의 레벨은?', '남라온'), null);
 });

@@ -911,7 +911,15 @@ function openPanel(id,trigger=null,fromHistory=false) {
     renderWindowDock();
     if (id !== 'field' || view.fieldTab === fieldTab) restoreWindowView(peek,view);
   }
-  peek.querySelector('[data-act="close-panel"]').focus({preventScroll:true});
+  const questCard = id === 'field' && trigger?.dataset.questId
+    ? peek.querySelector(`.kit-quest[data-quest-id="${CSS.escape(trigger.dataset.questId)}"]`) : null;
+  if (questCard) {
+    const group = questCard.closest('details');
+    if (group) group.open = true;
+    questCard.focus();
+  } else {
+    peek.querySelector('[data-act="close-panel"]').focus({preventScroll:true});
+  }
   if (!fromHistory) {
     const entry = {...history.state,trainingPanel:id};
     try {

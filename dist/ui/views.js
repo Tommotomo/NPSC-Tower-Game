@@ -111,6 +111,11 @@ function displayLine(entry, state) {
   if (entry.role === 'companion') {
     return `<blockquote><span>${h(sceneSpeaker(entry,state))}</span>${paragraphs(entry.text)}</blockquote>`;
   }
+  if (entry.bondOffer) {
+    const openQuest = actionButton('의뢰 보기', 'open-panel', '', 'sb-map-link',
+      `data-id="field" data-field-tab="quests" data-quest-id="${h(entry.bondOffer)}"`);
+    return `<p class="scene-result"><span class="scene-result-badge dossier-mono">인연 의뢰</span><span>${h(entry.text)}</span> ${openQuest}</p>`;
+  }
   const badge = entry.role === 'roll' ? 'CHECK' : 'SYSTEM';
   return `<p class="scene-result"${entry.itemId ? ` data-item-id="${h(entry.itemId)}"` : ''}><span class="scene-result-badge dossier-mono">${badge}</span><span>${h(entry.text)}</span></p>`;
 }
@@ -121,7 +126,7 @@ function sceneGroups(state) {
   for (const entry of state.log) {
     if (entry.turn === legacyPending) continue;
     // Shop receipts and quest bookkeeping are already visible in the journal.
-    if (entry.fieldAction && entry.fieldAction !== 'use') continue;
+    if (entry.fieldAction && entry.fieldAction !== 'use' && !entry.bondOffer) continue;
     let group = groups.at(-1);
     if (!group || group.turn !== entry.turn || group.place !== entry.place) {
       group = {turn:entry.turn, place:entry.place, entries:[]};

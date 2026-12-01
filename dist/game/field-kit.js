@@ -10,6 +10,7 @@ import {expeditionUse,useExpeditionItem,workshopItems,chooseFirstRain} from './e
 import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
 import {npcServiceItems,npcItemUse,useNpcItem,reservedNpcItem} from './tower-npc-services.js';
 import {bossCraftItems,bossItemUse,useBossItem} from './boss-relics.js';
+import {BOND_STORIES} from './bond-stories.js';
 import {
   isValidStoredCategory,
   isValidSubcategory,
@@ -87,9 +88,12 @@ const quests = [
 // completed local work even when the player opens or accepts the contract later.
 function cityRecords(s) {
   const events=new Set(), used=new Set(), questSteps=new Set(), completedQuests=new Set();
+  const bondOffers=new Map(), bondTasks=new Set();
   const magoJournal=[];
   for (const entry of s.log) {
     if (entry.role!=='system') continue;
+    if (entry.bondOffer) bondOffers.set(entry.bondOffer,entry.place);
+    if (entry.fieldAction==='bond-task') bondTasks.add(entry.fieldId);
     if (entry.magoTrade || entry.magoReservation) magoJournal.push(entry);
     if (entry.cityEvent) events.add(entry.cityEvent);
     if (entry.fieldAction==='use') used.add(entry.fieldId);
@@ -98,6 +102,7 @@ function cityRecords(s) {
       for (const key of [...questSteps]) if (key.startsWith('courier:')) questSteps.delete(key);
     }
     if (entry.fieldAction==='cancel' && entry.fieldId) {
+      bondTasks.delete(entry.fieldId);
       completedQuests.delete(entry.fieldId);
       for (const key of [...questSteps]) if (key.startsWith(entry.fieldId+':')) questSteps.delete(key);
     }
@@ -107,7 +112,7 @@ function cityRecords(s) {
       else if (Number.isInteger(stepIndex)) questSteps.add(questId+':'+stepIndex);
     }
   }
-  return {events,used,questSteps,completedQuests,magoJournal};
+  return {events,used,questSteps,completedQuests,magoJournal,bondOffers,bondTasks};
 }
 
 for (const [place,{visit,supply,items:stock}] of Object.entries(cityMarkets)) {
@@ -120,6 +125,13 @@ for (const [place,{visit,supply,items:stock}] of Object.entries(cityMarkets)) {
   );
 }
 
+for (const {id, people, quest} of BOND_STORIES) {
+  if (quest) quests.push({
+    id:'bond.'+id, name:quest.title, description:quest.offer, objective:quest.objective,
+    issuer:people.join(' · '), place:quest.place, returnTo:quest.place, coins:8,
+    bond:true, taskLabel:quest.action, result:quest.complete, steps:[[quest.action]],
+  });
+}
 const questById = new Map(quests.map(q=>[q.id,q]));
 const whole = n => Number.isSafeInteger(n) && n>=0;
 const DYNAMIC_QUEST_PREFIX = 'rpq.';
@@ -254,6 +266,7 @@ export function addDynamicQuest(s, spec = {}, {accept = false} = {}) {
   const key = normKey(name);
   const existing = list.find(entry => normKey(entry.name) === key) || quests.find(entry => normKey(entry.name) === key);
   if (existing) {
+    if (existing.bond) return null;
     if (accept && !s.field.quests[existing.id]) {
       s.field.quests[existing.id] = 'active';
       return {quest: existing, created: false, accepted: true};
@@ -447,19 +460,22 @@ function buyBlock(s,item,records) {
 
 function questView(s,q,records) {
   const current=s.field.quests[q.id];
-  if (!current && (!at(s,q.place) || q.when && !q.when(s))) return null;
+  if (q.bond && !records.bondOffers.has(q.id)) return null;
+  if (!current && !q.bond && (!at(s,q.place) || q.when && !q.when(s))) return null;
   const steps=q.steps.map(([label,check],index)=>({
     label,
-    done:Boolean(check(s,records) || records.completedQuests.has(q.id) || records.questSteps.has(q.id+':'+index)),
+    done:q.bond ? records.bondTasks.has(q.id) :
+      Boolean(check(s,records) || records.completedQuests.has(q.id) || records.questSteps.has(q.id+':'+index)),
   }));
   const done=steps.filter(step=>step.done).length;
   const status=current==='claimed' ? 'claimed' : !current ? 'offered' : done===q.steps.length ? 'ready' : 'active';
-  const action=status==='offered' ? 'accept' : status==='ready' ? 'claim' : null;
+  const action=status==='offered' ? 'accept' : status==='ready' ? 'claim' : q.bond && status==='active' ? 'bond-task' : null;
   const item=q.item ? byId.get(prefix+q.item) : q.rewardItemSpec || null;
   const totalSteps=q.steps.length;
   const nextStep=steps.find(step=>!step.done)?.label || '목표 달성';
   const canCancel=current==='active';
-  const placeName = placeById[action==='accept'?q.place:q.returnTo].name;
+  const origin = q.bond ? records.bondOffers.get(q.id) : q.place;
+  const placeName = placeById[action==='accept'?origin:q.returnTo].name;
   const location = q.issuer ? q.issuer + ' · ' + placeName : placeName;
   const rewardParts = [];
   if (q.coins > 0 || !item) rewardParts.push(formatMoney(q.coins));
@@ -468,13 +484,16 @@ function questView(s,q,records) {
   return {
     id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,canCancel,
     dynamic:Boolean(q.dynamic), issuer:q.issuer || '',
+    ...(q.bond ? {bond:true} : {}),
+    ...(action==='bond-task' ? {actionLabel:q.taskLabel} : {}),
     cancelBlocked:canCancel && s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '',
     rewardAmount:q.coins, rewardItem:item?.name,
     rewardLabel,
-    origin:q.place,returnTo:q.returnTo,location,
+    origin,returnTo:q.returnTo,location,
     completedSteps:done, totalSteps, nextStep,
     progress:status==='claimed' ? '보상 수령 완료' : done+' / '+totalSteps+' · '+nextStep,
-    blocked:s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : action==='claim' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 보상을 받아 줘.'
+    blocked:s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : action==='bond-task' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 의뢰를 수행해 줘.'
+      : action==='claim' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 보상을 받아 줘.'
       : action==='claim' && !whole(s.field.coins+q.coins) ? '보유금이 저장 한도에 도달했어.' : '',
   };
 }
@@ -582,7 +601,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay}={}) {
     const {text,...details} = handler(s,item);
     message = text;
     extra = details;
-  } else if (type==='accept' || type==='claim' || type==='cancel') {
+  } else if (type==='accept' || type==='claim' || type==='cancel' || type==='bond-task') {
     const quest=findQuestDefinition(s,id);
     if (type==='cancel') {
       if (!quest || s.field.quests[id]!=='active') throw Error('진행 중인 의뢰만 취소할 수 있어.');
@@ -593,6 +612,8 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay}={}) {
       if (!view || view.action!==type || view.blocked) throw Error(view?.blocked || '지금 진행할 수 없는 의뢰야.');
       if (type==='accept') {
         s.field.quests[id]='active';message=quest.name+' 의뢰를 받았다.';
+      } else if (type==='bond-task') {
+        message=quest.result;
       } else {
         s.field.coins+=quest.coins;
         if (quest.item) {const key=prefix+quest.item;s.items[key]=(s.items[key]||0)+1;}

@@ -64,7 +64,7 @@ function questCard(quest, revision) {
   const marker = status === 'claimed' || status === 'ready' ? 'check' : 'letter';
   const progress = status === 'claimed' ? h(quest.progress) :
     gameNumber('quest:'+quest.id+':steps',quest.completedSteps)+' / '+h(quest.totalSteps)+' · '+h(quest.nextStep);
-  const button = operation(quest, revision, quest.name + ' · ' + (commandNames[quest.action] || ''));
+  const button = operation(quest, revision, quest.name + ' · ' + (quest.actionLabel || commandNames[quest.action] || ''));
   const cancelButton = quest.canCancel
     ? actionButton(
       commandNames.cancel,
@@ -87,9 +87,11 @@ function questCard(quest, revision) {
     : quest.rewardItem
       ? '<strong>' + h(quest.rewardItem) + ' ×1</strong>'
       : '<strong>' + h(quest.rewardLabel) + '</strong>';
-  return '<article class="kit-quest" data-status="' + h(status) + '"><header class="kit-card-head">' +
+  const cardAttrs = quest.bond ? ' data-quest-id="' + h(quest.id) + '" tabindex="-1"' : '';
+  const source = quest.bond ? '인연 의뢰 · ' : quest.dynamic ? 'RP 의뢰 · ' : '';
+  return '<article class="kit-quest" data-status="' + h(status) + '"' + cardAttrs + '><header class="kit-card-head">' +
     pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check')) +
-    '<div><span class="kit-card-meta">' + (quest.dynamic ? 'RP 의뢰 · ' : '') + h(quest.location) + '</span><h4>' + h(quest.name) + '</h4></div>' +
+    '<div><span class="kit-card-meta">' + source + h(quest.location) + '</span><h4>' + h(quest.name) + '</h4></div>' +
     '<span class="kit-status">' + h(statusNames[status]) + '</span></header>' +
     '<p class="kit-story">' + h(quest.description) + '</p>' +
     '<div class="kit-steps"><b>목표</b><span>' + h(quest.objective) + '</span></div>' +
@@ -104,7 +106,7 @@ function questList(model, place) {
   const finished = model.quests.filter(q => q.status === 'claimed');
   const order = {ready:0,active:1,offered:2};
   visible.sort((a,b) => order[a.status] - order[b.status]);
-  const isLocal = q => q.origin === place || (q.status === 'ready' && q.returnTo === place);
+  const isLocal = q => q.origin === place || ((q.status === 'ready' || q.action === 'bond-task') && q.returnTo === place);
   const local = visible.filter(isLocal);
   const carried = visible.filter(q => !isLocal(q));
   const cards = rows => rows.map(q => questCard(q,model.revision)).join('');

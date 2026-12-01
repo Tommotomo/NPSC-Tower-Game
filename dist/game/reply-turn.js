@@ -6,6 +6,7 @@ import { matchCityAction, stageCityEncounter } from './city-exploration.js';
 import {declaredDestination, possibleArrival} from './scene-travel.js';
 import { placeById } from './data.js';
 import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates } from './narration.js';
+import {settleBondEvent} from './bond-events.js';
 
 export { needsOpeningChoice };
 
@@ -268,4 +269,5 @@ export function finishScene(state, id, result) {
   if (result && !next.log.findLast(line=>line.role==='player')?.travelChecked) {
     recoverSavedTravel(state,setLocation);
   }
+  settleBondEvent(state,id);
 }
