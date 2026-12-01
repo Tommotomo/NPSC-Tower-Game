@@ -8,6 +8,7 @@ import { formatWorldClock, worldWeather, worldWeekday } from '../game/world-cloc
 import { renderMoney } from './money.js';
 import { fieldView } from '../game/field-kit.js';
 import { getJobView } from '../game/job-system.js';
+import { playResourceValues } from '../game/play-resources.js';
 import { equipmentPanel } from './equipment.js';
 import { chartedPlace } from './map.js';
 import { renderStatusNotebook } from './status-notebook.js';
@@ -386,7 +387,7 @@ export function companionView({state, places}) {
   const roster=partyRoster(state);
   const affinity=characterAffinities(state).get(person.name);
   const introduced=storyIntroduction(state,person.name);
-  const status=[roster.travellers.includes(person.name) ? '동행 중' : '대화 중', roster.helpers.includes(person.name) && '현장 협력 중'].filter(Boolean).join(' · ');
+  const travelling=roster.travellers.includes(person.name);
   const details = [];
   if (person.craft && (!introduced || person.expedition || castIdentityKnown(state,person.name))) {
     details.push(archiveDisclosure('인물 배경',paragraphs(person.craft)));
@@ -401,33 +402,70 @@ export function companionView({state, places}) {
   for (const relation of introduced ? [] : person.relationships) {
     details.push(archiveDisclosure('등반 전 인연 · ' + relation.name, relation.paragraphs.map(paragraphs).join('')));
   }
-  return `<section class="vx-sheet vx-partner">${controls}
-    <div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name,state)}</div><div class="vx-person-title">
-      <h3 class="vx-person-name">${h(person.name)}</h3>
-      ${person.progression ? `<p class="vx-person-role">${h(castCareerLabel(person.progression))}</p>` : ''}
-      <p class="vx-person-role">${person.gender ? h(person.gender)+' · ' : ''}${introduced ? '장면에서 만난 인물' : h(person.role)} · ${h(here.name)} · ${h(status)}</p>
-    </div></div>
-    ${affinity ? `<section class="vx-affinity"><h4>등반자와의 관계</h4>${affinityReading(affinity,{showNext:true})}
-      <p class="affinity-hint">대화를 나누고 함께 탐사하면 가까워져. 모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 연인은 서로 마음을 확인한 장면에서 기록돼.</p></section>` : ''}
-    ${introduced?.evidence ? '<section><h4>첫 만남</h4>'+paragraphs(introduced.evidence)+'</section>' : ''}
-    ${details.length ? '<section class="companion-record">'+details.join('')+'</section>' : ''}
+  return `<section class="vx-sheet vx-partner">
+    <header class="companion-profile"><div class="vx-person-head"><div class="vx-person-avatar">${npcPortrait(person.name,state)}</div>
+      <div class="vx-person-title"><p class="companion-focus">${icon('chat')}대화 상대</p>
+        <h3 class="vx-person-name">${h(person.name)}</h3>
+        <p class="vx-person-role">${[person.gender,introduced ? '장면에서 만난 인물' : person.role,person.progression && castCareerLabel(person.progression)].filter(Boolean).map(h).join(' · ')}</p>
+        <p class="companion-where">${icon('location-filled')}${h(here.name)}</p>
+      </div>
+      <span class="companion-status">${travelling ? '동행 중' : '대화 중'}</span></div>
+      ${affinity ? `<section class="vx-affinity" aria-label="등반자와의 관계">${affinityReading(affinity,{showNext:true})}</section>` : ''}
+    </header>
+    ${controls}
+    ${latest ? `<section class="vx-last-words"><h4>${icon('blockquote')}최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
+    ${introduced?.evidence ? archiveDisclosure('첫 만남',paragraphs(introduced.evidence)) : ''}
+    ${details.length ? '<section class="companion-record"><h4>'+icon('notebook')+'인물 기록</h4>'+details.join('')+'</section>' : ''}
+    ${affinity ? archiveDisclosure('관계 변화 안내','<p>대화를 나누고 함께 탐사하면 가까워져. 모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 연인은 서로 마음을 확인한 장면에서 기록돼.</p>') : ''}
     ${expeditionArchive}
-    ${latest ? `<section class="vx-last-words"><h4>최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
-    ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/#people/'+encodeURIComponent(person.name),{newTab:true}) : ''}
+    ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/#people/'+encodeURIComponent(person.name),{newTab:true,glyph:'arrow-up-right'}) : ''}
   </section>`;
 }
 
 export function characterView({state}) {
   const player = state.player;
   const field = fieldView(state);
+  const here = chartedPlace(state,placeById[state.place]);
+  const career = getJobView(state);
+  const occupation = career.job || !player.sheet?.job ? career.title : '등반 전 생업 · '+player.sheet.job;
+  const {hp,maxHp,mp,maxMp} = playResourceValues(state);
   const {travellers,helpers} = partyRoster(state);
-  return `<section class="vx-sheet vx-character">
-    <header class="player-profile-head"><div class="vx-person-head"><div class="vx-person-avatar">${operatorPortrait(player)}</div><h3 class="vx-person-name">${h(player.name)}</h3></div>
-      ${actionButton('등반 기록 설정','open-panel',GAME_SETTINGS_ICON,'tower-btn secondary','data-id="settings"')}</header>
-    <div class="vx-sheet-columns"><section aria-label="등반자 프로필">${playerAnswers(player,getJobView(state).level)}
-      <dl class="vx-facts player-answers">${statRow('동행 중인 인물',(travellers.join(', ') || '혼자 이동')+' · '+partySizeText(travellers))}${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl></section>
-      <div class="character-loadout">${equipmentPanel(field.equipment,field.revision,state.pendingReply)}
-        <section><h4>가방</h4>${bagSummary(field)}</section></div></div>
+  const resources = [
+    {id:'hp',label:'체력',current:hp,max:maxHp},
+    {id:'mp',label:'마나',current:mp,max:maxMp},
+    {id:'xp',label:'원정 XP',current:career.xp,max:career.nextXp},
+  ];
+  const readings = resources.map(({id,label,current,max}) => `<div class="climber-reading" data-pool="${id}">
+    <dt>${label}</dt><dd>${id==='xp' && !max ? '최고 레벨' : `<b>${h(current)}</b>${max!=null ? ` <small>/ ${h(max)}</small>` : ''}`}</dd>
+    ${max>0 ? `<progress aria-hidden="true" max="${h(max)}" value="${h(current)}"></progress>` : ''}
+  </div>`).join('');
+  return `<section class="vx-sheet vx-character climber-sheet">
+    <header class="climber-id">
+      ${here.art ? `<img class="climber-landscape" src="${h(here.art)}" alt="" decoding="async">` : ''}
+      <div class="vx-person-avatar climber-avatar">${operatorPortrait(player)}</div>
+      <div class="climber-identity">
+        <p class="climber-career"><span aria-label="레벨 ${h(career.level)}">LV. ${h(career.level)}</span>${h(occupation)}</p>
+        <h3 class="climber-name">${h(player.name)}</h3>
+        ${player.sheet?.title ? `<p class="climber-epithet">${h(player.sheet.title)}</p>` : ''}
+        <p class="climber-place">${icon('location-filled')}${h(here.name)}</p>
+      </div>
+      ${renderButton({action:'open-panel',glyph:GAME_SETTINGS_ICON,className:'climber-settings',
+        attrs:'data-id="settings" aria-label="등반 기록 설정" title="등반 기록 설정"',contentHTML:'<span>등반 기록 설정</span>'})}
+    </header>
+    <dl class="climber-readings" aria-label="현재 원정 상태">${readings}</dl>
+    <div class="climber-supplies">
+      <section class="climber-company">
+        <div class="climber-company-icon" aria-hidden="true">${icon('users')}</div>
+        <dl><div><dt>동행 중인 인물</dt><dd>${h(travellers.join(', ') || '혼자 이동')}</dd></div>${helpers.length ? statRow('현장 협력 중',helpers.join(', ')) : ''}</dl>
+        <small>${h(partySizeText(travellers))}</small>
+      </section>
+      <section class="climber-bag"><h4>${icon('stack')}가방</h4>${bagSummary(field)}</section>
+    </div>
+    <section class="climber-profile" aria-label="등반자 프로필">
+      <h4 class="climber-heading">${icon('notebook')}등반자 프로필</h4>
+      ${playerAnswers(player,career.level)}
+    </section>
+    <div class="character-loadout">${equipmentPanel(field.equipment,field.revision,state.pendingReply)}</div>
   </section>`;
 }
 

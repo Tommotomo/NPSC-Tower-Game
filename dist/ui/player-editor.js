@@ -5,7 +5,7 @@ import {CAMPAIGN_OPENING} from '../game/campaign-opening.js';
 import {startPartyControls, readPartyStart} from './party-controls.js';
 import {THRESHOLD_WISDOM_HELP} from '../game/threshold.js';
 import {operatorPortrait} from './tactical-intel.js';
-import {actionButton, escapeHTML as h, renderButton, renderDisclosure} from './shared.js';
+import {actionButton, escapeHTML as h, icon, renderButton, renderDisclosure} from './shared.js';
 
 const groups = [
   {key:'basic', label:'기본 정보', fields:['name','gender','ability','bio','description','origin']},
@@ -375,6 +375,7 @@ function facts(rows) {
 }
 
 export function playerAnswers(player, level) {
+  const glyphs = {basic:'file-description',person:'chat',story:'git-branch',aptitude:'flame',stats:'adjustments'};
   return groups.map(group => {
     const rows = group.fields.filter(key => key !== 'name' && key !== 'level').map(key => {
       const value = fieldValue(player,key);
@@ -386,7 +387,8 @@ export function playerAnswers(player, level) {
       for (const item of RESOURCE_FIELDS) rows.push([item.label,player.sheet?.resources?.[item.key]]);
     }
     const filled = rows.filter(([,answer]) => answer != null && answer !== '');
-    return renderDisclosure({className:'player-answer-group',summary:group.label,open:group.key === 'basic',
+    return renderDisclosure({className:'player-answer-group',open:group.key === 'basic',
+      summaryHTML:icon(glyphs[group.key])+'<span>'+h(group.label)+'</span>'+icon('chevron-down'),
       bodyHTML:filled.length ? facts(filled) : '<p class="vx-empty">아직 작성한 내용이 없어.</p>'});
 
   }).join('');
