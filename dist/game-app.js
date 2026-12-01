@@ -21,7 +21,7 @@ import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
 import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, syncPartyPicker} from './ui/party-controls.js';
 import {exitLabel, objective, sceneWriterPlaceholder, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
-import {objectiveTargetRoom, renderPresenceIntelPanel, showToast} from './ui/tactical-intel.js';
+import {focusPresenceCard, objectiveTargetRoom, renderPresenceIntelPanel, setPresenceConfirmation, showToast} from './ui/tactical-intel.js';
 import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput} from './ui/player-editor.js';
 import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
@@ -357,6 +357,9 @@ function paintReplyControls() {
   }
   for (const button of content.querySelectorAll('[data-job-stage]')) {
     button.disabled = button.hasAttribute('data-job-locked') || !canAct();
+  }
+  for (const button of content.querySelectorAll('.presence-person [data-act="presence-confirm"], .presence-person [data-act="party-change"]')) {
+    button.disabled = button.hasAttribute('data-presence-locked') || !canAct();
   }
 }
 
@@ -1251,6 +1254,10 @@ document.addEventListener('error',event => {
   } else img.hidden=true;
 },true);
 document.addEventListener('keydown',tabsKeydown);
+document.addEventListener('toggle',event => {
+  const card = event.target;
+  if (card.matches?.('.presence-person') && !card.open) setPresenceConfirmation(card,null);
+},true);
 document.addEventListener('input',syncPartyPicker);
 document.addEventListener('change',syncPartyPicker);
 document.addEventListener('input',onPlayerResourceInput);
@@ -1430,15 +1437,35 @@ document.addEventListener('click',async event => {
     }
     return;
   }
+  if (action === 'presence-confirm' || action === 'presence-cancel') {
+    if (action === 'presence-confirm' && !canAct()) return;
+    sfx.play('click');
+    setPresenceConfirmation(button.closest('.presence-person'),action === 'presence-confirm' ? button.dataset.command : null,state);
+    return;
+  }
   if (action === 'party-change') {
     if (!canAct()) return;
+    const card = button.closest('.presence-person');
+    const cardIndex = card ? [...card.closest('.presence-body').querySelectorAll('.presence-person')].indexOf(card) : -1;
     changingParty = true;
+    paintReplyControls();
     try {
       const {action:operation,name} = readPartyAction(button);
-      const committed = await update(next => changeParty(next,operation,name));
+      const committed = await update(next => {
+        const changed = changeParty(next,operation,name);
+        if (card && !changed) throw Error('파티 구성이 바뀌었습니다. 인물 카드를 다시 열어 주세요.');
+      });
       if (committed) {
         sfx.play('click');
         show();
+        if (card) {
+          const message = operation === 'disband' ? '파티를 해산했습니다.' :
+            (operation === 'join' ? '파티 합류 · ' : '파티원 추방 · ') + name;
+          showToast('파티',message);
+          announce(message);
+          focusPresenceCard($('play-tool'),name,cardIndex);
+          return;
+        }
         announce(state.log.at(-1)?.text || '만남과 동행을 갱신했어.');
         const host = playWindows.get('companion');
         if (host && host.dataset.folded !== 'true' && !dialog.open) focusPartyMember(host,name);
@@ -1605,6 +1632,16 @@ document.addEventListener('change',event => {
 });
 document.addEventListener('keydown',event => {
   if (event.target.closest?.('.campfire-dialog')) return;
+  const card = event.target.closest?.('.presence-person[open]');
+  if (card && event.key === 'Escape') {
+    event.preventDefault();
+    if (card.querySelector('[data-presence-confirmation]:not([hidden])')) setPresenceConfirmation(card,null);
+    else {
+      card.open = false;
+      card.querySelector('summary').focus();
+    }
+    return;
+  }
   if (event.repeat && event.key==='Enter' && event.target.closest?.('[data-act="campfire-open"]')) {
     event.preventDefault();
     return;

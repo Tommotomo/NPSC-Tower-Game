@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>현장 인물 카드 파티 행동 검사</title>
+<h1>현장 인물 카드 파티 행동 검사</h1>
+<output>검사 중…</output>
+<iframe title="격리된 게임 화면" style="display:block;height:900px;border:0"></iframe>
+<script type="module">
+import {createGame} from '../dist/game/engine.js';
+import {changeParty} from '../dist/game/party.js';
+
+const frame=document.querySelector('iframe');
+const report=document.querySelector('output');
+const app=new URL('../dist/',location.href);
+const doc=()=>frame.contentDocument;
+const card=name=>[...doc().querySelectorAll('[data-presence-person]')].find(el=>el.dataset.presencePerson===name);
+const summary=name=>card(name)?.querySelector('summary');
+const findAction=(name,action,command)=>card(name)?.querySelector('[data-act="'+action+'"]'+(command?'[data-command="'+command+'"]':''));
+
+function check(ok,message) {
+  if (!ok) throw Error(message);
+}
+async function until(test,message) {
+  for (let i=0;i<150;i++) {
+    if (test()) return;
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  throw Error(message);
+}
+function storage(entries=[]) {
+  const records=new Map(entries);
+  return {get length(){return records.size;},key:i=>[...records.keys()][i]??null,
+    getItem:key=>records.get(key)??null,setItem:(key,value)=>records.set(key,String(value)),removeItem:key=>records.delete(key)};
+}
+function visible(element) {
+  return element && element.getBoundingClientRect().height>0 && getComputedStyle(element).visibility!=='hidden';
+}
+function press(element) {
+  check(visible(element) && !element.disabled,'선택할 수 있는 인물 행동');
+  element.focus({preventScroll:true});
+  element.click();
+}
+function escape() {
+  doc().activeElement.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+}
+
+async function inspect(width,page) {
+  frame.style.width=width+'px';
+  const guest='길잡이 <여울>';
+  const state=createGame({name:'인물 카드 검사'});
+  changeParty(state,'join','원새벽');
+  changeParty(state,'join','단우주');
+  changeParty(state,'join','권파도');
+  changeParty(state,'meet',guest);
+  changeParty(state,'meet','하나');
+  const key='npsc:tower:training:save:'+state.id;
+  const local=storage([[key,JSON.stringify(state)],['npsc:tower:training:active',state.id]]);
+  const session=storage();
+  const saved=()=>JSON.parse(local.getItem(key));
+  window.initPresenceTest=w=>{
+    Object.defineProperty(w,'localStorage',{value:local});
+    Object.defineProperty(w,'sessionStorage',{value:session});
+    Object.defineProperty(w,'indexedDB',{value:undefined});
+    const fetchAsset=w.fetch.bind(w);
+    w.fetch=(url,init)=>new URL(url.url||url,app).pathname.startsWith('/api/') ? Promise.resolve(new w.Response('{}',{status:404})) : fetchAsset(url,init);
+  };
+  async function load(person='원새벽') {
+    const old=doc();
+    frame.srcdoc=page;
+    await until(()=>doc()!==old && visible(summary(person)),'우측 인물 카드 로드');
+  }
+  function open(name) {
+    press(summary(name));
+    check(card(name).open,name+' 인물 행동 펼치기');
+  }
+  const action=(name,command)=>findAction(name,'party-change',command);
+  const confirm=(name,command)=>findAction(name,'presence-confirm',command);
+  await load();
+  open('원새벽');
+  open(guest);
+  check(!card('원새벽').open && visible(action(guest,'join')),'한 번에 선택한 인물의 메뉴만 열기');
+  check(!visible(confirm(guest,'disband')) && !visible(confirm(guest,'leave')),'미합류 인물에게 가능한 행동');
+  escape();
+  check(!card(guest).open && doc().activeElement===summary(guest),'Escape로 닫은 카드의 키보드 초점');
+  open(guest);
+  const bounds=card(guest).getBoundingClientRect(), target=action(guest,'join').getBoundingClientRect();
+  check(target.left>=bounds.left && target.right<=bounds.right+1,'파티 맺기 버튼의 가로 경계');
+  press(action(guest,'join'));
+  await until(()=>saved().partyMembers.includes(guest) && card(guest) && !card(guest).open,'선택 인물 합류 반영');
+  check(doc().activeElement===summary(guest),'합류 후 선택 인물로 초점 복원');
+  open('하나');
+  const full=action('하나','join');
+  check(full.disabled && doc().getElementById(full.getAttribute('aria-describedby'))?.textContent.includes('정원'),'정원이 찼을 때 합류 불가 사유');
+  await load();
+  open(guest);
+  check(!visible(action(guest,'join')) && visible(confirm(guest,'disband')) && visible(confirm(guest,'leave')),'다시 불러온 파티원의 행동');
+  const beforeRemoval=saved().log.length;
+  press(confirm(guest,'leave'));
+  check(visible(card(guest).querySelector('[data-presence-confirmation]')) && saved().log.length===beforeRemoval,'추방 전 확인');
+  escape();
+  check(card(guest).open && visible(confirm(guest,'leave')) && saved().log.length===beforeRemoval,'Escape로 추방 취소');
+  press(confirm(guest,'leave'));
+  press(action(guest,'leave'));
+  await until(()=>saved().partyMembers.length===3 && !card(guest),'선택한 인물 한 명만 추방');
+  check(saved().partyMembers.join(',')==='원새벽,단우주,권파도','추방 후 나머지 인원 유지');
+  open('단우주');
+  press(confirm('단우주','disband'));
+  press(findAction('단우주','presence-cancel'));
+  check(saved().partyMembers.length===3 && visible(confirm('단우주','disband')),'해산 취소 후 파티원 유지');
+  press(confirm('단우주','disband'));
+  press(action('단우주','disband'));
+  await until(()=>!saved().partyMembers.length && !card('원새벽') && !card('단우주'),'파티 전체 해산');
+  check(visible(summary('하나')) && saved().scenePeople.includes('하나'),'파티 해산 후 현장 인물 유지');
+  check(saved().turn===state.turn,'파티 관리 중 기존 장면 턴 유지');
+  await load('하나');
+  check(!card('원새벽') && !card(guest) && !card('권파도') && !card('단우주'),'재접속 후 추방과 해산 유지');
+}
+try {
+  const html=new DOMParser().parseFromString(await (await fetch(new URL('index.html',app))).text(),'text/html');
+  const base=html.createElement('base');base.href=app.href;
+  const init=html.createElement('script');init.textContent='parent.initPresenceTest(window)';
+  html.head.prepend(base,init);
+  const page='<!doctype html>'+html.documentElement.outerHTML;
+  for (const width of [1440,1024]) await inspect(width,page);
+  report.textContent='PASS · 1440px/1024px 인물별 파티 맺기·추방·해산, 확인 취소 및 재접속';
+} catch (error) {
+  report.textContent='FAIL · '+error.message;
+  throw error;
+}
+</script>
+</html>

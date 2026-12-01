@@ -328,6 +328,12 @@ function applyAction(state,action,person,meta) {
 
 export function changeParty(state,action,name) {
   if (state.pendingReply) throw Error('진행 중인 장면이 끝나면 만남과 동행을 바꿀 수 있어.');
+  if (action==='disband') {
+    const members=state.partyMembers;
+    if (!members.length || (name!=null && !members.includes(name))) return false;
+    for (const member of members) applyToPerson(state,'leave',member,{source:'menu'});
+    return true;
+  }
   const fallback = action==='leave' ? state.companion : action==='dismiss' ? state.encounter : null;
   if (name == null && !fallback && (action==='leave' || action==='dismiss')) return false;
   const person=readPartyName(name ?? fallback,state.player.name);

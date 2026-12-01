@@ -4,7 +4,7 @@ import {floorSceneContext} from '../game/floor-world.js';
 import {canEnterFloor} from '../game/tower-db.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
 import {localNpcPortrait,npcPortraitUrl} from '../game/portraits.js';
-import {npcPortraitLevel} from '../game/party.js';
+import {npcPortraitLevel,partyAdmission,withTravelPartners} from '../game/party.js';
 import {statusData} from './status-data.js';
 import {affinityReading} from './affinity.js';
 import {castCareerLabel} from '../game/cast-library.js';
@@ -211,6 +211,61 @@ export function collectFieldClues(state) {
   return clues;
 }
 
+function presencePartyActions(state, person, members, index) {
+  const name = `data-name="${h(person.name)}"`;
+  const locked = Boolean(state.pendingReply);
+  const waiting = '장면 응답이 끝나면 파티를 변경할 수 있습니다.';
+  const hintId = `presence-action-hint-${index}`;
+  const hint = text => text ? `<p class="presence-action-note" id="${hintId}">${h(text)}</p>` : '';
+  if (person.kind !== 'party') {
+    const {group,blocked} = partyAdmission(members,person.name,state.player.name);
+    const note = locked ? waiting : blocked || (group.length > 1 ? `함께 합류하는 인물 · ${group.slice(1).join(', ')}` : '');
+    const join = actionButton('파티 맺기','party-change','','presence-action is-join',
+      `${name} data-command="join"${blocked ? ' data-presence-locked' : ''}${locked || blocked ? ' disabled' : ''}${note ? ` aria-describedby="${hintId}"` : ''}`);
+    return `<div class="presence-action-row" data-presence-actions>${join}${hint(note)}</div>`;
+  }
+
+  const disabled = locked ? ` disabled aria-describedby="${hintId}"` : '';
+  const promptId = `presence-action-prompt-${index}`;
+  return `<div class="presence-action-row" data-presence-actions>
+      ${actionButton('추방하기','presence-confirm','','presence-action',`${name} data-command="leave"${disabled}`)}
+      ${actionButton('파티 해산','presence-confirm','','presence-action',`${name} data-command="disband"${disabled}`)}
+      ${hint(locked ? waiting : '')}
+    </div>
+    <div class="presence-action-row" data-presence-confirmation hidden>
+      <p class="presence-action-note" id="${promptId}" data-presence-prompt></p>
+      ${actionButton('취소','presence-cancel','','presence-action',`${name} aria-describedby="${promptId}"`)}
+      ${actionButton('확인','party-change','','presence-action is-destructive',`${name} data-command="" aria-describedby="${promptId}"${locked ? ' disabled' : ''}`)}
+    </div>`;
+}
+
+export function setPresenceConfirmation(card, command, state) {
+  const panel = card.querySelector('[data-presence-confirmation]');
+  if (!panel) return;
+  const confirm = panel.querySelector('[data-act="party-change"]');
+  const previous = confirm.dataset.command;
+  card.querySelector('[data-presence-actions]').hidden = Boolean(command);
+  panel.hidden = !command;
+  confirm.dataset.command = command || '';
+  if (!command) {
+    if (previous && card.open) card.querySelector(`[data-act="presence-confirm"][data-command="${previous}"]`)?.focus();
+    return;
+  }
+  const disbanding = command === 'disband';
+  const names = disbanding ? state.partyMembers : withTravelPartners([card.dataset.presencePerson],state.player.name);
+  panel.querySelector('[data-presence-prompt]').textContent = (disbanding
+    ? '파티를 해산하면 다음 파티원 전원이 떠납니다. '
+    : '다음 인물을 파티에서 추방할까요? ') + names.join(' · ');
+  confirm.textContent = disbanding ? '파티 해산' : '추방하기';
+  panel.querySelector('[data-act="presence-cancel"]').focus();
+}
+
+export function focusPresenceCard(host, name, index) {
+  const cards = [...host.querySelectorAll('[data-presence-person]')];
+  const next = cards.find(card => card.dataset.presencePerson === name) || cards[Math.min(index,cards.length - 1)];
+  (next?.querySelector('summary') || host.querySelector('.presence-manage-btn'))?.focus();
+}
+
 export function renderPresenceIntelPanel(state) {
   const model = statusData(state);
   const nearby = model.nearby.slice().sort((left,right) => presenceOrder[left.kind] - presenceOrder[right.kind]);
@@ -230,23 +285,31 @@ export function renderPresenceIntelPanel(state) {
       </div>
     `;
   } else {
-    peopleHTML = nearby.map(person => {
+    peopleHTML = nearby.map((person,index) => {
       const isHelper = model.helpers.includes(person.name);
       const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, castCareerLabel(person.progression)].filter(Boolean).join(' · ');
       return `
         <article class="presence-card" data-kind="${person.kind}">
-          <div class="presence-card-top">
-            <div class="presence-avatar">${npcPortrait(person.name,state)}</div>
-            <div class="presence-meta">
-              <div class="presence-name-row">
-                <strong class="presence-name">${h(person.name)}</strong>
-                <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
+          <details class="presence-person" name="presence-party-actions" data-presence-person="${h(person.name)}">
+            <summary class="presence-summary" aria-label="${h(person.name)} 파티 행동" aria-describedby="presence-info-${index}${person.speech ? ` presence-quote-${index}` : ''}">
+              <div class="presence-card-top" id="presence-info-${index}">
+                <div class="presence-avatar">${npcPortrait(person.name,state)}</div>
+                <div class="presence-meta">
+                  <div class="presence-name-row">
+                    <strong class="presence-name">${h(person.name)}</strong>
+                    <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
+                    <span class="presence-chevron" aria-hidden="true"></span>
+                  </div>
+                  <div class="dossier-mono presence-role">${h(description)}</div>
+                  ${affinityReading(person.affection)}
+                </div>
               </div>
-              <div class="dossier-mono presence-role">${h(description)}</div>
-              ${affinityReading(person.affection)}
+              ${person.speech ? `<p class="presence-quote" id="presence-quote-${index}">"${h(person.speech)}"</p>` : ''}
+            </summary>
+            <div class="presence-party-menu" role="group" aria-label="${h(person.name)} 파티 행동">
+              ${presencePartyActions(state,person,model.party,index)}
             </div>
-          </div>
-          ${person.speech ? `<p class="presence-quote">"${h(person.speech)}"</p>` : ''}
+          </details>
         </article>
       `;
     }).join('');
