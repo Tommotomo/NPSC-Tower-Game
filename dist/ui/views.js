@@ -341,7 +341,7 @@ export function companionView({state, places}) {
     ${introduced?.evidence ? '<section><h4>첫 만남</h4>'+paragraphs(introduced.evidence)+'</section>' : ''}
     ${details.length ? '<section class="companion-record">'+details.join('')+'</section>' : ''}
     ${latest ? `<section class="vx-last-words"><h4>최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
-    ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://npsc-tower-atlas.amusedsky67.chatgpt.site/#people/'+encodeURIComponent(person.name),{newTab:true}) : ''}
+    ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/#people/'+encodeURIComponent(person.name),{newTab:true}) : ''}
   </section>`;
 }
 
@@ -372,7 +372,7 @@ export function journalView({ state, places, search }) {
     <section><h3>판정과 사건</h3>${records ? `<ol class="vx-records">${records}</ol>` : '<p class="vx-empty">조사 결과와 획득한 보상이 여기에 기록돼.</p>'}</section></div>
     <nav class="field-journal-links" aria-label="일지 바로가기">
       ${actionButton('현재 의뢰','open-panel','book','link-btn','data-id="field" data-field-tab="quests"')}
-      ${actionLink('탑의 도시록 열기','https://npsc-tower-atlas.amusedsky67.chatgpt.site',{newTab:true})}
+      ${actionLink('탑의 도시록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/',{newTab:true})}
       ${actionLink('수첩 조작 예시','./field-preview.html')}
       ${actionLink('플레이 디자인 미리보기','./?preview=design',{newTab:true})}
     </nav>
