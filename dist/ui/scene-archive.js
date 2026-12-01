@@ -16,8 +16,9 @@ const clean = text => text.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s
 export function turnAnswerDeleteButton(state,turn) {
   const target=turnAnswerTarget(state,turn);
   if (!target) return '';
-  return actionButton('답변 삭제','delete-turn-answer','','link-btn',
-    `data-slot="${h(state.id)}" data-turn="${h(turn)}" data-id="${h(target.id)}" data-answer-token="${h(target.token)}" aria-label="${h(turn)}턴 답변 삭제"`);
+  const label = h(turn)+'턴 답변 삭제';
+  return actionButton('','delete-turn-answer','trash','turn-answer-delete',
+    `data-slot="${h(state.id)}" data-turn="${h(turn)}" data-id="${h(target.id)}" data-answer-token="${h(target.token)}" aria-label="${label}" title="${label}"`);
 }
 
 export function confirmTurnAnswerDeletion(state,dataset,confirm = message => window.confirm(message)) {

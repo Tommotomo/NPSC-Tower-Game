@@ -361,4 +361,28 @@ html[data-skin="field"] .vx-journal .scene-archive { margin: 0 0 18px; padding: 
 .journal-exchange summary > span { display: block; margin-block-start: 3px; }
 .journal-line { margin: 7px 0; }
 .journal-line p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0; }
+.turn-answer-delete {
+  display: grid;
+  place-items: center;
+  margin-inline-start: auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--field-muted);
+  cursor: pointer;
+}
+.turn-answer-delete .scene-icon,
+.turn-answer-delete svg { display: block; width: 15px; height: 15px; }
+.turn-answer-delete:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--console-accent-text);
+  background: var(--console-selected);
+}
+.turn-answer-delete:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.turn-answer-delete:disabled { opacity: .45; cursor: default; }
+@media (pointer: coarse) {
+  .turn-answer-delete { width: 44px; height: 44px; }
+}
 [data-journal-results] > .tower-btn { margin-top: 7px; }
