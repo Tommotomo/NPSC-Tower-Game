@@ -1,43 +1,157 @@
-/* Town repair services use the field kit's shared theme and currency treatment. */
-.field-kit .kit-blacksmith { margin-top: 12px; min-width: 0; }
-.field-kit .kit-blacksmith-head { padding: 13px; border: 1px solid var(--border-strong, var(--field-line)); background: var(--field-faint); }
-.field-kit .kit-blacksmith-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
-.field-kit .kit-blacksmith-heading h3 { color: var(--field-ink); font: 750 var(--ui-type-label)/1.5 var(--field-type); }
-.field-kit .kit-blacksmith-heading > span { color: var(--console-secondary); font-size: var(--ui-type-meta); }
-.field-kit .kit-blacksmith-description { margin-top: 6px; color: var(--console-secondary); font-size: var(--ui-type-label); overflow-wrap: anywhere; }
-.field-kit .kit-blacksmith-rate { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 9px; color: var(--field-ink); font-size: var(--ui-type-meta); }
-.field-kit .kit-blacksmith-note { margin-top: 4px; color: var(--console-secondary); font-size: var(--ui-type-meta); }
-.field-kit .kit-blacksmith-list { margin: 8px 0 0; padding: 0; list-style: none; border: 1px solid var(--border-strong, var(--field-line)); background: var(--console-well); }
-.field-kit .kit-blacksmith-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 13px; min-width: 0; }
-.field-kit .kit-blacksmith-row + .kit-blacksmith-row { border-top: 1px solid var(--field-line); }
-.field-kit .kit-blacksmith-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.field-kit .kit-blacksmith-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--field-line); background: var(--field-faint); }
-.field-kit .kit-blacksmith-icon img { display: block; width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
-.field-kit .kit-blacksmith-info { min-width: 0; }
-.field-kit .kit-blacksmith-title { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; }
-.field-kit .kit-blacksmith-title h4 { color: var(--field-ink); font: 700 var(--field-location-label-size)/1.5 var(--field-pixel); overflow-wrap: anywhere; }
-.field-kit .kit-blacksmith-enhance { color: var(--console-accent-text); font: 750 var(--ui-type-meta)/1.5 var(--field-type); white-space: nowrap; }
-.field-kit .kit-blacksmith-equipped { color: var(--sub, var(--console-secondary)); font: 650 var(--ui-type-meta)/1.5 var(--field-type); white-space: nowrap; }
-.field-kit .kit-blacksmith-kind { margin-top: 2px; color: var(--console-secondary); font-size: var(--ui-type-meta); overflow-wrap: anywhere; }
-.field-kit .kit-blacksmith-condition { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; margin-top: 4px; color: var(--console-secondary); font-size: var(--ui-type-meta); }
-.field-kit .kit-blacksmith-wear { color: var(--console-accent-text); font-weight: 650; }
-.field-kit .kit-blacksmith-arrow { color: var(--console-secondary); }
-.field-kit .kit-blacksmith-settle { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px 10px; max-width: 220px; }
-.field-kit .kit-blacksmith-cost { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 7px; }
-.field-kit .kit-blacksmith-cost > span:first-child { color: var(--console-secondary); font-size: var(--ui-type-meta); white-space: nowrap; }
-.field-kit .kit-blacksmith-cost .tower-money { gap: 4px 7px; }
-html[data-skin="field"] .tower-app .field-kit .kit-blacksmith .kit-blacksmith-repair,
-.field-kit .kit-blacksmith .kit-blacksmith-repair { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; margin: 0; padding: 7px 10px; border: 1px solid transparent; border-radius: 0; background: color-mix(in srgb, var(--field-accent) 78%, #000); color: #fff; font: 700 var(--ui-type-label)/1.45 var(--field-type); white-space: nowrap; }
-html[data-skin="field"] .tower-app .field-kit .kit-blacksmith .kit-blacksmith-repair:enabled:hover,
-.field-kit .kit-blacksmith .kit-blacksmith-repair:enabled:hover { background: color-mix(in srgb, var(--field-accent) 70%, #000); color: #fff; }
-.field-kit .kit-blacksmith .kit-blacksmith-repair:focus-visible { outline: 2px solid var(--sub, var(--field-accent)); outline-offset: 3px; }
-html[data-skin="field"] .tower-app .field-kit .kit-blacksmith .kit-blacksmith-repair:disabled,
-.field-kit .kit-blacksmith .kit-blacksmith-repair:disabled { opacity: 1; border-color: var(--field-line); background: var(--field-faint); color: var(--console-secondary); cursor: not-allowed; }
-.field-kit .kit-blacksmith-blocked { flex-basis: 100%; color: var(--console-secondary); text-align: end; font-size: var(--ui-type-meta); overflow-wrap: anywhere; }
-.field-kit .kit-blacksmith-empty { margin-top: 8px; padding: 20px 13px; border: 1px solid var(--field-line); color: var(--console-secondary); font-size: var(--ui-type-label); line-height: 1.65; }
-@container (max-width: 460px) {
-  .field-kit .kit-blacksmith-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .field-kit .kit-blacksmith-settle { max-width: none; justify-content: space-between; padding-top: 9px; border-top: 1px solid var(--field-line); }
-  .field-kit .kit-blacksmith .kit-blacksmith-repair { margin-inline-start: auto; }
-  .field-kit .kit-blacksmith-blocked { text-align: start; }
+/* Town blacksmith repair pane — unified with Field Kit cards, section bars, and vivid vermilion CTA. */
+.field-kit .kit-blacksmith {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.field-kit .kit-blacksmith-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong, var(--field-line));
+  background: var(--bg-elevated, var(--field-faint));
+}
+.field-kit .kit-blacksmith-rate {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  color: var(--ink-secondary, var(--field-ink));
+  font-size: var(--ui-type-meta);
+}
+.field-kit .kit-blacksmith-rate b { color: var(--ink-primary, var(--field-ink)); font-weight: 800; }
+.field-kit .kit-blacksmith-note {
+  color: var(--ink-muted, var(--console-secondary));
+  font-size: var(--ui-type-meta);
+}
+.field-kit .kit-blacksmith-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.field-kit .kit-blacksmith-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.field-kit .kit-blacksmith-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  min-width: 0;
+  border: 1px solid var(--border-strong, var(--field-line));
+  background: var(--bg-input, var(--console-well));
+}
+.field-kit .kit-blacksmith-item {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+.field-kit .kit-blacksmith-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border-hair, var(--field-line));
+  background: var(--bg-elevated, var(--field-faint));
+}
+.field-kit .kit-blacksmith-icon img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.field-kit .kit-blacksmith-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.field-kit .kit-blacksmith-title { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.field-kit .kit-blacksmith-title h4 {
+  color: var(--ink-primary, var(--field-ink));
+  font: 800 12.5px/1.35 var(--field-type);
+  overflow-wrap: anywhere;
+}
+.field-kit .kit-blacksmith-enhance {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong, var(--field-line));
+  background: var(--bg-elevated, var(--field-faint));
+  color: var(--ink-primary, var(--field-ink));
+  font: 800 10px/1.35 var(--field-type);
+  white-space: nowrap;
+}
+.field-kit .kit-blacksmith-equipped {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--sub-border, var(--field-line));
+  background: var(--sub-soft, var(--field-faint));
+  color: var(--sub, var(--console-secondary));
+  font: 800 10px/1.35 var(--field-type);
+  white-space: nowrap;
+}
+.field-kit .kit-blacksmith-kind {
+  color: var(--ink-muted, var(--console-secondary));
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.field-kit .kit-blacksmith-wear { color: var(--point-text, var(--console-accent-text)); font-weight: 700; }
+.field-kit .kit-blacksmith-arrow { color: var(--ink-muted, var(--console-secondary)); }
+.field-kit .kit-blacksmith-settle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hair, var(--field-line));
+}
+.field-kit .kit-blacksmith-cost {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.field-kit .kit-blacksmith-cost > span:first-child {
+  color: var(--ink-muted, var(--console-secondary));
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.field-kit .kit-blacksmith-ok {
+  color: var(--kit-ready);
+  font-size: 11.5px;
+  font-weight: 750;
+}
+.field-kit .kit-blacksmith-actions { display: inline-flex; align-items: center; margin-inline-start: auto; }
+.field-kit .kit-blacksmith-blocked {
+  flex-basis: 100%;
+  color: var(--ink-muted, var(--console-secondary));
+  font-size: var(--ui-type-meta);
+  overflow-wrap: anywhere;
+}
+.field-kit .kit-blacksmith-empty {
+  margin: 0;
+  padding: 16px 12px;
+  border: 1px dashed var(--border-strong, var(--field-line));
+  background: var(--bg-input, var(--console-well));
+  color: var(--ink-secondary, var(--console-secondary));
+  font-size: var(--ui-type-label);
+  line-height: 1.6;
+}
+@container (max-width: 450px) {
+  .field-kit .kit-blacksmith-item { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; }
+  .field-kit .kit-blacksmith-icon { width: 34px; height: 34px; }
+  .field-kit .kit-blacksmith-item .kit-status { grid-column: 2; justify-self: start; margin-inline-start: 0; }
 }

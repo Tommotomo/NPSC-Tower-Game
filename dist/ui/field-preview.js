@@ -46,7 +46,7 @@ const demoModel = createDemoModelClient();
 let modelOpen = modelExample;
 let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
 let shopId = 'general', tradeMode = 'buy';
-let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {quests:'all', shop:'all', bag:'all'}, kitBagItem = null, kitShopItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
+let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, kitBagItem = null, kitShopItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
 let editDraft = null, editStart = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
@@ -247,9 +247,9 @@ function refocus(button) {
   }
   const same = matches.find(b => b.dataset.act === button.dataset.act && b.dataset.id === button.dataset.id && b.dataset.command === button.dataset.command);
   const questCard = button.dataset.id && scope.querySelector(`.kit-quest[data-quest-id="${CSS.escape(button.dataset.id)}"]`);
-  const questDetail = questCard && !questCard.closest('details:not([open])') && questCard.querySelector('.kit-quest-details > summary');
+  const questFocus = questCard && !questCard.closest('details:not([open])') && (questCard.querySelector('[data-act="field-action"]:not(:disabled), [data-journal-query]') || (questCard.tabIndex >= 0 ? questCard : null));
   const next = same || matches.find(b => !button.dataset.tradeDay && button.dataset.id && b.dataset.id === button.dataset.id) ||
-    questDetail ||
+    questFocus ||
     matches.find(b => b.getAttribute('aria-selected') === 'true') || matches[0];
   next?.focus({preventScroll:true});
 }
@@ -456,7 +456,7 @@ async function onClick(event) {
       }
       return;
     }
-    if (act === 'kit-category' && ['quests','shop','bag'].includes(tab)) {
+    if (act === 'kit-category' && ['quests','shop','bag','craft'].includes(tab)) {
       const next = id || 'all';
       if ((kitCategories[tab] || 'all') !== next) {
         kitCategories = {...kitCategories, [tab]: next};

@@ -101,8 +101,9 @@ test('status groups keep actionable commands, revision checks, progress and canc
   assert.match(activeHTML,/kit-quest-next"><b>다음<\/b>/u);
   assert.ok(activeHTML.includes(active.steps[0]));
   assert.match(activeHTML,/현장 진행 중/u);
-  assert.match(activeHTML,/<details class="[^"]*\bkit-quest-details"[^>]*>[\s\S]*data-command="cancel"/u);
-  assert.ok(activeHTML.indexOf('kit-settle')<activeHTML.indexOf('kit-quest-details'));
+  assert.doesNotMatch(activeHTML,/kit-quest-details/u);
+  assert.match(activeHTML,/class="kit-settle"[\s\S]*data-command="cancel"/u);
+  assert.ok(activeHTML.indexOf('kit-quest-box')<activeHTML.indexOf('kit-settle'));
   assert.ok(card(markup,offered.id).includes(offered.objective));
   assert.match(card(markup,claimed.id),/보상 수령 완료/u);
   assert.doesNotMatch(card(markup,claimed.id),/data-command=/u);

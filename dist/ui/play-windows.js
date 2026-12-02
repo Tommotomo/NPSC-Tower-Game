@@ -4,7 +4,7 @@ import {syncPartyPicker} from './party-controls.js';
 const inset = 8, minWidth = 240, minHeight = 144;
 const corners = ['nw','ne','sw','se'];
 const defaultSizes = {
-  field: [560, 600],
+  field: [580, 610],
   journal: [580, 600],
   character: [560, 580],
   companion: [480, 540],

@@ -5519,20 +5519,7 @@ html[data-skin="field"] #peek .vx-sheet .vx-person-name {
   letter-spacing: -0.02em;
 }
 html[data-skin="field"] .play-window .field-kit .kit-page {
-  padding: 8px 0 0;
-}
-html[data-skin="field"] .play-window .field-kit .kit-bar {
-  background: var(--bg-elevated);
-  border-color: var(--border-strong);
-}
-html[data-skin="field"] .play-window .field-kit .kit-bag-slot {
-  background: var(--bg-input);
-}
-html[data-skin="field"] .play-window .field-kit .kit-bag-slot:hover {
-  background: var(--bg-elevated);
-}
-html[data-skin="field"] .play-window .field-kit .kit-bag-dock.is-open {
-  background: var(--bg-elevated);
+  padding: 10px 0 0;
 }
 
 #play-windows {
@@ -5666,10 +5653,9 @@ html[data-skin="field"] .play-window .vx-sheet {
 }
 .play-window .vx-facts :is(dt, dd) { font-size: inherit; white-space: pre-line; }
 .play-window .party-picker { padding: 8px; gap: 6px; }
-.play-window .field-kit { --kit-gap: 8px; --kit-pad: 0px; }
-.play-window .field-kit .kit-bag-grid-scroll { max-height: min(24rem, 52dvh); }
-.play-window .field-kit .kit-bag-grid-scroll.has-selection { max-height: min(14rem, 30dvh); }
-.play-window .field-kit .kit-shop-shelf { max-height: min(21rem, 46dvh); }
+.play-window .field-kit { --kit-gap: 10px; --kit-pad: 0px; }
+.play-window .field-kit .kit-bag-grid-scroll { max-height: min(22.5rem, 48dvh); }
+.play-window .field-kit .kit-shop-shelf { max-height: min(22.5rem, 48dvh); }
 @media (pointer: coarse) {
   .window-control { width: 40px; height: 40px; }
   .window-resize-handle { width: 26px; height: 26px; }
