@@ -8,6 +8,8 @@ import { placeById } from './data.js';
 import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates, hasRecordedTurnAnswer } from './narration.js';
 import {settleBondEvent} from './bond-events.js';
 import {advanceWorldClock,formatWorldClock,restPlan,WORLD_MINUTES} from './world-clock.js';
+import {formatMoney} from './currency.js';
+import {applyInnStay,townInn} from './town-inns.js';
 import {captureStagedScene,rememberCompletedScene} from './completed-scene.js';
 import {upgradeLevelCurve} from './job-system.js';
 
@@ -168,16 +170,46 @@ export function travelFromDeclaration(state, words) {
 
 // Only an entire first-person action can skip time. A question, quotation,
 // negative, or someone else's plan remains a normal conversation turn.
-function restFromDeclaration(text) {
+function restFromDeclaration(text, place) {
   if (!text || text.length>2000) return null;
   const words=text.normalize('NFKC').replace(/^\*([^*]+)\*$/u,'$1').replace(/\s+/gu,'')
     .replace(/[.!。！]+$/u,'').replace(/^(?:나는|저는|내가|제가)/u,'').replace(/^(?:여기서|이곳에서)/u,'');
-  const camp=words.match(/^모닥불(?:(?:가|곁|옆|앞)?에서|을?피우고)(한|두|네|1|2|4)시간(?:동안|을)?(?:기다린다|쉰다|보낸다|시간을보낸다)$/u);
   const numbers={한:1,두:2,네:4,여섯:6,여덟:8};
+  if (townInn(place)) {
+    const inn=words.match(/^(?:여관|숙소|객잔|합숙소)에서(?:(?:다음날|내일|이튿날)(?:아침|(?:새벽|아침|오전)?(0?[468]|네|여섯|여덟)(?:시|:00))까지)?(?:묵는다|숙박한다|잔다|잠을잔다|잠든다|쉰다)$/u);
+    if (inn) return {kind:'inn-rest',hour:inn[1] ? numbers[inn[1]] ?? Number(inn[1]) : 8};
+  }
+  const camp=words.match(/^모닥불(?:(?:가|곁|옆|앞)?에서|을?피우고)(한|두|네|1|2|4)시간(?:동안|을)?(?:기다린다|쉰다|보낸다|시간을보낸다)$/u);
   if (camp) return {kind:'camp-wait',hours:numbers[camp[1]] ?? Number(camp[1])};
   const sleep=words.match(/^(?:다음날|내일|이튿날)(?:아침|(?:새벽|아침|오전)?(0?[468]|네|여섯|여덟)(?:시|:00))까지(?:쉰다|쉬기|휴식한다|잔다|잠을잔다|잠든다)$/u);
   if (!sleep) return null;
   return {kind:'rest-until-morning',hour:sleep[1] ? numbers[sleep[1]] ?? Number(sleep[1]) : 8};
+}
+
+function finishInnRest(state, command, declaration) {
+  const beforeClock = formatWorldClock(state);
+  const outcome = applyInnStay(state, {hour: command.hour ?? 8});
+  const {inn, wake, plan, hpGain, mpGain, clearedExposure, healedCompanions, summary} = outcome;
+  const turn = state.turn + 1, place = state.place;
+  const text = declaration || `${inn.name}에서 다음 날 ${wake}까지 숙박한다.`;
+  const gmText = inn.prose.replace('{wake}', wake);
+  const receipt = `${inn.name} 숙박 · ${formatMoney(inn.price)} 사용 · ${beforeClock} → ${plan.label} · ${summary}`;
+  const log = state.log.concat(
+    {id:crypto.randomUUID(),role:'player',place,turn,text,sceneAction:'inn-rest',restMinutes:plan.minutes},
+    {id:crypto.randomUUID(),role:'gm',place,turn,topic:'rest',text:gmText},
+    {id:crypto.randomUUID(),role:'system',place,turn,fieldAction:'inn-rest',fieldId:inn.id,text:receipt,
+      innRest:{innId:inn.id,innName:inn.name,price:inn.price,hpGain,mpGain,clearedExposure,healedCompanions}},
+  );
+  advanceWorldClock(state, plan.minutes);
+  state.turn = turn;
+  state.log = log;
+  delete state.completedScene;
+  state.field.revision++;
+  state.ui.scrollTop = 0;
+  if (declaration && state.ui.draft.trim() === declaration) {
+    state.ui.draft = '';
+    state.ui.cursorStart = state.ui.cursorEnd = 0;
+  }
 }
 
 function finishRest(state,command,declaration) {
@@ -212,8 +244,8 @@ export function advanceScene(state, command, useAI) {
   if (command?.expectedTurn !== state.turn) throw new Error('장면이 바뀌었어. 현재 장면에서 다시 선택해 줘.');
 
   const declaration = command.kind === 'act' && typeof command.text === 'string' ? command.text.trim() : undefined;
-  const rest = ['camp-wait','rest-until-morning'].includes(command.kind) ? command : restFromDeclaration(declaration);
-  if (rest) return finishRest(state,rest,declaration);
+  const rest = ['camp-wait','rest-until-morning','inn-rest'].includes(command.kind) ? command : restFromDeclaration(declaration, state.place);
+  if (rest) return rest.kind === 'inn-rest' ? finishInnRest(state,rest,declaration) : finishRest(state,rest,declaration);
 
   const next = {
     ...state, log:state.log.slice(), ui:{...state.ui}, visited:[...state.visited], discovered:[...state.discovered],

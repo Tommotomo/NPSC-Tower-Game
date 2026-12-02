@@ -1,11 +1,15 @@
 import {CAMP_WAIT_HOURS, WAKE_HOURS, restPlan} from '../game/world-clock.js';
+import {innStayPreview, townInn} from '../game/town-inns.js';
+import {renderMoney} from './money.js';
+import {escapeHTML as h} from './shared.js';
 
 export function chooseCampfireTime(button,state) {
   const doc=button.ownerDocument;
-  if (state.pendingReply || doc.querySelector('.campfire-dialog')) return;
+  if (state.pendingReply || doc.querySelector('.campfire-dialog, .inn-dialog')) return;
   const modal=doc.createElement('dialog');
   modal.className='campfire-dialog';
   modal.setAttribute('aria-labelledby','campfire-title');
+  const inn=townInn(state.place);
   function options(kind,values) {
     return values.map(value=>{
       const wait=kind==='camp-wait';
@@ -17,6 +21,7 @@ export function chooseCampfireTime(button,state) {
     <h2 id="campfire-title">모닥불</h2>
     <fieldset><legend>시간 보내기</legend><div class="campfire-options">${options('camp-wait',CAMP_WAIT_HOURS)}</div></fieldset>
     <fieldset><legend>잠들기 · 다음 날</legend><div class="campfire-options">${options('rest-until-morning',WAKE_HOURS)}</div></fieldset>
+    ${inn ? `<p class="campfire-inn-hint">HP·MP·피로·동료 체력 완전 회복은 <strong>${h(inn.name)}</strong>(동화 ${inn.price}닢)에서 숙박할 수 있어.</p>` : ''}
     <p class="campfire-plan" aria-live="polite">예정 시각 <strong class="campfire-arrival"></strong></p>
     <div class="campfire-actions"><button type="button" data-act="campfire-cancel">취소</button>
       <button type="submit" data-act="campfire-confirm">시간 보내기</button></div>
@@ -52,6 +57,91 @@ export function chooseCampfireTime(button,state) {
       if (!chosen && button.isConnected) button.focus({preventScroll:true});
       resolve(chosen);
     },{once:true});
+    doc.body.append(modal);
+    modal.showModal();
+  });
+}
+
+export function chooseInnStay(button, state) {
+  const doc = button.ownerDocument;
+  const info = innStayPreview(state, 8);
+  if (!info || state.pendingReply || doc.querySelector('.campfire-dialog, .inn-dialog')) return;
+  const modal = doc.createElement('dialog');
+  modal.className = 'campfire-dialog inn-dialog';
+  modal.setAttribute('aria-labelledby', 'inn-title');
+
+  const recoveryRows = [];
+  if (info.hp.maximum !== null) {
+    recoveryRows.push(`<li><span>체력 (HP)</span><strong class="dossier-mono${info.hp.gain > 0 ? ' is-gain' : ''}">${info.hp.gain > 0 ? `${info.hp.current} → ${info.hp.maximum} (+${info.hp.gain})` : `${info.hp.current}/${info.hp.maximum} · 가득 참`}</strong></li>`);
+  }
+  if (info.mp.maximum !== null) {
+    recoveryRows.push(`<li><span>마나 (MP)</span><strong class="dossier-mono${info.mp.gain > 0 ? ' is-gain' : ''}">${info.mp.gain > 0 ? `${info.mp.current} → ${info.mp.maximum} (+${info.mp.gain})` : `${info.mp.current}/${info.mp.maximum} · 가득 참`}</strong></li>`);
+  }
+  const exposures = [
+    info.exposure.fatigue > 0 && `환경 피로 ${info.exposure.fatigue}`,
+    info.exposure.wet > 0 && `젖음 ${info.exposure.wet}`,
+    info.exposure.wind > 0 && `바람 피로 ${info.exposure.wind}`,
+  ].filter(Boolean);
+  recoveryRows.push(`<li><span>환경 상태</span><strong class="dossier-mono${exposures.length ? ' is-gain' : ''}">${exposures.length ? `${h(exposures.join(' · '))} → 해소` : '이상 없음'}</strong></li>`);
+  if (info.companions.length) {
+    const compText = info.companions.map(c => `${c.name} ${c.current}→${c.maximum}`).join(', ');
+    recoveryRows.push(`<li><span>동행자 회복</span><strong class="dossier-mono is-gain">${h(compText)}</strong></li>`);
+  }
+
+  const wakeOptions = WAKE_HOURS.map(hour => {
+    const label = String(hour).padStart(2, '0') + ':00';
+    return `<label><input type="radio" name="inn-wake" value="${hour}"${hour === 8 ? ' checked' : ''}><span>${label}</span></label>`;
+  }).join('');
+
+  modal.innerHTML = `<form method="dialog">
+    <div class="inn-head">
+      <h2 id="inn-title">${h(info.inn.name)}</h2>
+      <p class="inn-flavor">${h(info.inn.flavor)}</p>
+    </div>
+    <div class="inn-cost-row">
+      <span>1박 숙박비 ${renderMoney(info.inn.price)}</span>
+      <span class="inn-wallet">보유 ${renderMoney(info.coins, {balance: true})}</span>
+    </div>
+    <ul class="inn-recovery-list" aria-label="숙박 회복 예정">${recoveryRows.join('')}</ul>
+    <fieldset><legend>기상 시각 · 다음 날 아침</legend><div class="campfire-options">${wakeOptions}</div></fieldset>
+    <p class="campfire-plan" aria-live="polite">기상 예정 <strong class="campfire-arrival"></strong></p>
+    ${info.blocked ? `<p class="inn-blocked" role="alert">${h(info.blocked)}</p>` : ''}
+    <div class="campfire-actions">
+      <button type="button" data-act="inn-cancel">취소</button>
+      <button type="submit" data-act="inn-confirm"${info.blocked ? ' disabled' : ''}>숙박하기 · 동화 ${info.inn.price}닢</button>
+    </div>
+  </form>`;
+
+  const form = modal.querySelector('form');
+  const confirm = form.querySelector('[data-act="inn-confirm"]');
+  function selectedHour() {
+    return Number(form.querySelector('input[name="inn-wake"]:checked')?.value || 8);
+  }
+  function syncPreview() {
+    const plan = restPlan(state, {kind: 'rest-until-morning', hour: selectedHour()});
+    form.querySelector('.campfire-arrival').textContent = plan.label;
+  }
+  syncPreview();
+  form.addEventListener('change', syncPreview);
+  modal.addEventListener('keydown', event => {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+  });
+  form.querySelector('[data-act="inn-cancel"]').addEventListener('click', () => modal.close());
+
+  return new Promise(resolve => {
+    let chosen;
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!modal.open || confirm.disabled) return;
+      chosen = {kind: 'inn-rest', hour: selectedHour()};
+      confirm.disabled = true;
+      modal.close();
+    });
+    modal.addEventListener('close', () => {
+      modal.remove();
+      if (!chosen && button.isConnected) button.focus({preventScroll: true});
+      resolve(chosen);
+    }, {once: true});
     doc.body.append(modal);
     modal.showModal();
   });

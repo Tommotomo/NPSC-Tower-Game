@@ -682,6 +682,7 @@ const ATTACK_SFX = {
   melee: 'hitMelee',
   precision: 'hitPrecision',
   arcane: 'hitArcane',
+  skill: 'combatSkill',
 };
 
 function levelUpStep(beforeLevel, afterLevel, delay = 0) {
@@ -704,6 +705,7 @@ export function combatSfxForTurn(entries = [], {
   const list = Array.isArray(entries) ? entries : [];
   const hit = list.find(entry => entry?.combatHit)?.combatHit || null;
   const strike = list.find(entry => entry?.enemyStrike)?.enemyStrike || null;
+  const tactic = list.find(entry => entry?.combatTactic)?.combatTactic || null;
   const eventEntry = list.find(entry => typeof entry?.cityEvent === 'string');
   const cityEvent = eventEntry?.cityEvent || '';
   const beforeNames = new Set((beforeEncounters || []).map(e => e?.name).filter(Boolean));
@@ -723,6 +725,14 @@ export function combatSfxForTurn(entries = [], {
       steps.push({id: ATTACK_SFX[hit.attack] || 'hitMelee', delay: 0});
       return steps;
     }
+    if (tactic?.kind === 'defend') {
+      steps.push({id: 'combatGuard', delay: 0});
+      return steps;
+    }
+    if (tactic?.kind === 'retreat') {
+      steps.push({id: 'footstep', delay: 0});
+      return steps;
+    }
     if (strike?.kind === 'opening') {
       steps.push({id: 'enemyAmbush', delay: 0});
       return steps;
@@ -739,7 +749,7 @@ export function combatSfxForTurn(entries = [], {
   }
 
   if (phase === 'resolve') {
-    if (strike) {
+    if (strike && strike.damage > 0) {
       steps.push({id: 'playerHit', delay: 0});
     }
     if (hit?.hp === 0) {
@@ -759,8 +769,17 @@ export function combatSfxForTurn(entries = [], {
   // phase === 'local': play complete choreography in one smooth sequence.
   if (hit) {
     steps.push({id: ATTACK_SFX[hit.attack] || 'hitMelee', delay: 0});
-    if (strike) steps.push({id: 'playerHit', delay: 220});
+    if (strike && strike.damage > 0) steps.push({id: 'playerHit', delay: 220});
     if (hit.hp === 0) steps.push({id: 'enemyDefeat', delay: strike ? 450 : 250});
+    return appendLevelUp(steps);
+  }
+  if (tactic?.kind === 'defend') {
+    steps.push({id: 'combatGuard', delay: 0});
+    if (strike && strike.damage > 0) steps.push({id: 'playerHit', delay: 190});
+    return appendLevelUp(steps);
+  }
+  if (tactic?.kind === 'retreat') {
+    steps.push({id: 'footstep', delay: 0});
     return appendLevelUp(steps);
   }
   if (strike?.kind === 'opening') {

@@ -26,14 +26,19 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
   const sellPrices=trade ? new Map((field.sellOffers || []).map(item=>[item.id,item])) : new Map();
   const board=!privateLookup && (questBoard.test(words) || mentions(words,offered));
   const bag=!privateLookup && (inventory.test(words) || trade);
-  const equipped=field.equipment.filter(slot=>slot.item).map(slot=>({slot:slot.label,item:slot.item.name}));
+  const equipped=field.equipment.filter(slot=>slot.item).map(slot=>({
+    slot:slot.label,
+    item:slot.item.name,
+    ...(slot.item.enhancement ? {enhance:'+'+slot.item.enhancement.level,bonus:slot.item.enhancement.summary} : {}),
+  }));
   return {coins:field.coins,wallet:Object.fromEntries(moneyParts(field.coins,true).map(unit=>[unit.label,unit.amount])),
     ...(equipped.length ? {equipped} : {}),...(field.effects.length ? {effects:field.effects} : {}),
     items:field.bag.map(item=>{
-      const basic={name:item.name,quantity:item.quantity};
+      const basic={name:item.name,quantity:item.quantity,...(item.enhancement ? {enhance:'+'+item.enhancement.level} : {})};
       if (!bag && !words.includes(item.name)) return basic;
       const sale=sellPrices.get(item.id);
       return {...basic,category:item.category,subcategory:item.subcategory,...(item.effect ? {effect:item.effect} : {}),
+        ...(item.enhancement ? {enhancementBonus:item.enhancement.summary} : {}),
         ...(sale ? (sale.blocked ? {sellBlocked:sale.blocked} : {sellPrice:sale.price}) : {})};
     }),
     quests:quests.map(q=>{

@@ -678,6 +678,16 @@
 .bag-gift-label { font-size: 11px; color: var(--ink-secondary, var(--console-secondary)); }
 .bag-gift-label b { color: var(--sub, var(--console-accent-text)); }
 .bag-gift-actions { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
+.bag-heal {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  margin-top: 7px; padding-top: 7px;
+  border-top: 1px dashed var(--border-hair, var(--field-line));
+}
+.bag-heal-label { font-size: 11px; color: var(--ink-secondary, var(--console-secondary)); }
+.bag-heal-label b { color: #68b684; }
+html[data-theme="day"] .bag-heal-label b { color: #2e8450; }
+.bag-heal-actions { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
+.bag-heal-btn { border-color: rgba(104, 182, 132, 0.48); }
 
 .field-kit .kit-ore-banner {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;

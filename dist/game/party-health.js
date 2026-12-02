@@ -31,6 +31,26 @@ export function changeCompanionHp(state,name,delta) {
   return current-health.current;
 }
 
+export function injuredCompanions(state) {
+  const list=[];
+  for (const name of travellingParty(state)) {
+    const health=companionHealth(state,name);
+    if (health && health.current<health.maximum) {
+      list.push({name,current:health.current,maximum:health.maximum});
+    }
+  }
+  return list;
+}
+
+export function healAllCompanions(state) {
+  const healed=[];
+  for (const {name,current,maximum} of injuredCompanions(state)) {
+    const amount=changeCompanionHp(state,name,maximum-current);
+    if (amount>0) healed.push({name,amount,current:current+amount,maximum});
+  }
+  return healed;
+}
+
 export function companionRestGains(state) {
   const gains=[];
   for (const name of travellingParty(state)) {

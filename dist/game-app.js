@@ -1,5 +1,5 @@
 import {atlasWindowView,bindAtlas} from './ui/discovery-atlas.js';
-import {chooseCampfireTime} from './ui/campfire.js';
+import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {formatWorldClock} from './game/world-clock.js';
 import './ui/scene/vendor/components/select.js';
 import {createAnswerCache} from './game/answer-cache.js';
@@ -376,7 +376,7 @@ function paintReplyControls() {
     button.disabled = !canAct() || Boolean(editingLog);
   }
   updateSendButton();
-  for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"]')) {
+  for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"],[data-act="inn-open"]')) {
     button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct();
   }
   for (const button of content.querySelectorAll('[data-job-stage]')) {
@@ -988,7 +988,7 @@ async function transactField(button) {
     if ((magoTrade || townTrade || resaleTrade) && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
     return;
   }
-  if (type === 'use' || type === 'town-sell' || type === 'sell' || type === 'gift') {
+  if (type === 'use' || type === 'town-sell' || type === 'sell' || type === 'gift' || type === 'heal-companion') {
     const stillOwned = fieldView(state).bag.some(item => item.id === id);
     if (!stillOwned) {
       if (bagItem === id) bagItem = null;
@@ -1000,6 +1000,7 @@ async function transactField(button) {
   else if (type === 'cancel') sfx.play('questCancel');
   else if (type === 'claim' || type === 'enhance') sfx.play('questClaim');
   else if (type === 'buy' || magoTrade || townTrade || type === 'sell' || type === 'craft' || type === 'mine-ore') sfx.play('buy');
+  else if (type === 'heal-companion') sfx.play('combatHeal');
   else if (type === 'use' || type === 'gift') sfx.play('use', {itemId: id});
   else if (type === 'equip' || type === 'unequip') sfx.play('combatGuard', {swap: true});
   const afterLevel = getJobView(state).level;
@@ -1010,7 +1011,7 @@ async function transactField(button) {
   const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
-  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴',gift:'선물','deliver-quest':'의뢰 납품','work-quest':'의뢰 수행'}[type];
+  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴',gift:'선물','heal-companion':'동료 치료','deliver-quest':'의뢰 납품','work-quest':'의뢰 수행'}[type];
   showToast(actionLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (!retainFocus) return;
   if (host) {
@@ -1151,8 +1152,9 @@ async function chooseScene(kind, destination, renderedTurn) {
     return;
   }
   const camping = kind === 'camp-wait' || kind === 'rest-until-morning';
-  const useAI = !camping && !designPreview && state.ui.replyMode === 'ai';
-  const command = camping ? {...destination,expectedTurn:renderedTurn} : {kind,expectedTurn:renderedTurn};
+  const innStay = kind === 'inn-rest';
+  const useAI = !camping && !innStay && !designPreview && state.ui.replyMode === 'ai';
+  const command = (camping || innStay) ? {...destination,expectedTurn:renderedTurn} : {kind,expectedTurn:renderedTurn};
   if (kind === 'move') command.place = destination;
   if (kind === 'discover') command.discovery = destination;
   if (kind === 'act') {
@@ -1189,7 +1191,9 @@ async function chooseScene(kind, destination, renderedTurn) {
     afterLevel: resolvedHere ? getJobView(state).level : beforeLevel,
     phase: resolvedHere ? 'local' : 'dispatch',
   });
-  if (combatSteps.length) {
+  if (innStay) {
+    sfx.play('combatHeal');
+  } else if (combatSteps.length) {
     sfx.playSequence(combatSteps);
   } else if (roll) {
     sfx.play('dice');
@@ -1208,11 +1212,13 @@ async function chooseScene(kind, destination, renderedTurn) {
   replyError = '';
   const refresh = () => {
     show();
-    if (camping) content.querySelector('[data-act="campfire-open"]')?.focus({preventScroll:true});
+    if (innStay) content.querySelector('[data-act="inn-open"]')?.focus({preventScroll:true});
+    else if (camping) content.querySelector('[data-act="campfire-open"]')?.focus({preventScroll:true});
     else if (kind !== 'act') content.focus({preventScroll:true});
     if (resolvedHere) {
-      announce(state.turn + '턴 · ' + placeName(state.place) + (camping ? ' · '+formatWorldClock(state) : ''));
-      if (kind === 'move') showToast(`MOVE // T-${String(state.turn).padStart(2, '0')}`, `${placeName(state.place)} 구역으로 이동했습니다.`);
+      announce(state.turn + '턴 · ' + placeName(state.place) + ((camping || innStay) ? ' · '+formatWorldClock(state) : ''));
+      if (innStay) showToast('INN REST', state.log.at(-1)?.text || '여관 숙박으로 완전히 회복했습니다.');
+      else if (kind === 'move') showToast(`MOVE // T-${String(state.turn).padStart(2, '0')}`, `${placeName(state.place)} 구역으로 이동했습니다.`);
       else if (kind === 'inspect') showToast(`INSPECT // T-${String(state.turn).padStart(2, '0')}`, `${placeName(state.place)} 현장 조사를 진행했습니다.`);
       const latestPlayer = state.log.findLast(entry => entry.role === 'player' && entry.turn === state.turn);
       notifyTurnFieldChanges(readyBefore, latestPlayer?.id);
@@ -1679,6 +1685,13 @@ document.addEventListener('click',async event => {
     if (command && state?.id===slot) return chooseScene(command.kind,command,turn);
     return;
   }
+  if (action === 'inn-open') {
+    if (!canAct()) return;
+    const turn=Number(button.dataset.turn), slot=state.id;
+    const command=await chooseInnStay(button,state);
+    if (command && state?.id===slot) return chooseScene(command.kind,command,turn);
+    return;
+  }
   if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(action)) {
     if (!canAct()) return;
     rememberDraft($('draft'));
@@ -1980,7 +1993,7 @@ document.addEventListener('change',event => {
   }
 });
 document.addEventListener('keydown',event => {
-  if (event.target.closest?.('.campfire-dialog')) return;
+  if (event.target.closest?.('.campfire-dialog, .inn-dialog')) return;
   const card = event.target.closest?.('.presence-person[open]');
   if (card && event.key === 'Escape') {
     event.preventDefault();

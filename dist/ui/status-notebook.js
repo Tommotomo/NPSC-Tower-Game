@@ -11,7 +11,7 @@ import {operatorPortrait} from './tactical-intel.js';
 import {renderJobNotebook} from './job-notebook.js';
 import {statAllocation} from './stat-allocation.js';
 import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
-import {bagGiftControl, bagResaleControl} from './field-kit.js';
+import {bagCompanionHealControl, bagGiftControl, bagResaleControl} from './field-kit.js';
 
 const tabs = [
   ['status', '능력'],
@@ -502,10 +502,10 @@ function questSheet(state, model) {
   return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">FIELD COMMISSIONS</div>${activeQuestCards}${completedSection}${logBlock}`;
 }
 
-function bagSlot(item, bagById, selectedItemId, equippedIds) {
+function bagSlot(item, bagById, selectedItemId, equippedIds, hasInjured = false) {
   const live = bagById.get(item.id);
   const isEquipped = equippedIds.has(item.id);
-  const canUseNow = Boolean(live?.action === 'use' && !live?.blocked);
+  const canUseNow = Boolean((live?.action === 'use' && !live?.blocked) || (hasInjured && live?.companionHeal > 0));
   const isSelected = selectedItemId === item.id;
   const enh = live?.enhancement;
   const enhTag = enh ? ` +${enh.level}` : '';
@@ -550,7 +550,7 @@ function bagDetailDock(item, kit, bagById) {
     <p class="sb-dock-desc">${h(item.description)}</p>
     ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
     ${hasUseAction ? `<footer class="sb-dock-foot"><span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>${actionHTML}</footer>` : ''}
-    ${bagEquipmentControl(live,kit)}${bagGiftControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
+    ${bagCompanionHealControl(live,kit)}${bagEquipmentControl(live,kit)}${bagGiftControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
   </section>`;
 }
 
@@ -579,10 +579,11 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
       </div>`
     : '';
 
+  const hasInjured = Boolean(kit.injuredCompanions?.length);
   const itemsHTML = !model.inventory.length
     ? `<div class="sb-empty-box">가방이 비어 있습니다. 보급 상점에서 현장 도구를 구매할 수 있습니다.</div>`
     : `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}">
-        <div class="sb-bag-grid" role="group" aria-label="가방 슬롯">${visible.map(item => bagSlot(item, bagById, activeItemId, equippedIds)).join('')}</div>
+        <div class="sb-bag-grid" role="group" aria-label="가방 슬롯">${visible.map(item => bagSlot(item, bagById, activeItemId, equippedIds, hasInjured)).join('')}</div>
       </div>${bagDetailDock(activeItem, kit, bagById)}`;
 
   return `

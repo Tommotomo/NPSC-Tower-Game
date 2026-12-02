@@ -1,4 +1,4 @@
-import {activeCombatTarget, combatDamageProfile} from '../game/expedition-combat.js';
+import {activeCombatTarget, combatDamageProfile, isGuardCharged, partyCombatSupport} from '../game/expedition-combat.js';
 import {escapeHTML as h, icon, renderButton} from './shared.js';
 
 const EXTRA_ICONS = {
@@ -7,6 +7,8 @@ const EXTRA_ICONS = {
   spark: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/></svg></span>',
   heart: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.5-9-8.5C1.5 8.5 3.5 5 7 5c2 0 3.6 1 5 2.7C13.4 6 15 5 17 5c3.5 0 5.5 3.5 4 6.5-2 4-9 8.5-9 8.5z"/></svg></span>',
   bolt: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg></span>',
+  shield: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/></svg></span>',
+  retreat: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14l-4-4 4-4"/><path d="M5 10h10a4 4 0 0 1 0 8h-3"/></svg></span>',
 };
 
 const ATTACK_ICON = {
@@ -78,20 +80,30 @@ function classifyRoute(place, id, label, hasAttacks) {
 
 export function expeditionActionPad(state, choices, action) {
   if (!choices.length) return '';
-  const hasAttacks = choices.some(option => Number.isFinite(option.damage));
+  const hasAttacks = choices.some(option => Number.isFinite(option.damage) && option.id.includes('-attack-'));
+  const hasTactics = choices.some(option => option.combatSkill || option.combatTactic);
   const profiles = hasAttacks ? combatDamageProfile(state) : [];
-  const target = hasAttacks ? activeCombatTarget(state) : null;
-  const heroRoutes = [], utilRoutes = [], attacks = [];
+  const target = (hasAttacks || hasTactics) ? activeCombatTarget(state) : null;
+  const support = target ? partyCombatSupport(state) : null;
+  const charged = target ? isGuardCharged(state, target.floor) : false;
+  const heroRoutes = [], utilRoutes = [], attacks = [], tactics = [];
   let counterTargetName = '';
+  let crisisRetreat = false;
 
-  for (const {id, label, damage, incomingDamage, incomingTarget, defeatsTarget} of choices) {
-    const baseAttrs = `data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${state.pendingReply ? ' disabled' : ''}`;
+  for (const option of choices) {
+    const {id, label, damage, incomingDamage, incomingTarget, defeatsTarget, combatSkill, combatTactic, assistDamage, guardBonus, blocked} = option;
+    const disabled = Boolean(state.pendingReply || blocked);
+    const baseAttrs = `data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${blocked ? ` title="${h(blocked)}"` : ''}${disabled ? ' disabled' : ''}`;
     const attack = profiles.find(entry => id === state.place + '-attack-' + entry.id);
     if (attack) {
       if (!counterTargetName && incomingTarget?.name) counterTargetName = incomingTarget.name;
       const exchange = [defeatsTarget && '격퇴', incomingTarget && '반격 · ' + incomingTarget.name + ' HP −' + incomingDamage].filter(Boolean).join(' · ');
       const remHp = target ? Math.max(0, target.hp - damage) : null;
       const statBadge = `${attack.stat}${Number.isFinite(attack.primary) ? ' ' + attack.primary : ''}`;
+      const bonusBadges = [
+        assistDamage > 0 && `<span class="exp-assist-pill dossier-mono">협공 +${h(assistDamage)}</span>`,
+        guardBonus > 0 && `<span class="exp-charge-pill dossier-mono">반격 +${h(guardBonus)}</span>`,
+      ].filter(Boolean).join('');
       const statusPill = defeatsTarget
         ? '<span class="exp-lethal-pill dossier-mono">격퇴 LETHAL</span>'
         : (remHp !== null ? `<span class="exp-rem-pill dossier-mono">잔여 HP ${h(remHp)}</span>` : '');
@@ -101,13 +113,70 @@ export function expeditionActionPad(state, choices, action) {
         </span>
         <span class="expedition-attack-power">
           <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>예상 피해</span></span>
-          ${statusPill}
+          ${bonusBadges}${statusPill}
         </span>
         ${exchange ? '<span class="expedition-attack-foot dossier-mono"><small>' + h(exchange) + '</small></span>' : ''}`;
       attacks.push(renderButton({
         action,
         attrs: `${baseAttrs} data-attack="${h(attack.id)}" data-lethal="${defeatsTarget ? 'true' : 'false'}"`,
         className: 'expedition-attack',
+        contentHTML,
+      }));
+    } else if (combatSkill) {
+      if (!counterTargetName && incomingTarget?.name) counterTargetName = incomingTarget.name;
+      const remHp = target ? Math.max(0, target.hp - damage) : null;
+      const footNote = blocked
+        ? blocked
+        : [defeatsTarget && '격퇴', incomingTarget && `반격 경감 · ${incomingTarget.name} HP −${incomingDamage}`].filter(Boolean).join(' · ');
+      const contentHTML = `<span class="expedition-tactic-head">
+          <span class="expedition-tactic-title">${EXTRA_ICONS.bolt}<strong>${h(combatSkill.name)}</strong></span>
+          <span class="exp-mp-pill dossier-mono">MP −${h(combatSkill.mpCost)}</span>
+        </span>
+        <span class="expedition-tactic-body">
+          <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>스킬 피해</span></span>
+          ${defeatsTarget ? '<span class="exp-lethal-pill dossier-mono">격퇴 LETHAL</span>' : (remHp !== null ? `<span class="exp-rem-pill dossier-mono">잔여 HP ${h(remHp)}</span>` : '')}
+        </span>
+        ${footNote ? `<span class="expedition-tactic-foot dossier-mono${blocked ? ' is-blocked' : ''}">${h(footNote)}</span>` : ''}`;
+      tactics.push(renderButton({
+        action,
+        attrs: `${baseAttrs} data-tactic="skill" data-lethal="${defeatsTarget ? 'true' : 'false'}"`,
+        className: 'expedition-tactic is-skill',
+        contentHTML,
+      }));
+    } else if (combatTactic?.kind === 'defend') {
+      if (!counterTargetName && incomingTarget?.name) counterTargetName = incomingTarget.name;
+      const perks = [
+        '피해 −50%',
+        combatTactic.mpGain > 0 && `MP +${combatTactic.mpGain}`,
+        '다음 공격 +30%',
+      ].filter(Boolean).join(' · ');
+      const counterNote = incomingTarget
+        ? (incomingDamage > 0 ? `방어 후 반격 · ${incomingTarget.name} HP −${incomingDamage}` : `완전 방어 · ${incomingTarget.name} 피해 0`)
+        : '';
+      const contentHTML = `<span class="expedition-tactic-head">
+          <span class="expedition-tactic-title">${EXTRA_ICONS.shield}<strong>방어 태세</strong></span>
+          <span class="exp-guard-pill dossier-mono">GUARD</span>
+        </span>
+        <span class="expedition-tactic-meta">${h(perks)}</span>
+        ${counterNote ? `<span class="expedition-tactic-foot dossier-mono">${h(counterNote)}</span>` : ''}`;
+      tactics.push(renderButton({
+        action,
+        attrs: `${baseAttrs} data-tactic="defend"`,
+        className: 'expedition-tactic is-defend',
+        contentHTML,
+      }));
+    } else if (combatTactic?.kind === 'retreat') {
+      const crisis = Boolean(combatTactic.crisis);
+      if (crisis) crisisRetreat = true;
+      const contentHTML = `<span class="expedition-tactic-head">
+          <span class="expedition-tactic-title">${EXTRA_ICONS.retreat}<strong>긴급 철수</strong></span>
+          <span class="exp-retreat-pill dossier-mono${crisis ? ' is-crisis' : ''}">${crisis ? '위기 탈출' : 'RETREAT'}</span>
+        </span>
+        <span class="expedition-tactic-meta">${h(crisis ? '0층 문턱도시로 즉시 철수 · 여관/보급 정비' : '전투 이탈 → 0층 문턱도시 귀환 (적 HP 유지)')}</span>`;
+      tactics.push(renderButton({
+        action,
+        attrs: `${baseAttrs} data-tactic="retreat" data-crisis="${crisis ? 'true' : 'false'}"`,
+        className: 'expedition-tactic is-retreat' + (crisis ? ' is-crisis' : ''),
         contentHTML,
       }));
     } else {
@@ -131,12 +200,35 @@ export function expeditionActionPad(state, choices, action) {
     }
   }
 
+  let supportBanner = '';
+  if (target && (support?.members?.length || charged)) {
+    const bits = [];
+    if (support.assistDamage > 0) bits.push(`협공 +${support.assistDamage} (${support.attackers.map(a => a.name).join('·')})`);
+    if (support.guard > 0) bits.push(`방어 지원 −${support.guard}`);
+    if (support.assistDamage === 0 && support.defenders.length > 0) bits.push('호감도 10+부터 협공 합류');
+    if (support.downed.length > 0) bits.push(`전투 불능: ${support.downed.map(d => d.name).join(', ')} (치료 필요)`);
+    supportBanner = `<div class="expedition-support-bar dossier-mono">
+      <span class="exp-support-copy">${bits.length ? h(bits.join(' · ')) : '전술 태세 활성'}</span>
+      ${charged ? '<span class="exp-charge-pill">반격 태세 +30% 활성</span>' : ''}
+    </div>`;
+  }
+
+  const crisisBanner = crisisRetreat
+    ? `<div class="expedition-crisis-banner" role="alert"><strong>체력 0 · 전투 위기</strong><span>직접 공격을 이어갈 수 없어. 긴급 철수로 0층 문턱도시로 돌아가 여관이나 회복 보급품으로 전열을 정비해 줘.</span></div>`
+    : '';
+
   const attackSection = attacks.length
     ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투</span>${counterTargetName ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
+       ${supportBanner}
        <div class="expedition-attack-grid">${attacks.join('')}</div>`
+    : (supportBanner ? supportBanner : '');
+  const tacticSection = tactics.length
+    ? `<div class="expedition-subhead dossier-mono"><span>TACTICAL // 전술 · 철수</span><span>${tactics.length}건</span></div>
+       ${crisisBanner}
+       <div class="expedition-tactic-grid${tactics.length === 1 ? ' is-single' : ''}">${tactics.join('')}</div>`
     : '';
   const utilSection = utilRoutes.length
-    ? `${heroRoutes.length || attacks.length ? `<div class="expedition-subhead dossier-mono"><span>FIELD OPS // 현장 보조 행동</span><span>${utilRoutes.length}건</span></div>` : ''}
+    ? `${heroRoutes.length || attacks.length || tactics.length ? `<div class="expedition-subhead dossier-mono"><span>FIELD OPS // 현장 보조 행동</span><span>${utilRoutes.length}건</span></div>` : ''}
        <div class="expedition-util-grid">${utilRoutes.join('')}</div>`
     : '';
 
@@ -147,6 +239,7 @@ export function expeditionActionPad(state, choices, action) {
     </div>
     ${heroRoutes.join('')}
     ${attackSection}
+    ${tacticSection}
     ${utilSection}
   </section>`;
 }

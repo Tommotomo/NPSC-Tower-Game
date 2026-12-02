@@ -1,0 +1,146 @@
+import {formatMoney} from './currency.js';
+import {changePlayResource,playResource} from './play-resources.js';
+import {healAllCompanions,injuredCompanions} from './party-health.js';
+import {restPlan,WAKE_HOURS} from './world-clock.js';
+
+export const TOWN_INNS = Object.freeze({
+  bellgate: Object.freeze({
+    id: 'inn.bellgate',
+    place: 'bellgate',
+    name: '맷돌골 화덕 여관',
+    price: 4,
+    flavor: '빵 굽는 화덕의 온기가 벽 너머까지 스미는 소박한 객실. 아침이면 갓 구운 보리빵 냄새가 복도를 채운다.',
+    prose: '맷돌골 화덕 여관에 숙박비를 치르고 방을 얻었다. 화덕 온기가 남아 있는 침구에서 깊은 잠을 잔 뒤, 다음 날 {wake}에 개운하게 눈을 떴다.',
+  }),
+  redforge: Object.freeze({
+    id: 'inn.redforge',
+    place: 'redforge',
+    name: '철종 소리 숙소',
+    price: 5,
+    flavor: '대장간 골목 끝의 단정한 돌집 여관. 숯불 화로와 따뜻한 탕약이 지친 등반자의 뼈마디를 풀어 준다.',
+    prose: '철종 소리 숙소에 동화를 내고 여장을 풀었다. 따뜻한 물로 쇳가루를 씻어 내고 푹 쉰 뒤, 다음 날 {wake}에 새벽 종소리와 함께 일어났다.',
+  }),
+  sailport: Object.freeze({
+    id: 'inn.sailport',
+    place: 'sailport',
+    name: '푸른 돛 선원 여관',
+    price: 6,
+    flavor: '잔교 위 물소리가 잔잔하게 들리는 항구 숙소. 말린 돛천 커튼과 따뜻한 국 한 그릇이 딸려 나온다.',
+    prose: '푸른 돛 선원 여관에 묵으며 바닷바람에 젖은 옷을 말렸다. 잔교의 물결 소리를 베고 잠든 뒤, 다음 날 {wake}에 상쾌하게 기상했다.',
+  }),
+  floodgarden: Object.freeze({
+    id: 'inn.floodgarden',
+    place: 'floodgarden',
+    name: '물버들 수상 객잔',
+    price: 7,
+    flavor: '버드나무 줄에 매인 조용한 수상 객실. 은은한 연꽃 차 향기와 맑은 물안개가 피로를 씻어 낸다.',
+    prose: '물버들 수상 객잔에서 숙박을 청했다. 잔잔히 흔들리는 물 위의 침상에서 깊게 쉰 뒤, 다음 날 {wake}에 맑은 정신으로 눈을 떴다.',
+  }),
+  tower0: Object.freeze({
+    id: 'inn.tower0',
+    place: 'tower0',
+    name: '마른 우물 등반자 합숙소',
+    price: 5,
+    flavor: '길드 맞은편의 원정대 전용 숙소. 상처 처치와 장비 건조대, 따뜻한 아침 죽이 기본으로 제공된다.',
+    prose: '마른 우물 등반자 합숙소에 동화를 내고 침상을 배정받았다. 원정 피로를 씻고 깊이 잠든 뒤, 다음 날 {wake}에 완전히 회복된 몸으로 일어났다.',
+  }),
+});
+
+export function townInn(placeId) {
+  return Object.hasOwn(TOWN_INNS, placeId) ? TOWN_INNS[placeId] : null;
+}
+
+export function hasTownInn(placeId) {
+  return Object.hasOwn(TOWN_INNS, placeId);
+}
+
+export function innStayPreview(state, hour = 8) {
+  const inn = townInn(state?.place);
+  if (!inn) return null;
+  const wakeHour = WAKE_HOURS.includes(hour) ? hour : 8;
+  const wake = String(wakeHour).padStart(2, '0') + ':00';
+  const plan = restPlan(state, {kind: 'rest-until-morning', hour: wakeHour});
+  const hp = playResource(state, 'hp');
+  const mp = playResource(state, 'mp');
+  const hpGain = hp.maximum !== null && hp.current < hp.maximum ? hp.maximum - hp.current : 0;
+  const mpGain = mp.maximum !== null && mp.current < mp.maximum ? mp.maximum - mp.current : 0;
+  const trail = state.tower?.npcTrail;
+  const fatigue = trail?.fatigue || 0;
+  const wet = trail?.wet || 0;
+  const wind = trail?.wind || 0;
+  const companions = injuredCompanions(state);
+  const coins = state.field?.coins ?? 0;
+  const affordable = coins >= inn.price;
+  const blocked = state.pendingReply
+    ? '진행 중인 장면을 먼저 마쳐 줘.'
+    : !affordable
+      ? `숙박비 ${formatMoney(inn.price)}이 부족해 (보유 ${formatMoney(coins)}).`
+      : '';
+  const needsRecovery = hpGain > 0 || mpGain > 0 || fatigue > 0 || wet > 0 || wind > 0 || companions.length > 0;
+  return {
+    inn,
+    hour: wakeHour,
+    wake,
+    plan,
+    coins,
+    affordable,
+    blocked,
+    needsRecovery,
+    hp: {current: hp.current, maximum: hp.maximum, gain: hpGain},
+    mp: {current: mp.current, maximum: mp.maximum, gain: mpGain},
+    exposure: {fatigue, wet, wind},
+    companions,
+  };
+}
+
+export function applyInnStay(state, {hour = 8} = {}) {
+  const inn = townInn(state?.place);
+  if (!inn) throw Error('마을 여관이 있는 곳에서만 숙박할 수 있어.');
+  if (state.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
+  if (!WAKE_HOURS.includes(hour)) throw Error('다음 날 일어날 시각은 04:00, 06:00, 08:00 중에서 선택해 줘.');
+  const coins = state.field?.coins ?? 0;
+  if (coins < inn.price) throw Error(`숙박비 ${formatMoney(inn.price)}이 부족해.`);
+  const plan = restPlan(state, {kind: 'rest-until-morning', hour});
+  const wake = String(hour).padStart(2, '0') + ':00';
+
+  state.field.coins -= inn.price;
+  const hp = playResource(state, 'hp');
+  const mp = playResource(state, 'mp');
+  const hpGain = hp.maximum !== null && hp.current < hp.maximum
+    ? changePlayResource(state, 'hp', hp.maximum - hp.current)
+    : 0;
+  const mpGain = mp.maximum !== null && mp.current < mp.maximum
+    ? changePlayResource(state, 'mp', mp.maximum - mp.current)
+    : 0;
+
+  const clearedExposure = [];
+  const trail = state.tower?.npcTrail;
+  if (trail) {
+    if (trail.fatigue > 0) { trail.fatigue = 0; clearedExposure.push('환경 피로'); }
+    if (trail.wet > 0) { trail.wet = 0; clearedExposure.push('젖음'); }
+    if (trail.wind > 0) { trail.wind = 0; clearedExposure.push('바람 피로'); }
+  }
+
+  const healedCompanions = healAllCompanions(state);
+  const notes = [];
+  if (hpGain > 0) notes.push(`HP +${hpGain} 완전 회복`);
+  if (mpGain > 0) notes.push(`MP +${mpGain} 완전 회복`);
+  if (clearedExposure.length) notes.push(clearedExposure.join('·') + ' 해소');
+  if (healedCompanions.length) {
+    notes.push(`동료 완전 회복 (${healedCompanions.map(c => `${c.name} +${c.amount}`).join(', ')})`);
+  }
+  if (!notes.length) notes.push('컨디션 양호 · 완전 휴식');
+
+  return {
+    inn,
+    hour,
+    wake,
+    plan,
+    hpGain,
+    mpGain,
+    clearedExposure,
+    healedCompanions,
+    notes,
+    summary: notes.join(' · '),
+  };
+}

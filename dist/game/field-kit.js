@@ -37,7 +37,8 @@ import {JOB_WEAPONS,getJobView,syncCharacterLevel} from './job-system.js';
 import {wearSlot,validEquipment,equippedSlots,changeEquipment} from './equipment.js';
 import {equipmentIcon} from './equipment-art.js';
 import {resolveItemIcon} from './icon-db.js';
-import {itemRecovery,recoveryAction} from './item-recovery.js';
+import {companionHealAmount,itemRecovery,recoveryAction} from './item-recovery.js';
+import {changeCompanionHp,companionHealth,injuredCompanions} from './party-health.js';
 import {expeditionUse,useExpeditionItem,workshopItems,chooseFirstRain,firstRainItemId} from './expedition-tools.js';
 import {floorCraftItems,passiveRewardUses} from './floor-reward-actions.js';
 import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
@@ -674,6 +675,7 @@ export function fieldView(s) {
     item.wearSlot = wearSlot(item);
     item.enhancement = itemEnhancement(s, item.id);
     item.giftBonus = giftBonusForItem(item);
+    item.companionHeal = companionHealAmount(item, item.consumable);
     if (item.wearSlot) {
       item.icon = equipmentIcon(item) || item.icon;
       const wear = s.tower?.npcTrail?.wear?.[item.id] || 0;
@@ -770,7 +772,7 @@ export function fieldView(s) {
     quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
     shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))
       : fieldStock.length ? fieldStock : stores[0]?.offers || [],
-    bag,equipment,recipes,oreVein,enhanceTargets,giftTargets:giftTargets(s),busy:Boolean(s.pendingReply),
+    bag,equipment,recipes,oreVein,enhanceTargets,giftTargets:giftTargets(s),injuredCompanions:injuredCompanions(s),busy:Boolean(s.pendingReply),
     effects:[...(at(s,'gate') && !s.completed && found(s,'wick') ? ['통풍구 위치 기록 · 문지방 판정 +1'] : []),
       ...(at(s,'gate') && !s.completed && s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : []),
       ...(trail?.fatigue ? ['환경 피로 '+trail.fatigue] : []),
@@ -899,6 +901,25 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     }
     message = `${person}에게 ${item.name} ×1 선물 · 호감도 +${points}.`;
     extra = {giftAction: {person, itemId: item.id, itemName: item.name, points}};
+  } else if (type === 'heal-companion') {
+    const view = fieldView(s);
+    const item = view.bag.find(row => row.id === id);
+    if (!item) throw Error('가방에 없는 물품이야.');
+    const healAmt = item.companionHeal || 0;
+    if (!(healAmt > 0)) throw Error('동행자의 체력을 회복할 수 있는 물품이 아니야.');
+    const target = person && companionHealth(s, person);
+    if (!target) throw Error('현재 동행 중인 동료만 치료할 수 있어.');
+    if (target.current >= target.maximum) throw Error(`${person}의 체력이 이미 가득 찼어.`);
+    if (item.dynamic) {
+      if (takeDynamicItem(s, id, 1)?.removed !== 1) throw Error('가방에 없는 물품이야.');
+    } else {
+      if (!(s.items[id] > 0)) throw Error('가방에 없는 물품이야.');
+      s.items[id]--;
+    }
+    const gained = changeCompanionHp(s, person, healAmt);
+    const after = companionHealth(s, person);
+    message = `${person} 치료 · ${item.name} ×1 사용 · ${person} HP +${gained} (${after.current}/${after.maximum}) · 호감도 +1.`;
+    extra = {companionHeal: {person, itemId: item.id, itemName: item.name, amount: gained, hp: after.current, maxHp: after.maximum, points: 1}};
   } else if (type === 'use' && towerItemsById.has(id)) {
     const item = towerItemsById.get(id);
     if (!(s.items[id] > 0)) throw Error('가방에 없는 물품이야.');

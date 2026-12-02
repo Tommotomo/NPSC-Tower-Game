@@ -25,6 +25,29 @@ export function itemRecovery(item, consumable) {
   return validRecovery(effect) ? {resource:effect.resource,amount:effect.amount} : null;
 }
 
+const UTILITY_HP_RECOVERY = Object.freeze({
+  'super-meal': 8,
+  emergency: 10,
+  meal: 6,
+  snack: 5,
+  fatigue: 4,
+  'wind-fatigue': 4,
+});
+const NPC_HP_RECOVERY = Object.freeze({
+  'item.npc.lunch': 4,
+  'item.npc.bandage': 2,
+  'item.npc.dry-fruit': 2,
+});
+
+export function companionHealAmount(item, consumable = true) {
+  if (!item) return 0;
+  if (validRecovery(item.effect) && item.effect.resource === 'hp') return item.effect.amount;
+  if (item.utility && Object.hasOwn(UTILITY_HP_RECOVERY, item.utility)) return UTILITY_HP_RECOVERY[item.utility];
+  if (item.id && Object.hasOwn(NPC_HP_RECOVERY, item.id)) return NPC_HP_RECOVERY[item.id];
+  const inferred = itemRecovery(item, consumable);
+  return inferred?.resource === 'hp' ? inferred.amount : 0;
+}
+
 export function recoveryAction(state,effect) {
   const {resource,amount}=effect;
   const label=resource.toUpperCase()+' '+amount+' 회복';

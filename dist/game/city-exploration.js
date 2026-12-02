@@ -1,10 +1,14 @@
+import {placeById} from './data.js';
 import {floorEncounters} from './floor-world.js';
 import {playResourceValues} from './play-resources.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
-import {recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
+import {floorNpc,recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
+import {enterFieldFloor} from './tower-npc-services.js';
+import {localPeopleAtDeparture} from './travel-presence.js';
+import {refreshArrivalQuests} from './board-quests.js';
 import {includeScenePeople,scenePerson} from './party.js';
 import {syncCharacterLevel} from './job-system.js';
-import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock,travelMinutes,WORLD_MINUTES} from './world-clock.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -123,15 +127,26 @@ export function settledCityNarrative(receipt) {
 
 // Invitations use the same eligibility and receipts as the actions they offer.
 export function availableCityInvitations(state) {
-  return options(state).map(([id,entry])=>({id,label:entry.label,invitation:entry.invitation}));
+  return options(state).filter(([,entry])=>!entry.blocked).map(([id,entry])=>({id,label:entry.label,invitation:entry.invitation}));
 }
 
 export function cityActions(state) {
   if (state.pendingReply) return [];
-  return options(state).map(([id,entry]) => ({id,label:entry.label,...(entry.combatHit ? {
-    damage:entry.combatHit.damage,defeatsTarget:entry.combatHit.hp===0,
-    incomingDamage:entry.enemyStrike?.damage ?? 0,incomingTarget:entry.enemyStrike?.target ?? null,
-  } : {})}));
+  return options(state).map(([id,entry]) => ({id,label:entry.label,
+    ...(entry.blocked ? {blocked:entry.blocked} : {}),
+    ...(entry.combatHit ? {
+      damage:entry.combatHit.damage,defeatsTarget:entry.combatHit.hp===0,
+      incomingDamage:entry.enemyStrike?.damage ?? 0,incomingTarget:entry.enemyStrike?.target ?? null,
+    } : entry.enemyStrike ? {
+      incomingDamage:entry.enemyStrike.damage,incomingTarget:entry.enemyStrike.target ?? null,
+    } : {}),
+    ...(entry.combatSkill ? {combatSkill:entry.combatSkill} : {}),
+    ...(entry.combatTactic ? {combatTactic:entry.combatTactic} : {}),
+    ...(entry.assistDamage ? {assistDamage:entry.assistDamage,assistBy:entry.assistBy} : {}),
+    ...(entry.guardBonus ? {guardBonus:entry.guardBonus} : {}),
+    ...(entry.guardSupport ? {guardSupport:entry.guardSupport} : {}),
+    ...(entry.retreatTo ? {retreatTo:entry.retreatTo} : {}),
+  }));
 }
 
 const attackMethods = [
@@ -170,7 +185,7 @@ export function matchCityAction(state,words) {
   if (action.startsWith('*') && action.endsWith('*')) action = action.slice(1,-1).trim();
   action = action.replace(/^(?:나는|저는|내가|제가)\s+/u,'').replace(/[.。!！]+$/u,'').replace(/\s+/gu,'');
   if (!action) return null;
-  const available=options(state);
+  const available=options(state).filter(([,entry])=>!entry.blocked);
   const match = available.find(([,entry]) =>
     [entry.label,...(entry.aliases || [])].some(words=>words.replace(/\s+/gu,'')===action)) || declaredAttack(available,action);
   return match ? {id:match[0],label:match[1].label} : null;
@@ -188,17 +203,40 @@ export function cityObjective(state) {
   }
 }
 
+function relocateOnRetreat(state, destination) {
+  const floor = placeById[destination].towerFloor ?? null;
+  enterFieldFloor(state, floor);
+  state.tower.activeFloor = floor;
+  state.place = destination;
+  state.encounter = null;
+  state.scenePeople = [];
+  const npc = floorNpc(state, floor, true);
+  if (npc?.met) includeScenePeople(state, [npc.name]);
+  state.collaborators = [];
+  state.discovered = [...new Set([...state.discovered, destination, ...placeById[destination].exits])];
+  if (!state.visited.includes(destination)) state.visited.push(destination);
+  state.ui.target = state.ui.explorePick = state.ui.mapPick = destination;
+  if (state.field && placeById[destination]?.region) refreshArrivalQuests(state, destination);
+}
+
 export function stageCityEncounter(state,id) {
   const encounter = options(state).find(([key]) => key === id)?.[1];
   if (!encounter) throw Error('현재 장소와 기록에서 선택할 수 없는 만남이야.');
+  if (encounter.blocked) throw Error(encounter.blocked);
+  const beforePlace = state.place;
+  const beforeDeparture = encounter.retreatTo ? localPeopleAtDeparture(state) : null;
   const beforeResources=playResourceValues(state);
   recordTowerNpcAction(state,encounter);
   encounter.applyField?.(state);
   const preparation = recordExpeditionEncounter(state,{...encounter,id});
+  if (encounter.retreatTo) relocateOnRetreat(state, encounter.retreatTo);
   const afterResources=playResourceValues(state);
   const settledResources=['hp','mp'].filter(key=>afterResources[key]!==beforeResources[key]);
   state.turn++;
-  advanceWorldClock(state,encounter.combatHit || encounter.enemyStrike ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
+  const elapsed = beforePlace !== state.place
+    ? travelMinutes(beforePlace, state.place, [])
+    : (encounter.combatHit || encounter.enemyStrike || encounter.combatTactic ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
+  advanceWorldClock(state, elapsed);
   state.field.revision++;
   const base = {place:state.place, turn:state.turn};
   let {prose,receipt,people,dialogue=[]} = encounter;
@@ -223,6 +261,8 @@ export function stageCityEncounter(state,id) {
     {...base,id:crypto.randomUUID(),role:'system',text:receipt,cityEvent:encounter.resultEvent || id,people,
       ...(encounter.combatHit ? {combatHit:encounter.combatHit} : {}),
       ...(encounter.enemyStrike ? {enemyStrike:encounter.enemyStrike} : {}),
+      ...(encounter.combatTactic ? {combatTactic:encounter.combatTactic} : {}),
+      ...(beforeDeparture ? {departurePeople:beforeDeparture} : {}),
       ...(encounter.supportFloor ? {supportFloor:encounter.supportFloor} : {}),
       ...(encounter.fieldUtility ? {fieldUtility:true} : {}),
       ...(settledResources.length ? {settledResources} : {}),

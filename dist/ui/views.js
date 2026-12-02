@@ -14,6 +14,7 @@ import { chartedPlace } from './map.js';
 import { renderStatusNotebook } from './status-notebook.js';
 import { cityActions, cityObjective } from '../game/city-exploration.js';
 import { hasTownShops } from '../game/city-markets.js';
+import { townInn } from '../game/town-inns.js';
 import { floorActions, floorSceneContext } from '../game/floor-world.js';
 import { canEnterFloor, floorByNumber } from '../game/tower-db.js';
 import { magoAtFloor } from '../game/tower-npc.js';
@@ -155,7 +156,7 @@ function sceneGroups(state) {
   for (const entry of state.log) {
     if (entry.turn === legacyPending) continue;
     // Shop receipts and quest bookkeeping are already visible in the journal.
-    if (entry.fieldAction && entry.fieldAction !== 'use' && !entry.bondOffer) continue;
+    if (entry.fieldAction && entry.fieldAction !== 'use' && entry.fieldAction !== 'inn-rest' && !entry.bondOffer) continue;
     let group = groups.at(-1);
     if (!group || group.turn !== entry.turn || group.place !== entry.place) {
       group = {turn:entry.turn, place:entry.place, entries:[]};
@@ -236,6 +237,18 @@ export function townShopButton(state) {
     ? actionButton('마을 상점','open-panel','coins','tower-btn secondary linked-action-btn',
       'data-id="field" data-field-tab="shop" data-town-shops')
     : '';
+}
+
+export function townInnButton(state) {
+  const inn = townInn(state.place);
+  if (!inn) return '';
+  const disabled = state.pendingReply ? ' disabled' : '';
+  return renderButton({
+    action:'inn-open',
+    className:'tower-btn secondary linked-action-btn inn-open',
+    attrs:`data-turn="${state.turn}" aria-haspopup="dialog" data-town-inn title="${h(inn.name)} · 동화 ${inn.price}닢으로 다음 날 아침까지 완전 회복"${disabled}`,
+    contentHTML:`${icon('moon')}<span>여관 · ${inn.price}닢</span>`,
+  });
 }
 
 function sceneDiscoveries(state, action) {
@@ -332,7 +345,7 @@ function sceneLinkedActions(state) {
     attrs:`data-turn="${state.turn}" aria-haspopup="dialog" title="모닥불에서 시간 보내기 · 다음 날까지 쉬기"${disabled}`,
     contentHTML:`${icon('flame')}<span>모닥불</span>`,
   });
-  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townShopButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
+  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townShopButton(state)}${townInnButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
 }
 
 export function sceneArtwork(state,{controls=true}={}) {

@@ -238,6 +238,9 @@ export function characterAffinities(state) {
         if (line.giftAction?.person && Number.isInteger(line.giftAction.points) && line.giftAction.points > 0) {
           awardOnce(person(line.giftAction.person),'gift:'+line.id,line.giftAction.points,day,true);
         }
+        if (line.companionHeal?.person && Number.isInteger(line.companionHeal.points) && line.companionHeal.points > 0) {
+          awardOnce(person(line.companionHeal.person),'heal:'+line.id,line.companionHeal.points,day,true);
+        }
         if (line.questAffinity?.person && Number.isInteger(line.questAffinity.points) && line.questAffinity.points > 0) {
           awardOnce(person(line.questAffinity.person),'quest:'+line.id,line.questAffinity.points,day,false);
         }

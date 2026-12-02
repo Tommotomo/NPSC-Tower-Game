@@ -267,8 +267,32 @@ export function focusPresenceCard(host, name, index) {
   (next?.querySelector('summary') || host.querySelector('.presence-manage-btn'))?.focus();
 }
 
+function presenceCompanionHeal(state, person, health, kit) {
+  if (person.kind !== 'party' || !health || health.current >= health.maximum) return '';
+  const locked = Boolean(state.pendingReply);
+  const items = (kit.bag || []).filter(item => item.companionHeal > 0)
+    .sort((a, b) => b.companionHeal - a.companionHeal)
+    .slice(0, 4);
+  const statusNote = health.current === 0 ? '전투 불능 · 치료 필요' : `HP ${health.current}/${health.maximum}`;
+  if (!items.length) {
+    return `<div class="presence-heal-row"><span class="presence-heal-label dossier-mono">${h(statusNote)} · 가방에 회복 물품 없음</span></div>`;
+  }
+  const btns = items.map(item => actionButton(
+    `${item.name} +${item.companionHeal} (×${item.quantity})`,
+    'field-action',
+    '',
+    'presence-action is-heal',
+    `data-command="heal-companion" data-id="${h(item.id)}" data-person="${h(person.name)}" data-revision="${h(kit.revision)}" aria-label="${h(`${person.name}에게 ${item.name} 사용 · HP +${item.companionHeal}`)}"${locked ? ' disabled' : ''}`,
+  )).join('');
+  return `<div class="presence-heal-row" data-presence-heal>
+    <span class="presence-heal-label dossier-mono">동료 치료 (${h(statusNote)})</span>
+    <div class="presence-heal-actions">${btns}</div>
+  </div>`;
+}
+
 export function renderPresenceIntelPanel(state) {
   const model = statusData(state);
+  const kit = fieldView(state);
   const nearby = model.nearby.slice().sort((left,right) => presenceOrder[left.kind] - presenceOrder[right.kind]);
   const activeCount = nearby.length;
 
@@ -309,6 +333,7 @@ export function renderPresenceIntelPanel(state) {
               ${person.speech ? `<p class="presence-quote" id="presence-quote-${index}">"${h(person.speech)}"</p>` : ''}
             </summary>
             <div class="presence-party-menu" role="group" aria-label="${h(person.name)} 파티 행동">
+              ${presenceCompanionHeal(state,person,health,kit)}
               ${presencePartyActions(state,person,model.party,index)}
             </div>
           </details>

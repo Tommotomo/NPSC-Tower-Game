@@ -1,5 +1,7 @@
 import {activeTowerPromptContext, canEnterFloor} from './tower-db.js';
 import {effectiveStat,statGrowthView} from './stat-growth.js';
+import {equipmentTotalBonuses} from './equipment-enhance.js';
+import {companionHealth} from './party-health.js';
 import {narratedArrival, narratedFastArrival} from './scene-travel.js';
 import {expeditionBonds} from './bond-records.js';
 import {characterAffinities} from './affinity.js';
@@ -33,7 +35,7 @@ import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './pl
 import { cityLoreForScene, cityName } from './city-lore.js';
 import {buildSceneInstructions} from './scene-instructions.js';
 import {readSceneObject} from './scene-response.js';
-import {advanceWorldClock, alignNarratedSceneDate, elapsedWorldDays, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock, alignNarratedSceneDate, elapsedWorldDays, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES, worldWeather} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
 
@@ -334,6 +336,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
       : { type: 'event', detail: clip(entry.text, 240), itemId: entry.itemId, quantity: entry.quantity,
         ...(entry.combatHit ? {combatHit:entry.combatHit} : {}),
         ...(entry.enemyStrike ? {enemyStrike:entry.enemyStrike} : {}),
+        ...(entry.combatTactic ? {combatTactic:entry.combatTactic} : {}),
         ...(entry.cityEvent ? {people:entry.people} : {}), ...(entry.campaignStart ? {campaignStart:true} : {}) });
   // A staged turn locks controls until save. Its ledger still describes the
   // shop and quest rules at the destination once the reply is committed.
@@ -361,14 +364,23 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
   const dossier={fullNames:dossierSubjects(state,current,addressed),subjects:new Set(roster.present),words};
   const freeAction=!current.player.sceneAction || current.player.sceneAction==='act';
   const recalledScenes=freeAction ? recalledExchanges(state,words,previousTurns,current.player.turn) : [];
+  const weather = state.clock ? worldWeather(state) : null;
+  const partyMembersHealth = roster.travellers
+    .map(name => {
+      const h = companionHealth(state, name);
+      return h ? {name, hp: h.current, maxHp: h.maximum} : null;
+    })
+    .filter(Boolean);
   const scene = {
     adventure: expedition ? '탑 원정 · '+here.name : here.id==='bellgate' ? '탑 바깥 · '+city : city ? '탑 등반 · '+city : '선택 연습 · 연습층',
     worldTime: formatWorldClock(state),
+    ...(weather ? {weather: {id: weather.id, label: weather.label, indoor: weather.indoor}} : {}),
     journey: journeyContext(state,current),
     stay: state.ui.stay === true,
     ...(isRpFocusMode(state) ? {rpFocus: true} : {}),
     player: {...playerContext(actor,career.level),...(!sheetInquiry && freeAction ? {vitals:playResourceValues(state)} : {})},
     party: {travellingWith:state.companion ?? null,meeting:state.encounter ?? null},
+    ...(partyMembersHealth.length ? {partyHealth: partyMembersHealth} : {}),
     roster:sceneRoster(state,current,roster,chosenOpening,dossier),
     casting,
     companion: speakerDossier(scenePerson(state),dossier),
@@ -393,6 +405,18 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     return testimony?.length ? [{speaker,testimony}] : [];
   });
   if (accounts.length) scene.roster.witnessAccounts = accounts;
+  const equippedGear = field.equipment.filter(slot => slot.item).map(slot => ({
+    slot: slot.label,
+    name: slot.item.name,
+    ...(slot.item.enhancement ? {enhance: slot.item.enhancement.level, bonus: slot.item.enhancement.summary} : {}),
+  }));
+  if (equippedGear.length) scene.player.equipped = equippedGear;
+  const effectiveStats = Object.fromEntries(
+    STAT_FIELDS.map(({key}) => [key, effectiveStat(state, key)]).filter(([, value]) => value !== null)
+  );
+  if (Object.keys(effectiveStats).length) scene.player.effectiveStats = effectiveStats;
+  const equipBonuses = equipmentTotalBonuses(state);
+  if (Object.keys(equipBonuses).length) scene.player.equipmentBonuses = equipBonuses;
   const growth=statGrowthView(state);
   if (growth.earned>0) {
     scene.player.statGrowth={available:growth.available,allocated:growth.allocated,
@@ -575,7 +599,7 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
   const turnLines = log.slice(log.indexOf(player)+1).filter(line=>line.turn===player.turn);
   const gm = turnLines.filter(line=>line.role==='gm');
   const dialogue = turnLines.filter(line=>line.role==='companion').map(line=>line.text).join('\n');
-  if (!gm.some(line=>line.topic==='player.sheet') && !current.aftermath.some(line=>line.combatHit || line.enemyStrike)) {
+  if (!gm.some(line=>line.topic==='player.sheet') && !current.aftermath.some(line=>line.combatHit || line.enemyStrike || line.combatTactic)) {
     const gmText = gm.map(line=>line.text).join('\n\n');
     const freeAction = (!player.sceneAction || player.sceneAction==='act') && !current.aftermath.some(line=>isCastRecordLookup(player,line));
     recordAffinityAction(confirmed,player,current.aftermath.find(line=>line.affinityAction)?.affinityAction);
@@ -680,8 +704,8 @@ function applyNarratedFastTravel(state, current, destination) {
 function narratedTurnMinutes(state, current, travelFrom = null) {
   if (!isRpFocusMode(state) || !state.clock) return null;
   const action = current?.player;
-  if (!action || ['start-campaign', 'camp-wait', 'rest-until-morning'].includes(action.sceneAction)) return null;
-  if (current.aftermath.some(line => line.topic === 'player.sheet' || line.topic === 'cast.record' || line.combatHit || line.enemyStrike)) return null;
+  if (!action || ['start-campaign', 'camp-wait', 'rest-until-morning', 'inn-rest'].includes(action.sceneAction)) return null;
+  if (current.aftermath.some(line => line.topic === 'player.sheet' || line.topic === 'cast.record' || line.combatHit || line.enemyStrike || line.combatTactic)) return null;
   const prevPlace = state.log[current.index - 1]?.place ?? action.place;
   return travelFrom && travelFrom !== state.place
     ? travelMinutes(travelFrom, state.place, [])

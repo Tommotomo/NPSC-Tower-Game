@@ -62,7 +62,7 @@ function ledgerRules(scene,rules) {
 export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   const turn=scene.thisTurn, floor=scene.floor, words=turn.declaration || '';
   const events=turn.confirmedEvents || [];
-  const combat=events.some(event=>event.combatHit || event.enemyStrike);
+  const combat=events.some(event=>event.combatHit || event.enemyStrike || event.combatTactic);
   const threshold=events.some(event=>event.type==='roll') || /문지방.{0,15}(?:판정|보정|주사위)|(?:판정|보정).{0,15}문지방/u.test(words);
   const rpFocus = scene.rpFocus === true;
   const rules=[identity,knowledge,rpFocus ? rpFocusFormat : format];
@@ -76,8 +76,8 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   rules.push(prose);
   if (!rpFocus) rules.push(choices);
   rules.push(rpFocus
-    ? 'worldTime은 기본 진행 시각이다. 롤플레잉 집중 모드다. 이야기의 자연스러운 전개와 캐릭터 상호작용을 최우선으로 삼는다. 플레이어가 원하거나 장면 흐름상 자연스럽다면 인접 경로에 묶이지 않고 다른 도시·장소로의 빠른 이동과 도착을 지문에 바로 서술할 수 있으며, 시간 경과나 특정 시각(예: 오후 6시, 저녁 여섯 시, 다음 날 아침 8시)에 이르는 전개도 지문에 자연스럽게 서술할 수 있다(시간 언급이 없으면 worldTime을 따른다). 행동 선택지는 제공하지 않는다. 전투 피해·경험치 장부는 임의로 바꾸지 않으며, 재화·소지품 변경은 보유 한도 안에서 근거 문장과 함께 기록한다.'
-    : 'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다. 재화·소지품 변경은 보유 한도 안에서 근거 문장과 함께 기록한다.');
+    ? 'worldTime·weather는 기본 진행 시각과 현재 날씨다. 롤플레잉 집중 모드다. 이야기의 자연스러운 전개와 캐릭터 상호작용을 최우선으로 삼는다. 플레이어가 원하거나 장면 흐름상 자연스럽다면 인접 경로에 묶이지 않고 다른 도시·장소로의 빠른 이동과 도착을 지문에 바로 서술할 수 있으며, 시간 경과나 특정 시각(예: 오후 6시, 저녁 여섯 시, 다음 날 아침 8시)에 이르는 전개도 지문에 자연스럽게 서술할 수 있다(시간 언급이 없으면 worldTime을 따른다). 행동 선택지는 제공하지 않는다. 전투 피해·경험치 장부는 임의로 바꾸지 않으며, 재화·소지품 변경은 보유 한도 안에서 근거 문장과 함께 기록한다.'
+    : 'worldTime·weather는 이 행동을 마친 시각과 현재 날씨다. 시간대·날씨 묘사는 그 값과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다. 재화·소지품 변경은 보유 한도 안에서 근거 문장과 함께 기록한다.');
   if (turn.action==='act') rules.push('이번 선언과 직전 응답에서 이어 쓴다. 대화 중 PC 시트는 참고 자료로만 쓰고 현장 인물의 말이나 행동으로 답한다. sceneNotes가 있으면 그 답이나 단서를 발전시킨다. 질문·침묵·거절은 이동이나 수락이 아니다.');
   else rules.push('선택한 이동·조사·만남의 sceneNotes와 확정 사건에 맞춰 무엇이 달라졌는지 보여 준다.');
   if (scene.stay && !rpFocus) rules.push('머무르기 중이다. 현재 자리에서 선택한 대화나 일을 이어 간다.');
@@ -89,8 +89,11 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
   if (!rpFocus && turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
   if (combat) rules.push('combatHit.damage와 hp는 등반자가 준 피해와 남은 적 HP다. enemyStrike.target은 적에게 맞은 등반자(player) 또는 동료(companion)이며 name은 그 인물의 이름이다. 이전 기록에서 target이 생략된 경우 피격자는 등반자다. enemyStrike.damage와 hp는 그 인물이 받은 피해와 직후 남은 HP다. 두 기록이 있으면 적 HP가 0이 된 일격에도 양쪽 공격이 동시에 적중했다. 이 공방 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
+  if (combat && events.some(e => e.combatHit?.assistDamage || e.combatTactic)) rules.push('combatHit.assistDamage·assistBy는 동행자의 협공 피해와 참여 인물이다. combatTactic은 방어 태세(defend)·긴급 철수(retreat) 등 확정된 전술 결과다.');
   if (threshold) rules.push(THRESHOLD_WISDOM_HELP+' 이미 굴린 주사위는 confirmedEvents의 결과와 여파를 따른다.');
-  if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective는 투자분을 합한 판정값이다. 포인트 투자는 상태창에서 확정한다.');
+  if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective·effectiveStats는 투자와 장비 강화를 합한 실효 판정값이다. 포인트 투자는 상태창에서 확정한다.');
+  else if (scene.player?.effectiveStats) rules.push('player.effectiveStats는 기본값과 장비 강화 보너스를 합한 실효 능력치다.');
+  if (scene.player?.equipped?.length) rules.push('player.equipped는 현재 착용 장비와 강화 단계(+1~+5)다. 강화된 무기·방수 외투 등 장비와 날씨(weather)를 장면에 자연스럽게 반영한다.');
   if (scene.player?.sheet?.stats || scene.player?.sheet?.resources) rules.push('능력치는 기록된 수치를 쓴다. 현재 HP·MP는 player.vitals가 있으면 그 값을 쓰고, 미기록된 상한은 추정하지 않는다.');
   if (scene.player?.career) rules.push('player.career의 직업·장비·기술과 확정 발동 기록을 따른다. 전직으로 생체 형질·이능을 바꾸지 않는다.');
   partyRules(scene,rules);

@@ -12,7 +12,7 @@ const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방'], ['craft'
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용',
   sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기',
-  'deliver-quest':'납품하기', 'work-quest':'현장 수행', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', gift:'선물하기'};
+  'deliver-quest':'납품하기', 'work-quest':'현장 수행', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', gift:'선물하기', 'heal-companion':'동료 치료'};
 const shopLabels = {general:'잡화점', equipment:'장비점', local:'특산품점'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
 const pixel = (src, cls, width=32, height=width) =>
@@ -377,6 +377,21 @@ export function bagGiftControl(item, model) {
   </div>`;
 }
 
+export function bagCompanionHealControl(item, model) {
+  if (!item || !(item.companionHeal > 0) || !model?.injuredCompanions?.length) return '';
+  const targets = model.injuredCompanions.map(({name, current, maximum}) => actionButton(
+    `${name} 치료 (${current}/${maximum})`,
+    'field-action',
+    '',
+    'equipment-button bag-heal-btn',
+    `data-command="heal-companion" data-id="${h(item.id)}" data-person="${h(name)}" data-revision="${h(model.revision)}" aria-label="${h(`${name}에게 ${item.name} 사용 · HP +${item.companionHeal}`)}"${model.busy ? ' disabled' : ''}`,
+  )).join('');
+  return `<div class="bag-heal">
+    <span class="bag-heal-label">동료 치료 · HP <b>+${h(item.companionHeal)}</b> · 호감도 <b>+1</b></span>
+    <span class="bag-heal-actions">${targets}</span>
+  </div>`;
+}
+
 function magoStock(model, mode = 'buy', selectedCategory = 'all', selectedShopItem = null) {
   const {day, requested, offers, reservation} = model.mago;
   const toolbar = `<div class="kit-shop-toolbar">
@@ -432,9 +447,9 @@ function townGoods(model, shop, mode, selectedCategory, selectedShopItem = null)
   return toolbar + `<div class="kit-shop-split"><div class="kit-shop-shelf" role="group" aria-label="${h(shop.name)} 상품 목록">${tiles}</div>${shopBuyInspector(model, active, {tradeAttrs})}</div>`;
 }
 
-function bagSlot(item, selectedItemId, equippedIds) {
+function bagSlot(item, selectedItemId, equippedIds, hasInjured = false) {
   const isEquipped = equippedIds.has(item.id);
-  const canUseNow = Boolean(item.action === 'use' && !item.blocked);
+  const canUseNow = Boolean((item.action === 'use' && !item.blocked) || (hasInjured && item.companionHeal > 0));
   const isSelected = selectedItemId === item.id;
   const enhTag = item.enhancement ? ` +${item.enhancement.level}` : '';
   const label = `${item.name}${enhTag} (${item.category} · ${item.subcategory}, ${item.quantity}개${isEquipped ? ', 장착 중' : ''})`;
@@ -477,7 +492,7 @@ function bagDetailDock(model, item) {
     <p class="kit-description" data-pixel-type>${h(item.description)}</p>
     ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
     ${hasUseAction ? `<div class="kit-settle"><span class="kit-dock-status${item.blocked ? ' is-blocked' : ''}">${h(statusText)}</span>${button}</div>` : ''}
-    ${bagEquipmentControl(item,model)}${bagGiftControl(item,model)}${bagResaleControl(item,model)}${itemChoiceControls(item,model.revision)}
+    ${bagCompanionHealControl(item,model)}${bagEquipmentControl(item,model)}${bagGiftControl(item,model)}${bagResaleControl(item,model)}${itemChoiceControls(item,model.revision)}
   </article>`;
 }
 
@@ -503,8 +518,9 @@ function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null, tr
     const equippedIds = new Set((model.equipment || []).map(slot => slot.item?.id).filter(Boolean));
     const activeItem = selectedItem ? (visible.find(item => item.id === selectedItem) || null) : null;
     const activeItemId = activeItem?.id || null;
+    const hasInjured = Boolean(model.injuredCompanions?.length);
     const gridHTML = '<div class="kit-bag-grid" role="group" aria-label="가방 슬롯">' +
-      visible.map(item => bagSlot(item, activeItemId, equippedIds)).join('') + '</div>';
+      visible.map(item => bagSlot(item, activeItemId, equippedIds, hasInjured)).join('') + '</div>';
     return (categories.length > 1 ? filterBar : '') +
       '<div class="kit-bag-grid-scroll' + (activeItem ? ' has-selection' : '') + '">' + gridHTML + '</div>' +
       bagDetailDock(model, activeItem);

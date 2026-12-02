@@ -4,6 +4,7 @@ import {gatheringSites, monsterSites} from './region-encounters.js';
 import {recordNpcFloorPassage} from './tower-npc-services.js';
 import {spendJobPreparation} from './job-preparation.js';
 import {luckyHarvest} from './expedition-stats.js';
+import {changePlayResource,playResource} from './play-resources.js';
 import {activeCombatTarget,applyEnemyStrike,checkEnemyStrike} from './expedition-combat.js';
 
 const plaza = floorByNumber(0);
@@ -249,9 +250,15 @@ export function activeExpeditionDetails(state) {
 }
 
 export function recordExpeditionEncounter(state, encounter) {
+  if (encounter.blocked) throw Error(encounter.blocked);
   const hit=encounter.combatHit;
   const incoming=encounter.enemyStrike;
-  if (incoming) checkEnemyStrike(state,incoming,hit ? 'counter' : 'opening');
+  const tactic=encounter.combatTactic;
+  if (encounter.combatSkill) {
+    const mp=playResource(state,'mp').current;
+    if (mp<encounter.combatSkill.mpCost) throw Error('전투 스킬을 쓰려면 MP '+encounter.combatSkill.mpCost+'이 필요해.');
+  }
+  if (incoming) checkEnemyStrike(state,incoming,hit || tactic?.kind==='defend' ? 'counter' : 'opening');
   if (hit) {
     const target=activeCombatTarget(state);
     if (target?.floor!==hit.floor || target.hp-hit.damage!==hit.hp) throw Error('적의 상태가 바뀌었어. 현재 체력을 확인해 줘.');
@@ -281,6 +288,8 @@ export function recordExpeditionEncounter(state, encounter) {
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
   }
   if (hit?.hp>0) state.tower.enemyHp[hit.floor]=hit.hp;
+  if (encounter.combatSkill?.mpCost>0) changePlayResource(state,'mp',-encounter.combatSkill.mpCost);
+  if (tactic?.kind==='defend' && tactic.mpGain>0) changePlayResource(state,'mp',tactic.mpGain);
   if (incoming) applyEnemyStrike(state,incoming);
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
   const event=encounter.resultEvent || encounter.id;

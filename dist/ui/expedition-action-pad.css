@@ -379,7 +379,162 @@ html[data-theme="day"] .expedition-action-pad {
 @container (max-width: 540px) {
   .expedition-util-grid { grid-template-columns: minmax(0, 1fr); }
   .expedition-attack-name { flex-wrap: wrap; gap: 4px; }
+  .expedition-tactic-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 340px) {
   .expedition-attack-grid { grid-auto-flow: row; }
+}
+
+.expedition-support-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--sub-border);
+  background: var(--sub-soft);
+  color: var(--sub);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.exp-assist-pill,
+.exp-charge-pill,
+.exp-mp-pill,
+.exp-guard-pill,
+.exp-retreat-pill {
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.exp-assist-pill {
+  background: var(--exp-ok-soft);
+  border: 1px solid var(--exp-ok-border);
+  color: var(--exp-ok);
+}
+.exp-charge-pill {
+  background: var(--exp-warn-soft);
+  border: 1px solid var(--exp-warn-border);
+  color: var(--exp-warn);
+}
+.exp-mp-pill {
+  background: var(--sub-soft);
+  border: 1px solid var(--sub-border);
+  color: var(--sub);
+}
+.exp-guard-pill {
+  background: var(--exp-ok-soft);
+  border: 1px solid var(--exp-ok-border);
+  color: var(--exp-ok);
+}
+.exp-retreat-pill {
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-secondary);
+}
+.exp-retreat-pill.is-crisis {
+  background: var(--expedition-accent);
+  border-color: var(--expedition-accent);
+  color: #ffffff;
+}
+
+.expedition-crisis-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--point-border);
+  border-inline-start: 3px solid var(--expedition-accent);
+  background: var(--point-soft);
+  color: var(--ink-primary);
+  font-size: 12px;
+}
+.expedition-crisis-banner strong {
+  color: var(--point-text);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.expedition-tactic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.expedition-tactic-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.expedition-tactic {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+.expedition-tactic.is-skill { border-top: 2px solid var(--sub); }
+.expedition-tactic.is-defend { border-top: 2px solid var(--exp-ok); }
+.expedition-tactic.is-retreat { border-top: 2px solid var(--border-strong); }
+.expedition-tactic.is-retreat.is-crisis {
+  border-color: var(--point-border);
+  border-top: 2px solid var(--expedition-accent);
+  background: var(--point-soft);
+}
+.expedition-tactic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px 6px;
+  border-bottom: 1px solid var(--border-hair);
+}
+.expedition-tactic-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.expedition-tactic-title strong {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+.expedition-tactic.is-skill .expedition-tactic-title .scene-icon { color: var(--sub); }
+.expedition-tactic.is-defend .expedition-tactic-title .scene-icon { color: var(--exp-ok); }
+.expedition-tactic.is-retreat .expedition-tactic-title .scene-icon { color: var(--ink-secondary); }
+.expedition-tactic.is-retreat.is-crisis .expedition-tactic-title .scene-icon { color: var(--point-text); }
+.expedition-tactic-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+}
+.expedition-tactic-meta {
+  display: block;
+  padding: 7px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+.expedition-tactic-foot {
+  display: block;
+  padding: 5px 9px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-hair);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--exp-warn);
+}
+.expedition-tactic-foot.is-blocked { color: var(--ink-muted); }
+.expedition-tactic:enabled:hover {
+  border-color: var(--sub);
+  background: var(--bg-panel);
+}
+.expedition-tactic.is-retreat.is-crisis:enabled:hover {
+  border-color: var(--expedition-accent);
+  background: color-mix(in srgb, var(--expedition-accent) 15%, var(--bg-elevated));
 }

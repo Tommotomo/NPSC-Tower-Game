@@ -3286,6 +3286,86 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
   font-weight: 800;
 }
 .campfire-actions button[type="submit"]:hover { filter: brightness(1.08); }
+.campfire-actions button[type="submit"]:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+.campfire-inn-hint {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px dashed var(--sub-border);
+  background: var(--sub-soft);
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+.campfire-inn-hint strong { color: var(--ink-primary); }
+.inn-dialog { border-top-color: var(--sub); width: min(25rem, calc(100% - 24px)); }
+.inn-head { display: grid; gap: 4px; }
+.inn-flavor { margin: 0; font-size: 12px; color: var(--ink-secondary); line-height: 1.45; }
+.inn-cost-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-hair);
+  background: var(--bg-elevated);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.inn-wallet { color: var(--ink-secondary); font-weight: 600; }
+.inn-recovery-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.inn-recovery-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-hair);
+  background: var(--bg-input);
+  font-size: 12px;
+}
+.inn-recovery-list li span { color: var(--ink-secondary); }
+.inn-recovery-list li strong.is-gain { color: #68b684; }
+html[data-theme="day"] .inn-recovery-list li strong.is-gain { color: #2e8450; }
+.inn-blocked {
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--point-border);
+  background: var(--point-soft);
+  color: var(--point-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.presence-heal-row {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border-hair);
+}
+.presence-heal-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #68b684;
+}
+html[data-theme="day"] .presence-heal-label { color: #2e8450; }
+.presence-heal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.presence-action.is-heal {
+  border-color: rgba(104, 182, 132, 0.45);
+  color: var(--ink-primary);
+}
+.presence-action.is-heal:enabled:hover {
+  border-color: #68b684;
+  background: rgba(104, 182, 132, 0.14);
+}
 @media (max-width: 760px) {
   html[data-skin="field"] :is(.play-stage, .preview-scene) .vx-scene-art.is-compact-banner {
     height: auto;
@@ -3501,6 +3581,9 @@ html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.is-primary 
 }
 html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.campfire-open .scene-icon {
   color: var(--point-text);
+}
+html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.inn-open .scene-icon {
+  color: var(--sub);
 }
 html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.stay-toggle[aria-pressed="true"],
 html[data-skin="field"] .tower-app .vx-scene-meta .linked-action-btn.rp-focus-toggle[aria-pressed="true"] {
