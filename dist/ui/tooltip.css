@@ -1,0 +1,252 @@
+/* ============================================================================
+   NPSC · 탑 등반 — Custom Paperlogy Tooltip (Hybrid Tactical Glass)
+   Combines:
+     - Tactical Dossier 0px architectural frame, corner reticles, 3px accent bar
+     - Editorial frosted translucency, inner top sheen, diamond node, dashed divider
+     - Paperlogy (페이퍼로지) typography across Night & Day themes
+   ============================================================================ */
+
+@font-face {
+  font-family: "Paperlogy";
+  src: local("Paperlogy"), local("페이퍼로지"),
+       url("../assets/fonts/comparison/Paperlogy-4Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: local("Paperlogy Bold"), local("페이퍼로지 Bold"),
+       url("../assets/fonts/comparison/Paperlogy-7Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+.npsc-tooltip {
+  --tt-bg: rgba(21, 24, 30, 0.92);
+  --tt-arrow-bg: #171a20;
+  --tt-ink: var(--ink-primary, #eef0f3);
+  --tt-ink-sub: var(--ink-secondary, #b7bdc6);
+  --tt-border: var(--border-strong, rgba(232, 236, 240, 0.22));
+  --tt-hair: var(--border-hair, rgba(232, 236, 240, 0.11));
+  --tt-sheen: rgba(255, 255, 255, 0.06);
+  --tt-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.34);
+  --tt-accent: var(--sub, #7ea8be);
+  --tt-accent-soft: var(--sub-soft, rgba(126, 168, 190, 0.14));
+  --tt-accent-border: var(--sub-border, rgba(126, 168, 190, 0.44));
+  --tt-accent-text: var(--sub, #7ea8be);
+  --tt-arrow-x: 24px;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  max-width: min(300px, calc(100vw - 16px));
+  min-width: 0;
+  padding: 8px 11px 8.5px;
+  border-radius: 0;
+  border: 1px solid var(--tt-border);
+  border-inline-start: 3px solid var(--tt-accent);
+  background: var(--tt-bg);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  box-shadow: var(--tt-shadow), inset 0 1px 0 var(--tt-sheen);
+  color: var(--tt-ink);
+  font-family: "Paperlogy", "페이퍼로지", var(--kr-font, "Pretendard", "Malgun Gothic", sans-serif);
+  font-style: normal;
+  text-align: left;
+  letter-spacing: -0.015em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 4px, 0);
+  transition:
+    opacity 115ms ease,
+    transform 145ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 145ms;
+}
+
+.npsc-tooltip[data-placement="bottom"] {
+  transform: translate3d(0, -4px, 0);
+}
+
+.npsc-tooltip.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 115ms ease,
+    transform 145ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+/* Day / Ice Slate theme palette */
+html[data-theme="day"] .npsc-tooltip {
+  --tt-bg: rgba(248, 250, 252, 0.94);
+  --tt-arrow-bg: #f6f8fa;
+  --tt-ink: var(--ink-primary, #161a1e);
+  --tt-ink-sub: var(--ink-secondary, #434d57);
+  --tt-border: var(--border-strong, rgba(24, 30, 36, 0.24));
+  --tt-hair: var(--border-hair, rgba(24, 30, 36, 0.13));
+  --tt-sheen: rgba(255, 255, 255, 0.85);
+  --tt-shadow: 0 10px 24px rgba(18, 25, 34, 0.16), 0 2px 6px rgba(18, 25, 34, 0.08);
+  --tt-accent: var(--sub, #3d6d84);
+  --tt-accent-soft: var(--sub-soft, rgba(61, 109, 132, 0.12));
+  --tt-accent-border: var(--sub-border, rgba(61, 109, 132, 0.42));
+  --tt-accent-text: var(--sub, #3d6d84);
+}
+
+/* Semantic tones */
+.npsc-tooltip[data-tone="warn"] {
+  --tt-accent: var(--point, #ed5135);
+  --tt-accent-soft: var(--point-soft, rgba(237, 81, 53, 0.14));
+  --tt-accent-border: var(--point-border, rgba(237, 81, 53, 0.50));
+  --tt-accent-text: var(--point-text, #f38873);
+  border-color: var(--tt-accent-border);
+}
+
+html[data-theme="day"] .npsc-tooltip[data-tone="warn"] {
+  --tt-accent: #d63f24;
+  --tt-accent-soft: rgba(214, 63, 36, 0.10);
+  --tt-accent-border: rgba(214, 63, 36, 0.46);
+  --tt-accent-text: #b92f17;
+}
+
+.npsc-tooltip[data-tone="buff"] {
+  --tt-accent: #68b684;
+  --tt-accent-soft: rgba(104, 182, 132, 0.15);
+  --tt-accent-border: rgba(104, 182, 132, 0.46);
+  --tt-accent-text: #7fd09b;
+}
+
+html[data-theme="day"] .npsc-tooltip[data-tone="buff"] {
+  --tt-accent: #267847;
+  --tt-accent-soft: rgba(38, 120, 71, 0.11);
+  --tt-accent-border: rgba(38, 120, 71, 0.40);
+  --tt-accent-text: #1f683c;
+}
+
+/* Tactical right-hand corner reticles (Option A) */
+.npsc-tooltip::before,
+.npsc-tooltip::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+}
+
+.npsc-tooltip::before {
+  top: -1px;
+  right: -1px;
+  border-top: 2px solid var(--tt-accent);
+  border-right: 2px solid var(--tt-accent);
+}
+
+.npsc-tooltip::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--tt-accent);
+  border-right: 2px solid var(--tt-accent);
+}
+
+/* Compact single-line padding */
+.npsc-tooltip.is-compact {
+  padding: 6px 10px 6.5px;
+}
+
+/* Header row: diamond dot + title + optional editorial pill */
+.npsc-tooltip-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.npsc-tooltip-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  background: var(--tt-accent);
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.npsc-tooltip-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--tt-ink);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.npsc-tooltip-pill {
+  flex: 0 0 auto;
+  margin-inline-start: 4px;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--tt-accent-border);
+  background: var(--tt-accent-soft);
+  color: var(--tt-accent-text);
+}
+
+/* Dashed editorial divider + secondary copy (Option B) */
+.npsc-tooltip-sub {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--tt-hair);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.46;
+  color: var(--tt-ink-sub);
+}
+
+/* Directional pointer arrow */
+.npsc-tooltip-arrow {
+  position: absolute;
+  left: var(--tt-arrow-x);
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--tt-arrow-bg);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.npsc-tooltip[data-placement="top"] .npsc-tooltip-arrow {
+  bottom: -5px;
+  border-right: 1px solid var(--tt-border);
+  border-bottom: 1px solid var(--tt-border);
+}
+
+.npsc-tooltip[data-placement="bottom"] .npsc-tooltip-arrow {
+  top: -5px;
+  border-left: 1px solid var(--tt-border);
+  border-top: 1px solid var(--tt-border);
+}
+
+.npsc-tooltip[data-tone="warn"][data-placement="top"] .npsc-tooltip-arrow {
+  border-right-color: var(--tt-accent-border);
+  border-bottom-color: var(--tt-accent-border);
+}
+
+.npsc-tooltip[data-tone="warn"][data-placement="bottom"] .npsc-tooltip-arrow {
+  border-left-color: var(--tt-accent-border);
+  border-top-color: var(--tt-accent-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npsc-tooltip,
+  .npsc-tooltip.is-open {
+    transition: none !important;
+    transform: none !important;
+  }
+}
