@@ -5,7 +5,7 @@ import {sourceSceneLink} from './scene-archive.js';
 import {affinityReading} from './affinity.js';
 import {moneyParts} from '../game/currency.js';
 import {fieldView} from '../game/field-kit.js';
-import {groupItemsByCategory, summarizeItemCategories} from '../game/item-categories.js';
+import {summarizeItemCategories} from '../game/item-categories.js';
 import {gameNumber} from './play-motion.js';
 import {operatorPortrait} from './tactical-intel.js';
 import {renderJobNotebook} from './job-notebook.js';
@@ -493,13 +493,15 @@ function questSheet(state, model) {
   return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">FIELD COMMISSIONS</div>${activeQuestCards}${completedSection}${logBlock}`;
 }
 
-function bagSlot(item, bagById, selectedItemId) {
+function bagSlot(item, bagById, selectedItemId, equippedIds) {
   const live = bagById.get(item.id);
+  const isEquipped = equippedIds.has(item.id);
   const canUseNow = Boolean(live?.action === 'use' && !live?.blocked);
   const isSelected = selectedItemId === item.id;
-  const label = `${item.name} (${item.category} · ${item.subcategory}, ${item.quantity}개)`;
+  const label = `${item.name} (${item.category} · ${item.subcategory}, ${item.quantity}개${isEquipped ? ', 장착 중' : ''})`;
   return `<button type="button" class="sb-bag-slot" data-act="bag-item" data-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-pressed="${isSelected}" aria-label="${h(label)}" title="${h(`${item.name} — ${item.category} · ${item.subcategory}`)}">
-    ${canUseNow ? '<span class="sb-slot-dot" aria-hidden="true"></span>' : ''}
+    ${isEquipped ? '<span class="sb-slot-eq dossier-mono" aria-hidden="true">E</span>'
+      : canUseNow ? '<span class="sb-slot-dot" aria-hidden="true"></span>' : ''}
     <img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false">
     <span class="sr-only">${h(item.name)}</span>
     <span class="sb-slot-qty dossier-mono">${gameNumber('item:' + item.id, item.quantity)}</span>
@@ -507,22 +509,14 @@ function bagSlot(item, bagById, selectedItemId) {
 }
 
 function bagDetailDock(item, kit, bagById) {
-  if (!item) {
-    return `<div class="sb-bag-dock is-idle" aria-live="polite">
-      <p class="sb-dock-hint" ${helper}>아이콘을 클릭하면 설명과 사용 창이 열립니다</p>
-    </div>`;
-  }
+  if (!item) return '';
   const live = bagById.get(item.id);
   const hasUseAction = Boolean(live?.action === 'use');
   const blocked = hasUseAction && Boolean(live?.blocked);
   const actionHTML = hasUseAction
     ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${h(live.actionLabel || (blocked ? '사용 불가' : 'USE · 사용'))}</button>`
     : '';
-  const footNote = blocked
-    ? live.blocked
-    : hasUseAction
-      ? item.usageLabel
-      : item.usageLabel;
+  const footNote = blocked ? live.blocked : item.usageLabel;
   return `<section class="sb-bag-dock is-open" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-label="${h(item.name)} 상세 정보">
     <header class="sb-dock-head">
       <div class="sb-dock-icon"><img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false"></div>
@@ -540,10 +534,7 @@ function bagDetailDock(item, kit, bagById) {
     </header>
     <p class="sb-dock-desc">${h(item.description)}</p>
     ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
-    <footer class="sb-dock-foot">
-      <span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>
-      ${actionHTML}
-    </footer>
+    ${hasUseAction ? `<footer class="sb-dock-foot"><span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>${actionHTML}</footer>` : ''}
     ${bagEquipmentControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
   </section>`;
 }
@@ -552,6 +543,7 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
   const kit = fieldView(state);
   kit.busy = Boolean(state.pendingReply);
   const bagById = new Map(kit.bag.map(item => [item.id, item]));
+  const equippedIds = new Set((kit.equipment || []).map(slot => slot.item?.id).filter(Boolean));
   const totalQty = model.inventory.reduce((sum, item) => sum + item.quantity, 0);
   const categories = summarizeItemCategories(model.inventory);
   const selectedCat = bagCategory !== 'all' && categories.some(cat => cat.id === bagCategory) ? bagCategory : 'all';
@@ -561,56 +553,30 @@ function bagSheet(state, model, bagCategory = 'all', bagItem = null) {
   const activeItem = bagItem ? (visible.find(item => item.id === bagItem) || null) : null;
   const activeItemId = activeItem?.id || null;
 
-  const filterBar = model.inventory.length
+  const filterBar = categories.length > 1
     ? `<div class="sb-bag-filters" role="group" aria-label="가방 카테고리 필터">
         <button type="button" class="sb-bag-chip" data-act="bag-category" data-id="all" aria-pressed="${selectedCat === 'all'}">
           <span>전체</span><b class="dossier-mono">${model.inventory.length}</b>
         </button>
         ${categories.map(cat => `<button type="button" class="sb-bag-chip" data-act="bag-category" data-id="${h(cat.id)}" data-cat-tone="${h(cat.tone)}" aria-pressed="${selectedCat === cat.id}" title="${h(cat.summary)}">
-          ${cat.icon ? `<img class="sb-bag-cat-ico" src="${h(cat.icon)}" width="16" height="16" alt="" draggable="false">` : ''}
           <span>${h(cat.label)}</span><b class="dossier-mono">${cat.count}</b>
         </button>`).join('')}
       </div>`
     : '';
 
-  let itemsHTML;
-  if (!model.inventory.length) {
-    itemsHTML = `<div class="sb-empty-box">가방이 비어 있습니다. 보급 상점에서 현장 도구를 구매할 수 있습니다.</div>`;
-  } else if (selectedCat === 'all') {
-    const groups = groupItemsByCategory(visible);
-    itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}"><div class="sb-bag-groups">${groups.map(group => `
-      <section class="sb-bag-group" data-cat-id="${h(group.id)}" data-cat-tone="${h(group.tone)}">
-        <header class="sb-bag-group-head dossier-mono">
-          ${group.icon ? `<img class="sb-bag-cat-ico" src="${h(group.icon)}" width="16" height="16" alt="" draggable="false">` : ''}
-          <span class="sb-bag-group-code">${h(group.code)}</span>
-          <span class="sb-bag-group-label">${h(group.label)}</span>
-          <span class="sb-bag-group-count">${group.items.length}종</span>
-        </header>
-        <div class="sb-bag-grid" role="group" aria-label="${h(group.label)} 슬롯">${group.items.map(item => bagSlot(item, bagById, activeItemId)).join('')}</div>
-      </section>`).join('')}</div></div>${bagDetailDock(activeItem, kit, bagById)}`;
-  } else {
-    const activeMeta = categories.find(cat => cat.id === selectedCat);
-    const banner = activeMeta
-      ? `<div class="sb-bag-cat-banner" data-cat-tone="${h(activeMeta.tone)}"><div class="sb-bag-cat-banner-head">${activeMeta.icon ? `<img class="sb-bag-cat-ico" src="${h(activeMeta.icon)}" width="16" height="16" alt="" draggable="false">` : ''}<span class="dossier-mono">${h(activeMeta.code)} // ${h(activeMeta.label)}</span></div><p>${h(activeMeta.summary)}</p></div>`
-      : '';
-    itemsHTML = `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}">${banner}<div class="sb-bag-grid" role="group" aria-label="${h(activeMeta?.label || '가방')} 슬롯">${visible.map(item => bagSlot(item, bagById, activeItemId)).join('')}</div></div>${bagDetailDock(activeItem, kit, bagById)}`;
-  }
-
-  const effectsHTML = model.effects.length
-    ? `<div class="sb-cond-block"><div class="sb-block-label dossier-mono">ACTIVE EFFECTS</div><div class="sb-cond-tags">${model.effects.map(eff => `<span class="split-tag sub"><span class="split-tag-k">FX</span><span class="split-tag-v">${h(eff)}</span></span>`).join('')}</div></div>`
-    : '';
+  const itemsHTML = !model.inventory.length
+    ? `<div class="sb-empty-box">가방이 비어 있습니다. 보급 상점에서 현장 도구를 구매할 수 있습니다.</div>`
+    : `<div class="sb-bag-grid-scroll${activeItem ? ' has-selection' : ''}">
+        <div class="sb-bag-grid" role="group" aria-label="가방 슬롯">${visible.map(item => bagSlot(item, bagById, activeItemId, equippedIds)).join('')}</div>
+      </div>${bagDetailDock(activeItem, kit, bagById)}`;
 
   return `
     <div class="sb-bag-topbar dossier-mono">
-      <span>INVENTORY [ ${model.inventory.length}종 · ${totalQty}개 ]</span>
-      <span>${categories.length ? categories.length + ' CATS' : 'EMPTY'}</span>
+      <span>가방 · ${model.inventory.length}종 · ${totalQty}개</span>
+      ${actionButton('크게 보기 ↗', 'open-panel', '', 'sb-bag-expand dossier-mono', 'data-id="field" data-field-tab="bag" aria-label="보급 가방 전체 열기"')}
     </div>
     ${filterBar}
-    ${itemsHTML}
-    ${effectsHTML}
-    <div class="sb-bag-foot">
-      ${actionButton('보급 가방 전체 열기 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="field" data-field-tab="bag"')}
-    </div>`;
+    ${itemsHTML}`;
 }
 
 function jobSheet(state, model) {

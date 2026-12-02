@@ -188,7 +188,7 @@ test('dynamic RP items store detailed categories, honor consumption rules, survi
   assert.ok(payload.fieldKit.shop.items.some(i => i.name === '겨울밀가루' && i.category === '재료' && i.subcategory === '식재료·곡물'));
 });
 
-test('shop, field bag, and status notebook render detailed category tags, groups, and filters accurately', () => {
+test('shop, field bag, and status notebook render compact split shop, continuous bag grids, and on-demand inspectors', () => {
   const state = createTrainingGame({name: '정리왕'});
   state.field.coins = 30;
   move(state, 'prep');
@@ -197,28 +197,34 @@ test('shop, field bag, and status notebook render detailed category tags, groups
   operate(state, 'buy', 'item.field.ore');
   grantDynamicItem(state, {name: '수습생 기록장', category: '문서·단서', subcategory: '장부·서적', description: '필기 흔적이 남은 수첩.'});
 
-  // 1) Prep shop groups 8 items into 4 categories and filters cleanly.
+  // 1) Prep shop renders compact split shelf + right inspector without redundant group headers/banners.
   const shopAll = fieldKitPanel(state, 'shop');
+  assert.match(shopAll, /kit-bar/);
   assert.match(shopAll, /kit-cat-filters/);
-  assert.match(shopAll, /kit-cat-groups/);
+  assert.match(shopAll, /kit-shop-split/);
+  assert.match(shopAll, /kit-shop-shelf/);
+  assert.match(shopAll, /kit-shop-inspector/);
+  assert.doesNotMatch(shopAll, /kit-cat-groups/);
+  assert.doesNotMatch(shopAll, /kit-cat-banner/);
+  assert.equal((shopAll.match(/class="kit-shop-tile kit-item/g) || []).length, 8);
+  assert.match(shopAll, /<h4>탁본 두루마리<\/h4>/);
   assert.match(shopAll, /조사·기록용/);
-  assert.match(shopAll, /광물·금속/);
-  assert.match(shopAll, /공예·수리/);
-  assert.match(shopAll, /마물의 알/);
 
-  const shopTools = fieldKitPanel(state, 'shop', {category: 'tool'});
+  const shopTools = fieldKitPanel(state, 'shop', {category: 'tool', selectedShopItem: 'item.field.hammer'});
+  assert.match(shopTools, /세공 망치/);
+  assert.match(shopTools, /신호 방울/);
+  assert.doesNotMatch(shopTools, /data-id="item\.field\.ore"/);
+  assert.equal((shopTools.match(/class="kit-shop-tile kit-item/g) || []).length, 2);
+  assert.match(shopTools, /data-act="kit-shop-item" data-id="item\.field\.hammer"[^>]*aria-pressed="true"/);
   assert.match(shopTools, /<h4>세공 망치<\/h4>/);
-  assert.match(shopTools, /<h4>신호 방울<\/h4>/);
-  assert.doesNotMatch(shopTools, /<h4>구리 광석<\/h4>/);
-  assert.equal((shopTools.match(/<article class="kit-item"/g) || []).length, 2);
-  assert.match(shopTools, /TOL \/\/ 도구/);
+  assert.match(shopTools, /공예·수리/);
 
-  // 2) Field kit bag renders compact icon slot grid and opens description/USE dock only when an icon is selected.
+  // 2) Field kit bag renders continuous icon slot grid with zero dead space until an icon is selected.
   const bagAll = fieldKitPanel(state, 'bag');
-  assert.match(bagAll, /kit-cat-groups/);
+  assert.doesNotMatch(bagAll, /kit-cat-groups/);
   assert.match(bagAll, /kit-bag-grid/);
   assert.equal((bagAll.match(/class="kit-bag-slot"/g) || []).length, 4);
-  assert.match(bagAll, /kit-bag-dock is-idle/);
+  assert.doesNotMatch(bagAll, /kit-bag-dock/, 'no idle dock box rendered until an item is selected');
   assert.doesNotMatch(bagAll, /data-command="use"/, 'USE button stays hidden until an item icon is clicked');
   assert.doesNotMatch(bagAll, /필기 흔적이 남은 수첩/, 'item description stays hidden until clicked');
 
@@ -234,9 +240,9 @@ test('shop, field bag, and status notebook render detailed category tags, groups
   assert.doesNotMatch(bagMaterials, /data-id="item\.field\.candle"/);
   assert.doesNotMatch(bagMaterials, /data-id="item\.field\.hammer"/);
   assert.equal((bagMaterials.match(/class="kit-bag-slot"/g) || []).length, 1);
-  assert.match(bagMaterials, /kit-bag-dock is-idle/, 'selection outside active category resets dock to idle');
+  assert.doesNotMatch(bagMaterials, /kit-bag-dock/, 'selection outside active category hides dock cleanly');
 
-  // 3) Status notebook 03 가방 renders 5-col icon slots, category filters, and click-to-open detail dock.
+  // 3) Status notebook 03 가방 renders continuous 5-col grid, compact filters, topbar shortcut, and on-demand detail dock.
   const data = statusData(state);
   assert.equal(summarizeItemCategories(data.inventory).length, 4);
   assert.equal(groupItemsByCategory(data.inventory).length, 4);
@@ -245,10 +251,12 @@ test('shop, field bag, and status notebook render detailed category tags, groups
   const hudAll = renderStatusNotebook(state, 'bag');
   const hudBagAll = hudAll.match(/data-sb-page="bag">([\s\S]*?)<div role="tabpanel"[^>]*data-sb-page="job"/)[1];
   assert.match(hudBagAll, /sb-bag-filters/);
-  assert.match(hudBagAll, /sb-bag-groups/);
+  assert.match(hudBagAll, /크게 보기 ↗/);
+  assert.doesNotMatch(hudBagAll, /sb-bag-groups/);
+  assert.doesNotMatch(hudBagAll, /sb-bag-cat-banner/);
   assert.match(hudBagAll, /sb-bag-grid/);
   assert.equal((hudBagAll.match(/class="sb-bag-slot"/g) || []).length, 4);
-  assert.match(hudBagAll, /sb-bag-dock is-idle/);
+  assert.doesNotMatch(hudBagAll, /sb-bag-dock/, 'no idle sidebar dock box rendered until an item is selected');
   assert.doesNotMatch(hudBagAll, /data-command="use"/, 'sidebar USE button stays hidden until an icon is clicked');
   assert.doesNotMatch(hudBagAll, /필기 흔적이 남은 수첩/, 'sidebar description stays hidden until an icon is clicked');
 
@@ -267,7 +275,16 @@ test('shop, field bag, and status notebook render detailed category tags, groups
   assert.ok(bagPanelMatch, 'bag panel markup should exist');
   const bagPanel = bagPanelMatch[1];
   assert.match(bagPanel, /수습생 기록장/);
-  assert.match(bagPanel, /DOC \/\/ 문서·단서/);
+  assert.doesNotMatch(bagPanel, /sb-bag-cat-banner/);
   assert.doesNotMatch(bagPanel, /구리 광석/);
   assert.equal((bagPanel.match(/class="sb-bag-slot"/g) || []).length, 1);
+
+  // 4) Equipped items display the compact 'E' badge on both modal and sidebar bag slots.
+  grantDynamicItem(state, {name: '강철 검', category: '장비', subcategory: '무기', description: '날이 잘 선 검.'});
+  const sword = fieldView(state).bag.find(item => item.name === '강철 검');
+  operate(state, 'equip', sword.id);
+  const modalBagEquipped = fieldKitPanel(state, 'bag');
+  assert.match(modalBagEquipped, /class="kit-slot-eq dossier-mono"[^>]*>E</);
+  const sidebarBagEquipped = renderStatusNotebook(state, 'bag');
+  assert.match(sidebarBagEquipped, /class="sb-slot-eq dossier-mono"[^>]*>E</);
 });

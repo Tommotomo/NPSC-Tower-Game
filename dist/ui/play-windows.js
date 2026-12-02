@@ -268,6 +268,7 @@ export function captureWindowView(host) {
   return {
     scroll:host.querySelector('.tool-body').scrollTop,
     bagScroll:host.querySelector('.kit-bag-grid-scroll')?.scrollTop ?? 0,
+    shopScroll:host.querySelector('.kit-shop-shelf')?.scrollTop ?? 0,
     details:new Map([...host.querySelectorAll('details')].map(detail => [detailKey(detail),detail.open])),
     partyChoice:host.querySelector('[name="partyChoice"]')?.value,
     partyCustom:host.querySelector('[name="partyCustom"]')?.value,
@@ -288,4 +289,6 @@ export function restoreWindowView(host, view) {
   host.querySelector('.tool-body').scrollTop = view.scroll;
   const grid = host.querySelector('.kit-bag-grid-scroll');
   if (grid) grid.scrollTop = view.bagScroll;
+  const shelf = host.querySelector('.kit-shop-shelf');
+  if (shelf && Number.isFinite(view.shopScroll)) shelf.scrollTop = view.shopScroll;
 }

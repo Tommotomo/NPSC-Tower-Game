@@ -46,7 +46,7 @@ const demoModel = createDemoModelClient();
 let modelOpen = modelExample;
 let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
 let shopId = 'general', tradeMode = 'buy';
-let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
+let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, kitShopItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
 let editDraft = null, editStart = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
@@ -180,7 +180,7 @@ function renderKit(force=false,selectedCompanion) {
   if (tool === 'field') {
     kit.setAttribute('aria-label','현장 수첩');
     kit.innerHTML = fieldKitPanel(state,tab,{feedback,id:'preview-kit-panel',category:kitCategories[tab] || 'all',
-      selectedItem:tab === 'bag' ? kitBagItem : null,shopId,tradeMode});
+      selectedItem:tab === 'bag' ? kitBagItem : null,selectedShopItem:tab === 'shop' ? kitShopItem : null,shopId,tradeMode});
     if (changedView) motion.reveal(kit.querySelector('.kit-page'));
     return;
   }
@@ -254,6 +254,7 @@ function showRecord(next) {
   state = next;
   shopId = 'general';
   tradeMode = 'buy';
+  kitShopItem = null;
   records.set(state.id,state);
   training = Boolean(campaignEntry(state));
   setup = '';
@@ -379,7 +380,7 @@ async function onClick(event) {
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-rp-focus','toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer'].includes(act)) return;
+  if (!['toggle-rp-focus','toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','relation-filter','relation-sort','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','kit-shop-item','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer'].includes(act)) return;
   errorBox.hidden = true;
   try {
     if (act==='delete-turn-answer') {
@@ -456,6 +457,7 @@ async function onClick(event) {
       if ((kitCategories[tab] || 'all') !== next) {
         kitCategories = {...kitCategories, [tab]: next};
         if (tab === 'bag') kitBagItem = null;
+        if (tab === 'shop') kitShopItem = null;
         renderKit();
       }
       kit.querySelector(`[data-act="kit-category"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
@@ -470,6 +472,14 @@ async function onClick(event) {
       if (act === 'kit-item' && id) {
         kit.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
       }
+      return;
+    }
+    if (act === 'kit-shop-item' && tab === 'shop' && id) {
+      if (kitShopItem !== id) {
+        kitShopItem = id;
+        renderKit();
+      }
+      kit.querySelector(`[data-act="kit-shop-item"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
       return;
     }
     if (act === 'status-tab') {
@@ -502,14 +512,16 @@ async function onClick(event) {
       if (act === 'kit-shop') shopId = id;
       else tradeMode = id;
       kitCategories.shop = 'all';
+      kitShopItem = null;
       feedback = '';
       renderKit();
     } else if (act === 'field-action') {
       const source = notebook.contains(button) ? notebook : kit;
       feedback = performFieldAction(state,fieldCommand(button.dataset));
-      if ((command === 'use' || command === 'town-sell') && !fieldView(state).bag.some(item => item.id === id)) {
+      if ((command === 'use' || command === 'town-sell' || command === 'sell') && !fieldView(state).bag.some(item => item.id === id)) {
         if (bagItem === id) bagItem = null;
         if (kitBagItem === id) kitBagItem = null;
+        if (kitShopItem === id) kitShopItem = null;
       }
       renderKit();
       renderScene();
