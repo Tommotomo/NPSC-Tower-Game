@@ -22,15 +22,25 @@ export function equipmentPanel(equipment, revision, busy) {
     const code = SLOT_CODES[slot.id] || 'EQP';
     const available = slot.candidates.filter(candidate => candidate.id !== item?.id);
     const isWarn = Boolean(item?.condition && /마모|손상|주의|파손|금/.test(item.condition));
-    const candRows = available.map(candidate => `
+    const candRows = available.map(candidate => {
+      const candStats = [
+        candidate.baseStatsSummary && `기본 ${candidate.baseStatsSummary}`,
+        candidate.enhancement?.summary && `강화 ${candidate.enhancement.summary}`,
+      ].filter(Boolean).join(' · ');
+      return `
       <li class="equip-cand-row">
         <img src="${h(candidate.icon)}" width="16" height="16" alt="" loading="lazy" draggable="false">
         <div class="equip-cand-meta">
-          <strong>${h(candidate.name)}${candidate.enhancement ? ` <em class="equip-enh-badge dossier-mono">+${h(candidate.enhancement.level)}</em>` : ''}</strong>
-          ${candidate.enhancement?.summary ? `<small class="equip-stat-inline dossier-mono">${h(candidate.enhancement.summary)}</small>` : (candidate.condition || candidate.description ? `<small>${h(candidate.condition || candidate.description)}</small>` : '')}
+          <strong>${h(candidate.name)}${candidate.gearTier ? ` <em class="kit-gear-tier dossier-mono">${h(candidate.gearTier)}</em>` : ''}${candidate.enhancement ? ` <em class="equip-enh-badge dossier-mono">+${h(candidate.enhancement.level)}</em>` : ''}</strong>
+          ${candStats ? `<small class="equip-stat-inline dossier-mono">${h(candStats)}</small>` : (candidate.condition || candidate.description ? `<small>${h(candidate.condition || candidate.description)}</small>` : '')}
         </div>
         ${wearButton(candidate, slot, revision, false, busy, 'eq-mini-btn is-primary')}
-      </li>`).join('');
+      </li>`;
+    }).join('');
+    const itemStats = [
+      item?.baseStatsSummary && `기본 ${item.baseStatsSummary}`,
+      item?.enhancement?.summary && `강화 ${item.enhancement.summary}`,
+    ].filter(Boolean).join(' · ');
     const drawerSummary = item
       ? `교체 (${available.length})`
       : `장착 (${available.length})`;
@@ -49,9 +59,9 @@ export function equipmentPanel(equipment, revision, busy) {
         </div>
         <div class="equip-slot-info">
           <div class="equipment-current">
-            ${item ? `<strong class="equip-slot-name">${h(item.name)}</strong>${item.enhancement ? `<span class="equip-enh-badge dossier-mono">+${h(item.enhancement.level)}</span>` : ''}` : '<span class="equipment-empty equip-slot-name is-empty">비어 있음 · 미착용</span>'}
+            ${item ? `<strong class="equip-slot-name">${h(item.name)}</strong>${item.gearTier ? `<span class="kit-gear-tier dossier-mono">${h(item.gearTier)}</span>` : ''}${item.enhancement ? `<span class="equip-enh-badge dossier-mono">+${h(item.enhancement.level)}</span>` : ''}` : '<span class="equipment-empty equip-slot-name is-empty">비어 있음 · 미착용</span>'}
           </div>
-          ${item?.enhancement?.summary ? `<div class="equip-stat-pills dossier-mono">${h(item.enhancement.summary)}</div>` : ''}
+          ${itemStats ? `<div class="equip-stat-pills dossier-mono">${h(itemStats)}</div>` : ''}
           <div class="equip-slot-sub${item?.description ? ' equipment-description' : ''}">${item ? h(item.description || '장착 중인 장비') : (available.length ? `가방에 장착 가능 ${available.length}종` : '장착 가능한 보유 장비 없음')}</div>
         </div>
       </div>

@@ -1,6 +1,16 @@
-import {changePlayResource, playResourceValues} from './play-resources.js';
-import {partyRoster} from './party.js';
+import {changePlayResource, growPlayResources, playResourceValues} from './play-resources.js';
+import {partyRoster, travellingParty} from './party.js';
+import {changeCompanionHp, companionHealth} from './party-health.js';
+import {placeById} from './data.js';
+import {adventureDay} from './world-clock.js';
+import {STAT_FIELDS} from './stat-fields.js';
 import {currentPerkDay, isCraftBonusItem, partyAffinityPerks} from './affinity-perks.js';
+import {
+  ELIXIR_VITAL_GAIN,
+  GUILD_FACILITIES,
+  MAX_ELIXIR_PER_RESOURCE,
+  MAX_MANUAL_PER_STAT,
+} from './specialty-catalog.js';
 
 export const craftedSupplyItems = [
   {
@@ -61,6 +71,18 @@ export const craftedSupplyItems = [
     category: '소모품', subcategory: '응급·치료',
     description: '붕대와 약초를 한데 묶은 처치 키트. HP 10 회복 및 환경 피로 해소.',
     utility: 'emergency',
+  },
+  {
+    id: 'item.craft.silver-pendant', name: '수제 은 고백 펜던트', price: 180,
+    category: '기념품', subcategory: '선물·기념품',
+    description: '직접 캔 은 원석과 구리 철사로 손수 깎아 만든 펜던트. 호감도 60(친구) 이상 상대에게 고백해 연인이 될 수 있다.',
+    giftBonus: 12, giftKind: 'confess', minAffinity: 60, bypassDailyCap: true,
+  },
+  {
+    id: 'item.craft.mythril-ring', name: '수제 성운석 약혼 반지', price: 480,
+    category: '기념품', subcategory: '선물·기념품',
+    description: '상층 성운 은석과 은 원석을 정성스레 세공해 빚은 반지. 연인(호감도 80+)에게 청혼해 약혼자가 될 수 있다.',
+    giftBonus: 16, giftKind: 'engage', minAffinity: 80, bypassDailyCap: true,
   },
 ];
 
@@ -134,6 +156,20 @@ export const CRAFT_RECIPES = [
     ingredients: [
       {ids: ['item.npc.bandage'], label: '붕대', qty: 1},
       {ids: ['item.town.herb-bundle', 'item.field.herb'], label: '약초 다발 / 푸른 약초', qty: 1},
+    ],
+  },
+  {
+    id: 'craft.silver-pendant', resultId: 'item.craft.silver-pendant',
+    ingredients: [
+      {ids: ['item.ore.silver'], label: '은 원석', qty: 2},
+      {ids: ['item.town.copper-wire'], label: '구리 철사', qty: 1},
+    ],
+  },
+  {
+    id: 'craft.mythril-ring', resultId: 'item.craft.mythril-ring',
+    ingredients: [
+      {ids: ['item.ore.mythril'], label: '성운 은석', qty: 2},
+      {ids: ['item.ore.silver'], label: '은 원석', qty: 1},
     ],
   },
 ];
@@ -321,6 +357,191 @@ export function useUtilityItem(state, item) {
   }
 
   return {text: `${item.name} 1개 사용 · ${notes.join(' · ') || '효과 적용'}.`};
+}
+
+export function specialtyItemUse(state, item) {
+  if (!item) return null;
+  if (item.manualStat) {
+    const key = item.manualStat;
+    const field = STAT_FIELDS.find(f => f.key === key);
+    const used = state.field?.training?.[key] || 0;
+    return {
+      label: `${field?.label || key} 훈련 (+1)`,
+      blocked: used >= MAX_MANUAL_PER_STAT
+        ? `${field?.label || key} 교본은 최대 ${MAX_MANUAL_PER_STAT}회까지 익힐 수 있어.`
+        : '',
+    };
+  }
+  if (item.elixirResource) {
+    const res = item.elixirResource;
+    const label = res === 'hp' ? '최대 HP' : '최대 MP';
+    const used = state.field?.elixirs?.[res] || 0;
+    return {
+      label: `${label} 영구 +${ELIXIR_VITAL_GAIN}`,
+      blocked: used >= MAX_ELIXIR_PER_RESOURCE
+        ? `${item.name}은(는) 최대 ${MAX_ELIXIR_PER_RESOURCE}회까지 복용할 수 있어.`
+        : '',
+    };
+  }
+  if (item.facilityId) {
+    const fac = GUILD_FACILITIES[item.facilityId];
+    if (!fac) return null;
+    const owned = Boolean(state.field?.facilities?.includes(fac.id));
+    return {
+      label: `${fac.name} 개설`,
+      blocked: owned ? '이미 개설된 길드 시설이야.' : '',
+    };
+  }
+  if (item.specialtyUtility === 'party-heal') {
+    const r = playResourceValues(state);
+    const playerHurt = Number.isInteger(r?.hp) && Number.isInteger(r?.maxHp) && r.hp < r.maxHp;
+    const companionHurt = travellingParty(state).some(name => {
+      const h = companionHealth(state, name);
+      return h && h.current < h.maximum;
+    });
+    return {
+      label: '파티 전체 치유',
+      blocked: playerHurt || companionHurt ? '' : '등반자와 동행자 모두 체력이 가득 찼어.',
+    };
+  }
+  if (item.specialtyUtility === 'camp-kit') {
+    const r = playResourceValues(state);
+    const trail = state.tower?.npcTrail;
+    const need = (Number.isInteger(r?.hp) && Number.isInteger(r?.maxHp) && r.hp < r.maxHp)
+      || (Number.isInteger(r?.mp) && Number.isInteger(r?.maxMp) && r.mp < r.maxMp)
+      || (trail?.fatigue || 0) > 0
+      || (trail?.wet || 0) > 0
+      || (trail?.wind || 0) > 0
+      || travellingParty(state).some(name => {
+        const h = companionHealth(state, name);
+        return h && h.current < h.maximum;
+      });
+    return {
+      label: '간이 안전 야영',
+      blocked: need ? '' : '회복할 체력·마나나 피로가 없어.',
+    };
+  }
+  if (item.specialtyUtility === 'ore-reset') {
+    const floor = placeById[state.place]?.towerFloor;
+    const day = adventureDay(state.clock) + 1;
+    const inTower = Number.isInteger(floor) && floor >= 1;
+    const mined = inTower && (state.field?.minedFloors?.[String(floor)] || 0) >= day;
+    return {
+      label: '보조 광맥 탐지',
+      blocked: !inTower ? '탑 던전(1층 이상)에서 사용할 수 있어.'
+        : !mined ? '이 층의 기본 광맥을 먼저 채굴한 뒤 사용해 줘.'
+        : '',
+    };
+  }
+  return null;
+}
+
+export function useSpecialtyItem(state, item) {
+  const check = specialtyItemUse(state, item);
+  if (!check || check.blocked) throw Error(check?.blocked || '지금 사용할 수 없는 물품이야.');
+  if (!(state.items?.[item.id] > 0)) throw Error('가방에 없는 물품이야.');
+  state.items[item.id]--;
+
+  if (item.manualStat) {
+    const key = item.manualStat;
+    const field = STAT_FIELDS.find(f => f.key === key);
+    state.field.training ??= {};
+    const next = (state.field.training[key] || 0) + 1;
+    state.field.training[key] = next;
+    return {
+      text: `${item.name} 1권 학습 완료 · ${field?.label || key}(${key}) 영구 +1 (${next}/${MAX_MANUAL_PER_STAT}).`,
+      training: {stat: key, count: next},
+    };
+  }
+
+  if (item.elixirResource) {
+    const res = item.elixirResource;
+    state.field.elixirs ??= {};
+    const next = (state.field.elixirs[res] || 0) + 1;
+    state.field.elixirs[res] = next;
+    growPlayResources(state, ELIXIR_VITAL_GAIN, [res]);
+    const r = playResourceValues(state);
+    const cap = res === 'hp' ? r?.maxHp : r?.maxMp;
+    return {
+      text: `${item.name} 1병 복용 · 최대 ${res.toUpperCase()} 영구 +${ELIXIR_VITAL_GAIN} (${cap} · ${next}/${MAX_ELIXIR_PER_RESOURCE}).`,
+      elixir: {resource: res, count: next, gain: ELIXIR_VITAL_GAIN},
+    };
+  }
+
+  if (item.facilityId) {
+    const fac = GUILD_FACILITIES[item.facilityId];
+    state.field.facilities = [...(state.field.facilities || []), fac.id];
+    return {
+      text: `${fac.name} 개설 완료 · ${fac.summary}.`,
+      facility: {id: fac.id, name: fac.name},
+    };
+  }
+
+  if (item.specialtyUtility === 'party-heal') {
+    const notes = [];
+    const selfGain = changePlayResource(state, 'hp', 15);
+    if (selfGain > 0) notes.push(`등반자 HP +${selfGain}`);
+    for (const name of travellingParty(state)) {
+      const gain = changeCompanionHp(state, name, 25);
+      if (gain > 0) notes.push(`${name} HP +${gain}`);
+    }
+    return {text: `${item.name} 1개 사용 · ${notes.join(' · ') || '파티 치유 완료'}.`};
+  }
+
+  if (item.specialtyUtility === 'camp-kit') {
+    const notes = [];
+    const trail = state.tower?.npcTrail;
+    if (trail) {
+      if (trail.fatigue > 0) { trail.fatigue = 0; notes.push('환경 피로 해소'); }
+      if (trail.wet > 0) { trail.wet = 0; notes.push('젖음 해소'); }
+      if (trail.wind > 0) { trail.wind = 0; notes.push('바람 피로 해소'); }
+    }
+    const hpG = changePlayResource(state, 'hp', 12);
+    if (hpG > 0) notes.push(`HP +${hpG}`);
+    const mpG = changePlayResource(state, 'mp', 10);
+    if (mpG > 0) notes.push(`MP +${mpG}`);
+    for (const name of travellingParty(state)) {
+      const gain = changeCompanionHp(state, name, 15);
+      if (gain > 0) notes.push(`${name} HP +${gain}`);
+    }
+    return {text: `${item.name} 1개 사용 · 안전 야영 완료 (${notes.join(' · ') || '휴식 완료'}).`};
+  }
+
+  if (item.specialtyUtility === 'ore-reset') {
+    const floor = placeById[state.place]?.towerFloor;
+    if (state.field?.minedFloors) delete state.field.minedFloors[String(floor)];
+    return {text: `${item.name} 1개 사용 · ${floor}층 보조 광맥 탐지 완료 (오늘 1회 추가 채굴 가능).`};
+  }
+
+  return {text: `${item.name} 1개 사용.`};
+}
+
+export function guildSupplyView(state) {
+  if (!state?.field?.facilities?.includes('supply-box')) return null;
+  const day = adventureDay(state.clock) + 1;
+  const claimed = (state.field.lastSupplyDay || 0) >= day;
+  const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
+  return {
+    day,
+    claimed,
+    blocked: pending || (claimed ? '오늘의 길드 보급품을 이미 수령했어. 내일 다시 받을 수 있어.' : ''),
+    label: '일일 보급 수령',
+    contents: '작은 체력 포션 ×1 · 작은 마력 포션 ×1 · 겨울보리 건빵 ×1',
+  };
+}
+
+export function claimGuildDailySupply(state) {
+  const view = guildSupplyView(state);
+  if (!view) throw Error('길드 보급함 확장 시설을 먼저 개설해 줘.');
+  if (view.blocked) throw Error(view.blocked);
+  state.items['item.town.health'] = (state.items['item.town.health'] || 0) + 1;
+  state.items['item.town.mana'] = (state.items['item.town.mana'] || 0) + 1;
+  state.items['item.town.barley-ration'] = (state.items['item.town.barley-ration'] || 0) + 1;
+  state.field.lastSupplyDay = view.day;
+  return {
+    text: `길드 일일 보급 수령 완료 · ${view.contents} 획득.`,
+    guildSupply: {day: view.day},
+  };
 }
 
 export function giftBonusForItem(item) {

@@ -3,6 +3,7 @@ import {statusData} from './status-data.js';
 import {partySizeText} from './party-controls.js';
 import {sourceSceneLink} from './scene-archive.js';
 import {affinityReading} from './affinity.js';
+import {giftHistoryForPerson} from '../game/gift-system.js';
 import {companionHealth} from '../game/party-health.js';
 import {moneyParts} from '../game/currency.js';
 import {fieldView} from '../game/field-kit.js';
@@ -257,6 +258,21 @@ function relationRowHTML(entry, state) {
     !isParty && isCurrent && '<span class="sb-rel-badge is-here">현장</span>',
   ].filter(Boolean).join('');
 
+  const giftHistory = giftHistoryForPerson(state, name);
+  const giftQuotaHTML = `<div class="sb-gift-quota dossier-mono${giftHistory.canGiftToday ? '' : ' is-done'}">오늘 선물 · ${h(giftHistory.giftedToday)}/${h(giftHistory.limit)} (${giftHistory.canGiftToday ? '선물 가능' : '완료'})</div>`;
+  const tokensHTML = giftHistory.tokens.length
+    ? `<div class="sb-token-list">${giftHistory.tokens.map(t =>
+      `<span class="sb-token-pill dossier-mono">★ ${h(t.label)} · ${h(t.itemName)} (${h(t.day)}일차 ${h(t.place)})</span>`
+    ).join('')}</div>`
+    : '';
+  const tasteChips = giftHistory.discovered.length
+    ? `<div class="sb-taste-list">${giftHistory.discovered.map(d => {
+      const sym = d.reaction === 'love' ? '♥' : d.reaction === 'like' ? '○' : d.reaction === 'dislike' ? '✕' : '·';
+      const title = d.reaction === 'love' ? '매우 좋아함' : d.reaction === 'like' ? '좋아함' : d.reaction === 'dislike' ? '별로 좋아하지 않음' : '보통';
+      return `<span class="sb-taste-chip is-${h(d.reaction)}" title="${h(title)}">${sym} ${h(d.itemName)}</span>`;
+    }).join('')}</div>`
+    : '<p class="sb-taste-empty">직접 선물을 건네며 취향을 알아가 보세요.</p>';
+
   return `<details class="sb-rel-row" data-notebook-detail="rel:${h(name)}" data-rel-person="${h(name)}">
     <summary class="sb-rel-head">
       <div class="sb-rel-top">
@@ -276,6 +292,12 @@ function relationRowHTML(entry, state) {
     </summary>
     <div class="sb-rel-body">
       ${affinityReading(record, {showNext: true, travelling: isParty, alive})}
+      <div class="sb-gift-block">
+        ${giftQuotaHTML}
+        ${tokensHTML}
+        <div class="sb-taste-head dossier-mono">알아낸 취향</div>
+        ${tasteChips}
+      </div>
       <div class="sb-rel-meta">
         <span>${isCurrent ? '현재 같은 장소' : '이전 만남 기록'}</span>
         ${history ? `<span class="dossier-mono">${h(history)}</span>` : ''}
@@ -536,13 +558,16 @@ function bagDetailDock(item, kit, bagById) {
     : '';
   const footNote = blocked ? live.blocked : item.usageLabel;
   const enh = live?.enhancement;
+  const tierBadge = live?.gearTier ? ` <em class="kit-gear-tier dossier-mono">${h(live.gearTier)}</em>` : '';
+  const baseStatsPill = live?.baseStatsSummary ? `<div class="kit-gear-stats dossier-mono">기본 · ${h(live.baseStatsSummary)}</div>` : '';
   const enhPill = enh ? `<div class="bag-enh-pill dossier-mono">+${h(enh.level)} · ${h(enh.summary)}</div>` : '';
+  const giftKindPill = live?.giftKindLabel ? `<div class="kit-gift-kind dossier-mono">${h(live.giftKindLabel)}</div>` : '';
   return `<section class="sb-bag-dock is-open" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-label="${h(item.name)} 상세 정보">
     <header class="sb-dock-head">
       <div class="sb-dock-icon"><img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false"></div>
       <div class="sb-dock-title-wrap">
         <div class="sb-dock-title-row">
-          <strong class="sb-dock-name" ${emphasis}>${h(item.name)}${enh ? ` <em class="equip-enh-badge dossier-mono">+${h(enh.level)}</em>` : ''}</strong>
+          <strong class="sb-dock-name" ${emphasis}>${h(item.name)}${tierBadge}${enh ? ` <em class="equip-enh-badge dossier-mono">+${h(enh.level)}</em>` : ''}</strong>
           <span class="sb-dock-qty dossier-mono">×${h(formatNumber.format(item.quantity))}</span>
         </div>
         <span class="item-cat-tag is-compact" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" title="${h(item.categorySummary || item.categoryLabel)}">
@@ -552,7 +577,7 @@ function bagDetailDock(item, kit, bagById) {
       </div>
       <button type="button" class="sb-dock-close dossier-mono" data-act="bag-item-close" aria-label="아이템 상세 닫기" title="닫기">×</button>
     </header>
-    ${enhPill}
+    ${baseStatsPill}${enhPill}${giftKindPill}
     <p class="sb-dock-desc">${h(item.description)}</p>
     ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
     ${hasUseAction ? `<footer class="sb-dock-foot"><span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>${actionHTML}</footer>` : ''}

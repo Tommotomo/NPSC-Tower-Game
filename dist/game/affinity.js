@@ -235,8 +235,30 @@ export function characterAffinities(state) {
         if (line.cityEvent && Array.isArray(line.people)) {
           for (const name of line.people) awardOnce(person(name),'event:'+line.cityEvent,2,day);
         }
-        if (line.giftAction?.person && Number.isInteger(line.giftAction.points) && line.giftAction.points > 0) {
-          awardOnce(person(line.giftAction.person),'gift:'+line.id,line.giftAction.points,day,true);
+        if (line.giftAction?.person) {
+          const g = line.giftAction;
+          const record = person(g.person);
+          if (record) {
+            const key = 'gift:' + line.id;
+            if (!record.seen.has(key)) {
+              record.seen.add(key);
+              if (g.reconcile) {
+                record.ceiling = 100;
+                record.repairLimit = null;
+                record.apologized = false;
+                if (g.liftBreakup && record.confirmed === '헤어진 사이') record.confirmed = null;
+              }
+              if (Number.isInteger(g.points)) {
+                if (g.points > 0) {
+                  if (g.bypassDailyCap) addScore(record, g.points);
+                  else awardGain(record, g.points, day, true);
+                } else if (g.points < 0) {
+                  addScore(record, g.points);
+                }
+              }
+              if (g.relationSet) confirm(record, g.relationSet, day);
+            }
+          }
         }
         if (line.companionHeal?.person && Number.isInteger(line.companionHeal.points) && line.companionHeal.points > 0) {
           awardOnce(person(line.companionHeal.person),'heal:'+line.id,line.companionHeal.points,day,true);

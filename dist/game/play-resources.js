@@ -18,11 +18,12 @@ export function playResourceValues(state) {
   return {hp:hp.current,maxHp:hp.maximum,mp:mp.current,maxMp:mp.maximum};
 }
 
-export function growPlayResources(state,amount) {
+export function growPlayResources(state,amount,keys=['hp','mp']) {
   const previous=state.player.sheet ?? emptyPlayerSheet();
   const resources={...previous.resources};
   const gains={};
   for (const [key,maxKey] of Object.entries(maxKeys)) {
+    if (!keys.includes(key)) continue;
     const {current,maximum,sheet}=playResource(state,key);
     // Raising both by the same amount preserves damage and spent mana even at the cap.
     const gain=Math.min(amount,MAX_RESOURCE_VALUE-(maximum ?? current));

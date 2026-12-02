@@ -128,7 +128,8 @@ function buildActiveBadges(spec) {
   if (spec.shopBuyDiscountRate > 0) badges.push(`상점 -${Math.round(spec.shopBuyDiscountRate * 100)}%`);
   if (spec.shopSellBonusRate > 0) badges.push(`매각 +${Math.round(spec.shopSellBonusRate * 100)}%`);
   if (spec.enhanceDiscountRate > 0) badges.push(`강화 -${Math.round(spec.enhanceDiscountRate * 100)}%`);
-  if (spec.innDiscount > 0) badges.push(`여관 -${spec.innDiscount}닢${spec.innMorningFocus ? '+집중' : ''}`);
+  if (spec.innFree) badges.push(`여관 무료${spec.innMorningFocus ? '+집중' : ''}`);
+  else if (spec.innDiscount > 0) badges.push(`여관 -${spec.innDiscount}닢${spec.innMorningFocus ? '+집중' : ''}`);
   if (spec.companionHealBonusRate > 0) badges.push(`치료 +${Math.round(spec.companionHealBonusRate * 100)}%`);
   return badges;
 }
@@ -139,6 +140,8 @@ export function perkSpecForRecord(record) {
   const confirmed = record?.confirmed ?? null;
   const isNegative = rawScore < 0 || NEGATIVE_STAGES.has(stage) || NEGATIVE_STAGES.has(confirmed);
   const isRomantic = !isNegative && (ROMANTIC_SET.has(confirmed) || ROMANTIC_SET.has(stage));
+  const isEngaged = !isNegative && (confirmed === '약혼자' || stage === '약혼자');
+  const isMarried = !isNegative && (confirmed === '부부' || stage === '부부');
   const warmConfirmed = !isNegative && Boolean(confirmed);
 
   if (isNegative) {
@@ -160,6 +163,7 @@ export function perkSpecForRecord(record) {
       shopBuyDiscountRate: 0,
       shopSellBonusRate: 0,
       innDiscount: 0,
+      innFree: false,
       innMorningFocus: false,
       companionHealBonusRate: 0,
       activeBadges: [],
@@ -173,22 +177,23 @@ export function perkSpecForRecord(record) {
   }
 
   const stageFloor = STAGE_MIN_SCORE.get(stage) ?? 0;
-  const confirmedFloor = isRomantic ? 60 : warmConfirmed ? 30 : 0;
+  const confirmedFloor = isMarried ? 90 : isEngaged ? 80 : isRomantic ? 60 : warmConfirmed ? 30 : 0;
   const effectiveScore = Math.max(rawScore, stageFloor, confirmedFloor);
   const baseTier = scoreTierFor(effectiveScore);
 
-  const assist = isRomantic ? 5 : (baseTier?.assist ?? 0);
-  const guard = isRomantic ? 3 : (baseTier ? baseTier.guard : 1);
+  const assist = isMarried ? 6 : isRomantic ? 5 : (baseTier?.assist ?? 0);
+  const guard = (isMarried || isEngaged) ? 4 : isRomantic ? 3 : (baseTier ? baseTier.guard : 1);
   const combatSkillMpDiscount = isRomantic ? 1 : 0;
   const miningSecondaryGuaranteed = Boolean(baseTier?.miningSecondaryGuaranteed);
   const miningPrimaryBonus = baseTier?.miningPrimaryBonus ?? 0;
-  const craftDailyBonus = baseTier?.craftDailyBonus ?? 0;
-  const enhanceDiscountRate = baseTier?.enhanceDiscountRate ?? 0;
-  const shopBuyDiscountRate = baseTier?.shopBuyDiscountRate ?? 0;
-  const shopSellBonusRate = baseTier?.shopSellBonusRate ?? 0;
+  const craftDailyBonus = Math.max(baseTier?.craftDailyBonus ?? 0, isMarried ? 2 : 0);
+  const enhanceDiscountRate = Math.max(baseTier?.enhanceDiscountRate ?? 0, isMarried ? 0.30 : isEngaged ? 0.28 : 0);
+  const shopBuyDiscountRate = Math.max(baseTier?.shopBuyDiscountRate ?? 0, isMarried ? 0.20 : isEngaged ? 0.18 : 0);
+  const shopSellBonusRate = Math.max(baseTier?.shopSellBonusRate ?? 0, isMarried ? 0.20 : isEngaged ? 0.18 : 0);
   const innDiscount = Math.max(baseTier?.innDiscount ?? 0, isRomantic ? 2 : 0);
+  const innFree = isMarried;
   const innMorningFocus = isRomantic;
-  const companionHealBonusRate = isRomantic ? 0.25 : 0;
+  const companionHealBonusRate = isMarried ? 0.35 : isEngaged ? 0.30 : isRomantic ? 0.25 : 0;
 
   let nextUnlock = null;
   if (effectiveScore < 10) {
@@ -201,10 +206,14 @@ export function perkSpecForRecord(record) {
     nextUnlock = {stage: '절친', minScore: 90, summary: AFFINITY_PERK_TIERS[3].shortLabel};
   } else if (!isRomantic) {
     nextUnlock = {stage: '연인', minScore: null, summary: AFFINITY_PERK_TIERS[4].shortLabel};
+  } else if (!isEngaged && !isMarried) {
+    nextUnlock = {stage: '약혼자', minScore: null, summary: '방어 +4 · 상점 -18%/매각 +18% · 강화 -28% · 치료 +30%'};
+  } else if (isEngaged) {
+    nextUnlock = {stage: '부부', minScore: null, summary: '협공 +6 · 여관 무료+집중 · 상점 -20%/매각 +20% · 강화 -30% · 치료 +35%'};
   }
 
   const spec = {
-    tierId: isRomantic ? 'romantic' : (baseTier?.id ?? 'neutral'),
+    tierId: isMarried ? 'married' : isEngaged ? 'engaged' : isRomantic ? 'romantic' : (baseTier?.id ?? 'neutral'),
     scoreTierId: baseTier?.id ?? 'neutral',
     stage,
     confirmed,
@@ -212,6 +221,8 @@ export function perkSpecForRecord(record) {
     effectiveScore,
     isNegative: false,
     isRomantic,
+    isEngaged,
+    isMarried,
     assist,
     guard,
     combatSkillMpDiscount,
@@ -222,6 +233,7 @@ export function perkSpecForRecord(record) {
     shopBuyDiscountRate,
     shopSellBonusRate,
     innDiscount,
+    innFree,
     innMorningFocus,
     companionHealBonusRate,
     nextUnlock,
@@ -321,6 +333,7 @@ export function partyAffinityPerks(state) {
       shopSellBonusRate: 0,
       shopSellBy: null,
       innDiscount: 0,
+      innFree: false,
       innMorningFocus: false,
       innBy: null,
       companionHealBonusRate: 0,
@@ -347,6 +360,7 @@ export function partyAffinityPerks(state) {
   let bestShopBuy = null;
   let bestShopSell = null;
   let bestInn = null;
+  let bestInnFree = null;
   let bestInnFocus = null;
   let bestHeal = null;
 
@@ -407,6 +421,9 @@ export function partyAffinityPerks(state) {
     if (betterCandidate(profile, bestInn, profile.innDiscount)) {
       bestInn = {member: profile, metric: profile.innDiscount, effectiveScore: profile.effectiveScore, rawScore: profile.rawScore, isRomantic: profile.isRomantic};
     }
+    if (profile.innFree && betterCandidate(profile, bestInnFree, 1)) {
+      bestInnFree = {member: profile, metric: 1, effectiveScore: profile.effectiveScore, rawScore: profile.rawScore, isRomantic: profile.isRomantic};
+    }
     if (profile.innMorningFocus && betterCandidate(profile, bestInnFocus, 1)) {
       bestInnFocus = {member: profile, metric: 1, effectiveScore: profile.effectiveScore, rawScore: profile.rawScore, isRomantic: profile.isRomantic};
     }
@@ -424,6 +441,7 @@ export function partyAffinityPerks(state) {
   const shopBuyDiscountRate = bestShopBuy?.member.shopBuyDiscountRate ?? 0;
   const shopSellBonusRate = bestShopSell?.member.shopSellBonusRate ?? 0;
   const innDiscount = bestInn?.member.innDiscount ?? 0;
+  const innFree = Boolean(bestInnFree);
   const innMorningFocus = Boolean(bestInnFocus);
   const companionHealBonusRate = bestHeal?.member.companionHealBonusRate ?? 0;
 
@@ -462,7 +480,8 @@ export function partyAffinityPerks(state) {
     if (miningPrimaryBonus > 0) lifeParts.push(`채굴 주광석 +${miningPrimaryBonus}·보조 확정`);
     else if (miningSecondaryGuaranteed) lifeParts.push('채굴 보조 원석 확정');
     if (craftDailyBonus > 0) lifeParts.push(`제작 추가 ${craftBonusRemaining}/${craftDailyBonus}회`);
-    if (innDiscount > 0) lifeParts.push(`여관 -${innDiscount}닢`);
+    if (innFree) lifeParts.push('여관 무료');
+    else if (innDiscount > 0) lifeParts.push(`여관 -${innDiscount}닢`);
     if (companionHealBonusRate > 0) lifeParts.push(`치료 +${Math.round(companionHealBonusRate * 100)}%`);
     if (lifeParts.length) {
       const lead = bestShopBuy?.member || bestMining?.member || bestCraft?.member || bestHeal?.member || bestInn?.member;
@@ -498,8 +517,9 @@ export function partyAffinityPerks(state) {
     shopSellBonusRate,
     shopSellBy: sourceTag(bestShopSell?.member),
     innDiscount,
+    innFree,
     innMorningFocus,
-    innBy: sourceTag((bestInnFocus || bestInn)?.member),
+    innBy: sourceTag((bestInnFree || bestInnFocus || bestInn)?.member),
     companionHealBonusRate,
     healBy: sourceTag(bestHeal?.member),
     hasAnyPerk,
@@ -566,9 +586,12 @@ export function applyEnhanceCoinDiscount(baseCoins, perks) {
 }
 
 export function applyInnDiscount(basePrice, perks) {
+  if (perks?.innFree && basePrice > 0) {
+    return {price: 0, basePrice, discount: basePrice, free: true, by: perks.innBy || null};
+  }
   const off = perks?.innDiscount || 0;
   if (!(basePrice > 0) || !(off > 0)) {
-    return {price: basePrice, basePrice, discount: 0, by: null};
+    return {price: basePrice, basePrice, discount: 0, free: false, by: null};
   }
   const price = Math.max(2, basePrice - off);
   const discount = basePrice - price;
@@ -576,6 +599,7 @@ export function applyInnDiscount(basePrice, perks) {
     price,
     basePrice,
     discount,
+    free: false,
     by: discount > 0 ? (perks.innBy || null) : null,
   };
 }

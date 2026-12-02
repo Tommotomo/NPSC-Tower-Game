@@ -1,4 +1,6 @@
 import {adventureDay} from './world-clock.js';
+import {giftShopItems} from './gift-system.js';
+import {allSpecialtyItems} from './specialty-catalog.js';
 
 // The city jobs follow encounters that are already playable at the oven, workshop,
 // docks and garden. Completing a field purchase never completes a story encounter.
@@ -187,6 +189,16 @@ function equipment(name,regular,rotation) {
   return {id:'equipment',name,regular,rotation};
 }
 
+function special(name,regular,rotation) {
+  return {id:'special',name,regular,rotation};
+}
+
+for (const item of [...giftShopItems, ...allSpecialtyItems]) {
+  townPrices.set(item.id, item.price);
+  townShopItems.push(item);
+}
+const catalogOffer = id => ({id, price: townPrices.get(id)});
+
 const townStores = {
   bellgate:[
     general('맷돌골 길손 잡화점',
@@ -198,6 +210,24 @@ const townStores = {
       armor('gate-mail','성문 사슬 조끼',12,'누비 안감 위에 얇은 철고리를 엮어 충격에 강한 중급 방어구.'),
       charm('gate-charm','황동 종 목걸이',4,'작은 황동 종 안에 맷돌골의 밀 이삭을 새겼다.'),
     ],[weapon('단궁',8),weapon('철퇴',9),weapon('장창',8)]),
+    special('황동장 서고·교습소',[
+      catalogOffer('item.gift.black-tea'),
+      catalogOffer('item.gift.leather-note'),
+      catalogOffer('item.gift.apology-letter'),
+      catalogOffer('item.gift.twin-knot'),
+      catalogOffer('item.gift.star-pen'),
+      catalogOffer('item.gift.porcelain-cup'),
+      catalogOffer('item.gift.camellia-letter'),
+      catalogOffer('item.gear.brass-cuirass'),
+      catalogOffer('item.gear.bell-seal'),
+      catalogOffer('item.elixir.vitality'),
+      catalogOffer('item.elixir.astral'),
+    ],[
+      catalogOffer('item.manual.STR'),
+      catalogOffer('item.manual.INT'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.manual.VIT'),
+    ]),
   ],
   redforge:[
     general('대장간 골목 잡화점',
@@ -209,6 +239,22 @@ const townStores = {
       armor('forge-apron','대장장이 내열 앞치마',13,'불티와 열기를 막아 주는 두꺼운 무두질 가죽 앞치마.'),
       charm('forge-ring','담금질 강철 반지',5,'쇠를 식힐 때 번진 푸른 띠가 마디를 두른다.'),
     ],[weapon('양손도끼',10),weapon('대검',10),weapon('건틀릿',8)]),
+    special('적열 장인 공방',[
+      catalogOffer('item.gift.brass-kit'),
+      catalogOffer('item.gift.amethyst-shard'),
+      catalogOffer('item.gift.ember-spirit'),
+      catalogOffer('item.gift.clockwork-bird'),
+      catalogOffer('item.gift.silver-watch'),
+      catalogOffer('item.gift.oath-bracelet'),
+      catalogOffer('item.gift.moon-ring'),
+      catalogOffer('item.gift.gold-rings'),
+      catalogOffer('item.gear.crimson-blade'),
+      catalogOffer('item.gear.forge-aegis'),
+    ],[
+      {id:'item.ore.iron',price:45},
+      {id:'item.ore.silver',price:120},
+      {id:'item.ore.mythril',price:300},
+    ]),
   ],
   sailport:[
     general('돛나루 선구 잡화점',
@@ -220,6 +266,24 @@ const townStores = {
       charm('dock-bracelet','뱃사람의 매듭 팔찌',4,'끊어진 돛줄에서 성한 가닥만 골라 엮은 팔찌.'),
       charm('sail-compass','항해사의 나침반 팬던트',11,'안개 낀 항로에서도 방향을 놓치지 않는 정밀 황동 나침반.'),
     ],[weapon('손쇠뇌',9),weapon('레이피어',9),weapon('투척 단검',7)]),
+    special('푸른 돛 명품관',[
+      catalogOffer('item.gift.spicy-jerky'),
+      catalogOffer('item.gift.meat-pie'),
+      catalogOffer('item.gift.knit-basket'),
+      catalogOffer('item.gift.brass-compass'),
+      catalogOffer('item.gift.old-record'),
+      catalogOffer('item.gift.gourmet-hamper'),
+      catalogOffer('item.gift.anniversary-wine'),
+      catalogOffer('item.gift.star-lantern'),
+      catalogOffer('item.gear.mist-coat'),
+      catalogOffer('item.gear.captain-sabre'),
+      catalogOffer('item.supply.party-elixir'),
+    ],[
+      catalogOffer('item.supply.ore-scanner'),
+      catalogOffer('item.supply.camp-kit'),
+      catalogOffer('item.manual.DEX'),
+      catalogOffer('item.manual.LUK'),
+    ]),
   ],
   floodgarden:[
     general('물버들 약초 잡화점',
@@ -231,6 +295,24 @@ const townStores = {
       charm('garden-brooch','수련잎 브로치',5,'수련잎의 잎맥을 초록 유리 안에 새겼다.'),
       charm('willow-ring','버들향 은반지',11,'맑은 물결 무늬를 새긴 세공 은반지. 마력 흐름을 고르게 한다.'),
     ],[weapon('낫',7),weapon('장궁',9),weapon('치유 지팡이',9)]),
+    special('수몰 정원 화원·부티크',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.caramel-box'),
+      catalogOffer('item.gift.plush-doll'),
+      catalogOffer('item.gift.honey-cake'),
+      catalogOffer('item.gift.white-lily'),
+      catalogOffer('item.gift.glow-vase'),
+      catalogOffer('item.gift.silk-scarf'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.crescent-necklace'),
+      catalogOffer('item.gear.lotus-staff'),
+      catalogOffer('item.gear.willow-circlet'),
+    ],[
+      catalogOffer('item.gift.camellia-letter'),
+      catalogOffer('item.elixir.vitality'),
+      catalogOffer('item.elixir.astral'),
+      catalogOffer('item.manual.VIT'),
+    ]),
   ],
   tower0:[
     general('마른 우물 원정 잡화점',
@@ -242,6 +324,24 @@ const townStores = {
       charm('trail-pendant','층계표 목걸이',4,'첫 계단을 본뜬 작은 나무패를 목에 건다.'),
       charm('climber-belt','원정대 가죽 벨트',10,'보조 주머니와 장비 고리가 달린 튼튼한 등반가용 벨트.'),
     ],[weapon('봉',6),weapon('석궁',9),weapon('한손도끼',8)]),
+    special('길드 특주·기원당',[
+      catalogOffer('item.supply.camp-kit'),
+      catalogOffer('item.supply.ore-scanner'),
+      catalogOffer('item.supply.party-elixir'),
+      catalogOffer('item.gear.guild-belt'),
+      catalogOffer('item.gear.nebula-blade'),
+      catalogOffer('item.gift.nebula-ring'),
+      catalogOffer('item.gift.starlight-dowry'),
+      catalogOffer('item.facility.supply-box'),
+      catalogOffer('item.facility.private-bench'),
+      catalogOffer('item.facility.vip-inn'),
+      catalogOffer('item.facility.patron-crest'),
+    ],[
+      catalogOffer('item.manual.STR'),
+      catalogOffer('item.manual.DEX'),
+      catalogOffer('item.manual.INT'),
+      catalogOffer('item.manual.LUK'),
+    ]),
   ],
 };
 

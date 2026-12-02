@@ -3,6 +3,7 @@ import {placeById} from './data.js';
 import {adventureDay} from './world-clock.js';
 import {formatMoney} from './currency.js';
 import {applyEnhanceCoinDiscount, partyAffinityPerks} from './affinity-perks.js';
+import {masterworkGearById, permanentStatBonus} from './specialty-catalog.js';
 
 const validStatKeys = new Set(STAT_FIELDS.map(f => f.key));
 const statLabel = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
@@ -100,15 +101,17 @@ function ownsItem(state, id) {
 
 export function equipmentStatBonus(state, key) {
   if (!validStatKeys.has(key)) return 0;
+  let total = permanentStatBonus(state, key);
   const enhancements = state?.field?.enhancements;
   const equipped = state?.field?.equipped;
-  if (!enhancements || !equipped) return 0;
-  let total = 0;
+  if (!equipped) return total;
   const seen = new Set();
   for (const itemId of Object.values(equipped)) {
     if (!itemId || seen.has(itemId) || !ownsItem(state, itemId)) continue;
     seen.add(itemId);
-    const bonus = enhancements[itemId]?.stats?.[key];
+    const innate = masterworkGearById.get(itemId)?.baseStats?.[key];
+    if (Number.isInteger(innate) && innate > 0) total += innate;
+    const bonus = enhancements?.[itemId]?.stats?.[key];
     if (Number.isInteger(bonus) && bonus > 0) total += bonus;
   }
   return total;
@@ -146,10 +149,18 @@ export function enhanceOptionsForItem(state, item) {
   const current = state.field?.enhancements?.[item.id]?.level || 0;
   const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
   const perks = partyAffinityPerks(state);
+  const hasBench = Boolean(state.field?.facilities?.includes('private-bench'));
+  const enhancePerks = hasBench
+    ? {
+      ...perks,
+      enhanceDiscountRate: Math.min(0.50, (perks.enhanceDiscountRate || 0) + 0.20),
+      enhanceBy: perks.enhanceBy || {name: '전용 작업대', stage: '시설'},
+    }
+    : perks;
   return ENHANCE_TIERS.map(tier => {
     const bonus = tier.bonuses[item.wearSlot] || {STR: 1};
     const mat = ownedMaterial(state, tier);
-    const pricing = applyEnhanceCoinDiscount(tier.coins, perks);
+    const pricing = applyEnhanceCoinDiscount(tier.coins, enhancePerks);
     const blocked = pending
       || (current >= MAX_ENHANCE_LEVEL ? '최대 강화(+5)에 도달했어.' : '')
       || (current >= tier.maxLevel ? `${tier.shortLabel}로는 +${tier.maxLevel}까지만 강화할 수 있어.` : '')

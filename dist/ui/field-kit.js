@@ -12,8 +12,8 @@ const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방'], ['craft'
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용',
   sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기',
-  'deliver-quest':'납품하기', 'work-quest':'현장 수행', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', gift:'선물하기', 'heal-companion':'동료 치료'};
-const shopLabels = {general:'잡화점', equipment:'장비점', local:'특산품점'};
+  'deliver-quest':'납품하기', 'work-quest':'현장 수행', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', 'claim-supply':'일일 보급 수령', gift:'선물하기', 'heal-companion':'동료 치료'};
+const shopLabels = {general:'잡화점', equipment:'장비점', special:'특화 · 선물', local:'특산품점'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
 const pixel = (src, cls, width=32, height=width) =>
   '<img class="' + cls + '" src="' + h(src) + '" width="' + width + '" height="' + height + '" alt="" draggable="false">';
@@ -205,9 +205,10 @@ function shopTile(item, selectedId, {selling = false, mago = false} = {}) {
     const perkTag = item.sellBonus > 0 ? `<span class="kit-perk-tag dossier-mono">흥정 +${h(Math.round(item.sellBonusRate * 100))}%</span>` : '';
     metaHTML = `${specTag}${perkTag}<span class="kit-tile-own dossier-mono">×${gameNumber('item:' + item.id, item.owned)}</span>`;
   } else {
+    const tierTag = item.gearTier ? `<span class="kit-gear-tier dossier-mono">${h(item.gearTier)}</span>` : '';
     const daily = item.daily ? '<span class="kit-tile-daily">입고</span>' : '';
     const discTag = item.priceDiscount > 0 ? `<span class="kit-perk-tag dossier-mono">−${h(Math.round(item.discountRate * 100))}%</span>` : '';
-    metaHTML = `${daily}${discTag}<span class="kit-tile-own dossier-mono">보유 <b>${gameNumber('item:' + item.id, item.owned)}</b></span>`;
+    metaHTML = `${tierTag}${daily}${discTag}<span class="kit-tile-own dossier-mono">보유 <b>${gameNumber('item:' + item.id, item.owned)}</b></span>`;
   }
   return `<button type="button" class="kit-shop-tile kit-item${isSelected ? ' is-selected' : ''}" data-act="kit-shop-item" data-id="${h(item.id)}" data-cat-id="${h(item.categoryId || '')}" data-cat-tone="${h(item.categoryTone || '')}" aria-pressed="${isSelected}" title="${h(item.name)}">
     <div class="kit-tile-top">
@@ -232,14 +233,22 @@ function shopBuyInspector(model, item, {tradeAttrs = '', actionLabel = null} = {
     ? `<em class="kit-perk-tag dossier-mono">${h(item.discountBy.name)} 흥정 −${h(Math.round(item.discountRate * 100))}%</em>`
     : '';
   const origPriceHTML = item.priceDiscount > 0 ? `<s class="kit-price-orig dossier-mono">${h(item.basePrice)}</s> ` : '';
+  const tierBadge = item.gearTier ? ` <em class="kit-gear-tier dossier-mono">${h(item.gearTier)}</em>` : '';
+  const statsBar = item.baseStatsSummary
+    ? `<div class="kit-gear-stats dossier-mono">기본 능력치 · ${h(item.baseStatsSummary)}</div>`
+    : '';
+  const giftKindBar = item.giftKindLabel
+    ? `<div class="kit-gift-kind dossier-mono">${h(item.giftKindLabel)}</div>`
+    : '';
   return `<aside class="kit-shop-inspector" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId || '')}" data-cat-tone="${h(item.categoryTone || '')}" aria-label="${h(item.name)} 상품 정보">
     <header class="kit-inspector-head">
       <span class="kit-inspector-ico">${pixel(item.icon, 'kit-item-art')}</span>
       <div class="kit-inspector-title">
-        <h4>${h(item.name)}</h4>
+        <h4>${h(item.name)}${tierBadge}</h4>
         <div class="kit-inspector-meta"><span>${h(metaText || item.usageLabel || '')}</span>${daily}${discTag}</div>
       </div>
     </header>
+    ${statsBar}${giftKindBar}
     <p class="kit-description" data-pixel-type>${h(item.description)}</p>
     <div class="kit-inspector-foot">
       <div class="kit-inspector-row">
@@ -373,15 +382,27 @@ export function bagResaleControl(item, model) {
 
 export function bagGiftControl(item, model) {
   if (!item || !(item.giftBonus > 0) || !model?.giftTargets?.length) return '';
-  const targets = model.giftTargets.map(name => actionButton(
-    `${name}에게 선물`,
-    'field-action',
-    '',
-    'equipment-button bag-gift-btn',
-    `data-command="gift" data-id="${h(item.id)}" data-person="${h(name)}" data-revision="${h(model.revision)}" aria-label="${h(name + '에게 ' + item.name + ' 선물하기')}"${model.busy ? ' disabled' : ''}`,
-  )).join('');
+  const stateByName = new Map((model.giftTargetStates || []).map(row => [row.name, row]));
+  const targets = model.giftTargets.map(name => {
+    const block = item.giftTargetBlocks?.[name] || '';
+    const st = stateByName.get(name);
+    const doneToday = Boolean(st && st.giftedToday >= st.limit);
+    const label = doneToday ? `${name} (오늘 완료)` : `${name}에게 선물`;
+    const disabled = model.busy || Boolean(block);
+    const titleAttr = block ? ` title="${h(block)}"` : '';
+    return actionButton(
+      label,
+      'field-action',
+      '',
+      'equipment-button bag-gift-btn',
+      `data-command="gift" data-id="${h(item.id)}" data-person="${h(name)}" data-revision="${h(model.revision)}" aria-label="${h(name + '에게 ' + item.name + ' 선물하기')}"${disabled ? ' disabled' : ''}${titleAttr}`,
+    );
+  }).join('');
+  const labelHTML = item.giftKindLabel
+    ? `<span class="bag-gift-label is-special">${h(item.giftKindLabel)}</span>`
+    : `<span class="bag-gift-label">선물 · 기본 호감도 <b>+${h(item.giftBonus)}</b> <small>(1일 1회 · 취향에 따라 반응 변화)</small></span>`;
   return `<div class="bag-gift">
-    <span class="bag-gift-label">선물 · 호감도 <b>+${h(item.giftBonus)}</b></span>
+    ${labelHTML}
     <span class="bag-gift-actions">${targets}</span>
   </div>`;
 }
@@ -485,14 +506,21 @@ function bagDetailDock(model, item) {
     ? operation(item, model.revision, item.name + ' · ' + (item.actionLabel || commandNames[item.action]))
     : '';
   const statusText = hasUseAction ? (item.blocked || item.usageLabel) : '';
+  const tierBadge = item.gearTier ? ` <em class="kit-gear-tier dossier-mono">${h(item.gearTier)}</em>` : '';
+  const baseStatsPill = item.baseStatsSummary
+    ? `<span class="kit-gear-stats dossier-mono">기본 · ${h(item.baseStatsSummary)}</span>`
+    : '';
   const enhPill = item.enhancement
     ? `<span class="bag-enh-pill dossier-mono">+${h(item.enhancement.level)} · ${h(item.enhancement.summary)}</span>`
+    : '';
+  const giftKindPill = item.giftKindLabel
+    ? `<div class="kit-gift-kind dossier-mono">${h(item.giftKindLabel)}</div>`
     : '';
   return `<article class="kit-bag-dock is-open" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-label="${h(item.name + ' 상세 정보')}">
     <div class="kit-dock-head">
       <span class="kit-dock-ico">${pixel(item.icon, 'kit-tile-art', 32)}</span>
       <div class="kit-dock-title">
-        <h4>${h(item.name)}${item.enhancement ? ` <em class="equip-enh-badge dossier-mono">+${h(item.enhancement.level)}</em>` : ''}</h4>
+        <h4>${h(item.name)}${tierBadge}${item.enhancement ? ` <em class="equip-enh-badge dossier-mono">+${h(item.enhancement.level)}</em>` : ''}</h4>
         <span class="kit-dock-cat">${h(item.category)}${item.subcategory ? ' · ' + h(item.subcategory) : ''}</span>
       </div>
       <div class="kit-dock-right">
@@ -500,7 +528,7 @@ function bagDetailDock(model, item) {
         <button type="button" class="kit-dock-close dossier-mono" data-act="kit-item-close" aria-label="아이템 상세 닫기" title="닫기">×</button>
       </div>
     </div>
-    ${enhPill}
+    ${baseStatsPill}${enhPill}${giftKindPill}
     <p class="kit-description" data-pixel-type>${h(item.description)}</p>
     ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
     ${hasUseAction ? `<div class="kit-settle"><span class="kit-dock-status${item.blocked ? ' is-blocked' : ''}">${h(statusText)}</span>${button}</div>` : ''}
@@ -574,6 +602,11 @@ function craftAndEnhancePane(model) {
     ? `<div class="kit-enhance-list">${targets.map(gear => {
       const level = gear.enhancement?.level || 0;
       const summary = gear.enhancement?.summary || '';
+      const tierBadge = gear.gearTier ? `<span class="kit-gear-tier dossier-mono">${h(gear.gearTier)}</span>` : '';
+      const statLine = [
+        gear.baseStatsSummary && `기본 ${gear.baseStatsSummary}`,
+        summary && `강화 ${summary}`,
+      ].filter(Boolean).join(' · ');
       const tierBtns = gear.options.map(opt => {
         const label = `${opt.label} (+${opt.bonusText})`;
         const coinText = opt.coinDiscount > 0 ? `${opt.baseCoins}→${opt.coins}동화` : `${opt.coins}동화`;
@@ -589,10 +622,11 @@ function craftAndEnhancePane(model) {
           <div class="kit-enhance-meta">
             <div class="kit-enhance-title">
               <h4>${h(gear.name)}</h4>
+              ${tierBadge}
               ${level > 0 ? `<span class="equip-enh-badge dossier-mono">+${h(level)}</span>` : '<span class="kit-enhance-lv dossier-mono">+0</span>'}
               ${gear.equipped ? '<span class="kit-eq-pill dossier-mono">장착 중</span>' : ''}
             </div>
-            <p class="kit-enhance-stats dossier-mono">${h(summary ? `부여 능력치 · ${summary}` : '강화 시 장비 착용 중 실제 능력치에 반영됨 (최대 +5)')}</p>
+            <p class="kit-enhance-stats dossier-mono">${h(statLine || '강화 시 장비 착용 중 실제 능력치에 반영됨 (최대 +5)')}</p>
           </div>
         </header>
         <div class="kit-enhance-tiers">${tierBtns}</div>
@@ -624,14 +658,33 @@ function craftAndEnhancePane(model) {
     </article>`;
   }).join('')}</div>`;
 
-  const enhanceHeadNote = perks?.enhanceDiscountRate > 0 && perks.enhanceBy
-    ? `${perks.enhanceBy.name} 공임 −${Math.round(perks.enhanceDiscountRate * 100)}% 적용`
-    : '장착 시 스탯 실시간 합산';
+  const facilities = model.guildFacilities || [];
+  const supply = model.guildSupply;
+  const facilityBanner = (facilities.length || supply)
+    ? `<section class="kit-facility-banner" aria-label="개설된 길드 시설">
+        <div class="kit-facility-head dossier-mono"><span>GUILD FACILITIES · 길드 시설 (${h(facilities.length)}개)</span></div>
+        <div class="kit-facility-chips">${facilities.map(fac =>
+          `<span class="kit-facility-pill" title="${h(fac.summary)}"><strong>${h(fac.name)}</strong><small>${h(fac.summary)}</small></span>`
+        ).join('')}</div>
+        ${supply ? `<div class="kit-supply-row">
+          <span class="kit-supply-copy"><strong>오늘의 무료 보급</strong> · ${h(supply.contents)}</span>
+          ${actionButton(supply.claimed ? '수령 완료' : supply.label, 'field-action', '', 'tower-btn kit-action',
+            `data-command="claim-supply" data-id="guild-supply" data-revision="${h(model.revision)}" aria-label="길드 일일 보급 수령"${supply.blocked ? ' disabled title="' + h(supply.blocked) + '"' : ''}`)}
+        </div>` : ''}
+      </section>`
+    : '';
+
+  const hasPrivateBench = facilities.some(f => f.id === 'private-bench');
+  const enhanceNotes = [
+    hasPrivateBench && '전용 작업대 −20%',
+    perks?.enhanceDiscountRate > 0 && perks.enhanceBy && `${perks.enhanceBy.name} 공임 −${Math.round(perks.enhanceDiscountRate * 100)}%`,
+  ].filter(Boolean);
+  const enhanceHeadNote = enhanceNotes.length ? enhanceNotes.join(' · ') + ' 적용' : '장착 시 스탯 실시간 합산';
   const craftHeadNote = perks?.craftDailyBonus > 0 && perks.craftBy
     ? `${perks.craftBy.name} 협조 · 소모품·식료품 ×2 (${perks.craftBonusRemaining}/${perks.craftDailyBonus}회 남음)`
     : `${recipes.length}종 조합`;
 
-  return `${oreBanner}
+  return `${oreBanner}${facilityBanner}
     <section class="kit-craft-section" aria-label="장비 강화">
       <div class="kit-section-head dossier-mono"><span>ENHANCE · 장비 강화 (+1 ~ +5)</span><small>${h(enhanceHeadNote)}</small></div>
       ${enhanceHTML}

@@ -6,6 +6,7 @@ import {narratedArrival, narratedFastArrival} from './scene-travel.js';
 import {expeditionBonds} from './bond-records.js';
 import {characterAffinities} from './affinity.js';
 import {partyAffinityPerks} from './affinity-perks.js';
+import {relationshipTokensForPrompt} from './gift-system.js';
 import { extendLocalScene } from './local-prose.js';
 import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
 import { isRpFocusMode, setLocation } from './engine.js';
@@ -412,9 +413,12 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
   const equippedGear = field.equipment.filter(slot => slot.item).map(slot => ({
     slot: slot.label,
     name: slot.item.name,
+    ...(slot.item.baseStatsSummary ? {baseStats: slot.item.baseStatsSummary} : {}),
     ...(slot.item.enhancement ? {enhance: slot.item.enhancement.level, bonus: slot.item.enhancement.summary} : {}),
   }));
   if (equippedGear.length) scene.player.equipped = equippedGear;
+  const relTokens = relationshipTokensForPrompt(state, roster.present);
+  if (relTokens.length) scene.relationshipTokens = relTokens;
   const effectiveStats = Object.fromEntries(
     STAT_FIELDS.map(({key}) => [key, effectiveStat(state, key)]).filter(([, value]) => value !== null)
   );
@@ -496,7 +500,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
   }
   // Keep the latest exchange, active speaker voices, and full current input.
   // Trim supplementary evidence farthest from the player's immediate subject first.
-  for (const optional of [scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.roster.priorTies,scene.confirmedRelationships,scene.playerAffinities]) {
+  for (const optional of [scene.roster.known,scene.cityLore,scene.localEncounters,scene.recalledScenes,scene.roster.priorTies,scene.confirmedRelationships,scene.playerAffinities,...(scene.relationshipTokens ? [scene.relationshipTokens] : [])]) {
     while (optional.length && tooLong()) {
       optional.pop();
       prompt = JSON.stringify(scene);

@@ -71,8 +71,10 @@ export function innStayPreview(state, hour = 8) {
   const wind = trail?.wind || 0;
   const companions = injuredCompanions(state);
   const perks = partyAffinityPerks(state);
-  const pricing = applyInnDiscount(inn.price, perks);
-  const focusBonus = Boolean(perks.innMorningFocus);
+  const hasVipPass = Boolean(state.field?.facilities?.includes('vip-inn'));
+  const innPerks = hasVipPass ? {...perks, innFree: true, innMorningFocus: true, innBy: perks.innBy || {name: '길드 VIP 패스', stage: '시설'}} : perks;
+  const pricing = applyInnDiscount(inn.price, innPerks);
+  const focusBonus = Boolean(innPerks.innMorningFocus);
   const coins = state.field?.coins ?? 0;
   const affordable = coins >= pricing.price;
   const blocked = state.pendingReply
@@ -85,10 +87,11 @@ export function innStayPreview(state, hour = 8) {
     inn,
     price: pricing.price,
     basePrice: pricing.basePrice,
+    free: Boolean(pricing.free),
     discount: pricing.discount,
     discountBy: pricing.by,
     focusBonus,
-    focusBy: focusBonus ? perks.innBy : null,
+    focusBy: focusBonus ? innPerks.innBy : null,
     hour: wakeHour,
     wake,
     plan,
@@ -109,7 +112,9 @@ export function applyInnStay(state, {hour = 8} = {}) {
   if (state.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (!WAKE_HOURS.includes(hour)) throw Error('다음 날 일어날 시각은 04:00, 06:00, 08:00 중에서 선택해 줘.');
   const perks = partyAffinityPerks(state);
-  const pricing = applyInnDiscount(inn.price, perks);
+  const hasVipPass = Boolean(state.field?.facilities?.includes('vip-inn'));
+  const innPerks = hasVipPass ? {...perks, innFree: true, innMorningFocus: true, innBy: perks.innBy || {name: '길드 VIP 패스', stage: '시설'}} : perks;
+  const pricing = applyInnDiscount(inn.price, innPerks);
   const coins = state.field?.coins ?? 0;
   if (coins < pricing.price) throw Error(`숙박비 ${formatMoney(pricing.price)}이 부족해.`);
   const plan = restPlan(state, {kind: 'rest-until-morning', hour});
@@ -135,7 +140,7 @@ export function applyInnStay(state, {hour = 8} = {}) {
 
   const healedCompanions = healAllCompanions(state);
   let focusGranted = false;
-  if (perks.innMorningFocus && state.field) {
+  if (innPerks.innMorningFocus && state.field) {
     focusGranted = !state.field.focused;
     state.field.focused = true;
   }
@@ -146,8 +151,8 @@ export function applyInnStay(state, {hour = 8} = {}) {
   if (healedCompanions.length) {
     notes.push(`동료 완전 회복 (${healedCompanions.map(c => `${c.name} +${c.amount}`).join(', ')})`);
   }
-  if (perks.innMorningFocus) {
-    const byName = perks.innBy?.name ? `${perks.innBy.name} 연인` : '연인';
+  if (innPerks.innMorningFocus) {
+    const byName = innPerks.innBy?.name ? `${innPerks.innBy.name} ${innPerks.innBy.stage || '연인'}` : '연인';
     notes.push(focusGranted ? `${byName} 기상 보너스 · 다음 판정 집중(+1)` : `${byName} 기상 · 집중 유지`);
   }
   if (!notes.length) notes.push('컨디션 양호 · 완전 휴식');
@@ -159,7 +164,7 @@ export function applyInnStay(state, {hour = 8} = {}) {
     discount: pricing.discount,
     discountBy: pricing.by,
     focusGranted,
-    focusBonus: Boolean(perks.innMorningFocus),
+    focusBonus: Boolean(innPerks.innMorningFocus),
     hour,
     wake,
     plan,

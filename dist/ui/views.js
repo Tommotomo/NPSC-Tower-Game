@@ -243,18 +243,19 @@ export function townShopButton(state) {
 export function townInnButton(state) {
   const info = innStayPreview(state);
   if (!info) return '';
-  const {inn, price, discount, discountBy, focusBonus} = info;
+  const {inn, price, free, discount, discountBy, focusBonus} = info;
   const disabled = state.pendingReply ? ' disabled' : '';
   const bonusParts = [
-    discount > 0 && discountBy ? `${discountBy.name} 할인 −${discount}닢` : '',
+    free && discountBy ? `${discountBy.name} 무료` : (discount > 0 && discountBy ? `${discountBy.name} 할인 −${discount}닢` : ''),
     focusBonus ? '기상 집중(+1)' : '',
   ].filter(Boolean);
-  const titleText = `${inn.name} · 동화 ${price}닢으로 다음 날 아침까지 완전 회복${bonusParts.length ? ` (${bonusParts.join(' · ')})` : ''}`;
+  const pricePhrase = free ? '무료 숙박' : `동화 ${price}닢`;
+  const titleText = `${inn.name} · ${pricePhrase}으로 다음 날 아침까지 완전 회복${bonusParts.length ? ` (${bonusParts.join(' · ')})` : ''}`;
   return renderButton({
     action:'inn-open',
     className:'tower-btn secondary linked-action-btn inn-open',
     attrs:`data-turn="${state.turn}" aria-haspopup="dialog" data-town-inn title="${h(titleText)}"${disabled}`,
-    contentHTML:`${icon('moon')}<span>여관 · ${price}닢</span>`,
+    contentHTML:`${icon('moon')}<span>여관 · ${free ? '무료' : `${price}닢`}</span>`,
   });
 }
 

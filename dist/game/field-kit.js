@@ -13,14 +13,34 @@ import {
   validMinedFloors,
 } from './equipment-enhance.js';
 import {
+  claimGuildDailySupply,
   craftedSupplyItems,
   craftRecipesView,
   giftBonusForItem,
   giftTargets,
+  guildSupplyView,
   performCraft,
+  specialtyItemUse,
+  useSpecialtyItem,
   useUtilityItem,
   utilityItemUse,
 } from './field-crafting.js';
+import {
+  giftBlockForTarget,
+  giftKindLabel,
+  giftsGivenToday,
+  MAX_GIFTS_PER_DAY,
+  resolveGiftPresentation,
+  validCompanionBonuses,
+} from './gift-system.js';
+import {
+  formatGearStats,
+  GUILD_FACILITIES,
+  validElixirs,
+  validFacilities,
+  validSupplyDay,
+  validTraining,
+} from './specialty-catalog.js';
 import {
   ensureBoardQuestStored,
   findBoardQuest,
@@ -519,6 +539,8 @@ export function validField(state) {
     }
   }
   if (!validEnhancements(f.enhancements) || !validMinedFloors(f.minedFloors)) return false;
+  if (!validTraining(f.training) || !validElixirs(f.elixirs) || !validFacilities(f.facilities)
+      || !validSupplyDay(f.lastSupplyDay) || !validCompanionBonuses(f.companionBonuses)) return false;
   if (f.boardQuests !== undefined) {
     if (!Array.isArray(f.boardQuests)) return false;
     const seenB = new Set();
@@ -661,9 +683,10 @@ export function fieldView(s) {
   }));
   for (const item of towerBagItems) {
     if (!(s.items[item.id] > 0)) continue;
-    const util = utilityItemUse(s, item);
-    const potion = !util ? (item.effect || townItemsById.get(item.id)?.effect) : null;
-    const use = util || (potion ? recoveryAction(s,potion) : expeditionUse(s,item) || npcItemUse(s,item) || bossItemUse(s,item));
+    const specUse = specialtyItemUse(s, item);
+    const util = !specUse ? utilityItemUse(s, item) : null;
+    const potion = !specUse && !util ? (item.effect || townItemsById.get(item.id)?.effect) : null;
+    const use = specUse || util || (potion ? recoveryAction(s,potion) : expeditionUse(s,item) || npcItemUse(s,item) || bossItemUse(s,item));
     const decorated = decorateItem({...item,quantity:s.items[item.id],action:use && !use.choices ? 'use' : null,
       actionLabel:use?.label,choices:use?.choices,blocked:pending || use?.blocked || ''});
     decorated.icon = resolveItemIcon(decorated);
@@ -690,12 +713,24 @@ export function fieldView(s) {
     bag.push(decorated);
   }
   const perks = partyAffinityPerks(s);
+  const targets = giftTargets(s);
+  const giftTargetStates = targets.map(name => ({
+    name,
+    giftedToday: giftsGivenToday(s, name),
+    limit: MAX_GIFTS_PER_DAY,
+  }));
   const boardQuests = visibleBoardQuests(s).map(boardQuestAsDefinition);
   const allQuests = [...quests, ...boardQuests, ...dynamicQuestList(s).map(dynamicQuestAsDefinition)];
   for (const item of bag) {
     item.wearSlot = wearSlot(item);
     item.enhancement = itemEnhancement(s, item.id);
+    item.baseStatsSummary = item.baseStats ? formatGearStats(item.baseStats) : '';
+    item.gearTier = item.gearTier || '';
     item.giftBonus = giftBonusForItem(item);
+    item.giftKindLabel = giftKindLabel(item);
+    if (item.giftBonus > 0 && targets.length) {
+      item.giftTargetBlocks = Object.fromEntries(targets.map(p => [p, giftBlockForTarget(s, item, p)]));
+    }
     const baseHeal = companionHealAmount(item, item.consumable);
     const healInfo = applyCompanionHealBonus(baseHeal, perks);
     item.companionHeal = healInfo.amount;
@@ -733,8 +768,13 @@ export function fieldView(s) {
       const item=byId.get(row.id) || towerItemsById.get(row.id);
       const owned=s.items[item.id] || 0;
       const pricing = applyShopBuyDiscount(row.price, perks);
-      const blocked=pending || (s.field.coins<pricing.price ? '보유금이 부족해.'
-        : !whole(owned+1) ? '가방 보유 수량이 한도에 도달했어.' : '');
+      const facOwned = Boolean(item.facilityId && s.field?.facilities?.includes(item.facilityId));
+      const facInBag = Boolean(item.facilityId && owned > 0);
+      const blocked=pending
+        || (facOwned ? '이미 개설한 길드 시설이야.' : '')
+        || (facInBag ? '이미 가방에 증서가 있어. 가방에서 사용해 개설해 줘.' : '')
+        || (s.field.coins<pricing.price ? '보유금이 부족해.'
+          : !whole(owned+1) ? '가방 보유 수량이 한도에 도달했어.' : '');
       return decorateItem({
         ...item,
         ...row,
@@ -743,6 +783,9 @@ export function fieldView(s) {
         priceDiscount: pricing.discount,
         discountRate: pricing.rate,
         discountBy: pricing.by,
+        baseStatsSummary: item.baseStats ? formatGearStats(item.baseStats) : '',
+        gearTier: item.gearTier || '',
+        giftKindLabel: giftKindLabel(item),
         icon: item.icon || resolveItemIcon(item),
         owned,
         action: 'town-buy',
@@ -766,6 +809,9 @@ export function fieldView(s) {
         priceDiscount: pricing.discount,
         discountRate: pricing.rate,
         discountBy: pricing.by,
+        baseStatsSummary: item.baseStats ? formatGearStats(item.baseStats) : '',
+        gearTier: item.gearTier || '',
+        giftKindLabel: giftKindLabel(item),
         icon: item.icon || resolveItemIcon(item),
         owned,
         action: 'town-buy',
@@ -834,10 +880,14 @@ export function fieldView(s) {
     name: item.name,
     icon: item.icon,
     wearSlot: item.wearSlot,
+    gearTier: item.gearTier || '',
+    baseStatsSummary: item.baseStatsSummary || '',
     equipped: equipment.some(slot => slot.item?.id === item.id),
     enhancement: item.enhancement,
     options: enhanceOptionsForItem(s, item),
   }));
+  const guildFacilities = (s.field.facilities || []).map(id => GUILD_FACILITIES[id]).filter(Boolean);
+  const guildSupply = guildSupplyView(s);
   return {
     revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:mago?.name || market?.merchant || stores[0]?.name || '준비실 보급 상인',
     townShops:stores,sellOffers,tradeDay:stores.length ? adventureDay(s.clock)+1 : null,
@@ -845,7 +895,7 @@ export function fieldView(s) {
     quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
     shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))
       : fieldStock.length ? fieldStock : stores[0]?.offers || [],
-    bag,equipment,recipes,oreVein,enhanceTargets,giftTargets:giftTargets(s),injuredCompanions:injuredCompanions(s),affinityPerks:perks,busy:Boolean(s.pendingReply),
+    bag,equipment,recipes,oreVein,enhanceTargets,giftTargets:targets,giftTargetStates,guildFacilities,guildSupply,injuredCompanions:injuredCompanions(s),affinityPerks:perks,busy:Boolean(s.pendingReply),
     effects:[...(at(s,'gate') && !s.completed && found(s,'wick') ? ['통풍구 위치 기록 · 문지방 판정 +1'] : []),
       ...(at(s,'gate') && !s.completed && s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : []),
       ...(trail?.fatigue ? ['환경 피로 '+trail.fatigue] : []),
@@ -958,6 +1008,10 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     const {text, ...details} = performCraft(s, id);
     message = text;
     extra = details;
+  } else if (type === 'claim-supply') {
+    const {text, ...details} = claimGuildDailySupply(s);
+    message = text;
+    extra = details;
   } else if (type === 'mine-ore') {
     const {text, ...details} = mineFloorOre(s);
     message = text;
@@ -975,14 +1029,15 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     const points = giftBonusForItem(item);
     if (!points) throw Error('선물할 수 있는 물품이 아니야.');
     if (!person || !view.giftTargets.includes(person)) throw Error('지금 곁에 있는 인물에게만 선물할 수 있어.');
+    if (!item.dynamic && !(s.items[id] > 0)) throw Error('가방에 없는 물품이야.');
+    const outcome = resolveGiftPresentation(s, item, person, points);
     if (item.dynamic) {
       if (takeDynamicItem(s, id, 1)?.removed !== 1) throw Error('가방에 없는 물품이야.');
     } else {
-      if (!(s.items[id] > 0)) throw Error('가방에 없는 물품이야.');
       s.items[id]--;
     }
-    message = `${person}에게 ${item.name} ×1 선물 · 호감도 +${points}.`;
-    extra = {giftAction: {person, itemId: item.id, itemName: item.name, points}};
+    message = outcome.message;
+    extra = outcome.extra;
   } else if (type === 'heal-companion') {
     const view = fieldView(s);
     const item = view.bag.find(row => row.id === id);
@@ -1008,9 +1063,14 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
   } else if (type === 'use' && towerItemsById.has(id)) {
     const item = towerItemsById.get(id);
     if (!(s.items[id] > 0)) throw Error('가방에 없는 물품이야.');
-    const util = utilityItemUse(s, item);
-    const potion = !util ? (item.effect || townItemsById.get(id)?.effect) : null;
-    if (util) {
+    const specUse = specialtyItemUse(s, item);
+    const util = !specUse ? utilityItemUse(s, item) : null;
+    const potion = !specUse && !util ? (item.effect || townItemsById.get(id)?.effect) : null;
+    if (specUse) {
+      const {text, ...details} = useSpecialtyItem(s, item);
+      message = text;
+      extra = details;
+    } else if (util) {
       const {text, ...details} = useUtilityItem(s, item);
       message = text;
       extra = details;

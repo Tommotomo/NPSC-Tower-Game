@@ -2,9 +2,10 @@ import {castPerson} from './cast-library.js';
 import {travellingParty,validPartyName} from './party.js';
 import {VITAL_GAIN_PER_MILESTONE,VITAL_LEVEL_INTERVAL} from './stat-growth.js';
 
-function maximumHealth(name) {
+function maximumHealth(name, bonuses = null) {
   const level=castPerson(name)?.progression?.level ?? 1;
-  return 100+Math.floor(level/VITAL_LEVEL_INTERVAL)*VITAL_GAIN_PER_MILESTONE;
+  const extra=Number.isSafeInteger(bonuses?.[name]?.maxHp) && bonuses[name].maxHp > 0 ? bonuses[name].maxHp : 0;
+  return 100+Math.floor(level/VITAL_LEVEL_INTERVAL)*VITAL_GAIN_PER_MILESTONE+extra;
 }
 
 // Prefix the exact roster name so even a companion named "__proto__" is a safe replay key.
@@ -12,7 +13,7 @@ const memberKey=name=>'@'+name;
 
 export function companionHealth(state,name) {
   if (!name || name===state.player?.name || !travellingParty(state).includes(name)) return null;
-  const maximum=maximumHealth(name);
+  const maximum=maximumHealth(name,state.field?.companionBonuses);
   return {current:state.tower?.companionHp?.[memberKey(name)] ?? maximum,maximum};
 }
 
@@ -72,13 +73,13 @@ export function sameCompanionHealth(beforeTower,afterTower) {
     Object.entries(before).every(([key,hp])=>Object.hasOwn(after,key) && after[key]===hp);
 }
 
-export function validCompanionHealth(tower) {
+export function validCompanionHealth(tower, bonuses = null) {
   // Healthy and pre-combat saves omit this field, retaining their original replay stamps.
   if (!Object.hasOwn(tower,'companionHp')) return true;
   const records=tower.companionHp;
   if (!records || typeof records!=='object' || Array.isArray(records)) return false;
   return Object.entries(records).every(([key,hp])=>{
     const name=key.slice(1);
-    return key.startsWith('@') && validPartyName(name) && Number.isSafeInteger(hp) && hp>=0 && hp<maximumHealth(name);
+    return key.startsWith('@') && validPartyName(name) && Number.isSafeInteger(hp) && hp>=0 && hp<maximumHealth(name, bonuses);
   });
 }

@@ -818,3 +818,115 @@ html[data-theme="day"] .kit-perk-tag {
   background: rgba(46, 132, 80, 0.11);
   border-color: rgba(46, 132, 80, 0.36);
 }
+
+/* Masterwork gear badges, gift purpose tags, and guild facilities */
+.kit-gear-tier {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  font-style: normal;
+  line-height: 1.45;
+  border: 1px solid rgba(226, 182, 92, 0.5);
+  background: rgba(226, 182, 92, 0.14);
+  color: #e2b65c;
+  vertical-align: middle;
+}
+html[data-theme="day"] .kit-gear-tier {
+  color: #8f6214;
+  background: rgba(186, 134, 34, 0.12);
+  border-color: rgba(186, 134, 34, 0.42);
+}
+.kit-gear-stats {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  margin-inline-end: 6px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 750;
+  border: 1px solid var(--sub-border, var(--field-line));
+  background: var(--sub-soft, var(--field-faint));
+  color: var(--sub, var(--console-accent-text));
+}
+.kit-gift-kind {
+  margin-top: 6px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  font-weight: 750;
+  border: 1px solid rgba(235, 118, 146, 0.42);
+  background: rgba(235, 118, 146, 0.12);
+  color: #f095aa;
+}
+html[data-theme="day"] .kit-gift-kind {
+  color: #a63452;
+  background: rgba(196, 68, 102, 0.09);
+  border-color: rgba(196, 68, 102, 0.35);
+}
+.bag-gift-label.is-special {
+  color: #f095aa;
+  font-weight: 750;
+}
+html[data-theme="day"] .bag-gift-label.is-special {
+  color: #a63452;
+}
+.bag-gift-label small {
+  font-weight: 500;
+  color: var(--ink-muted, var(--field-muted));
+}
+.field-kit .kit-facility-banner {
+  margin-top: var(--kit-gap);
+  padding: 9px 10px;
+  border: 1px solid var(--sub-border, var(--field-line));
+  border-inline-start: 3px solid var(--sub, var(--field-accent));
+  background: var(--bg-elevated, var(--console-well));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.field-kit .kit-facility-head {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--sub, var(--console-accent-text));
+}
+.field-kit .kit-facility-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+}
+.field-kit .kit-facility-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-hair, var(--field-line));
+  background: var(--bg-panel, var(--field-panel));
+}
+.field-kit .kit-facility-pill strong {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-primary, var(--field-ink));
+}
+.field-kit .kit-facility-pill small {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--ink-secondary, var(--console-secondary));
+}
+.field-kit .kit-supply-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border-hair, var(--field-line));
+}
+.field-kit .kit-supply-copy {
+  font-size: 11px;
+  color: var(--ink-secondary, var(--console-secondary));
+}
+.field-kit .kit-supply-copy strong {
+  color: var(--ink-primary, var(--field-ink));
+}
