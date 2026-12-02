@@ -10,6 +10,7 @@
 const frame = document.querySelector('#game');
 const output = document.querySelector('#report');
 const requests = [];
+const openingRequests = [];
 const records = new Map();
 const model = 'tower-example';
 const otherModel = 'tower-example-mini';
@@ -39,6 +40,30 @@ async function until(condition,message) {
     await new Promise(resolve=>setTimeout(resolve,50));
   }
   throw new Error(message);
+}
+async function openRegeneration({twice=false,triggerSelector='#regenerate-scene'}={}) {
+  const doc=frame.contentDocument;
+  const button=doc.querySelector(triggerSelector);
+  button.click();
+  if (twice) button.click();
+  await until(()=>doc.querySelector('#regeneration-dialog')?.open,'리롤 지침 입력 열기');
+  assert(doc.querySelectorAll('.regeneration-dialog[open]').length===1,'중복 클릭해도 리롤 입력창은 하나');
+  return {dialog:doc.querySelector('#regeneration-dialog'),form:doc.querySelector('[data-regeneration-form]'),
+    input:doc.querySelector('#regeneration-instructions')};
+}
+async function submitRegeneration(instructions,{twice=false,expectedDraft,triggerSelector}={}) {
+  const {dialog,form,input}=await openRegeneration({twice,triggerSelector});
+  if (expectedDraft!==undefined) assert(input.value===expectedDraft,'같은 리롤 대상의 지침 초안 보존');
+  if (instructions!==undefined) {
+    input.value=instructions;
+    input.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  }
+  form.requestSubmit();
+  if (twice) {
+    form.requestSubmit();
+    frame.contentDocument.querySelector('#regenerate-scene')?.click();
+  }
+  await until(()=>!dialog.open,'리롤 제출 후 입력창 닫기');
 }
 window.setupPlaytest = w => {
   // The chronicle test covers native IndexedDB. Here the isolated local
@@ -77,6 +102,7 @@ window.setupPlaytest = w => {
     const result = value => Response.json({model:requestedModel,provider:'openai',text:JSON.stringify(value)});
     assert(url==='/api/game-model/scene' && init.method==='POST','알 수 없는 모델 요청');
     if (!packet.thisTurn) {
+      openingRequests.push(JSON.parse(init.body));
       const name=packet.party.meeting;
       const lead='종문성의 첫 손님이 건넨 자개단추가 아침 빛에 하얗게 반짝인다. ';
       const middle='성문 앞으로 지나가는 짐수레에는 손바닥만 한 조개 무늬가 몇 번이고 찍혔다. 젖은 천막 아래서 멈춰 선 바퀴 옆으로 종이 한 장이 천천히 밀려 나온다. ';
@@ -98,7 +124,7 @@ async function verifyRegeneration(page) {
   const {statusData}=await import(new URL('ui/status-data.js',app));
   const fixture=createGame({name:'해솔',ability:'염동력'});
   fixture.ui.replyMode='ai';
-  configured=true;selectedModel=model;requests.length=0;
+  configured=true;selectedModel=model;requests.length=0;openingRequests.length=0;
   records.clear();testSession.clear();
   const key='npsc:tower:training:save:'+fixture.id;
   records.set(key,JSON.stringify(fixture));records.set('npsc:tower:training:active',fixture.id);
@@ -112,8 +138,20 @@ async function verifyRegeneration(page) {
   await until(()=>frame.contentDocument!==before && find('#draft') && ready(),'0턴에서 다시 받기 준비');
   const modelBox=picker().getBoundingClientRect(), retryBox=icon().getBoundingClientRect(), sendBox=find('#scene-send').getBoundingClientRect();
   assert(retryBox.width>0 && modelBox.right<=retryBox.left+1 && retryBox.right<=sendBox.left+1,'모델 선택 오른쪽과 전송 왼쪽에 다시 받기 표시');
-  icon().click();
+  const openingGuide='해솔은 낯선 상인에게 먼저 공격하지 않는다.\n갈등이 전투로 이어지지 않도록 나레이션한다.';
+  const beforeCancel=JSON.stringify(saved());
+  const callsBeforeCancel=sceneCalls;
+  const cancelled=await openRegeneration({twice:true});
+  cancelled.input.value=openingGuide;
+  cancelled.input.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  cancelled.dialog.querySelector('[data-regeneration-cancel]').click();
+  await until(()=>!cancelled.dialog.open,'리롤 지침 입력 취소');
+  assert(sceneCalls===callsBeforeCancel && JSON.stringify(saved())===beforeCancel,'취소하면 모델 호출과 게임 변경 없음');
+  assert(frame.contentDocument.activeElement===icon(),'취소 후 리롤 버튼으로 초점 복귀');
+  await submitRegeneration('  '+openingGuide+'  ');
   await until(()=>saved().log[0]?.profileOpening==='model' && ready(),'기존 기본 프롤로그를 모델 장면으로 교체');
+  assert(openingRequests.length===1 && JSON.parse(openingRequests[0].prompt).regenerationInstructions===openingGuide,
+    '프롤로그 재생성 요청에만 공백을 정리한 여러 줄 지침 전달');
   assert(saved().id===fixture.id && saved().turn===0 && saved().clock.elapsedMinutes===fixture.clock.elapsedMinutes &&
     saved().log[0].id===fixture.log[0].id && saved().log[0].openingTitle==='성문의 자개단추','0턴·등반자·게임 시각을 유지한 프롤로그 교체');
   const draft=find('#draft');
@@ -141,11 +179,15 @@ async function verifyRegeneration(page) {
   }
   type(text);
   find('#action-form').requestSubmit();
-  (await nextRequest(1,false)).finish('{');
+  const firstRequest=await nextRequest(1,false);
+  assert(!Object.hasOwn(JSON.parse(firstRequest.prompt),'regenerationInstructions'),'프롤로그 지침이 다음 정상 행동에 남지 않음');
+  firstRequest.finish('{');
   await until(()=>saved().pendingReply && ready() && find('#reply-controls')?.textContent.includes('같은 행동'),'실패한 미완료 턴 재요청 가능');
   const action=saved().pendingReply.id;
-  icon().click();icon().click();
-  (await nextRequest(2,true)).finish(result('접힌 천 위로 빛이 번진다.'));
+  await submitRegeneration('   ',{twice:true,expectedDraft:''});
+  const blankRetry=await nextRequest(2,true);
+  assert(!Object.hasOwn(JSON.parse(blankRetry.prompt),'regenerationInstructions'),'빈 지침은 기존 재요청과 동일');
+  blankRetry.finish(result('접힌 천 위로 빛이 번진다.'));
   await until(()=>saved().turn===1 && !saved().pendingReply && ready(),'같은 대기 턴을 아이콘으로 완료');
   const prior=saved(), mechanics=resources(prior), priorLog=JSON.stringify(prior.log);
   assert(statusData(prior).vitals[1].current===9 && statusData(prior).progress.current===25,'최초 턴에서 MP와 발견 보상 반영');
@@ -155,23 +197,27 @@ async function verifyRegeneration(page) {
   picker().value='openai/'+otherModel;
   picker().dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
   await until(()=>selectedModel===otherModel && !picker().disabled && ready(),'다른 모델 선택 완료');
-  icon().click();icon().click();
+  const guidance='해솔은 남라온을 의심하지 않는다.\n동료를 배신하는 전개가 되지 않도록 나레이션한다.';
+  await submitRegeneration(guidance,{twice:true,expectedDraft:''});
   const invalid=await nextRequest(3,true);
+  assert(JSON.parse(invalid.prompt).regenerationInstructions===guidance,'완료된 장면 재생성에 관계·전개 지침 전달');
   assert(icon().disabled && invalid.expectedModel===otherModel,'생성 중 다시 누르기 차단 및 선택 모델 고정');
   invalid.finish('{');
   await until(()=>ready() && find('#reply-controls')?.textContent.trim(),'완료된 장면 재생성 오류 안내');
   checkRerollIndicator(false,'리롤 응답 오류 후');
   assert(JSON.stringify(saved().log)===priorLog && resources(saved())===mechanics && find('#draft').value===following,
     '응답 오류에서 기존 장면·게임 수치·작성 중인 선언 보존');
-  icon().click();
+  await submitRegeneration(undefined,{expectedDraft:guidance});
   const replacement=await nextRequest(4,true);
+  assert(JSON.parse(replacement.prompt).regenerationInstructions===guidance,'모델 응답 실패 후 지침을 다시 쓰지 않고 재요청');
   assert(replacement.expectedModel===otherModel && !replacement.prompt.includes('접힌 천 위로 빛이 번진다.'),'교체 요청 모델과 이전 답변 제외');
   rejectNextSceneSave=true;
   replacement.finish(result('은빛 선이 돌의 모서리를 가른다.'));
-  await until(()=>ready() && icon().title.includes('저장 다시 시도'),'생성 성공·저장 실패 시 받은 답변 복구');
+  await until(()=>ready() && (icon().dataset.tooltip || icon().title).includes('저장 다시 시도'),'생성 성공·저장 실패 시 받은 답변 복구');
   checkRerollIndicator(false,'리롤 저장 오류 후');
   assert(JSON.stringify(saved().log)===priorLog && resources(saved())===mechanics,'저장 실패 시 기존 슬롯 보존');
   icon().click();icon().click();
+  assert(!find('#regeneration-dialog')?.open,'받은 답변 저장만 재시도할 때 지침 입력창을 열지 않음');
   checkRerollIndicator(false,'받은 답변 저장만 다시 시도');
   await until(()=>hasText(saved(),'은빛 선이 돌의 모서리를 가른다.') && ready(),'받은 답변을 재호출 없이 저장');
   checkRerollIndicator(false,'저장 성공 후');
@@ -211,7 +257,7 @@ async function verifyRegeneration(page) {
 
   await until(ready,'삭제된 현재 턴에서 다시 받기 준비');
   const deletedLog=JSON.stringify(saved().log);
-  icon().click();
+  await submitRegeneration('',{expectedDraft:''});
   const failedRetry=await nextRequest(5,true);
   assert(!failedRetry.prompt.includes('은빛 선이 돌의 모서리를 가른다.'),'삭제한 이전 답변을 재생성 요청에서 제외');
   failedRetry.finish('{');
@@ -220,8 +266,10 @@ async function verifyRegeneration(page) {
     find('#scene-reading-scroll').textContent.includes('답변 삭제됨'),'재생성 실패 후 삭제 상태와 기존 게임 결과 유지');
 
   const newAnswer='돌을 들어 올리자 안쪽에서 물 한 방울이 굴러 나왔다.';
-  icon().click();icon().click();
-  (await nextRequest(6,true)).finish(result(newAnswer));
+  await submitRegeneration(guidance,{twice:true});
+  const guidedReplacement=await nextRequest(6,true);
+  assert(JSON.parse(guidedReplacement.prompt).regenerationInstructions===guidance,'삭제된 답변 재작성에도 지침 전달');
+  guidedReplacement.finish(result(newAnswer));
   await until(()=>hasText(saved(),newAnswer) && ready() && find('#scene-reading-scroll '+remove),
     '원래 입력에 새 답변을 붙이고 삭제 버튼 복원');
   const repaired=saved();
@@ -236,6 +284,18 @@ async function verifyRegeneration(page) {
   const reading=find('#scene-reading-scroll').textContent;
   assert(reading.includes(text) && reading.includes(newAnswer) && !reading.includes('답변 삭제됨') &&
     !reading.includes('은빛 선이 돌의 모서리를 가른다.') && requests.length===6,'재접속한 현재 장면에서 원래 입력과 새 답변 복원');
+  const nextDraft=find('#draft');
+  nextDraft.value=following;
+  nextDraft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
+  find('#action-form').requestSubmit();
+  await until(()=>requests.length===7,'리롤 후 다음 정상 턴 요청');
+  const nextTurn=JSON.parse(requests[6].prompt);
+  assert(nextTurn.thisTurn.declaration===following && !Object.hasOwn(nextTurn,'regenerationInstructions'),
+    '리롤 지침이 다음 턴 프롬프트에 영구 지침으로 누출되지 않음');
+  assert(!saved().log.some(line=>line.role==='player' && line.text.includes(guidance)),
+    '리롤 지침은 캐릭터 행동이나 대사로 기록되지 않음');
+  requests[6].finish(result('종소리가 성문 위로 길게 퍼진다.'));
+  await until(()=>saved().turn===2 && !saved().pendingReply && ready(),'리롤 이후 정상 다음 턴 완료');
 }
 
 async function verifyOfflineDeletedAnswer(page) {
@@ -260,6 +320,7 @@ async function verifyOfflineDeletedAnswer(page) {
   await until(()=>frame.contentDocument!==before && find('#scene-reading-scroll')?.textContent.includes('답변 삭제됨') &&
     find('#regenerate-scene') && !find('#regenerate-scene').disabled,'모델 없이 삭제된 기본 서술 다시 받기 준비');
   find('#regenerate-scene').click();
+  assert(!find('#regeneration-dialog')?.open,'기본 서술 복원은 적용할 수 없는 지침을 입력받지 않음');
   await until(()=>find('#scene-reading-scroll [data-act="delete-turn-answer"]') &&
     saved().log.some(line=>line.id===target.id && !line.answerDeleted),'모델 없이 기본 서술 복원');
   const result=saved();
@@ -427,7 +488,7 @@ async function run() {
   checkRerollIndicator(false,'중단한 턴을 다시 연 직후');
   draft=find('#draft');
   assert(requests.length===5 && state().pendingReply.id===interrupted && state().turn===4,'대기 중 재접속은 모델을 재호출하지 않아야 함');
-  find('#regenerate-scene').click();
+  await submitRegeneration();
   await checkRequest(5,'이 기록에서 다시 만나자.',true);
   await finish(5);
   const travel='노을쇠로 이동한다.';
@@ -439,7 +500,7 @@ async function run() {
   wrongArrival.finish(JSON.stringify({gm:'당신은 돛나루에 도착했다.',companion:''}));
   await until(()=>find('#reply-controls')?.textContent.includes('모델이 서술한 도착지(돛나루)') && find('[data-act="retry-ai"]'),'어긋난 도착지의 모델 재요청 안내');
   assert(requests.length===7 && state().turn===5 && state().place==='bellgate' && state().pendingReply.id===stagedMove,'위치 오류에서 턴 진행이나 모델 자동 재요청');
-  find('[data-act="retry-ai"]').click();
+  await submitRegeneration('',{triggerSelector:'[data-act="retry-ai"]'});
   await checkRequest(7,travel);
   assert(JSON.parse(requests.at(-1).prompt).location.name==='노을쇠','재요청한 목적지');
   const corrected=requests.at(-1);

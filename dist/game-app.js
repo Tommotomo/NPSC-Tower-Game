@@ -3,6 +3,8 @@ import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
 import './ui/scene/vendor/components/select.js';
 import {createAnswerCache} from './game/answer-cache.js';
+import {withRegenerationGuidance} from './game/regeneration-guidance.js';
+import {promptRegeneration,dismissRegenerationDialog} from './ui/regeneration-dialog.js';
 import {deleteTurnAnswer} from './game/turn-answer.js';
 import {createCharacterStart} from './game/character-start.js';
 import {openGameStore} from './game/game-store.js';
@@ -90,6 +92,7 @@ let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
 let closing = false, afterClose = null;
 let activeReplyKind = null, changingModel = false, replyError = '';
+let regenerationDraft = null, regenerationSubmitPending = false;
 let waitStartedAt = 0, waitTimer = null;
 let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
@@ -368,7 +371,7 @@ function paintReplyControls() {
       !pending && !target ? '이 장면은 게임에서 확정한 기록이야.' :
       !cachedAnswer && target?.mode!=='missing' && ((practice && !pending) || link.phase!=='ready') ? '다시 받을 롤플레잉 모델을 선택해 줘.' : '';
     regenerate.disabled=Boolean(reason);
-    regenerate.title=reason || (cachedAnswer ? '받은 장면 저장 다시 시도' : target?.mode==='missing' ? '같은 입력으로 답변 다시 받기' : '장면 다시 받기');
+    regenerate.title=reason || (cachedAnswer ? '받은 장면 저장 다시 시도' : target?.mode==='missing' ? '같은 입력으로 답변 다시 받기' : '추가 지침을 입력하고 장면 다시 받기');
     regenerate.setAttribute('aria-busy',String(activeReplyKind === 'regenerate'));
   }
   for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
@@ -436,7 +439,34 @@ function notifyTurnFieldChanges(beforeIds, turnId) {
   return sounded;
 }
 
-async function fetchSceneReply({basic=false,regenerate=false} = {}) {
+async function requestRegeneration(trigger,{regenerate=true} = {}) {
+  if (!playing() || regenerationSubmitPending || $('regeneration-dialog')?.open || activeReplyKind || sending || changingModel || switching || savingProfile || changingParty || designPreview) return;
+  const pending=state.pendingReply;
+  const target=pending ? null : currentRegenerationTarget(state);
+  if (!pending && !target) return;
+  const slot=state.id;
+  const key=pending?.id ?? regenerationKey(target);
+  const cached=answerCache.read(slot,key);
+  const localOnly=pending ? !needsSceneModel(state,pending.id) :
+    target?.mode==='missing' && (target.localOnly || state.ui.replyMode!=='ai' || modelClient.status.phase==='needs-settings');
+  if (cached || localOnly) {
+    sfx.play('send');
+    return fetchSceneReply({regenerate});
+  }
+  const sameTarget=()=>playing() && state.id===slot && (pending ? state.pendingReply?.id===pending.id :
+    !state.pendingReply && currentRegenerationTarget(state)?.token===target.token);
+  if (regenerationDraft?.slot!==slot || regenerationDraft.key!==key) regenerationDraft={slot,key,text:''};
+  const instructions=await promptRegeneration({turn:pending?.turn ?? target.turn,initialInstructions:regenerationDraft.text,trigger,
+    onSubmit:()=>{regenerationSubmitPending=true;},
+    onDraft:text=>{if (sameTarget()) regenerationDraft={slot,key,text};}});
+  regenerationSubmitPending=false;
+  if (instructions===null) return;
+  if (!sameTarget()) return notice('다시 받을 장면이 바뀌었어. 현재 장면에서 다시 시도해 줘.');
+  sfx.play('send');
+  return fetchSceneReply({regenerate,instructions});
+}
+
+async function fetchSceneReply({basic=false,regenerate=false,instructions=''} = {}) {
   if (!playing() || activeReplyKind || sending || changingModel || switching || savingProfile || changingParty || designPreview) return;
   const pending=state.pendingReply;
   const target=regenerate && !pending ? currentRegenerationTarget(state) : null;
@@ -471,6 +501,9 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
         return;
       }
     }
+    if ((localReplacement || !requestModel) && instructions.trim()) {
+      throw Error('추가 지침을 적용하려면 롤플레잉 모델을 선택한 뒤 다시 받아 줘.');
+    }
     if (target) {
       if (draftDirty && !await saveDraft()) return;
       await saving;
@@ -481,7 +514,7 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
       const opening=target?.mode==='opening' ? buildRegenerateOpeningRequest(state) : null;
       if (requestModel && !localReplacement) {
         const request=opening || (target ? buildCompletedSceneRequest(state,target) : buildSceneRequest(state,id));
-        reply=await modelClient.generate(request,{context:{...(opening ? {kind:'opening'} : {}),turn,playerName:state.player.name}});
+        reply=await modelClient.generate(withRegenerationGuidance(request,instructions),{context:{...(opening ? {kind:'opening'} : {}),turn,playerName:state.player.name}});
         if (opening) reply={...reply,openingRequest:opening};
       }
       if (!sameTarget()) return;
@@ -501,6 +534,7 @@ async function fetchSceneReply({basic=false,regenerate=false} = {}) {
       });
       if (saved) {
         answerCache.clear(slot);
+        if (regenerationDraft?.slot===slot && regenerationDraft.key===id) regenerationDraft=null;
         announce(state.turn + (target ? '턴 장면을 다시 받았어.' : basic ? '턴 장면을 기본 서술로 마쳤어.' : '턴 장면이 도착했어.'));
         show();
         if (target) {
@@ -1489,6 +1523,8 @@ async function saveLogEdit(form) {
 }
 
 function setGame(next) {
+  dismissRegenerationDialog();
+  regenerationDraft=null;
   editDraft = null; editStart = null; editSurface = null;
   editingLog = null; savingLogEdit = false;
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
@@ -1990,8 +2026,7 @@ document.addEventListener('click',async event => {
   if (action === 'cancel-log-edit') return cancelLogEdit();
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
   if (action === 'regenerate-scene' || action === 'retry-ai') {
-    sfx.play('send');
-    return void fetchSceneReply({regenerate:action==='regenerate-scene' || !state.pendingReply});
+    return void requestRegeneration(button,{regenerate:action==='regenerate-scene' || !state.pendingReply});
   }
   if (action === 'finish-practice' && !switching) return void fetchSceneReply({basic:true});
 });
@@ -2037,7 +2072,7 @@ document.addEventListener('change',event => {
   }
 });
 document.addEventListener('keydown',event => {
-  if (event.target.closest?.('.campfire-dialog, .inn-dialog')) return;
+  if (event.target.closest?.('.campfire-dialog, .inn-dialog, .regeneration-dialog')) return;
   const card = event.target.closest?.('.presence-person[open]');
   if (card && event.key === 'Escape') {
     event.preventDefault();
@@ -2163,6 +2198,7 @@ window.addEventListener('pageshow',event => {
   if (event.persisted) void refreshModelSettings();
 });
 window.addEventListener('pagehide',() => {
+  dismissRegenerationDialog();
   stopWaitingTimer();
   if (!designPreview) modelClient.cancelGeneration();
   saveDraft();
