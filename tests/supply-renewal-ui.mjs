@@ -5,6 +5,7 @@ import {createGame} from '../dist/game/engine.js';
 import {addDynamicQuest, fieldView, grantDynamicItem} from '../dist/game/field-kit.js';
 import {equipJobWeapon} from '../dist/game/job-system.js';
 import {fieldKitPanel} from '../dist/ui/field-kit.js';
+import {sceneView} from '../dist/ui/views.js';
 
 test('unified supply renewal renders Quest A without details accordion, fixed 4-col bag split, blacksmith sections, craft filters, and vivid vermilion CSS', () => {
   const state = equipJobWeapon(createGame({name: '리뉴얼 검증'}), 'main').state;
@@ -74,4 +75,34 @@ test('unified supply renewal renders Quest A without details accordion, fixed 4-
   assert.doesNotMatch(kitCss + smithCss, /#bc3f28|78%,\s*#000/);
   assert.doesNotMatch(kitCss, /\.kit-bag-dock\.is-open\[data-cat-tone/);
   assert.doesNotMatch(kitCss, /\.kit-shop-inspector\[data-cat-tone/);
+
+  // 6) Pixel-art sprites in Supply window must strictly use 16px multiples
+  const spriteRules = [
+    [kitCss, /\.money-part img\s*\{[^}]*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-shop-tile \.kit-price \.money-part img\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-ico img\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-ico \.kit-quest-marker\.is-letter\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-ico \.kit-quest-marker\.is-check\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-tile-art\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-item-art\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-slot-art\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-dock-ico \.kit-tile-art\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-launch-art\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [smithCss, /\.kit-blacksmith-icon img\s*\{[^}]*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+  ];
+  for (const [css, re] of spriteRules) {
+    const m = css.match(re);
+    assert.ok(m, `missing sprite size rule: ${re}`);
+    const w = Number(m[1]);
+    const h = Number(m[2]);
+    assert.equal(w % 16, 0, `${re} width ${w}px must be a multiple of 16`);
+    assert.equal(h % 16, 0, `${re} height ${h}px must be a multiple of 16`);
+  }
+
+  // 7) Linked line omits the duplicate Town Shop button (already accessible via bottom-right SHOP button)
+  const linked = sceneView({state});
+  const linkedActions = /<div class="linked-actions"[\s\S]*?<\/div>/.exec(linked)?.[0] || '';
+  assert.ok(linkedActions, 'linked-actions bar should render');
+  assert.doesNotMatch(linkedActions, /data-town-shops|마을 상점/);
+  assert.match(linkedActions, /campfire-open/);
 });
