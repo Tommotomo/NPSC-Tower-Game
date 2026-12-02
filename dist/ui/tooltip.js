@@ -1,6 +1,6 @@
 // Global Paperlogy custom tooltip controller for NPSC Tower Game.
 // Intercepts all native `title` attributes (including on disabled controls and
-// inside modal <dialog> top-layers) and renders a unified Hybrid Tactical Glass
+// inside modal <dialog> top-layers) and renders a minimal 0px Floating Ink
 // tooltip using Paperlogy typography.
 
 const SKIP_TAGS = new Set(['TITLE', 'IFRAME', 'LINK', 'STYLE', 'SCRIPT', 'SVG']);
@@ -86,15 +86,17 @@ export function parseTooltipSpec(rawText, {disabled = false, tone = '', kicker =
 
 export function renderTooltipInnerHTML(spec) {
   if (!spec) return '';
-  const pill = spec.kicker ? `<span class="npsc-tooltip-pill">${escapeHTML(spec.kicker)}</span>` : '';
+  const dot = (spec.tone === 'warn' || spec.tone === 'buff')
+    ? `<span class="npsc-tooltip-dot" aria-hidden="true"></span>`
+    : '';
+  const kicker = spec.kicker ? `<span class="npsc-tooltip-kicker">${escapeHTML(spec.kicker)}</span>` : '';
   const body = spec.sub ? `<div class="npsc-tooltip-sub">${escapeHTML(spec.sub)}</div>` : '';
   return `<div class="npsc-tooltip-head">`
-    + `<span class="npsc-tooltip-dot" aria-hidden="true"></span>`
+    + dot
     + `<span class="npsc-tooltip-title">${escapeHTML(spec.title)}</span>`
-    + pill
+    + kicker
     + `</div>`
-    + body
-    + `<span class="npsc-tooltip-arrow" aria-hidden="true"></span>`;
+    + body;
 }
 
 function isUpgradableElement(node) {
@@ -201,7 +203,7 @@ export function initCustomTooltips(doc = globalThis.document) {
 
     const vp = viewportRect();
     const tip = portal.getBoundingClientRect();
-    const gap = 9;
+    const gap = 7;
     const pad = 8;
 
     let placement = 'top';
@@ -218,12 +220,10 @@ export function initCustomTooltips(doc = globalThis.document) {
 
     const centerX = rect.left + (rect.width / 2);
     const left = Math.max(vp.left + pad, Math.min(vp.right - tip.width - pad, centerX - (tip.width / 2)));
-    const arrowX = Math.max(12, Math.min(tip.width - 12, centerX - left));
 
     portal.dataset.placement = placement;
     portal.style.left = `${Math.round(left)}px`;
     portal.style.top = `${Math.round(top)}px`;
-    portal.style.setProperty('--tt-arrow-x', `${Math.round(arrowX)}px`);
   }
 
   function renderAndOpen(trigger) {

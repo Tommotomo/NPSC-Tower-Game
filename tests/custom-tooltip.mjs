@@ -55,17 +55,24 @@ test('parseTooltipSpec categorizes item, weather, buff, disabled/warn, and compa
   assert.equal(parseTooltipSpec('   '), null);
 });
 
-test('renderTooltipInnerHTML builds hybrid Paperlogy markup and escapes HTML safely', () => {
+test('renderTooltipInnerHTML builds minimal Floating Ink markup and escapes HTML safely', () => {
   const spec = parseTooltipSpec('<b>테스트</b> — <img onerror=alert(1)>');
   const html = renderTooltipInnerHTML(spec);
-  assert.match(html, /npsc-tooltip-dot/);
+  assert.doesNotMatch(html, /npsc-tooltip-dot/);
+  assert.doesNotMatch(html, /npsc-tooltip-arrow/);
   assert.match(html, /npsc-tooltip-title/);
-  assert.match(html, /npsc-tooltip-pill/);
+  assert.match(html, /npsc-tooltip-kicker/);
   assert.match(html, /npsc-tooltip-sub/);
-  assert.match(html, /npsc-tooltip-arrow/);
   assert.ok(!html.includes('<b>'));
   assert.ok(!html.includes('<img'));
   assert.ok(html.includes('&lt;b&gt;테스트&lt;/b&gt;'));
+
+  const warnHtml = renderTooltipInnerHTML(parseTooltipSpec('MP 3 필요', {disabled: true}));
+  assert.match(warnHtml, /npsc-tooltip-dot/);
+  assert.match(warnHtml, /npsc-tooltip-kicker/);
+
+  const buffHtml = renderTooltipInnerHTML(parseTooltipSpec('남라온 연인 시너지 MP 경감'));
+  assert.match(buffHtml, /npsc-tooltip-dot/);
 });
 
 test('upgradeTitleAttribute and upgradeTooltipsInTree migrate title to data-tooltip while respecting skip tags', () => {
@@ -124,8 +131,10 @@ test('all HTML entrypoints and CSS assets wire Paperlogy custom tooltips consist
 
   const css = readFileSync(join(root, 'dist', 'ui', 'tooltip.css'), 'utf8');
   assert.match(css, /font-family:\s*"Paperlogy"/);
-  assert.match(css, /backdrop-filter:\s*blur\(/);
-  assert.match(css, /border-top:\s*1px dashed/);
+  assert.match(css, /border-radius:\s*0;/);
+  assert.doesNotMatch(css, /backdrop-filter:/);
+  assert.doesNotMatch(css, /border-top:\s*1px dashed/);
+  assert.doesNotMatch(css, /\.npsc-tooltip-arrow/);
   assert.match(css, /html\[data-theme="day"\] \.npsc-tooltip/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });

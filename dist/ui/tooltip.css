@@ -1,9 +1,10 @@
 /* ============================================================================
-   NPSC · 탑 등반 — Custom Paperlogy Tooltip (Hybrid Tactical Glass)
-   Combines:
-     - Tactical Dossier 0px architectural frame, corner reticles, 3px accent bar
-     - Editorial frosted translucency, inner top sheen, diamond node, dashed divider
-     - Paperlogy (페이퍼로지) typography across Night & Day themes
+   NPSC · 탑 등반 — Custom Paperlogy Tooltip (Minimal Floating Ink, 0px)
+   Clean, understated floating tooltip:
+     - 0px architectural edges, no pointer arrow, no decorative brackets/dividers
+     - High-contrast matte ink surface across Night & Day themes
+     - 5px semantic status dot reserved strictly for warn & buff states
+     - Paperlogy (페이퍼로지) typography
    ============================================================================ */
 
 @font-face {
@@ -11,6 +12,22 @@
   src: local("Paperlogy"), local("페이퍼로지"),
        url("../assets/fonts/comparison/Paperlogy-4Regular.woff2") format("woff2");
   font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: local("Paperlogy Medium"), local("페이퍼로지 Medium"),
+       url("../assets/fonts/comparison/Paperlogy-5Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: local("Paperlogy SemiBold"), local("페이퍼로지 SemiBold"),
+       url("../assets/fonts/comparison/Paperlogy-6SemiBold.woff2") format("woff2");
+  font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
@@ -24,35 +41,26 @@
 }
 
 .npsc-tooltip {
-  --tt-bg: rgba(21, 24, 30, 0.92);
-  --tt-arrow-bg: #171a20;
-  --tt-ink: var(--ink-primary, #eef0f3);
-  --tt-ink-sub: var(--ink-secondary, #b7bdc6);
-  --tt-border: var(--border-strong, rgba(232, 236, 240, 0.22));
-  --tt-hair: var(--border-hair, rgba(232, 236, 240, 0.11));
-  --tt-sheen: rgba(255, 255, 255, 0.06);
-  --tt-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.34);
-  --tt-accent: var(--sub, #7ea8be);
-  --tt-accent-soft: var(--sub-soft, rgba(126, 168, 190, 0.14));
-  --tt-accent-border: var(--sub-border, rgba(126, 168, 190, 0.44));
-  --tt-accent-text: var(--sub, #7ea8be);
-  --tt-arrow-x: 24px;
+  --tt-bg: #1e222a;
+  --tt-ink: #f3f5f8;
+  --tt-ink-sub: #aeb6c2;
+  --tt-kicker: #8590a0;
+  --tt-border: rgba(255, 255, 255, 0.12);
+  --tt-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+  --tt-dot: transparent;
 
   position: fixed;
   top: 0;
   left: 0;
   z-index: 2147483647;
   pointer-events: none;
-  max-width: min(300px, calc(100vw - 16px));
+  max-width: min(296px, calc(100vw - 16px));
   min-width: 0;
-  padding: 8px 11px 8.5px;
+  padding: 6.5px 10.5px;
   border-radius: 0;
   border: 1px solid var(--tt-border);
-  border-inline-start: 3px solid var(--tt-accent);
   background: var(--tt-bg);
-  backdrop-filter: blur(10px) saturate(1.15);
-  -webkit-backdrop-filter: blur(10px) saturate(1.15);
-  box-shadow: var(--tt-shadow), inset 0 1px 0 var(--tt-sheen);
+  box-shadow: var(--tt-shadow);
   color: var(--tt-ink);
   font-family: "Paperlogy", "페이퍼로지", var(--kr-font, "Pretendard", "Malgun Gothic", sans-serif);
   font-style: normal;
@@ -65,9 +73,9 @@
   visibility: hidden;
   transform: translate3d(0, 4px, 0);
   transition:
-    opacity 115ms ease,
-    transform 145ms cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 145ms;
+    opacity 110ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 140ms;
 }
 
 .npsc-tooltip[data-placement="bottom"] {
@@ -79,168 +87,92 @@
   visibility: visible;
   transform: translate3d(0, 0, 0);
   transition:
-    opacity 115ms ease,
-    transform 145ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 110ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s linear 0s;
 }
 
-/* Day / Ice Slate theme palette */
+/* Day / Ice Slate theme: keep high-contrast deep slate ink */
 html[data-theme="day"] .npsc-tooltip {
-  --tt-bg: rgba(248, 250, 252, 0.94);
-  --tt-arrow-bg: #f6f8fa;
-  --tt-ink: var(--ink-primary, #161a1e);
-  --tt-ink-sub: var(--ink-secondary, #434d57);
-  --tt-border: var(--border-strong, rgba(24, 30, 36, 0.24));
-  --tt-hair: var(--border-hair, rgba(24, 30, 36, 0.13));
-  --tt-sheen: rgba(255, 255, 255, 0.85);
-  --tt-shadow: 0 10px 24px rgba(18, 25, 34, 0.16), 0 2px 6px rgba(18, 25, 34, 0.08);
-  --tt-accent: var(--sub, #3d6d84);
-  --tt-accent-soft: var(--sub-soft, rgba(61, 109, 132, 0.12));
-  --tt-accent-border: var(--sub-border, rgba(61, 109, 132, 0.42));
-  --tt-accent-text: var(--sub, #3d6d84);
+  --tt-bg: #1d2229;
+  --tt-ink: #f4f6f8;
+  --tt-ink-sub: #b4bcc8;
+  --tt-kicker: #8c96a6;
+  --tt-border: rgba(255, 255, 255, 0.08);
+  --tt-shadow: 0 8px 18px rgba(15, 21, 30, 0.20), 0 2px 5px rgba(15, 21, 30, 0.10);
 }
 
 /* Semantic tones */
 .npsc-tooltip[data-tone="warn"] {
-  --tt-accent: var(--point, #ed5135);
-  --tt-accent-soft: var(--point-soft, rgba(237, 81, 53, 0.14));
-  --tt-accent-border: var(--point-border, rgba(237, 81, 53, 0.50));
-  --tt-accent-text: var(--point-text, #f38873);
-  border-color: var(--tt-accent-border);
-}
-
-html[data-theme="day"] .npsc-tooltip[data-tone="warn"] {
-  --tt-accent: #d63f24;
-  --tt-accent-soft: rgba(214, 63, 36, 0.10);
-  --tt-accent-border: rgba(214, 63, 36, 0.46);
-  --tt-accent-text: #b92f17;
+  --tt-dot: #f26b52;
+  --tt-kicker: #f49988;
 }
 
 .npsc-tooltip[data-tone="buff"] {
-  --tt-accent: #68b684;
-  --tt-accent-soft: rgba(104, 182, 132, 0.15);
-  --tt-accent-border: rgba(104, 182, 132, 0.46);
-  --tt-accent-text: #7fd09b;
-}
-
-html[data-theme="day"] .npsc-tooltip[data-tone="buff"] {
-  --tt-accent: #267847;
-  --tt-accent-soft: rgba(38, 120, 71, 0.11);
-  --tt-accent-border: rgba(38, 120, 71, 0.40);
-  --tt-accent-text: #1f683c;
-}
-
-/* Tactical right-hand corner reticles (Option A) */
-.npsc-tooltip::before,
-.npsc-tooltip::after {
-  content: "";
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  pointer-events: none;
-}
-
-.npsc-tooltip::before {
-  top: -1px;
-  right: -1px;
-  border-top: 2px solid var(--tt-accent);
-  border-right: 2px solid var(--tt-accent);
-}
-
-.npsc-tooltip::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 2px solid var(--tt-accent);
-  border-right: 2px solid var(--tt-accent);
+  --tt-dot: #6cc48b;
+  --tt-kicker: #8bd8a6;
 }
 
 /* Compact single-line padding */
 .npsc-tooltip.is-compact {
-  padding: 6px 10px 6.5px;
+  padding: 5px 9.5px;
 }
 
-/* Header row: diamond dot + title + optional editorial pill */
+/* Header row: optional semantic dot + title + quiet plain kicker */
 .npsc-tooltip-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
 }
 
 .npsc-tooltip-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
+  display: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 5.5px;
+  border-radius: 9999px;
   flex: 0 0 auto;
-  background: var(--tt-accent);
-  transform: translateY(-1px) rotate(45deg);
+  background: var(--tt-dot);
+}
+
+.npsc-tooltip[data-tone="warn"] .npsc-tooltip-dot,
+.npsc-tooltip[data-tone="buff"] .npsc-tooltip-dot {
+  display: inline-block;
 }
 
 .npsc-tooltip-title {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.38;
   color: var(--tt-ink);
   min-width: 0;
   flex: 1 1 auto;
 }
 
-.npsc-tooltip-pill {
+.npsc-tooltip-kicker {
   flex: 0 0 auto;
+  margin-top: 2px;
   margin-inline-start: 4px;
-  padding: 1px 5px;
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: 0.04em;
-  border: 1px solid var(--tt-accent-border);
-  background: var(--tt-accent-soft);
-  color: var(--tt-accent-text);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--tt-kicker);
 }
 
-/* Dashed editorial divider + secondary copy (Option B) */
+/* Secondary copy separated cleanly by spacing and ink tone */
 .npsc-tooltip-sub {
-  margin-top: 5px;
-  padding-top: 5px;
-  border-top: 1px dashed var(--tt-hair);
-  font-size: 11.5px;
+  margin-top: 2.5px;
+  font-size: 11px;
   font-weight: 400;
-  line-height: 1.46;
+  line-height: 1.44;
   color: var(--tt-ink-sub);
 }
 
-/* Directional pointer arrow */
-.npsc-tooltip-arrow {
-  position: absolute;
-  left: var(--tt-arrow-x);
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  background: var(--tt-arrow-bg);
-  transform: rotate(45deg);
-  pointer-events: none;
-}
-
-.npsc-tooltip[data-placement="top"] .npsc-tooltip-arrow {
-  bottom: -5px;
-  border-right: 1px solid var(--tt-border);
-  border-bottom: 1px solid var(--tt-border);
-}
-
-.npsc-tooltip[data-placement="bottom"] .npsc-tooltip-arrow {
-  top: -5px;
-  border-left: 1px solid var(--tt-border);
-  border-top: 1px solid var(--tt-border);
-}
-
-.npsc-tooltip[data-tone="warn"][data-placement="top"] .npsc-tooltip-arrow {
-  border-right-color: var(--tt-accent-border);
-  border-bottom-color: var(--tt-accent-border);
-}
-
-.npsc-tooltip[data-tone="warn"][data-placement="bottom"] .npsc-tooltip-arrow {
-  border-left-color: var(--tt-accent-border);
-  border-top-color: var(--tt-accent-border);
+.npsc-tooltip[data-tone="warn"] .npsc-tooltip-sub,
+.npsc-tooltip[data-tone="buff"] .npsc-tooltip-sub {
+  padding-inline-start: 11px;
 }
 
 @media (prefers-reduced-motion: reduce) {
