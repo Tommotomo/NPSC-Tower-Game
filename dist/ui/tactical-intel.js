@@ -9,12 +9,13 @@ import {companionHealth} from '../game/party-health.js';
 import {npcProgress} from '../game/npc-progression.js';
 import {statusData} from './status-data.js';
 import {affinityReading} from './affinity.js';
-import {castCurrentJobLabel} from '../game/cast-library.js';
+import {castCurrentJobLabel, castPerson} from '../game/cast-library.js';
 import {actionButton, escapeHTML as h} from './shared.js';
 
 const presenceLabels = {party:'파티원', npc:'현장 NPC', extra:'엑스트라'};
 const presenceOrder = {party:0, npc:1, extra:2};
 const genericPartyRoles = new Set(['장면에서 만난 인물', '이 장면에서 만남', '직접 등록한 인물']);
+const isPresenceCharacter = person => person.kind === 'party' || Boolean(castPerson(person.name));
 
 const activeToasts = new Map();
 
@@ -411,7 +412,9 @@ function presenceTelemetry(health, progress, id) {
 export function renderPresenceIntelPanel(state) {
   const model = statusData(state);
   const kit = fieldView(state);
-  const nearby = model.nearby.slice().sort((left,right) => presenceOrder[left.kind] - presenceOrder[right.kind]);
+  const nearby = model.nearby
+    .filter(isPresenceCharacter)
+    .sort((left,right) => presenceOrder[left.kind] - presenceOrder[right.kind]);
   const activeCount = nearby.length;
 
   const badgeHTML = activeCount > 0

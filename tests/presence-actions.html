@@ -46,13 +46,16 @@ function escape() {
 
 async function inspect(width,page) {
   frame.style.width=width+'px';
-  const guest='길잡이 <여울>';
+  const guest='차무연';
+  const secondMain='남라온';
+  const minor='하나';
   const state=createGame({name:'인물 카드 검사'});
   changeParty(state,'join','원새벽');
   changeParty(state,'join','단우주');
   changeParty(state,'join','권파도');
   changeParty(state,'meet',guest);
-  changeParty(state,'meet','하나');
+  changeParty(state,'meet',secondMain);
+  changeParty(state,'meet',minor);
   state.log.push({id:crypto.randomUUID(),role:'companion',speaker:'원새벽',turn:state.turn,place:state.place,text:'여기서 기다릴게.'});
   const key='npsc:tower:training:save:'+state.id;
   const local=storage([[key,JSON.stringify(state)],['npsc:tower:training:active',state.id]]);
@@ -77,6 +80,7 @@ async function inspect(width,page) {
   const action=(name,command)=>findAction(name,'party-change',command);
   const confirm=(name,command)=>findAction(name,'presence-confirm',command);
   await load();
+  check(!card(minor),'비메인 단역 NPC는 인물 목록에 표시하지 않음');
   check(!summary('원새벽').querySelector('.presence-chevron') && getComputedStyle(summary('원새벽')).listStyleType==='none','인물 카드의 펼침 아이콘 숨김');
   open('원새벽');
   const member=card('원새벽');
@@ -106,8 +110,8 @@ async function inspect(width,page) {
   press(action(guest,'join'));
   await until(()=>saved().partyMembers.includes(guest) && card(guest) && !card(guest).open,'선택 인물 합류 반영');
   check(doc().activeElement===summary(guest),'합류 후 선택 인물로 초점 복원');
-  open('하나');
-  const full=action('하나','join');
+  open(secondMain);
+  const full=action(secondMain,'join');
   check(full.disabled && doc().getElementById(full.getAttribute('aria-describedby'))?.textContent.includes('정원'),'정원이 찼을 때 합류 불가 사유');
   await load();
   open(guest);
@@ -128,16 +132,16 @@ async function inspect(width,page) {
   press(confirm('단우주','disband'));
   press(action('단우주','disband'));
   await until(()=>!saved().partyMembers.length && !card('원새벽') && !card('단우주'),'파티 전체 해산');
-  check(visible(summary('하나')) && saved().scenePeople.includes('하나'),'파티 해산 후 현장 인물 유지');
+  check(visible(summary(secondMain)) && saved().scenePeople.includes(secondMain),'파티 해산 후 현장 인물 유지');
   check(saved().turn===state.turn,'파티 관리 중 기존 장면 턴 유지');
-  await load('하나');
+  await load(secondMain);
   check(!card('원새벽') && !card(guest) && !card('권파도') && !card('단우주'),'재접속 후 추방과 해산 유지');
   const draft=doc().getElementById('draft');
   draft.value='나는 다음 지형으로 이동한다.';
   draft.dispatchEvent(new frame.contentWindow.Event('input',{bubbles:true}));
   draft.form.requestSubmit();
-  await until(()=>saved().turn===state.turn+1 && !card('하나'),'지형 이동 후 미합류 인물 카드 정리');
-  check(!saved().scenePeople.includes('하나'),'이동 후 현장 인물 명단 저장');
+  await until(()=>saved().turn===state.turn+1 && !card(secondMain),'지형 이동 후 미합류 인물 카드 정리');
+  check(!saved().scenePeople.includes(secondMain),'이동 후 현장 인물 명단 저장');
 }
 try {
   const html=new DOMParser().parseFromString(await (await fetch(new URL('index.html',app))).text(),'text/html');

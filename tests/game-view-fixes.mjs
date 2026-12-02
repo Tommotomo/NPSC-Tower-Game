@@ -182,7 +182,7 @@ test('all 27 canon NPCs map to worldbuilding portraits and render in the left sl
   assert.ok(detail.includes(npcPortraitUrl('남라온')));
 });
 
-test('presence cards distinguish party members, recorded NPCs and dialogue-only extras', () => {
+test('presence panel only displays party members and main canon NPCs while statusData still tracks extras and minor NPCs', () => {
   const state = createGame({name:'단비'}, {firstMeeting:'남라온',travelTogether:true});
   advanceScene(state, {kind:'act',text:'화덕 앞에서 잠깐 기다린다.',expectedTurn:state.turn}, true);
   finishScene(state, state.pendingReply.id, {provider:'test',model:'test',text:JSON.stringify({
@@ -192,26 +192,33 @@ test('presence cards distinguish party members, recorded NPCs and dialogue-only 
   includeScenePeople(state, ['화덕 당번','모세','울바']);
   changeParty(state, 'meet', '수린');
 
-  function checkCards(expected) {
+  function checkCards(visible, hidden = []) {
     const people = new Map(statusData(state).nearby.map(person => [person.name,person]));
     const cards = renderPresenceIntelPanel(state).match(/<article\b[^>]*>[\s\S]*?<\/article>/g) || [];
     const kinds = cards.map(card => card.match(/data-kind="([^"]+)"/)[1]);
     assert.deepEqual(kinds, ['party','npc','extra'].flatMap(kind => kinds.filter(value => value === kind)));
-    for (const [name,kind,label,detail] of expected) {
+    for (const [name,kind,label,detail] of visible) {
       assert.equal(people.get(name)?.kind, kind, name);
       const card = cards.find(html => html.includes(`class="presence-name">${name}</strong>`));
       assert.ok(card?.includes(`data-kind="${kind}"`), name);
       assert.ok(card.includes(`>${label}<`), name);
       if (detail) assert.ok(card.includes(detail), name);
     }
+    for (const [name,kind] of hidden) {
+      assert.equal(people.get(name)?.kind, kind, name);
+      assert.ok(!cards.some(html => html.includes(`class="presence-name">${name}</strong>`)), `${name} should be hidden from presence panel`);
+    }
   }
-  checkCards([
-    ['남라온','party','파티원'], ['모세','npc','현장 NPC'], ['울바','npc','현장 NPC','임시 대피소지기'],
-    ['수린','npc','현장 NPC'], ['화덕 당번','extra','엑스트라','다음 빵은 곧 나와요.'],
-  ]);
+  checkCards(
+    [['남라온','party','파티원'], ['모세','npc','현장 NPC']],
+    [['울바','npc'], ['수린','npc'], ['화덕 당번','extra']],
+  );
   changeParty(state, 'cooperate', '수린');
   changeParty(state, 'join', '화덕 당번');
-  checkCards([['수린','npc','현장 NPC','현장 협력'], ['화덕 당번','party','파티원']]);
+  checkCards(
+    [['남라온','party','파티원'], ['화덕 당번','party','파티원'], ['모세','npc','현장 NPC']],
+    [['울바','npc'], ['수린','npc']],
+  );
 });
 
 test('roleplaying quest completion marks active quests ready and exposes completion buttons in field kit and HUD', () => {
@@ -629,12 +636,12 @@ test('in-scene NPCs described in the same space always appear in the right prese
   assert.equal(statusData(state).nearby.find(p => p.name === '편도아')?.speech, '바람이 불기 전에 줄을 먼저 매 두어야 합니다.');
 
   const panel = renderPresenceIntelPanel(state);
-  assert.ok(panel.includes('class="presence-name">정원 사공</strong>'));
+  assert.ok(!panel.includes('class="presence-name">정원 사공</strong>'), 'minor resident should stay hidden in presence UI');
   assert.ok(panel.includes('class="presence-name">편도아</strong>'));
   assert.ok(panel.includes('class="presence-name">단우주</strong>'));
   assert.ok(panel.includes(npcPortraitUrl('편도아')));
 
-  // Adding a 4th person in the same space is NOT truncated by slice(0, 3).
+  // Adding more main NPCs in the same space is NOT truncated by slice(0, 3).
   advanceScene(state, {kind: 'act', text: '주변에 모인 사람들을 둘러본다.', expectedTurn: state.turn}, true);
   finishScene(state, state.pendingReply.id, {
     provider: 'test', model: 'test',
@@ -645,7 +652,7 @@ test('in-scene NPCs described in the same space always appear in the right prese
     }),
   });
   const panel4 = renderPresenceIntelPanel(state);
-  assert.ok(panel4.includes('class="presence-name">정원 사공</strong>'));
+  assert.ok(!panel4.includes('class="presence-name">정원 사공</strong>'));
   assert.ok(panel4.includes('class="presence-name">편도아</strong>'));
   assert.ok(panel4.includes('class="presence-name">단우주</strong>'));
   assert.ok(panel4.includes('class="presence-name">모세</strong>'));

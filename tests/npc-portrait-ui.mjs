@@ -6,13 +6,15 @@ import {changeParty} from '../dist/game/party.js';
 import {renderPresenceIntelPanel} from '../dist/ui/tactical-intel.js';
 import {companionView} from '../dist/ui/views.js';
 
-function checkPortraits(state, name, expectedText, expectedLabel) {
-  const card = renderPresenceIntelPanel(state).match(/<article class="presence-card"[\s\S]*?<\/article>/g)
-    .find(html=>html.includes('class="presence-name">'+name+'</strong>'));
+function checkPortraits(state, name, expectedText, expectedLabel, {inPresence = true} = {}) {
+  const cards = renderPresenceIntelPanel(state).match(/<article class="presence-card"[\s\S]*?<\/article>/g) || [];
+  const card = cards.find(html=>html.includes('class="presence-name">'+name+'</strong>'));
   const profile = companionView({state,places:PLACES});
-  assert.ok(card, name+' must have a presence card');
+  if (inPresence) assert.ok(card, name+' must have a presence card');
+  else assert.equal(card, undefined, name+' must stay hidden from presence panel');
   assert.ok(profile.includes('class="vx-person-name">'+name+'</h3>'));
-  for (const [html,container] of [[card,'presence-avatar'],[profile,'vx-person-avatar']]) {
+  const targets = inPresence ? [[card,'presence-avatar'],[profile,'vx-person-avatar']] : [[profile,'vx-person-avatar']];
+  for (const [html,container] of targets) {
     const portrait = html.split('class="'+container+'">')[1].split('</div>')[0];
     if (expectedText === null) {
       assert.doesNotMatch(portrait,/sb-lv-badge/);
@@ -40,7 +42,7 @@ test('encountered and cooperating NPC portraits conceal levels until joining the
 
 test('a traveller without a configured level gets a visible level even with a fallback portrait',()=>{
   const state = createGame({name:'단비'},{firstMeeting:'새 길잡이'});
-  checkPortraits(state,'새 길잡이',null);
+  checkPortraits(state,'새 길잡이',null,null,{inPresence:false});
   changeParty(state,'join','새 길잡이');
   checkPortraits(state,'새 길잡이','LV.01','레벨 1');
 });

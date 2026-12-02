@@ -27,16 +27,21 @@ test('creation offers a solo start, independent travel, a custom name and every 
 test('the party panel and visible HUD cards show HP for each traveller, including a downed one',()=>{
   const state=createGame({name:'단비'},{firstMeeting:'원새벽',travelTogether:true});
   changeParty(state,'join','<유리>');
+  changeParty(state,'meet','차무연');
   changeParty(state,'meet','기록관');
   const first=companionHealth(state,'원새벽'),second=companionHealth(state,'<유리>');
   changeCompanionHp(state,'원새벽',-1);
   changeCompanionHp(state,'<유리>',-second.maximum);
-  for (const [panel,attribute] of [[companionView({state,places:PLACES}),'data-party-member'],[renderPresenceIntelPanel(state),'data-presence-person']]) {
+  const comp=companionView({state,places:PLACES});
+  const pres=renderPresenceIntelPanel(state);
+  for (const [panel,attribute] of [[comp,'data-party-member'],[pres,'data-presence-person']]) {
     const row=name=>panel.split(attribute+'="'+name+'"')[1].split('</summary>')[0];
     assert.ok(row('원새벽').includes('HP '+(first.maximum-1)+'/'+first.maximum));
     assert.ok(row('&lt;유리&gt;').includes('HP 0/'+second.maximum));
-    assert.doesNotMatch(row('기록관'),/HP/);
+    assert.doesNotMatch(row('차무연'),/HP/);
   }
+  assert.doesNotMatch(comp.split('data-party-member="기록관"')[1].split('</summary>')[0],/HP/);
+  assert.ok(!pres.includes('data-presence-person="기록관"'),'non-canon minor NPC should not appear in presence panel');
 });
 
 test('party presence cards omit last dialogue and generic meeting roles, show current job next to name, and display EXP telemetry',()=>{
