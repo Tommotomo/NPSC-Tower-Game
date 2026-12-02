@@ -4,6 +4,7 @@ import {adventureDay} from './world-clock.js';
 import {formatMoney} from './currency.js';
 import {applyEnhanceCoinDiscount, partyAffinityPerks} from './affinity-perks.js';
 import {masterworkGearById, permanentStatBonus} from './specialty-catalog.js';
+import {weaponStockById} from './weapon-stock-catalog.js';
 
 const validStatKeys = new Set(STAT_FIELDS.map(f => f.key));
 const statLabel = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
@@ -109,7 +110,7 @@ export function equipmentStatBonus(state, key) {
   for (const itemId of Object.values(equipped)) {
     if (!itemId || seen.has(itemId) || !ownsItem(state, itemId)) continue;
     seen.add(itemId);
-    const innate = masterworkGearById.get(itemId)?.baseStats?.[key];
+    const innate = (masterworkGearById.get(itemId) || weaponStockById.get(itemId))?.baseStats?.[key];
     if (Number.isInteger(innate) && innate > 0) total += innate;
     const bonus = enhancements?.[itemId]?.stats?.[key];
     if (Number.isInteger(bonus) && bonus > 0) total += bonus;

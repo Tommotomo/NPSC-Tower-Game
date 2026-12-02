@@ -2,6 +2,7 @@ import {placeById, PRACTICE} from './data.js';
 import {changePlayResource} from './play-resources.js';
 import {formatMoney} from './currency.js';
 import {cityMarkets,townLocalExtras,townShops,townShopItems,townShopPrice,townSpecialtySellPrice} from './city-markets.js';
+import {townBlacksmithView} from './town-blacksmith.js';
 import {
   dungeonOreItems,
   enhanceEquipment,
@@ -891,9 +892,11 @@ export function fieldView(s) {
   }));
   const guildFacilities = (s.field.facilities || []).map(id => GUILD_FACILITIES[id]).filter(Boolean);
   const guildSupply = guildSupplyView(s);
+  const blacksmith = townBlacksmithView(s,bag,equipment);
+  if (blacksmith) stores.push(blacksmith);
   return {
     revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:mago?.name || market?.merchant || stores[0]?.name || '준비실 보급 상인',
-    townShops:stores,sellOffers,tradeDay:stores.length ? adventureDay(s.clock)+1 : null,
+    townShops:stores,blacksmith,sellOffers,tradeDay:stores.length ? adventureDay(s.clock)+1 : null,
     mago,magoHistory,
     quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
     shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))
@@ -988,7 +991,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
   if (type==='town-buy' || type==='town-sell') {
     const view=fieldView(s);
     const shop=view.townShops.find(store=>store.id===shopId);
-    if (!shop || shopPlace!==s.place) throw Error('현재 마을의 매장을 다시 선택해 줘.');
+    if (!shop || shop.service || shopPlace!==s.place) throw Error('현재 마을의 매장을 다시 선택해 줘.');
     if (String(tradeDay)!==String(view.tradeDay)) throw Error('게임 날짜가 바뀌었어. 오늘의 물품을 다시 확인해 줘.');
     const buying=type==='town-buy';
     const item=(buying ? shop.offers : view.sellOffers).find(row=>row.id===id);
@@ -1015,6 +1018,15 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
       message=shop.name+' · '+item.name+' ×'+qty+' 판매 · '+formatMoney(total)+' 획득'+bonusNote+'.';
       extra={townTrade:{shopId,day:view.tradeDay,price:total,quantity:qty}};
     }
+  } else if (type === 'repair-gear') {
+    const smith = fieldView(s).blacksmith;
+    if (!smith || shopId !== smith.id || shopPlace !== s.place) throw Error('현재 마을의 대장간을 다시 선택해 줘.');
+    const item = smith.offers.find(row => row.id === id);
+    if (!item || item.blocked) throw Error(item?.blocked || '가방에 없는 장비는 수리할 수 없어.');
+    s.field.coins -= item.repairCost;
+    s.tower.npcTrail.wear[id] = 0;
+    message = smith.name+' · '+item.name+' 수리 완료 · '+item.wearLabel+' → 상태 양호 · '+formatMoney(item.repairCost)+' 사용.';
+    extra = {townRepair:{shopId,place:s.place,wearBefore:item.wear,price:item.repairCost}};
   } else if (type === 'sell') {
     const view = fieldView(s);
     if (!view.mago && !at(s, 'prep')) throw Error('현재 위치에 물건을 되팔 상인이 없어.');

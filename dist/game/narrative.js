@@ -397,6 +397,16 @@ function fieldInquiry(state,words) {
   }
   const resale=/되팔|매입|팔면|팔\s*수|팔고\s*싶|팔아도|내\s*(?:물건|소지품|장비).{0,12}(?:팔|판매)/u.test(words);
   const equipmentShop=/무기점|방어구점|장비점|무구점/u.test(words);
+  const repairInquiry=/수리(?:비|하|해|할|받|를)|(?:장비|무기|방어구|장신구|악세사리|액세서리).{0,12}(?:수리|정비)|대장간.{0,16}(?:어디|뭐|무엇|얼마|가격|있어|수리)/u.test(words);
+  if (!resale && repairInquiry) {
+    const smith=fieldView(state).blacksmith;
+    if (!smith) return '장비 수리는 종문성·노을쇠·돛나루·물버들뜰·0층 문턱도시의 대장간에서 맡길 수 있다.';
+    const named=smith.offers.filter(item=>words.includes(item.name));
+    const quotes=named.length ? named : smith.offers.filter(item=>item.wear>0);
+    return smith.name+'에서는 보유한 무기·방어구·장신구를 마모 1단계당 '+formatMoney(smith.pricePerWear)+'에 완전히 수리한다. '+
+      (quotes.length ? quotes.map(item=>item.name+' · '+item.condition+' · 수리비 '+formatMoney(item.repairCost)+(item.blocked ? ' ('+item.blocked+')' : '')).join(', ')+'. ' : '현재 마모된 장비는 없다. ')+
+      '상점의 대장간에서 수리하기를 누르면 장착 여부와 관계없이 수리할 수 있다.';
+  }
   if (resale || equipmentShop || /잡화점|특산품점/u.test(words) ||
       /상점|대장간|판매\s*목록|상인.{0,10}(?:팔|파는|물건)/u.test(words) && /팔|파는|파나요|매물|물건|품목|상품|목록|가격|얼마|뭐|무엇|어디|있어/u.test(words)) {
     const field=fieldView(state);
@@ -410,11 +420,12 @@ function fieldInquiry(state,words) {
     if (!field.atShop) return placeById[state.place].name+'에는 판매대가 없다.'+
       (placeById[state.place].towerFloor == null ? ' 연습 보급품은 준비실에서 살 수 있다.' : '');
     if (field.townShops?.length) {
-      const selected=field.townShops.filter(shop=>words.includes(shop.name) ||
+      const merchandise=field.townShops.filter(shop=>!shop.service);
+      const selected=merchandise.filter(shop=>words.includes(shop.name) ||
         (shop.id==='general' && words.includes('잡화점')) ||
-        (shop.id==='equipment' && (equipmentShop || words.includes('대장간'))) ||
+        (shop.id==='equipment' && equipmentShop) ||
         (shop.id==='local' && words.includes('특산품점')));
-      const stores=selected.length ? selected : field.townShops;
+      const stores=selected.length ? selected : merchandise;
       return stores.map(shop=>shop.name+' 판매대 · '+shop.offers.map(item=>item.name+' '+formatMoney(item.price)).join(', ')).join('\n');
     }
     return field.merchant+'의 판매대에 가격표가 놓여 있다. '+field.shop.map(item=>item.name+' '+formatMoney(item.price)).join(', ')+'.';

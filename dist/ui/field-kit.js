@@ -8,13 +8,14 @@ import {placeById} from '../game/data.js';
 import {gameNumber} from './play-motion.js';
 import {renderMoney} from './money.js';
 import {bagEquipmentControl, itemChoiceControls} from './equipment.js';
+import {blacksmithPane} from './blacksmith.js';
 
 const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방'], ['craft','제작·강화']];
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용',
   sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기',
   'deliver-quest':'납품하기', 'work-quest':'현장 수행', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', 'claim-supply':'일일 보급 수령', gift:'선물하기', 'heal-companion':'동료 치료'};
-const shopLabels = {general:'잡화점', equipment:'장비점', special:'특화 · 선물', local:'특산품점'};
+const shopLabels = {general:'잡화점', equipment:'장비점', special:'특화 · 선물', local:'특산품점', blacksmith:'대장간'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
 const pixel = (src, cls, width=32, height=width) =>
   '<img class="' + cls + '" src="' + h(src) + '" width="' + width + '" height="' + height + '" alt="" draggable="false">';
@@ -69,7 +70,7 @@ function kitBar(state, model, tab, shop) {
   let title, sub;
   if (tab === 'shop') {
     title = shop?.name || model.merchant;
-    sub = shop ? h(currentPlace) + ' · 등반 ' + h(model.tradeDay) + '일차' :
+    sub = shop?.service === 'repair' ? h(currentPlace) + ' · 무기·방어구·장신구 수리' : shop ? h(currentPlace) + ' · 등반 ' + h(model.tradeDay) + '일차' :
       (model.atShop ? '거래 가능 · ' : '거래 장소 · ') + h(placeById[model.shopPlace].name);
   } else if (tab === 'bag') {
     title = '등반자의 가방';
@@ -494,8 +495,9 @@ function townGoods(model, shop, mode, selectedCategory, selectedShopItem = null)
     `data-id="${h(store.id)}" aria-pressed="${store.id === shop.id}"`)).join('');
   const toolbar = `<div class="kit-shop-toolbar">
     <div class="kit-stores" role="group" aria-label="마을 상점">${stores}</div>
-    ${tradeModeSwitch(mode, model.sellOffers, '물건 구매')}
+    ${shop.service === 'repair' ? '' : tradeModeSwitch(mode, model.sellOffers, '물건 구매')}
   </div>`;
+  if (shop.service === 'repair') return toolbar + blacksmithPane(shop,model.revision);
   if (selling) {
     return toolbar + sellGoodsPane(model, {shop, selectedCategory, selectedShopItem});
   }

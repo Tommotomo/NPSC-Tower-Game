@@ -43,6 +43,12 @@ test('equipment, job, bag and field-kit sprites have explicit dimensions on the 
     for (const tag of images) {
       const src=tag.match(/src="([^"]+)"/u)[1];
       const width=Number(tag.match(/width="(\d+)"/u)?.[1]),height=Number(tag.match(/height="(\d+)"/u)?.[1]);
+      if (src==='./assets/field-kit/letter.png' && /class="[^"]*\bkit-quest-marker\b[^"]*\bis-letter\b/u.test(tag)) {
+        assert.equal(width,48,tag);
+        assert.equal(height,30,tag);
+        assert.ok(fs.existsSync(diskPath(src)),src);
+        continue;
+      }
       assert.ok(width>0 && height>0 && width%16===0 && height%16===0,tag);
       const png=fs.readFileSync(diskPath(src));
       assert.equal(width*png.readUInt32BE(20),height*png.readUInt32BE(16),src);

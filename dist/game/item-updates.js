@@ -222,7 +222,7 @@ export function applyItemUpdates(state, {declaration = '', gm = '', itemUpdates 
     const view = fieldView(state);
     const catalog = [
       ...(view.shop || []),
-      ...(view.townShops || []).flatMap(shop => shop.offers || []),
+      ...(view.townShops || []).filter(shop => !shop.service).flatMap(shop => shop.offers || []),
     ];
     const seenOfferIds = new Set();
     let remainingBudget = paidCoins;

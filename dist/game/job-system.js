@@ -1,4 +1,5 @@
 import {JOB_CATALOG} from './job-catalog.js';
+import {basicWeaponItems,weaponStockById} from './weapon-stock-catalog.js';
 export {spendJobPreparation} from './job-preparation.js';
 import {changePlayResource,growPlayResources,playResource} from './play-resources.js';
 import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
@@ -15,13 +16,8 @@ import {travellingParty} from './party.js';
 export {getCharacterLevel,initialCareer} from './character-progression.js';
 
 const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
-const arms = new Map();
-for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
-  for (const name of [entry.weapon,entry.sidearm]) {
-    arms.set(name,{id:'item.job.weapon.'+name.replaceAll(' ','-'),name,category:'장비',subcategory:'무기',description:'가방에서 장착할 수 있는 원정 무기. 현재 직업의 주무기와 보조 무기는 등반 수첩에서도 교체할 수 있다.'});
-  }
-}
-export const JOB_WEAPONS = [...arms.values()];
+const arms = new Map(basicWeaponItems.map(item=>[item.name,item]));
+export const JOB_WEAPONS = basicWeaponItems;
 const masteryStep = 1000;
 
 function currentWeapon(state, defaultWeapon) {
@@ -29,7 +25,7 @@ function currentWeapon(state, defaultWeapon) {
   if (!worn || !Object.hasOwn(worn,'weapon')) return state.items?.[defaultWeapon.id] > 0 ? defaultWeapon : null;
   const id = worn.weapon;
   if (!id) return null;
-  return JOB_WEAPONS.find(item=>item.id === id && state.items?.[id] > 0)
+  return (state.items?.[id] > 0 && weaponStockById.get(id))
     || state.field.dynamicItems?.find(item=>item.id === id && item.quantity > 0) || null;
 }
 
@@ -218,7 +214,8 @@ export function getJobView(state) {
   const weapon = active?.weapon || '단검', sidearm = active?.sidearm || '곤봉';
   const primary = arms.get(weapon), secondary = arms.get(sidearm);
   const equipped = currentWeapon(state,c.weaponSlot==='main' ? primary : secondary);
-  const activeWeaponSlot = equipped?.id === primary.id ? 'main' : equipped?.id === secondary.id ? 'side' : null;
+  const activeWeaponSlot = equipped?.id === primary.id || equipped?.weaponType === primary.name ? 'main'
+    : equipped?.id === secondary.id || equipped?.weaponType === secondary.name ? 'side' : null;
   const available = affinities(state.player);
   const traits = state.player.traits || traitProfile(state.player.bio);
   const mana = playResource(state,'mp');

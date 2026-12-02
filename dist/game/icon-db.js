@@ -1,6 +1,8 @@
 // Image DB folder-based icon resolver for NPSC Tower Game.
 // Every path maps to a verified PNG synced from model/02_asset_seed.sql into ./assets/icon-db/<folder>/.
 
+import {weaponStockIcon} from './weapon-stock-art.js';
+
 export const ICON_DB_ROOT = './assets/icon-db';
 
 const p = (folder, file) => `${ICON_DB_ROOT}/${folder}/${file}`;
@@ -94,6 +96,8 @@ function normalizeFields(input) {
     effect: obj.effect || null,
     categoryId: clean(obj.categoryId),
     slot: clean(obj.slot || obj.wearSlot),
+    weaponType: clean(obj.weaponType),
+    weaponQuality: clean(obj.weaponQuality),
   };
 }
 
@@ -673,6 +677,14 @@ const IS_MAGIC_CHARM = /주문서|마법진|결계\s*부적|소환\s*부적|마�
 export function resolveItemIconEntry(input = {}) {
   const f = normalizeFields(input);
   const seed = f.name || f.id || f.subcategory || f.category;
+
+  // Catalog weapons carry a verified family/quality image through shops, bags,
+  // equipment and repairs; later name rules must not replace it with another type.
+  const stockIcon = weaponStockIcon(f.weaponType, f.weaponQuality || 'basic');
+  if (stockIcon) {
+    const folder = stockIcon.replace(`${ICON_DB_ROOT}/`, '').split('/').slice(0, -1).join('/');
+    return {folder, icon: stockIcon, rule: 'weapon-stock'};
+  }
 
   // 0) Exact visual match for known weapons & iconic expedition items
   if (f.name && EXACT_ITEM_ICONS.has(f.name)) {

@@ -1,6 +1,7 @@
 import {adventureDay} from './world-clock.js';
 import {giftShopItems} from './gift-system.js';
 import {allSpecialtyItems} from './specialty-catalog.js';
+import {upgradedWeaponItems,weaponStockItems} from './weapon-stock-catalog.js';
 
 // The city jobs follow encounters that are already playable at the oven, workshop,
 // docks and garden. Completing a field purchase never completes a story encounter.
@@ -185,15 +186,15 @@ function general(name,regular,rotation) {
   return {id:'general',name,regular,rotation};
 }
 
-function equipment(name,regular,rotation) {
-  return {id:'equipment',name,regular,rotation};
+function equipment(name,regular) {
+  return {id:'equipment',name,regular};
 }
 
 function special(name,regular,rotation) {
   return {id:'special',name,regular,rotation};
 }
 
-for (const item of [...giftShopItems, ...allSpecialtyItems]) {
+for (const item of [...giftShopItems, ...allSpecialtyItems, ...upgradedWeaponItems]) {
   townPrices.set(item.id, item.price);
   townShopItems.push(item);
 }
@@ -209,7 +210,7 @@ const townStores = {
       armor('gate-vest','성문 누비 조끼',6,'겨울 아침 성문을 지키는 파수꾼의 솜 누비 조끼.'),
       armor('gate-mail','성문 사슬 조끼',12,'누비 안감 위에 얇은 철고리를 엮어 충격에 강한 중급 방어구.'),
       charm('gate-charm','황동 종 목걸이',4,'작은 황동 종 안에 맷돌골의 밀 이삭을 새겼다.'),
-    ],[weapon('단궁',8),weapon('철퇴',9),weapon('장창',8)]),
+    ]),
     special('황동장 서고·교습소',[
       catalogOffer('item.gift.black-tea'),
       catalogOffer('item.gift.leather-note'),
@@ -238,7 +239,7 @@ const townStores = {
       armor('forge-guard','노을쇠 팔보호대',7,'얇은 철편을 포개어 손목 너비에 맞춰 조이는 팔보호대.'),
       armor('forge-apron','대장장이 내열 앞치마',13,'불티와 열기를 막아 주는 두꺼운 무두질 가죽 앞치마.'),
       charm('forge-ring','담금질 강철 반지',5,'쇠를 식힐 때 번진 푸른 띠가 마디를 두른다.'),
-    ],[weapon('양손도끼',10),weapon('대검',10),weapon('건틀릿',8)]),
+    ]),
     special('적열 장인 공방',[
       catalogOffer('item.gift.brass-kit'),
       catalogOffer('item.gift.amethyst-shard'),
@@ -265,7 +266,7 @@ const townStores = {
       armor('dock-coat','잔교 방수 외투',7,'갑판에 물이 들이쳐도 안감이 젖지 않도록 밀랍을 먹인 외투.'),
       charm('dock-bracelet','뱃사람의 매듭 팔찌',4,'끊어진 돛줄에서 성한 가닥만 골라 엮은 팔찌.'),
       charm('sail-compass','항해사의 나침반 팬던트',11,'안개 낀 항로에서도 방향을 놓치지 않는 정밀 황동 나침반.'),
-    ],[weapon('손쇠뇌',9),weapon('레이피어',9),weapon('투척 단검',7)]),
+    ]),
     special('푸른 돛 명품관',[
       catalogOffer('item.gift.spicy-jerky'),
       catalogOffer('item.gift.meat-pie'),
@@ -294,7 +295,7 @@ const townStores = {
       armor('garden-boots','버들껍질 장화',6,'물에 잠긴 징검돌을 디딜 때 신는 질긴 장화.'),
       charm('garden-brooch','수련잎 브로치',5,'수련잎의 잎맥을 초록 유리 안에 새겼다.'),
       charm('willow-ring','버들향 은반지',11,'맑은 물결 무늬를 새긴 세공 은반지. 마력 흐름을 고르게 한다.'),
-    ],[weapon('낫',7),weapon('장궁',9),weapon('치유 지팡이',9)]),
+    ]),
     special('수몰 정원 화원·부티크',[
       catalogOffer('item.gift.wildflower'),
       catalogOffer('item.gift.caramel-box'),
@@ -323,7 +324,7 @@ const townStores = {
       armor('trail-cape','초행길 어깨망토',5,'짐끈이 어깨를 누르는 자리에 가죽을 한 겹 덧댔다.'),
       charm('trail-pendant','층계표 목걸이',4,'첫 계단을 본뜬 작은 나무패를 목에 건다.'),
       charm('climber-belt','원정대 가죽 벨트',10,'보조 주머니와 장비 고리가 달린 튼튼한 등반가용 벨트.'),
-    ],[weapon('봉',6),weapon('석궁',9),weapon('한손도끼',8)]),
+    ]),
     special('길드 특주·기원당',[
       catalogOffer('item.supply.camp-kit'),
       catalogOffer('item.supply.ore-scanner'),
@@ -344,6 +345,36 @@ const townStores = {
     ]),
   ],
 };
+
+// All real weapon families and qualities are available from the first day.
+const equipmentStockPool = weaponStockItems.map(item=>({
+  ...offer(item.id,item.price),stockWeight:item.stockWeight,
+}));
+
+function dailyEquipmentStock(state,day,regular) {
+  const seed = JSON.stringify([state.id || 'slot',state.place,day,'equipment-v1']);
+  let randomState = 2166136261;
+  for (let i=0;i<seed.length;i++) randomState = Math.imul(randomState ^ seed.charCodeAt(i),16777619) >>> 0;
+  const random = ()=>{
+    randomState = (randomState + 0x6D2B79F5) >>> 0;
+    let value = Math.imul(randomState ^ (randomState >>> 15),randomState | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7),value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  const fixedIds = new Set(regular.map(item=>item.id));
+  const pool = equipmentStockPool.filter(item=>!fixedIds.has(item.id));
+  const selected = [];
+  // Basic/refined/rare weights are 3/2/1 per weapon. Every candidate has a
+  // positive chance; consecutive days can repeat an item without a fixed cycle.
+  while (selected.length<3 && pool.length) {
+    let roll = random()*pool.reduce((sum,item)=>sum+item.stockWeight,0);
+    let index=0;
+    while (index<pool.length-1 && roll>=pool[index].stockWeight) roll-=pool[index++].stockWeight;
+    const {stockWeight,...item}=pool.splice(index,1)[0];
+    selected.push(item);
+  }
+  return selected;
+}
 
 export const townLocalExtras = {
   bellgate: {merchant: cityMarkets.bellgate.merchant, offers: [tradeMalt, tradeBell]},
@@ -379,6 +410,10 @@ export function townShops(state) {
   if (!hasTownShops(state.place)) return [];
   const day = adventureDay(state.clock);
   return townStores[state.place].map(({id,name,regular,rotation})=>({
-    id,name,items:[...regular.map(item=>({...item,daily:false})),{...rotation[day % rotation.length],daily:true}],
+    id,name,items:[
+      ...regular.map(item=>({...item,daily:false})),
+      ...(id==='equipment' ? dailyEquipmentStock(state,day,regular) : [rotation[day % rotation.length]])
+        .map(item=>({...item,daily:true})),
+    ],
   }));
 }

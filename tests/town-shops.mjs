@@ -20,7 +20,7 @@ function trade(s,type,shopId,id,overrides={}) {
 const use=(s,type,id)=>performFieldAction(s,{type,id,expectedRevision:s.field.revision});
 const shelf=shop=>shop.offers.map(item=>item.id);
 
-test('five towns stock usable supplies and all equipment slots, with only part of each shelf changing at game midnight',()=>{
+test('five towns stock usable supplies and all equipment slots, retaining regular goods at game midnight',()=>{
   const stocks=new Set();
   for (const route of [[],['redforge'],['redforge','sailport'],['redforge','sailport','floodgarden'],['tower0']]) {
     const s=createGame({name:'단비'});
@@ -37,13 +37,15 @@ test('five towns stock usable supplies and all equipment slots, with only part o
     }
     s.clock.elapsedMinutes=16*60-1;
     for (const shop of [general,equipment]) compare(s,shop);
+    const previousDay=fieldView(s).tradeDay;
     step(s,{kind:'camp-wait',hours:1});
     for (const shop of [general,equipment]) {
       const tomorrow=shelf(store(s,shop.id));
-      assert.ok(tomorrow.some(id=>shelf(shop).includes(id)));
+      assert.ok(shop.offers.filter(item=>!item.daily).every(item=>tomorrow.includes(item.id)));
+      assert.throws(()=>trade(s,'town-buy',shop.id,shop.offers[0].id,{tradeDay:previousDay}),/게임 날짜/);
       const removed=shop.offers.find(item=>!tomorrow.includes(item.id));
-      assert.ok(removed);
-      assert.throws(()=>trade(s,'town-buy',shop.id,removed.id));
+      if (shop.id==='general') assert.ok(removed);
+      if (removed) assert.throws(()=>trade(s,'town-buy',shop.id,removed.id));
       compare(restore(s),store(s,shop.id));
     }
   }
