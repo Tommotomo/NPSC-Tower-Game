@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createGame, moveTo, setLocation, restoreRecord} from '../dist/game/engine.js';
-import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {cityActions,stageCityEncounter} from '../dist/game/city-exploration.js';
 import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
 import {fieldView,performFieldAction,grantDynamicItem} from '../dist/game/field-kit.js';
-import {floorNpc,towerNpcEncounters,resolvePriorityNpc} from '../dist/game/tower-npc.js';
+import {floorNpc,floorNpcScene,towerNpcEncounters,resolvePriorityNpc} from '../dist/game/tower-npc.js';
+import {changeParty} from '../dist/game/party.js';
 import {npcReturnShortcut,recordNpcFloorPassage} from '../dist/game/tower-npc-services.js';
 import {applyItemUpdates} from '../dist/game/item-updates.js';
 
@@ -216,4 +217,52 @@ test('an authored grant and payment survive narrated add/remove updates exactly 
   assert.equal(s.pendingReply.scene.tower.regionalNpcStops.find(p=>p.floor===flex.floor).npcId,'NPC05');
   finishScene(s,s.pendingReply.id);
   assert.equal(floorNpc(reopen(s)).id,'NPC05');
+});
+
+test('parting ways with Finn or another floor NPC hides their service actions until re-met or revisited',()=>{
+  const s=structuredClone(base);
+  const item=grantDynamicItem(s,{name:'강철 장검',category:'장비',subcategory:'무기',quantity:1});
+  field(s,'equip',item.id);
+  recordNpcFloorPassage(s,21);
+  const pin=stops(s,'NPC05')[0];
+  meet(s,pin);
+  assert.ok(cityActions(s).some(a=>a.label.includes('수리')),'repair offered while with Finn');
+  assert.ok(cityActions(s).some(a=>a.label.includes('핀에게 이용 방법을 묻는다')),'terms offered while with Finn');
+  assert.equal(floorNpcScene(s)?.name,'핀');
+
+  // 1. Parting via menu dismiss hides Finn's service choices and scene presence
+  const isFinnAction = a => a.label.includes('수리') || a.label.includes('보강') || a.label.includes('이용 방법') || a.label.includes('핀에게');
+  changeParty(s,'dismiss','핀');
+  assert.ok(!s.scenePeople.includes('핀'));
+  assert.ok(!towerNpcEncounters(s).some(a=>a.npcId==='NPC05'),'no NPC05 encounters after dismiss');
+  assert.ok(!cityActions(s).some(isFinnAction),'Finn actions hidden after dismiss');
+  assert.equal(floorNpcScene(s),null);
+
+  // 2. Re-meeting Finn on the same floor restores service actions
+  changeParty(s,'meet','핀');
+  assert.ok(cityActions(s).some(a=>a.label.includes('수리')));
+  assert.ok(cityActions(s).some(a=>a.label.includes('핀에게 이용 방법을 묻는다')));
+
+  // 3. Parting via RP prose ("핀에게 작별 인사를 건네고 자리를 떴다") dismisses Finn and clears actions
+  step(s,{kind:'act',text:'핀에게 인사를 건네고 이만 헤어지기로 한다.'},true);
+  finishScene(s,s.pendingReply.id,{provider:'fixture',model:'fixture',text:JSON.stringify({
+    gm:'샘은 핀에게 작별 인사를 건네고 자리를 떴다.',
+    companion:'',
+    partyEvents:[{action:'dismiss',person:'핀',evidence:'샘은 핀에게 작별 인사를 건네고 자리를 떴다.'}],
+  })});
+  assert.ok(!s.scenePeople.includes('핀'),'RP farewell dismisses Finn');
+  assert.ok(!towerNpcEncounters(s).some(a=>a.npcId==='NPC05'),'no NPC05 encounters after RP farewell');
+  assert.ok(!cityActions(s).some(isFinnAction),'Finn actions hidden after RP farewell');
+  assert.equal(floorNpcScene(s),null);
+
+  // 4. Leaving the floor and returning later restores Finn's presence and service actions
+  arrive(s,pin);
+  assert.ok(s.scenePeople.includes('핀'));
+  assert.ok(cityActions(s).some(a=>a.label.includes('수리')));
+
+  // 5. Parting via local site departure ("작업대를 떠난다") also hides Finn's actions
+  step(s,{kind:'act',text:'핀의 작업대를 떠난다.'},false);
+  assert.ok(!s.scenePeople.includes('핀'));
+  assert.ok(!towerNpcEncounters(s).some(a=>a.npcId==='NPC05'));
+  assert.ok(!cityActions(s).some(isFinnAction));
 });

@@ -118,9 +118,35 @@ export function magoAtFloor(state, floor = state.tower?.activeFloor) {
   return p?.id === merchantId ? {id:merchantId,name:merchantName,floor,met:p.met} : null;
 }
 
+export function floorNpcParted(state, npc) {
+  if (!state || !npc?.name) return false;
+  if (state.partyMembers?.includes(npc.name) || state.scenePeople?.includes(npc.name) || state.encounter === npc.name) {
+    return false;
+  }
+  const log = Array.isArray(state.log) ? state.log : [];
+  for (let i = log.length - 1; i >= 0; i--) {
+    const line = log[i];
+    if (!line || line.place !== state.place) break;
+    if (line.role === 'system') {
+      if (line.person === npc.name) {
+        if (line.partyAction === 'dismiss' || line.partyAction === 'leave') return true;
+        if (line.partyAction === 'meet' || line.partyAction === 'join' || line.partyAction === 'focus') return false;
+      }
+      if (line.cityEvent && Array.isArray(line.people) && line.people.includes(npc.name)) return false;
+      if (Array.isArray(line.departurePeople)) break;
+    }
+    if (line.role === 'player') {
+      if (line.localDeparture && Array.isArray(line.departurePeople) && line.departurePeople.includes(npc.name)) return true;
+      if (line.sceneAction === 'move' || line.sceneAction === 'start-campaign') break;
+    }
+  }
+  return false;
+}
+
 export function metMagoHere(state) {
   const floor = state.tower?.activeFloor;
-  return state.place === 'tower'+floor && magoAtFloor(state,floor)?.met === true;
+  const mago = magoAtFloor(state,floor);
+  return Boolean(state.place === 'tower'+floor && mago?.met === true && !floorNpcParted(state,mago));
 }
 
 export function permitsMagoPresence(state, name) {
@@ -132,6 +158,7 @@ export function permitsMagoPresence(state, name) {
 export function floorNpcScene(state,arriving = false) {
   const npc = floorNpc(state,state.tower?.activeFloor,arriving);
   if (!npc || state.place !== 'tower'+npc.floor) return null;
+  if (!arriving && npc.met && floorNpcParted(state,npc)) return null;
   const merchant = npc.id === merchantId;
   if (!npc.met) return {situation:merchant ? cartSign : npc.sign};
   return {name:npc.name,gender:npc.gender,role:merchant ? npc.origin+' '+npc.role : npc.role,
@@ -174,7 +201,7 @@ export function towerNpcEncounters(state) {
   const other=[foundButton(state)].filter(Boolean);
   if (!npc || state.place !== 'tower'+npc.floor) return other;
   if (npc.id === merchantId) return [magoEncounter(state),...other].filter(Boolean);
-  if (npc.met) return [...npcServices(state,npc),...other];
+  if (npc.met) return floorNpcParted(state,npc) ? other : [...npcServices(state,npc),...other];
   const known = state.tower.regionalNpcStops.some(p=>p.npcId === npc.id && p.met);
   const text = known ? npc.name+'이 먼저 얼굴을 알아보고 자리를 내준다.' : npc.origin+' '+npc.role+' '+npc.name+'이 고개를 든다.';
   return [{id:meetingId({floor:npc.floor,npcId:npc.id}),npcId:npc.id,label:signs[npc.id],invitation:npc.sign,people:[npc.name],
