@@ -12,22 +12,26 @@ import {expeditionActionPad} from '../dist/ui/expedition-action-pad.js';
 function fakeAudioContext() {
   let oscCount = 0;
   let noiseCount = 0;
+  let shaperCount = 0;
+  let convolverCount = 0;
   const param = (v = 0) => ({
     value: v,
-    setValueAtTime(next) { this.value = next; },
-    linearRampToValueAtTime(next) { this.value = next; },
-    exponentialRampToValueAtTime(next) { this.value = next; },
-    setTargetAtTime(next) { this.value = next; },
+    setValueAtTime(next) { assert.ok(Number.isFinite(next)); this.value = next; },
+    linearRampToValueAtTime(next) { assert.ok(Number.isFinite(next)); this.value = next; },
+    exponentialRampToValueAtTime(next) { assert.ok(Number.isFinite(next) && next > 0); this.value = next; },
+    setTargetAtTime(next) { assert.ok(Number.isFinite(next)); this.value = next; },
   });
   return {
     state: 'running',
     sampleRate: 44100,
     currentTime: 0,
     destination: {},
-    stats: () => ({oscCount, noiseCount}),
+    stats: () => ({oscCount, noiseCount, shaperCount, convolverCount}),
     resume: async () => {},
     createGain: () => ({gain: param(1), connect() {}}),
     createDynamicsCompressor: () => ({threshold: param(0), knee: param(0), ratio: param(1), attack: param(0), release: param(0), connect() {}}),
+    createWaveShaper: () => { shaperCount++; return {curve: null, oversample: 'none', connect() {}}; },
+    createConvolver: () => { convolverCount++; return {buffer: null, connect() {}}; },
     createBiquadFilter: () => ({type: 'lowpass', frequency: param(1000), Q: param(1), connect() {}}),
     createOscillator: () => { oscCount++; return {type: 'sine', frequency: param(440), connect() {}, start() {}, stop() {}}; },
     createBuffer: (_c, length, sampleRate) => ({duration: length / sampleRate, getChannelData: () => new Float32Array(length)}),
@@ -71,9 +75,11 @@ test('all 12 combat and progression SFX voices synthesize cleanly with variants 
   assert.equal(engine.play('jobAdvance', {stage: 6}), true);
   assert.equal(engine.playSequence([{id: 'hitMelee', delay: 0}]), true);
 
-  const {oscCount, noiseCount} = audioCtx.stats();
+  const {oscCount, noiseCount, shaperCount, convolverCount} = audioCtx.stats();
   assert.ok(oscCount >= 80, `expected rich oscillator count, got ${oscCount}`);
   assert.ok(noiseCount >= 16, `expected impact/whoosh/fanfare noise bursts, got ${noiseCount}`);
+  assert.ok(shaperCount >= 20, `expected waveshaper saturation nodes on combat hits/encounters, got ${shaperCount}`);
+  assert.equal(convolverCount, 2, 'expected stone room + deep cavern convolvers');
 
   const settingsHtml = gameSettingsView({state: createGame({name: '백영원'})});
   assert.match(settingsHtml, /전투 미리듣기/);

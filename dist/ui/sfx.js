@@ -81,7 +81,9 @@ function jitter(center, spread = 0.04) {
   return center * (1 + (Math.random() * 2 - 1) * spread);
 }
 
-function createNoiseBuffer(ctx, duration = 0.8) {
+const SHAPER_CURVES = new Map();
+
+function createNoiseBuffer(ctx, duration = 1.6) {
   const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -97,6 +99,71 @@ function createNoiseBuffer(ctx, duration = 0.8) {
   return buffer;
 }
 
+function createWhiteNoiseBuffer(ctx, duration = 1.6) {
+  const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+function createRoomImpulse(ctx, duration, decay, dampAlpha, earlyTaps) {
+  const rate = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(rate * duration));
+  const buf = ctx.createBuffer(2, length, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const env = Math.pow(1 - t, decay);
+      const n = (Math.random() * 2 - 1) * env;
+      lp = lp * dampAlpha + n * (1 - dampAlpha);
+      data[i] = lp * 0.62;
+    }
+    for (const [ms, amp] of earlyTaps) {
+      const idx = Math.floor((ms + (ch === 1 ? 2.3 : 0)) * rate / 1000);
+      if (idx > 0 && idx < length) {
+        data[idx] += (ch === 0 ? 1 : -0.92) * amp;
+        if (idx + 1 < length) data[idx + 1] += amp * 0.45;
+      }
+    }
+  }
+  return buf;
+}
+
+function getShaperCurve(drive = 3, asym = 0) {
+  const key = `${drive}:${asym}`;
+  if (SHAPER_CURVES.has(key)) return SHAPER_CURVES.get(key);
+  const n = 2048;
+  const curve = new Float32Array(n);
+  const norm = Math.tanh(drive);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh((x + asym) * drive) / norm;
+  }
+  SHAPER_CURVES.set(key, curve);
+  return curve;
+}
+
+function routeWithReverb(ctx, node, dest, fx, {room = 0, cavern = 0} = {}) {
+  node.connect(dest);
+  if (room > 0 && fx?.room) {
+    const send = ctx.createGain();
+    send.gain.value = room;
+    node.connect(send);
+    send.connect(fx.room);
+  }
+  if (cavern > 0 && fx?.cavern) {
+    const send = ctx.createGain();
+    send.gain.value = cavern;
+    node.connect(send);
+    send.connect(fx.cavern);
+  }
+}
+
 function tone(ctx, dest, {
   type = 'sine',
   start = 0,
@@ -106,35 +173,179 @@ function tone(ctx, dest, {
   gain = 0.2,
   attack = 0.004,
   filterFreq = null,
+  filterEndFreq = null,
   filterType = 'lowpass',
   q = 1,
+  drive = 0,
+  asym = 0,
+  room = 0,
+  cavern = 0,
+  fx = null,
 }) {
   const t0 = ctx.currentTime + start;
-  const tEnd = t0 + Math.max(0.012, duration);
+  const dur = Math.max(0.012, duration);
+  const tEnd = t0 + dur;
   const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(Math.max(20, freq), t0);
   if (endFreq !== null) {
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), tEnd);
   }
-  amp.gain.setValueAtTime(0.0001, t0);
-  amp.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.min(attack, duration * 0.4));
-  amp.gain.exponentialRampToValueAtTime(0.0001, tEnd);
 
+  let chain = osc;
+  if (drive > 0 && typeof ctx.createWaveShaper === 'function') {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = getShaperCurve(drive, asym);
+    shaper.oversample = '2x';
+    chain.connect(shaper);
+    chain = shaper;
+  }
   if (filterFreq) {
     const filter = ctx.createBiquadFilter();
     filter.type = filterType;
-    filter.frequency.setValueAtTime(filterFreq, t0);
+    filter.frequency.setValueAtTime(Math.max(30, filterFreq), t0);
+    if (filterEndFreq !== null) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(30, filterEndFreq), tEnd);
+    }
     filter.Q.setValueAtTime(q, t0);
-    osc.connect(filter);
-    filter.connect(amp);
-  } else {
-    osc.connect(amp);
+    chain.connect(filter);
+    chain = filter;
   }
-  amp.connect(dest);
+
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.min(attack, dur * 0.45));
+  amp.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+  chain.connect(amp);
+  routeWithReverb(ctx, amp, dest, fx, {room, cavern});
   osc.start(t0);
-  osc.stop(tEnd + 0.015);
+  osc.stop(tEnd + 0.02);
+}
+
+function punchSub(ctx, dest, fx, {
+  type = 'sine',
+  start = 0,
+  fStart = 240,
+  fMid = 64,
+  fEnd = 34,
+  tMid = 0.024,
+  duration = 0.14,
+  gain = 0.48,
+  attack = 0.0015,
+  drive = 2.8,
+  filterFreq = 460,
+  room = 0.16,
+  cavern = 0,
+}) {
+  const t0 = ctx.currentTime + start;
+  const dur = Math.max(0.03, duration);
+  const tM = t0 + Math.min(tMid, dur * 0.45);
+  const tEnd = t0 + dur;
+
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(20, fStart), t0);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, fMid), tM);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, fEnd), tEnd);
+
+  let chain = osc;
+  if (drive > 0 && typeof ctx.createWaveShaper === 'function') {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = getShaperCurve(drive, 0.04);
+    chain.connect(shaper);
+    chain = shaper;
+  }
+  if (filterFreq) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(filterFreq, t0);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(80, filterFreq * 0.35), tEnd);
+    chain.connect(filter);
+    chain = filter;
+  }
+
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + attack);
+  amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * 0.42), tM + 0.02);
+  amp.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+  chain.connect(amp);
+  routeWithReverb(ctx, amp, dest, fx, {room, cavern});
+  osc.start(t0);
+  osc.stop(tEnd + 0.02);
+}
+
+function fmTone(ctx, dest, fx, {
+  carrierType = 'sine',
+  modType = 'sine',
+  start = 0,
+  duration = 0.25,
+  freq = 600,
+  endFreq = null,
+  modFreq = 850,
+  modEndFreq = null,
+  modIndex = 400,
+  modEndIndex = 20,
+  gain = 0.22,
+  attack = 0.002,
+  filterFreq = null,
+  filterEndFreq = null,
+  filterType = 'lowpass',
+  q = 1.2,
+  drive = 0,
+  room = 0.22,
+  cavern = 0,
+}) {
+  const t0 = ctx.currentTime + start;
+  const dur = Math.max(0.018, duration);
+  const tEnd = t0 + dur;
+
+  const car = ctx.createOscillator();
+  const mod = ctx.createOscillator();
+  const modGain = ctx.createGain();
+
+  car.type = carrierType;
+  mod.type = modType;
+  car.frequency.setValueAtTime(Math.max(20, freq), t0);
+  if (endFreq !== null) car.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), tEnd);
+
+  mod.frequency.setValueAtTime(Math.max(1, modFreq), t0);
+  if (modEndFreq !== null) mod.frequency.exponentialRampToValueAtTime(Math.max(1, modEndFreq), tEnd);
+
+  modGain.gain.setValueAtTime(Math.max(0.1, modIndex), t0);
+  modGain.gain.exponentialRampToValueAtTime(Math.max(0.1, modEndIndex), tEnd);
+
+  mod.connect(modGain);
+  modGain.connect(car.frequency);
+
+  let chain = car;
+  if (drive > 0 && typeof ctx.createWaveShaper === 'function') {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = getShaperCurve(drive, 0.05);
+    chain.connect(shaper);
+    chain = shaper;
+  }
+  if (filterFreq) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(Math.max(30, filterFreq), t0);
+    if (filterEndFreq !== null) filter.frequency.exponentialRampToValueAtTime(Math.max(30, filterEndFreq), tEnd);
+    filter.Q.setValueAtTime(q, t0);
+    chain.connect(filter);
+    chain = filter;
+  }
+
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.min(attack, dur * 0.4));
+  amp.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+  chain.connect(amp);
+  routeWithReverb(ctx, amp, dest, fx, {room, cavern});
+  mod.start(t0);
+  car.start(t0);
+  mod.stop(tEnd + 0.02);
+  car.stop(tEnd + 0.02);
 }
 
 function noiseBurst(ctx, dest, noiseBuffer, {
@@ -146,13 +357,18 @@ function noiseBurst(ctx, dest, noiseBuffer, {
   freq = 1200,
   endFreq = null,
   q = 1.4,
+  drive = 0,
+  reverse = false,
+  room = 0,
+  cavern = 0,
+  fx = null,
 }) {
   const t0 = ctx.currentTime + start;
   const dur = Math.max(0.01, duration);
   const tEnd = t0 + dur;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuffer;
-  const offset = Math.random() * Math.max(0.01, noiseBuffer.duration - dur - 0.02);
+  const offset = Math.random() * Math.max(0.01, noiseBuffer.duration - dur - 0.03);
 
   const filter = ctx.createBiquadFilter();
   filter.type = filterType;
@@ -162,14 +378,28 @@ function noiseBurst(ctx, dest, noiseBuffer, {
   }
   filter.Q.setValueAtTime(q, t0);
 
-  const amp = ctx.createGain();
-  amp.gain.setValueAtTime(0.0001, t0);
-  amp.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.min(attack, dur * 0.45));
-  amp.gain.exponentialRampToValueAtTime(0.0001, tEnd);
-
+  let chain = filter;
   src.connect(filter);
-  filter.connect(amp);
-  amp.connect(dest);
+  if (drive > 0 && typeof ctx.createWaveShaper === 'function') {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = getShaperCurve(drive, 0.02);
+    chain.connect(shaper);
+    chain = shaper;
+  }
+
+  const amp = ctx.createGain();
+  if (reverse) {
+    amp.gain.setValueAtTime(0.0005, t0);
+    amp.gain.exponentialRampToValueAtTime(Math.max(0.001, gain), Math.max(t0 + 0.004, tEnd - 0.006));
+    amp.gain.linearRampToValueAtTime(0.0001, tEnd);
+  } else {
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.min(attack, dur * 0.45));
+    amp.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+  }
+
+  chain.connect(amp);
+  routeWithReverb(ctx, amp, dest, fx, {room, cavern});
   src.start(t0, offset, dur + 0.02);
   src.stop(tEnd + 0.02);
 }
@@ -181,7 +411,9 @@ function coinClink(ctx, dest, start, baseFreq = 2900, gain = 0.14) {
   tone(ctx, dest, {type: 'triangle', start, duration: 0.12, freq: f * 2.13, gain: gain * 0.35, attack: 0.002});
 }
 
-function synthesize(ctx, dest, noiseBuffer, id, options = {}) {
+function synthesize(ctx, dest, fx, id, options = {}) {
+  const noiseBuffer = fx.pinkNoise;
+  const whiteNoise = fx.whiteNoise;
   switch (id) {
     case 'click': {
       // Short, dry tactical switch tick.
@@ -364,110 +596,219 @@ function synthesize(ctx, dest, noiseBuffer, id, options = {}) {
       return;
     }
     case 'combatEncounter': {
-      // Tense war-drum thump + low muted brass fifth when locking onto a boss or hostile monster.
+      // Option A: Grounded stone-hall monster snarl (normal) / colossal bronze war-gong & cavern beast roar (boss).
       const isBoss = Boolean(options.boss);
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.22, freq: isBoss ? 92 : 112, endFreq: isBoss ? 36 : 46, gain: isBoss ? 0.4 : 0.32, attack: 0.003, filterFreq: 320});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.045, gain: 0.18, attack: 0.002, freq: 1750, q: 1.8});
-      tone(ctx, dest, {type: 'sawtooth', start: 0.03, duration: isBoss ? 0.44 : 0.32, freq: 146.83, gain: 0.12, attack: 0.02, filterFreq: 480, q: 1.2});
-      tone(ctx, dest, {type: 'sawtooth', start: 0.05, duration: isBoss ? 0.42 : 0.3, freq: 220, gain: 0.1, attack: 0.025, filterFreq: 560, q: 1.2});
       if (isBoss) {
-        tone(ctx, dest, {type: 'triangle', start: 0.16, duration: 0.28, freq: 73.42, endFreq: 38, gain: 0.34, attack: 0.004, filterFreq: 260});
-        tone(ctx, dest, {type: 'sine', start: 0.16, duration: 0.36, freq: 233.08, gain: 0.09, attack: 0.02});
+        punchSub(ctx, dest, fx, {start: 0.0, fStart: 92, fMid: 42, fEnd: 23, tMid: 0.045, duration: 0.42, gain: 0.56, drive: 3.2, filterFreq: 260, cavern: 0.55});
+        noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.18, gain: 0.34, attack: 0.004, freq: 520, endFreq: 140, q: 1.0, drive: 2.8, cavern: 0.48, fx});
+        fmTone(ctx, dest, fx, {
+          carrierType: 'sine', modType: 'sine', start: 0.015, duration: 1.18,
+          freq: 98, endFreq: 95, modFreq: 138.6, modEndFreq: 136,
+          modIndex: 210, modEndIndex: 18, gain: 0.26, attack: 0.004,
+          filterFreq: 1650, filterEndFreq: 420, drive: 1.8, cavern: 0.72,
+        });
+        fmTone(ctx, dest, fx, {
+          carrierType: 'triangle', modType: 'sine', start: 0.018, duration: 0.92,
+          freq: 233.08, endFreq: 228, modFreq: 369.99, modEndFreq: 362,
+          modIndex: 310, modEndIndex: 25, gain: 0.15, attack: 0.003,
+          filterFreq: 2100, filterEndFreq: 620, cavern: 0.65,
+        });
+        fmTone(ctx, dest, fx, {
+          carrierType: 'sawtooth', modType: 'sine', start: 0.13, duration: 0.86,
+          freq: 58, endFreq: 38, modFreq: 22, modEndFreq: 15,
+          modIndex: 38, modEndIndex: 16, gain: 0.30, attack: 0.055,
+          filterType: 'bandpass', filterFreq: 210, filterEndFreq: 560, q: 2.3, drive: 4.2, cavern: 0.65,
+        });
+        fmTone(ctx, dest, fx, {
+          carrierType: 'sawtooth', modType: 'sawtooth', start: 0.16, duration: 0.74,
+          freq: 116.54, endFreq: 82.41, modFreq: 25, modEndFreq: 18,
+          modIndex: 60, modEndIndex: 22, gain: 0.18, attack: 0.06,
+          filterType: 'bandpass', filterFreq: 680, filterEndFreq: 310, q: 2.5, drive: 3.4, cavern: 0.60,
+        });
+        noiseBurst(ctx, dest, whiteNoise, {start: 0.15, duration: 0.68, gain: 0.26, attack: 0.07, freq: 880, endFreq: 340, q: 1.9, drive: 2.6, cavern: 0.58, fx});
+        punchSub(ctx, dest, fx, {start: 0.29, fStart: 78, fMid: 38, fEnd: 24, tMid: 0.04, duration: 0.34, gain: 0.46, drive: 2.8, filterFreq: 220, cavern: 0.45});
+        return;
       }
+      punchSub(ctx, dest, fx, {start: 0.0, fStart: 120, fMid: 52, fEnd: 32, tMid: 0.032, duration: 0.22, gain: 0.44, drive: 2.5, filterFreq: 320, room: 0.32});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.085, gain: 0.28, attack: 0.003, freq: 880, endFreq: 260, q: 1.1, drive: 2.2, room: 0.25, fx});
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sawtooth', modType: 'sine', start: 0.035, duration: 0.44,
+        freq: jitter(74, 0.04), endFreq: 49, modFreq: 27, modEndFreq: 19,
+        modIndex: 42, modEndIndex: 18, gain: 0.28, attack: 0.03,
+        filterType: 'bandpass', filterFreq: 290, filterEndFreq: 680, q: 2.6, drive: 3.6, room: 0.38,
+      });
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sawtooth', modType: 'triangle', start: 0.055, duration: 0.38,
+        freq: jitter(148, 0.04), endFreq: 96, modFreq: 31, modEndFreq: 22,
+        modIndex: 55, modEndIndex: 20, gain: 0.16, attack: 0.035,
+        filterType: 'bandpass', filterFreq: 740, filterEndFreq: 410, q: 3.1, drive: 3.0, room: 0.35,
+      });
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.05, duration: 0.34, gain: 0.22, attack: 0.045, freq: 1150, endFreq: 520, q: 2.4, drive: 2.4, room: 0.35, fx});
+      tone(ctx, dest, {type: 'sawtooth', start: 0.08, duration: 0.48, freq: 110, endFreq: 103.83, gain: 0.11, attack: 0.05, filterFreq: 380, filterEndFreq: 220, room: 0.32, fx});
       return;
     }
     case 'hitMelee': {
-      // Crisp blade/weapon swing whoosh followed by heavy kinetic impact and brief steel ring.
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.055, gain: 0.22, attack: 0.006, freq: jitter(860, 0.07), endFreq: 2550, q: 1.3});
-      tone(ctx, dest, {type: 'triangle', start: 0.042, duration: 0.115, freq: jitter(188, 0.06), endFreq: 48, gain: 0.38, attack: 0.002, filterFreq: 540});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.042, duration: 0.068, gain: 0.3, attack: 0.002, freq: jitter(1380, 0.08), endFreq: 460, q: 1.15});
-      tone(ctx, dest, {type: 'sine', start: 0.045, duration: 0.09, freq: jitter(2280, 0.04), endFreq: 1820, gain: 0.085, attack: 0.001});
+      // Option B: Whip-fast blade slice -> crisp hit-stop crack + tight chest kick + singing steel sheen.
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.0, duration: 0.038, gain: 0.28, attack: 0.004, filterType: 'bandpass', freq: jitter(1050, 0.06), endFreq: 4100, q: 2.1, room: 0.14, fx});
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.034, duration: 0.018, gain: 0.48, attack: 0.001, filterType: 'highpass', freq: 2400, q: 0.8, drive: 3.6, room: 0.22, fx});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.036, duration: 0.072, gain: 0.36, attack: 0.001, filterType: 'bandpass', freq: jitter(2100, 0.08), endFreq: 640, q: 1.3, drive: 3.2, room: 0.24, fx});
+      punchSub(ctx, dest, fx, {start: 0.034, fStart: jitter(320, 0.04), fMid: 76, fEnd: 42, tMid: 0.018, duration: 0.115, gain: 0.52, drive: 3.2, filterFreq: 640, room: 0.20});
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sine', modType: 'sine', start: 0.036, duration: 0.15,
+        freq: jitter(2480, 0.03), endFreq: 2340, modFreq: 3720,
+        modIndex: 460, modEndIndex: 20, gain: 0.14, attack: 0.001, room: 0.34,
+      });
+      tone(ctx, dest, {type: 'sine', start: 0.038, duration: 0.11, freq: 3720, gain: 0.065, attack: 0.001, room: 0.30, fx});
       return;
     }
     case 'hitPrecision': {
-      // Taut bow/thrown whip followed by sharp vital-point puncture snap and glint.
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.044, freq: jitter(1560, 0.05), endFreq: 440, gain: 0.17, attack: 0.002});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.034, gain: 0.18, attack: 0.002, filterType: 'highpass', freq: 3100, q: 0.9});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.038, duration: 0.03, gain: 0.3, attack: 0.001, freq: jitter(2850, 0.06), q: 2.0});
-      tone(ctx, dest, {type: 'triangle', start: 0.038, duration: 0.078, freq: jitter(225, 0.05), endFreq: 68, gain: 0.27, attack: 0.001, filterFreq: 640});
-      tone(ctx, dest, {type: 'sine', start: 0.042, duration: 0.13, freq: jitter(2680, 0.03), gain: 0.095, attack: 0.001});
-      tone(ctx, dest, {type: 'sine', start: 0.042, duration: 0.08, freq: 4020, gain: 0.045, attack: 0.001});
+      // Option B: Instant razor flash -> weak-point critical snap + bright crystalline glint.
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.0, duration: 0.026, gain: 0.28, attack: 0.001, filterType: 'bandpass', freq: 2600, endFreq: 6400, q: 2.4, room: 0.16, fx});
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.026, duration: 0.014, gain: 0.48, attack: 0.001, filterType: 'highpass', freq: 3800, q: 1.0, drive: 3.4, room: 0.22, fx});
+      punchSub(ctx, dest, fx, {start: 0.026, fStart: 340, fMid: 82, fEnd: 46, tMid: 0.016, duration: 0.088, gain: 0.42, drive: 3.0, filterFreq: 780, room: 0.18});
+      tone(ctx, dest, {type: 'sine', start: 0.028, duration: 0.15, freq: jitter(2637.02, 0.02), gain: 0.15, attack: 0.001, room: 0.36, fx});
+      tone(ctx, dest, {type: 'sine', start: 0.044, duration: 0.18, freq: jitter(3951.07, 0.02), gain: 0.13, attack: 0.001, room: 0.40, fx});
+      tone(ctx, dest, {type: 'triangle', start: 0.044, duration: 0.12, freq: 5274.04, gain: 0.055, attack: 0.001, room: 0.36, fx});
       return;
     }
     case 'hitArcane': {
-      // Rising aether charge into resonant pulse burst and crystalline harmonic shimmer.
-      tone(ctx, dest, {type: 'sine', start: 0.0, duration: 0.072, freq: jitter(340, 0.04), endFreq: 940, gain: 0.17, attack: 0.008});
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.068, freq: 510, endFreq: 1380, gain: 0.08, attack: 0.008});
-      tone(ctx, dest, {type: 'sine', start: 0.058, duration: 0.17, freq: jitter(158, 0.05), endFreq: 46, gain: 0.33, attack: 0.003, filterFreq: 480});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.058, duration: 0.125, gain: 0.23, attack: 0.004, freq: 2150, endFreq: 720, q: 1.7});
-      tone(ctx, dest, {type: 'sine', start: 0.064, duration: 0.24, freq: 1174.66, gain: 0.11, attack: 0.004});
-      tone(ctx, dest, {type: 'sine', start: 0.08, duration: 0.22, freq: 1760, gain: 0.075, attack: 0.006});
+      // Option A: Aether vacuum pull -> overdriven bass detonation + plasma micro-sparks + eldritch bell resonance.
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.068, gain: 0.24, attack: 0.01, freq: 320, endFreq: 2600, q: 1.8, reverse: true, room: 0.20, fx});
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sine', modType: 'triangle', start: 0.0, duration: 0.068,
+        freq: 240, endFreq: 720, modFreq: 360, modEndFreq: 1080,
+        modIndex: 180, modEndIndex: 420, gain: 0.19, attack: 0.01, room: 0.18,
+      });
+      punchSub(ctx, dest, fx, {start: 0.064, fStart: 220, fMid: 58, fEnd: 30, tMid: 0.028, duration: 0.22, gain: 0.50, drive: 3.6, filterFreq: 540, room: 0.32, cavern: 0.22});
+      [0, 0.022, 0.048, 0.082].forEach((dt, i) => {
+        noiseBurst(ctx, dest, whiteNoise, {
+          start: 0.064 + dt, duration: 0.022, gain: 0.32 - i * 0.055, attack: 0.001,
+          filterType: 'bandpass', freq: jitter(3400 - i * 450, 0.12), endFreq: 1400, q: 2.2, drive: 3.2, room: 0.34, fx,
+        });
+      });
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sine', modType: 'sine', start: 0.068, duration: 0.34,
+        freq: 587.33, endFreq: 576, modFreq: 880, modIndex: 320, modEndIndex: 18,
+        gain: 0.16, attack: 0.003, room: 0.45, cavern: 0.25,
+      });
+      tone(ctx, dest, {type: 'sine', start: 0.08, duration: 0.30, freq: 1396.91, gain: 0.095, attack: 0.005, room: 0.45, fx});
       return;
     }
     case 'playerHit': {
-      // Blunt armor/body thud with darker low-mid grit and tense minor-second alert ring.
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.14, freq: jitter(132, 0.05), endFreq: 36, gain: 0.4, attack: 0.002, filterFreq: 350});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.095, gain: 0.28, attack: 0.002, freq: jitter(580, 0.08), endFreq: 175, q: 1.2});
-      tone(ctx, dest, {type: 'sawtooth', start: 0.012, duration: 0.11, freq: 277.18, endFreq: 215, gain: 0.095, attack: 0.003, filterFreq: 740});
-      tone(ctx, dest, {type: 'sawtooth', start: 0.012, duration: 0.11, freq: 293.66, endFreq: 228, gain: 0.09, attack: 0.003, filterFreq: 740});
+      // Option A: Concussive chest/armor impact + crushed leather/bone crunch + damped metal plate dent.
+      punchSub(ctx, dest, fx, {start: 0.0, fStart: jitter(165, 0.05), fMid: 52, fEnd: 26, tMid: 0.026, duration: 0.19, gain: 0.58, drive: 3.8, filterFreq: 380, room: 0.28});
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.0, duration: 0.018, gain: 0.40, attack: 0.001, filterType: 'bandpass', freq: 1850, endFreq: 680, q: 1.1, drive: 4.0, room: 0.22, fx});
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.003, duration: 0.135, gain: 0.42, attack: 0.002, filterType: 'bandpass', freq: jitter(580, 0.08), endFreq: 130, q: 1.25, drive: 4.5, room: 0.30, fx});
+      fmTone(ctx, dest, fx, {
+        carrierType: 'triangle', modType: 'sine', start: 0.004, duration: 0.095,
+        freq: jitter(520, 0.05), endFreq: 360, modFreq: 815, modEndFreq: 610,
+        modIndex: 420, modEndIndex: 45, gain: 0.20, attack: 0.001,
+        filterType: 'lowpass', filterFreq: 1650, filterEndFreq: 480, drive: 2.6, room: 0.26,
+      });
+      tone(ctx, dest, {type: 'sine', start: 0.015, duration: 0.22, freq: 72, endFreq: 30, gain: 0.24, attack: 0.008, filterFreq: 190, room: 0.25, fx});
       return;
     }
     case 'enemyAmbush': {
-      // Sudden downward predator lunge warning sting + rushing wind snap.
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.135, freq: 880, endFreq: 235, gain: 0.22, attack: 0.003, filterFreq: 1800});
-      tone(ctx, dest, {type: 'sawtooth', start: 0.0, duration: 0.13, freq: 440, endFreq: 118, gain: 0.13, attack: 0.004, filterFreq: 1200});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.008, duration: 0.1, gain: 0.24, attack: 0.005, freq: 1650, endFreq: 420, q: 1.35});
+      // Option A: Rushing shadow wind + jagged claw/blade scrape + predator hiss lunge.
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.095, gain: 0.30, attack: 0.01, freq: 340, endFreq: 2700, q: 1.6, reverse: true, room: 0.28, fx});
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sawtooth', modType: 'square', start: 0.025, duration: 0.125,
+        freq: 1450, endFreq: 3100, modFreq: 390, modEndFreq: 640,
+        modIndex: 680, modEndIndex: 190, gain: 0.18, attack: 0.005,
+        filterType: 'bandpass', filterFreq: 2900, filterEndFreq: 4400, q: 2.2, drive: 2.5, room: 0.32,
+      });
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.06, duration: 0.11, gain: 0.28, attack: 0.004, freq: 1850, endFreq: 520, q: 1.9, drive: 3.2, room: 0.25, fx});
+      punchSub(ctx, dest, fx, {start: 0.07, fStart: 130, fMid: 58, fEnd: 36, tMid: 0.024, duration: 0.11, gain: 0.36, drive: 2.4, filterFreq: 340, room: 0.22});
       return;
     }
     case 'enemyDefeat': {
-      // Weighty collapse thud followed by a crisp, restrained tactical victory triad.
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.14, freq: 118, endFreq: 38, gain: 0.32, attack: 0.003, filterFreq: 340});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.095, gain: 0.18, attack: 0.004, freq: 940, endFreq: 340, q: 1.2});
+      // Option B: Crisp finishing shatter-boom + triumphant tactical brass & celesta victory fanfare.
+      punchSub(ctx, dest, fx, {start: 0.0, fStart: 155, fMid: 52, fEnd: 34, tMid: 0.026, duration: 0.17, gain: 0.46, drive: 2.8, filterFreq: 420, room: 0.34});
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.0, duration: 0.10, gain: 0.32, attack: 0.001, freq: 3400, endFreq: 950, q: 1.4, drive: 2.2, room: 0.38, fx});
       const notes = [587.33, 739.99, 880, 1174.66];
       notes.forEach((freq, idx) => {
-        tone(ctx, dest, {type: 'sine', start: 0.065 + idx * 0.055, duration: idx === 3 ? 0.42 : 0.26, freq, gain: idx === 3 ? 0.18 : 0.14, attack: 0.005});
-        if (idx >= 2) {
-          tone(ctx, dest, {type: 'triangle', start: 0.065 + idx * 0.055, duration: 0.22, freq: freq * 2, gain: 0.035, attack: 0.005});
+        const start = 0.068 + idx * 0.056;
+        const last = idx === 3;
+        tone(ctx, dest, {type: 'sine', start, duration: last ? 0.56 : 0.28, freq, gain: last ? 0.20 : 0.14, attack: 0.004, room: 0.44, cavern: last ? 0.24 : 0.10, fx});
+        tone(ctx, dest, {type: 'sawtooth', start, duration: last ? 0.48 : 0.22, freq: freq * 0.5, gain: last ? 0.08 : 0.055, attack: 0.008, filterFreq: 1200, room: 0.34, fx});
+        if (last) {
+          tone(ctx, dest, {type: 'triangle', start: start + 0.01, duration: 0.46, freq: freq * 2, gain: 0.06, attack: 0.005, room: 0.48, fx});
         }
       });
       return;
     }
     case 'combatGuard': {
-      // Solid shield/weapon steel lock + stabilizing fifth resonance (shorter draw when swapping weapons).
+      // Option A: Heavy iron shield/parry clang (or tactile leather-scabbard steel draw on weapon swap).
       const swap = Boolean(options.swap);
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.068, freq: jitter(245, 0.04), endFreq: 112, gain: 0.26, attack: 0.002, filterFreq: 680});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: swap ? 0.048 : 0.032, gain: 0.24, attack: 0.002, freq: swap ? 2900 : 2550, endFreq: swap ? 1500 : 1900, q: 2.1});
-      tone(ctx, dest, {type: 'sine', start: 0.012, duration: swap ? 0.14 : 0.25, freq: swap ? 1480 : 659.25, gain: swap ? 0.11 : 0.15, attack: 0.002});
-      if (!swap) {
-        tone(ctx, dest, {type: 'sine', start: 0.035, duration: 0.28, freq: 987.77, gain: 0.14, attack: 0.004});
+      if (swap) {
+        noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.075, gain: 0.24, attack: 0.008, freq: 950, endFreq: 2900, q: 1.8, room: 0.18, fx});
+        noiseBurst(ctx, dest, whiteNoise, {start: 0.025, duration: 0.095, gain: 0.22, attack: 0.006, filterType: 'bandpass', freq: 2600, endFreq: 5200, q: 3.4, room: 0.28, fx});
+        fmTone(ctx, dest, fx, {
+          carrierType: 'sine', modType: 'sine', start: 0.032, duration: 0.16,
+          freq: 2150, endFreq: 2480, modFreq: 3120, modIndex: 420, modEndIndex: 25,
+          gain: 0.12, attack: 0.004, filterType: 'highpass', filterFreq: 1600, room: 0.32,
+        });
+        punchSub(ctx, dest, fx, {start: 0.0, fStart: 240, fMid: 110, fEnd: 68, tMid: 0.015, duration: 0.045, gain: 0.22, drive: 1.8, filterFreq: 680, room: 0.10});
+        return;
       }
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.0, duration: 0.018, gain: 0.42, attack: 0.001, filterType: 'bandpass', freq: 3400, endFreq: 1600, q: 1.5, drive: 3.2, room: 0.26, fx});
+      punchSub(ctx, dest, fx, {start: 0.0, fStart: 210, fMid: 78, fEnd: 48, tMid: 0.02, duration: 0.10, gain: 0.38, drive: 2.4, filterFreq: 520, room: 0.22});
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sine', modType: 'sine', start: 0.002, duration: 0.34,
+        freq: jitter(780, 0.03), endFreq: 760, modFreq: 1192, modEndFreq: 1170,
+        modIndex: 820, modEndIndex: 28, gain: 0.24, attack: 0.001,
+        filterType: 'bandpass', filterFreq: 1550, filterEndFreq: 980, q: 1.1, drive: 2.0, room: 0.44,
+      });
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sine', modType: 'sine', start: 0.004, duration: 0.24,
+        freq: 1680, modFreq: 2890, modIndex: 520, modEndIndex: 18,
+        gain: 0.14, attack: 0.001, room: 0.40,
+      });
       return;
     }
     case 'combatHeal': {
-      // Gentle breath/balm shimmer + warm ascending major-seventh restorative arpeggio.
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.15, gain: 0.11, attack: 0.025, freq: 520, endFreq: 1260, q: 1.3});
-      const notes = [523.25, 659.25, 783.99, 987.77];
+      // Option A: Warm hearth-breath balm + plucked acoustic harp & glass bowl chord.
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.24, gain: 0.13, attack: 0.055, freq: 420, endFreq: 1180, q: 1.2, room: 0.35, fx});
+      tone(ctx, dest, {type: 'sine', start: 0.02, duration: 0.52, freq: 261.63, gain: 0.12, attack: 0.05, room: 0.42, fx});
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
       notes.forEach((freq, idx) => {
-        tone(ctx, dest, {type: 'sine', start: 0.02 + idx * 0.052, duration: 0.3, freq, gain: 0.13, attack: 0.014});
+        const start = 0.03 + idx * 0.062;
+        tone(ctx, dest, {type: 'triangle', start, duration: 0.44, freq, gain: 0.13, attack: 0.005, filterFreq: 2400, filterEndFreq: 950, room: 0.46, fx});
+        tone(ctx, dest, {type: 'sine', start, duration: 0.48, freq: freq * 1.003, gain: 0.08, attack: 0.008, room: 0.46, fx});
       });
       return;
     }
     case 'combatSkill': {
-      // Focused combat skill activation with mode/awakening harmonic accents.
+      // Option A: Focused kinetic aura release (or vacuum-pull bronze-steel choir detonation on awakening).
       const awakening = Boolean(options.awakening);
       const mode = options.mode || 'standard';
-      tone(ctx, dest, {type: 'triangle', start: 0.0, duration: 0.072, freq: jitter(460, 0.04), endFreq: awakening ? 1180 : 940, gain: 0.2, attack: 0.004});
-      noiseBurst(ctx, dest, noiseBuffer, {start: 0.038, duration: 0.085, gain: 0.22, attack: 0.004, freq: 2150, endFreq: 860, q: 1.5});
-      tone(ctx, dest, {type: 'sine', start: 0.048, duration: 0.22, freq: 783.99, gain: 0.15, attack: 0.004});
-      tone(ctx, dest, {type: 'sine', start: 0.065, duration: 0.26, freq: 1174.66, gain: 0.11, attack: 0.005});
-      if (mode === 'ability') {
-        tone(ctx, dest, {type: 'sine', start: 0.085, duration: 0.28, freq: 1567.98, gain: 0.095, attack: 0.008});
-      } else if (mode === 'trait') {
-        tone(ctx, dest, {type: 'triangle', start: 0.042, duration: 0.12, freq: 165, endFreq: 54, gain: 0.28, attack: 0.002, filterFreq: 460});
-      }
       if (awakening) {
-        tone(ctx, dest, {type: 'triangle', start: 0.045, duration: 0.24, freq: 110, endFreq: 48, gain: 0.34, attack: 0.003, filterFreq: 340});
-        tone(ctx, dest, {type: 'sine', start: 0.11, duration: 0.38, freq: 1567.98, gain: 0.12, attack: 0.008});
+        noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.125, gain: 0.30, attack: 0.015, freq: 240, endFreq: 2800, q: 1.6, reverse: true, cavern: 0.35, fx});
+        tone(ctx, dest, {type: 'sine', start: 0.0, duration: 0.12, freq: 180, endFreq: 520, gain: 0.16, attack: 0.02, cavern: 0.25, fx});
+        punchSub(ctx, dest, fx, {start: 0.12, fStart: 105, fMid: 44, fEnd: 25, tMid: 0.04, duration: 0.44, gain: 0.58, drive: 3.6, filterFreq: 320, cavern: 0.65});
+        noiseBurst(ctx, dest, whiteNoise, {start: 0.12, duration: 0.16, gain: 0.36, attack: 0.002, freq: 2800, endFreq: 540, q: 1.2, drive: 3.4, cavern: 0.55, fx});
+        [293.66, 440, 587.33, 880, 1174.66].forEach((freq, idx) => {
+          fmTone(ctx, dest, fx, {
+            carrierType: idx < 2 ? 'sawtooth' : 'sine', modType: 'sine',
+            start: 0.125 + idx * 0.022, duration: 0.72,
+            freq, modFreq: freq * 1.5, modIndex: idx < 2 ? 90 : 220, modEndIndex: 10,
+            gain: idx < 2 ? 0.11 : 0.13, attack: 0.012,
+            filterFreq: idx < 2 ? 1200 : 3200, filterEndFreq: 680, cavern: 0.65,
+          });
+        });
+        return;
+      }
+      noiseBurst(ctx, dest, noiseBuffer, {start: 0.0, duration: 0.062, gain: 0.24, attack: 0.01, freq: 380, endFreq: 2300, q: 1.5, reverse: true, room: 0.18, fx});
+      punchSub(ctx, dest, fx, {start: 0.055, fStart: 220, fMid: 66, fEnd: 38, tMid: 0.022, duration: 0.14, gain: mode === 'trait' ? 0.52 : 0.44, drive: 3.0, filterFreq: 480, room: 0.28});
+      noiseBurst(ctx, dest, whiteNoise, {start: 0.055, duration: 0.09, gain: 0.32, attack: 0.002, freq: 2500, endFreq: 680, q: 1.4, drive: 2.8, room: 0.32, fx});
+      fmTone(ctx, dest, fx, {
+        carrierType: 'sine', modType: 'sine', start: 0.058, duration: 0.28,
+        freq: 783.99, modFreq: 1174.66, modIndex: 360, modEndIndex: 14,
+        gain: 0.18, attack: 0.002, room: 0.42,
+      });
+      tone(ctx, dest, {type: 'sine', start: 0.075, duration: 0.26, freq: 1567.98, gain: mode === 'ability' ? 0.14 : 0.10, attack: 0.004, room: 0.40, fx});
+      if (mode === 'ability') {
+        tone(ctx, dest, {type: 'sine', start: 0.092, duration: 0.30, freq: 2349.32, gain: 0.08, attack: 0.006, room: 0.46, fx});
       }
       return;
     }
@@ -523,7 +864,7 @@ export function createSfx({storage = defaultStorage(), createContext} = {}) {
   const listeners = new Set();
   let ctx = null;
   let master = null;
-  let noiseBuffer = null;
+  let fx = null;
 
   function masterLevel() {
     if (!settings.enabled || settings.volume <= 0) return 0;
@@ -563,12 +904,34 @@ export function createSfx({storage = defaultStorage(), createContext} = {}) {
       } else {
         master.connect(ctx.destination);
       }
-      noiseBuffer = createNoiseBuffer(ctx);
+      let room = null;
+      let cavern = null;
+      if (typeof ctx.createConvolver === 'function') {
+        room = ctx.createConvolver();
+        room.buffer = createRoomImpulse(ctx, 0.38, 3.6, 0.76, [[7, 0.42], [15, 0.30], [26, 0.22], [39, 0.14]]);
+        const roomRet = ctx.createGain();
+        roomRet.gain.value = 0.55;
+        room.connect(roomRet);
+        roomRet.connect(master);
+
+        cavern = ctx.createConvolver();
+        cavern.buffer = createRoomImpulse(ctx, 1.35, 2.5, 0.84, [[16, 0.45], [34, 0.33], [58, 0.25], [91, 0.18]]);
+        const cavernRet = ctx.createGain();
+        cavernRet.gain.value = 0.62;
+        cavern.connect(cavernRet);
+        cavernRet.connect(master);
+      }
+      fx = {
+        pinkNoise: createNoiseBuffer(ctx, 1.6),
+        whiteNoise: createWhiteNoiseBuffer(ctx, 1.6),
+        room,
+        cavern,
+      };
       return ctx;
     } catch {
       ctx = null;
       master = null;
-      noiseBuffer = null;
+      fx = null;
       return null;
     }
   }
@@ -625,11 +988,11 @@ export function createSfx({storage = defaultStorage(), createContext} = {}) {
     if (!SFX_SET.has(id)) return false;
     if (!settings.enabled || settings.volume <= 0) return false;
     const audio = ensureContext();
-    if (!audio || !master || !noiseBuffer) return false;
+    if (!audio || !master || !fx) return false;
     const trigger = () => {
       try {
         syncGain();
-        synthesize(audio, master, noiseBuffer, id, options);
+        synthesize(audio, master, fx, id, options);
       } catch {
         /* Audio synthesis should never interrupt gameplay. */
       }
