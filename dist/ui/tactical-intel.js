@@ -6,13 +6,15 @@ import {isCampaignOpening} from '../game/campaign-opening.js';
 import {localNpcPortrait,npcPortraitUrl} from '../game/portraits.js';
 import {npcPortraitLevel,partyAdmission,withTravelPartners} from '../game/party.js';
 import {companionHealth} from '../game/party-health.js';
+import {npcProgress} from '../game/npc-progression.js';
 import {statusData} from './status-data.js';
 import {affinityReading} from './affinity.js';
-import {castCareerLabel} from '../game/cast-library.js';
+import {castCurrentJobLabel} from '../game/cast-library.js';
 import {actionButton, escapeHTML as h} from './shared.js';
 
 const presenceLabels = {party:'파티원', npc:'현장 NPC', extra:'엑스트라'};
 const presenceOrder = {party:0, npc:1, extra:2};
+const genericPartyRoles = new Set(['장면에서 만난 인물', '이 장면에서 만남', '직접 등록한 인물']);
 
 const activeToasts = new Map();
 
@@ -367,6 +369,45 @@ function presenceCompanionHeal(state, person, health, kit) {
   </div>`;
 }
 
+function presenceTelemetry(health, progress, id) {
+  const rows = [];
+  if (health) {
+    const hpPct = health.maximum > 0
+      ? Number(Math.max(0, Math.min(100, (100 * health.current) / health.maximum)).toFixed(2))
+      : 0;
+    const isDown = health.current === 0;
+    const isInjured = !isDown && health.current < health.maximum;
+    const hpState = isDown ? 'down' : isInjured ? 'injured' : '';
+    const hpAria = `HP ${health.current}/${health.maximum}${isDown ? ' · 전투 불능' : ''}`;
+    rows.push(`<div class="presence-meter-row is-hp"${hpState ? ` data-state="${hpState}"` : ''} aria-label="${h(hpAria)}">
+      <span class="presence-meter-key dossier-mono"><i class="presence-meter-dot" aria-hidden="true"></i>HP</span>
+      <div class="presence-hp-track" aria-hidden="true"><div class="presence-hp-fill" style="width:${hpPct}%"></div></div>
+      <span class="presence-meter-val dossier-mono">${h(health.current)}/${h(health.maximum)}</span>
+    </div>`);
+  }
+  if (progress) {
+    const isMax = !progress.nextXp;
+    const expPct = isMax
+      ? 100
+      : Number(Math.max(0, Math.min(100, (100 * progress.xp) / progress.nextXp)).toFixed(2));
+    const expState = isMax ? 'max' : expPct >= 85 ? 'near' : '';
+    const expValue = isMax ? 'MAX' : `${progress.xp}/${progress.nextXp}`;
+    const expAria = isMax
+      ? 'EXP 최고 레벨'
+      : `EXP ${progress.xp}/${progress.nextXp}`;
+    rows.push(`<div class="presence-meter-row is-exp"${expState ? ` data-state="${expState}"` : ''} aria-label="${h(expAria)}">
+      <span class="presence-meter-key dossier-mono"><i class="presence-meter-dot" aria-hidden="true"></i>EXP</span>
+      <div class="presence-exp-wrap" aria-hidden="true">
+        <span class="presence-exp-bracket dossier-mono">[</span>
+        <div class="presence-exp-track"><div class="presence-exp-fill" style="width:${expPct}%"></div></div>
+        <span class="presence-exp-bracket dossier-mono">]</span>
+      </div>
+      <span class="presence-meter-val dossier-mono">${h(expValue)}</span>
+    </div>`);
+  }
+  return rows.length ? `<div class="presence-telemetry" id="${h(id)}">${rows.join('')}</div>` : '';
+}
+
 export function renderPresenceIntelPanel(state) {
   const model = statusData(state);
   const kit = fieldView(state);
@@ -388,26 +429,42 @@ export function renderPresenceIntelPanel(state) {
     `;
   } else {
     peopleHTML = nearby.map((person,index) => {
+      const isParty = person.kind === 'party';
       const isHelper = model.helpers.includes(person.name);
       const health = companionHealth(state,person.name);
-      const description = [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, castCareerLabel(person.progression)].filter(Boolean).join(' · ');
+      const progress = isParty ? npcProgress(state,person.name) : null;
+      const isDown = Boolean(health && health.current === 0);
+      const currentJob = castCurrentJobLabel(person.progression);
+      const partyRole = person.role && !genericPartyRoles.has(person.role) ? person.role : '';
+      const description = isParty
+        ? [isHelper && '현장 협력', state.encounter === person.name && '대화 중', partyRole].filter(Boolean).join(' · ')
+        : [isHelper && '현장 협력', state.encounter === person.name && '대화 중', person.role, currentJob].filter(Boolean).join(' · ');
+      const showQuote = !isParty && Boolean(person.speech);
+      const telemetryHTML = isParty ? presenceTelemetry(health, progress, `presence-telemetry-${index}`) : '';
+      const telemetryId = telemetryHTML ? ` presence-telemetry-${index}` : '';
+      const quoteId = showQuote ? ` presence-quote-${index}` : '';
       return `
-        <article class="presence-card" data-kind="${person.kind}">
+        <article class="presence-card" data-kind="${person.kind}"${isDown ? ' data-down="true"' : ''}>
           <details class="presence-person" name="presence-party-actions" data-presence-person="${h(person.name)}">
-            <summary class="presence-summary" aria-label="${h(person.name)} 파티 행동" aria-describedby="presence-info-${index}${person.speech ? ` presence-quote-${index}` : ''}">
+            <summary class="presence-summary" aria-label="${h(person.name)} 파티 행동" aria-describedby="presence-info-${index}${telemetryId}${quoteId}">
               <div class="presence-card-top" id="presence-info-${index}">
                 <div class="presence-avatar">${npcPortrait(person.name,state)}</div>
                 <div class="presence-meta">
-                  <div class="presence-name-row">
-                    <strong class="presence-name">${h(person.name)}</strong>
-                    <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
+                  <div class="presence-head-block">
+                    <div class="presence-name-row">
+                      <div class="presence-identity">
+                        <strong class="presence-name">${h(person.name)}</strong>
+                        ${isParty && currentJob ? `<span class="presence-job">${h(currentJob)}</span>` : ''}
+                      </div>
+                      <span class="dossier-mono presence-status">${presenceLabels[person.kind]}</span>
+                    </div>
+                    ${description ? `<div class="dossier-mono presence-role">${h(description)}</div>` : ''}
                   </div>
-                  <div class="dossier-mono presence-role">${h(description)}</div>
-                  ${health ? `<div class="dossier-mono presence-role">HP ${h(health.current)}/${h(health.maximum)}</div>` : ''}
                   ${affinityReading(person.affection)}
                 </div>
               </div>
-              ${person.speech ? `<p class="presence-quote" id="presence-quote-${index}">"${h(person.speech)}"</p>` : ''}
+              ${telemetryHTML}
+              ${showQuote ? `<p class="presence-quote" id="presence-quote-${index}">"${h(person.speech)}"</p>` : ''}
             </summary>
             <div class="presence-party-menu" role="group" aria-label="${h(person.name)} 파티 행동">
               ${presenceCompanionHeal(state,person,health,kit)}

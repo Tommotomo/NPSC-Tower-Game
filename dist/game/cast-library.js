@@ -48,6 +48,11 @@ export function castCareerLabel(progression) {
   return progression.branch ? progression.job + ' → ' + progression.branch : progression.job || '전직 없음';
 }
 
+export function castCurrentJobLabel(progression) {
+  if (!progression) return '';
+  return progression.branch || progression.job || '';
+}
+
 export function castProgressionLabel(progression) {
   return progression ? 'Lv.' + progression.level + ' · ' + castCareerLabel(progression) : '';
 }

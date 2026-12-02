@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {createGame,PLACES} from '../dist/game/engine.js';
 import {applyScenePartyAction,changeParty,listPartyNames} from '../dist/game/party.js';
 import {changeCompanionHp,companionHealth} from '../dist/game/party-health.js';
+import {awardNpcXp,npcProgress} from '../dist/game/npc-progression.js';
 import {focusPartyMember,readPartyAction,startPartyControls} from '../dist/ui/party-controls.js';
 import {focusControl} from '../dist/ui/select-field.js';
 import {characterView,companionView,journalView,sceneReading,sceneWriter} from '../dist/ui/views.js';
@@ -36,6 +37,44 @@ test('the party panel and visible HUD cards show HP for each traveller, includin
     assert.ok(row('&lt;유리&gt;').includes('HP 0/'+second.maximum));
     assert.doesNotMatch(row('기록관'),/HP/);
   }
+});
+
+test('party presence cards omit last dialogue and generic meeting roles, show current job next to name, and display EXP telemetry',()=>{
+  const state=createGame({name:'단비'});
+  const at={turn:state.turn,place:state.place};
+  const replyId=crypto.randomUUID();
+  state.log.push({...at,id:replyId,role:'player',text:'함께 이동하자.'});
+  assert.ok(applyScenePartyAction(state,'meet','권파도',{source:'ai',replyTo:replyId,evidence:'권파도가 복도 끝에서 합류했다.'}));
+  changeParty(state,'join','권파도');
+  changeParty(state,'join','사현서');
+  changeParty(state,'meet','차무연');
+  state.log.push({...at,id:crypto.randomUUID(),role:'companion',speaker:'권파도',text:'괘안타. 스친 기다.'});
+  state.log.push({...at,id:crypto.randomUUID(),role:'companion',speaker:'차무연',text:'상승풍이 바뀌기 전에 출발하자.'});
+  awardNpcXp(state,{id:'test-party-xp-1',kind:'combat',reason:'현장 전투 지원',names:['권파도','사현서'],xp:185});
+
+  const panel=renderPresenceIntelPanel(state);
+  const card=name=>panel.match(/<article class="presence-card"[\s\S]*?<\/article>/g)
+    .find(html=>html.includes('class="presence-name">'+name+'</strong>'));
+
+  const pado=card('권파도');
+  const padoProgress=npcProgress(state,'권파도');
+  assert.ok(pado,'권파도 card exists');
+  assert.doesNotMatch(pado,/presence-quote|괘안타/);
+  assert.doesNotMatch(pado,/장면에서 만난 인물|이 장면에서 만남|기사 →/);
+  assert.match(pado,/class="presence-identity"[\s\S]*?class="presence-name">권파도<\/strong>[\s\S]*?class="presence-job">다크 나이트<\/span>/);
+  assert.ok(pado.includes(`EXP ${padoProgress.xp}/${padoProgress.nextXp}`));
+  assert.ok(pado.includes(`${padoProgress.xp}/${padoProgress.nextXp}`));
+
+  const hyeonseo=card('사현서');
+  assert.ok(hyeonseo,'사현서 card exists');
+  assert.doesNotMatch(hyeonseo,/검사 →/);
+  assert.match(hyeonseo,/class="presence-name">사현서<\/strong>[\s\S]*?class="presence-job">마검사<\/span>/);
+  assert.ok(hyeonseo.includes('화염 호위검사'));
+
+  const muyeon=card('차무연');
+  assert.ok(muyeon,'차무연 NPC card exists');
+  assert.match(muyeon,/class="presence-quote"[\s\S]*?상승풍이 바뀌기 전에 출발하자\./);
+  assert.doesNotMatch(muyeon,/presence-telemetry/);
 });
 
 test('solo, meetings and followers project independently across the scene and player tools',()=>{

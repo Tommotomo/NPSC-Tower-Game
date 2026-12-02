@@ -80,11 +80,15 @@ async function inspect(width,page) {
   check(!summary('원새벽').querySelector('.presence-chevron') && getComputedStyle(summary('원새벽')).listStyleType==='none','인물 카드의 펼침 아이콘 숨김');
   open('원새벽');
   const member=card('원새벽');
+  check(!member.querySelector('.presence-quote'),'파티원 카드에서 마지막 대사 제거');
+  check(Boolean(member.querySelector('.presence-telemetry .is-exp')),'파티원 카드 경험치 표시');
   for (const selector of ['.presence-name','.affinity-labels strong','.presence-status','.sb-lv-badge']) {
     check(Number(getComputedStyle(member.querySelector(selector)).fontWeight)>=700,selector+' 강조');
   }
-  for (const selector of ['.presence-role','.affinity-labels span','.presence-quote','.presence-action','.presence-action-note']) {
-    const style=getComputedStyle(member.querySelector(selector));
+  for (const selector of ['.presence-job','.presence-role','.affinity-labels span','.presence-action','.presence-action-note']) {
+    const el=member.querySelector(selector);
+    if (!el) continue;
+    const style=getComputedStyle(el);
     check(style.fontWeight==='400' && style.fontFamily.includes('Paperlogy'),selector+' 본문 글꼴 및 보통 굵기');
   }
   for (const weight of ['400','700']) {
