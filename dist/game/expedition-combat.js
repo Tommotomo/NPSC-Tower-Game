@@ -10,6 +10,7 @@ import {changeCompanionHp,companionHealth,restCompanions,sameCompanionHealth} fr
 
 export const COMBAT_SKILL_MP_COST = 3;
 export const DEFEND_MP_GAIN = 3;
+const EXCHANGE_VERSION = 3;
 
 const DEFAULT_SKILL_NAMES = Object.freeze({melee:'전력 강타',precision:'급소 연격',arcane:'마력 방출'});
 const jobById = new Map(JOB_CATALOG.map(job=>[job.id,job]));
@@ -48,7 +49,9 @@ const combatFloors=new Set([
 const opponents=new Map(TOWER_FLOORS.filter(floor=>combatFloors.has(floor.floor) && !floor.isNonCombat && floor.boss)
   .map(floor=>{
     const originalHp=(16+2*floor.floor)*(floor.isZoneBoss ? 1.5 : 1);
-    return [floor.floor,{floor:floor.floor,name:floor.boss,originalHp,maxHp:originalHp+(floor.isZoneBoss ? 24 : 0),
+    const previousMaxHp=originalHp+(floor.isZoneBoss ? 24 : 0);
+    const maxHp=floor.floor===1 ? previousMaxHp : Math.round(previousMaxHp*1.08);
+    return [floor.floor,{floor:floor.floor,name:floor.boss,isZoneBoss:floor.isZoneBoss,originalHp,previousMaxHp,maxHp,
       power:14+Math.floor((floor.floor-1)/10)+(floor.isZoneBoss ? 4 : 0)}];
   }));
 
@@ -122,16 +125,19 @@ function enemyStrike(state,floor,kind,legacy=false,{guarded=false,staggered=fals
   // Keep small character sheets playable. Above the 100 HP baseline, extra HP absorbs more hits.
   const scale=Math.min(pool.maximum ?? 100,100)/100;
   const rawDamage=Math.max(1,Math.round(power*scale));
-  const adjusted=guarded ? Math.floor(rawDamage/2) : staggered ? Math.max(1,Math.round(rawDamage*0.75)) : rawDamage;
+  const bossCounter=kind==='counter' && isBossCounterReady(state,foe)
+    ? (guarded ? 'blocked' : staggered ? 'interrupted' : 'heavy') : null;
+  const adjusted=guarded ? Math.floor(rawDamage/2) : staggered ? Math.max(1,Math.round(rawDamage*0.75))
+    : bossCounter==='heavy' ? Math.ceil(rawDamage*1.25) : rawDamage;
   const damage=Math.min(pool.current,adjusted);
   return {kind,floor,damage,hp:pool.current-damage,target,
-    ...(guarded ? {guarded:true} : staggered ? {staggered:true} : {})};
+    ...(guarded ? {guarded:true} : staggered ? {staggered:true} : {}),...(bossCounter ? {bossCounter} : {})};
 }
 
 function matchesStrike(actual,expected,legacy=false) {
   return !!expected && actual.floor===expected.floor && actual.kind===expected.kind && actual.damage===expected.damage &&
     actual.hp===expected.hp && Boolean(actual.guarded)===Boolean(expected.guarded) &&
-    Boolean(actual.staggered)===Boolean(expected.staggered) &&
+    Boolean(actual.staggered)===Boolean(expected.staggered) && actual.bossCounter===expected.bossCounter &&
     (legacy || actual.target?.kind===expected.target.kind && actual.target.name===expected.target.name);
 }
 
@@ -153,20 +159,25 @@ export function applyEnemyStrike(state,strike) {
 
 function withStrike(action,strike,description,ending='') {
   if (!strike) return action;
-  const kind=strike.kind==='opening' ? '선제공격' : '반격';
+  const kind=({heavy:'보스 강공',blocked:'강공 방어',interrupted:'강공 차단'})[strike.bossCounter] ||
+    (strike.kind==='opening' ? '선제공격' : '반격');
   const name=strike.target.name;
   const outcome=strike.damage>0
     ? kind+' · 피격 '+name+' · 받은 피해 '+strike.damage+' · '+name+' HP '+strike.hp
     : kind+' · '+name+' 완전 방어 · 피해 0 · '+name+' HP '+strike.hp;
   const damageLabel=action.label+' · '+kind+' 피해 '+strike.damage;
+  if (strike.bossCounter==='heavy') description='상대가 힘을 모아 두었던 강공을 터뜨렸다.';
+  if (strike.bossCounter==='blocked') description='버티고 선 방어 자세에 상대의 강공이 막혔다.';
+  if (strike.bossCounter==='interrupted') description='스킬이 상대의 강공을 끊어 반격의 힘이 빠졌다.';
+  const warning=startsBossCounter(action.combatHit) ? ' 상대가 자세를 낮추고 다음 강공을 준비한다.' : '';
   const proseHit=strike.damage>0
     ? ' '+description+' '+name+'의 HP가 '+strike.damage+'만큼 줄어 '+strike.hp+' 남았다.'
     : ' '+description+' '+name+'은(는) 충격을 완전히 받아넘겨 피해를 입지 않았다.';
   return {...action,enemyStrike:strike,aliases:[action.label,damageLabel,...(action.aliases || [])],
     label:damageLabel+' ('+name+')',
     invitation:action.invitation+' '+kind+' 대상은 '+name+'이며, 예상 피해는 '+strike.damage+'다.',
-    receipt:action.receipt+' · '+outcome,
-    prose:action.prose+proseHit+ending};
+    receipt:action.receipt+' · '+outcome+(warning ? ' · 다음 반격은 강공' : ''),
+    prose:action.prose+proseHit+ending+warning};
 }
 
 export function makeOpeningStrike(state,trace) {
@@ -223,22 +234,42 @@ export function combatSkillProfile(state) {
   };
 }
 
-function encounterMaximum(foe,partial,log,legacy) {
+function encounterMaximum(foe,partial,log,version) {
   if (foe.originalHp===foe.maxHp) return foe.maxHp;
-  if (partial==null) return legacy ? foe.originalHp : foe.maxHp;
-  // The hit that opened an older boss fight fixes its health scale, even after leaving the floor.
+  if (partial==null) return version===1 ? foe.originalHp : version===2 ? foe.previousMaxHp : foe.maxHp;
+  // Keep the health scale of a fight that started before a balance update.
   const receipt=Array.isArray(log) ? log.findLast(row=>row?.role==='system' && row.combatHit?.floor===foe.floor) : null;
-  return receipt?.combatHit?.maxHp===foe.maxHp ? foe.maxHp : foe.originalHp;
+  const recorded=receipt?.combatHit?.maxHp;
+  return recorded===foe.maxHp || recorded===foe.previousMaxHp ? recorded : foe.originalHp;
+}
+
+function startsBossCounter(hit) {
+  if (!hit || hit.exchangeVersion!==EXCHANGE_VERSION || hit.hp<=0) return false;
+  const foe=opponents.get(hit.floor);
+  return foe?.isZoneBoss && hit.maxHp===foe.maxHp && hit.hp*2<=hit.maxHp && (hit.hp+hit.damage)*2>hit.maxHp;
+}
+
+function isBossCounterReady(state,foe) {
+  const hp=state.tower?.enemyHp?.[foe.floor];
+  if (!foe.isZoneBoss || !(hp>0 && hp*2<=foe.maxHp)) return false;
+  const exchange=state.log.findLast(row=>row?.role==='system' && (row.combatHit?.floor===foe.floor ||
+    row.combatTactic?.floor===foe.floor && row.combatTactic.kind==='defend'));
+  const hit=exchange?.combatHit;
+  return hit?.hp===hp && startsBossCounter(hit);
 }
 
 export function activeCombatTarget(state,legacy=false) {
+  return combatTarget(state,legacy ? 1 : EXCHANGE_VERSION);
+}
+
+function combatTarget(state,version) {
   const tower=state.tower;
   const foe=opponents.get(tower?.activeFloor);
   if (!foe || state.place!=='tower'+foe.floor || !tower.observedFloors.includes(foe.floor) ||
       tower.clearedFloors.includes(foe.floor)) return null;
   const hp=tower.enemyHp?.[foe.floor];
-  const maxHp=encounterMaximum(foe,hp,state.log,legacy);
-  return {floor:foe.floor,name:foe.name,power:foe.power,maxHp,hp:hp ?? maxHp};
+  const maxHp=encounterMaximum(foe,hp,state.log,version);
+  return {floor:foe.floor,name:foe.name,power:foe.power,maxHp,hp:hp ?? maxHp,bossCounterReady:isBossCounterReady(state,foe)};
 }
 
 export function validEnemyHealth(tower,log) {
@@ -247,7 +278,7 @@ export function validEnemyHealth(tower,log) {
   return Object.entries(records).every(([key,hp])=>{
     const floor=Number(key),target=opponents.get(floor);
     return String(floor)===key && target && tower.observedFloors.includes(floor) && !tower.clearedFloors.includes(floor) &&
-      Number.isSafeInteger(hp) && hp>0 && hp<encounterMaximum(target,hp,log,false);
+      Number.isSafeInteger(hp) && hp>0 && (hp<target.originalHp || hp<encounterMaximum(target,hp,log,EXCHANGE_VERSION));
   });
 }
 
@@ -280,8 +311,8 @@ export function validStagedCombat(state,scene) {
     } else return false;
   }
   if (hits.length) {
-    if (!legacyHit && hit.exchangeVersion!==2) return false;
-    const target=activeCombatTarget(state,legacyHit);
+    if (!legacyHit && hit.exchangeVersion!==2 && hit.exchangeVersion!==EXCHANGE_VERSION) return false;
+    const target=combatTarget(state,legacyHit ? 1 : hit.exchangeVersion);
     if (hits[0].role!=='system' || scene.place!==state.place || !target || hit.floor!==target.floor ||
         (!legacyHit && playResource(state,'hp').current<=0) || hit.enemy!==target.name || hit.maxHp!==target.maxHp) return false;
     let expectedDamage;
@@ -357,7 +388,7 @@ export function combatActions(state,response) {
     for (const attack of combatDamageProfile(state)) {
       const damage=Math.min(attack.damage,target.hp),hp=target.hp-damage;
       const result=hp===0 ? '격퇴' : '남은 HP '+hp+'/'+target.maxHp;
-      const strike={floor:target.floor,enemy:target.name,attack:attack.id,damage,hp,maxHp:target.maxHp,exchangeVersion:2,
+      const strike={floor:target.floor,enemy:target.name,attack:attack.id,damage,hp,maxHp:target.maxHp,exchangeVersion:EXCHANGE_VERSION,
         ...(attack.assistDamage>0 ? {assistDamage:attack.assistDamage,assistBy:attack.assistBy} : {}),
         ...(attack.guardBonus>0 ? {guardBonus:attack.guardBonus} : {})};
       const bonusTags=[
@@ -388,7 +419,7 @@ export function combatActions(state,response) {
     const skillDmg=Math.min(skill.damage,target.hp), skillHp=target.hp-skillDmg;
     const skillResult=skillHp===0 ? '격퇴' : '남은 HP '+skillHp+'/'+target.maxHp;
     const skillHit={floor:target.floor,enemy:target.name,attack:'skill',skillName:skill.name,mpCost:skill.mpCost,
-      damage:skillDmg,hp:skillHp,maxHp:target.maxHp,exchangeVersion:2,
+      damage:skillDmg,hp:skillHp,maxHp:target.maxHp,exchangeVersion:EXCHANGE_VERSION,
       ...(skill.assistDamage>0 ? {assistDamage:skill.assistDamage,assistBy:skill.assistBy} : {}),
       ...(skill.guardBonus>0 ? {guardBonus:skill.guardBonus} : {})};
     const skillCompletion=skillHp===0 ? {completeFloor:target.floor,rewards:response.rewards,resultEvent:response.id} : {fieldUtility:true};

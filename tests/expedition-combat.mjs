@@ -14,6 +14,7 @@ import {investStat} from '../dist/game/stat-growth.js';
 import {getSceneChoices} from '../dist/game/choices.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
+import {expeditionActionPad} from '../dist/ui/expedition-action-pad.js';
 
 const attack=(s,mode='melee',wait=false)=>advanceScene(s,{kind:'discover',discovery:s.place+'-attack-'+mode,expectedTurn:s.turn},wait);
 const playerHp=s=>statusData(s).vitals.find(row=>row.key==='hp').current;
@@ -31,7 +32,7 @@ test('zone boss health and upper floor observations use the recorded encounter d
     ...state.tower,activeFloor:floor,exploredFloors:[floor],observedFloors:[floor],
   }})[0];
   const boss=inspect(10), upper=inspect(11);
-  assert.deepEqual([boss.kind,boss.hp,boss.maxHp],['구역 보스',78,78]);
+  assert.deepEqual([boss.kind,boss.hp,boss.maxHp],['구역 보스',84,84]);
   assert.match(boss.appearance,/종열매/);
   assert.equal(upper.appearanceLabel,'현장 특징');
   assert.equal(upper.appearance,floorByNumber(11).environment);
@@ -51,25 +52,50 @@ function firstZoneBoss() {
   return invested.state;
 }
 
-test('10F precision and arcane attacks exchange three hits with the 78 HP zone boss',()=>{
+test('10F previews one heavy counter after crossing half HP and keeps defense and interruption actionable',()=>{
   let s=firstZoneBoss();
   const weak=structuredClone(s);
   attack(weak,'melee',true);
   const loaded=restoreRecord(structuredClone(weak));
   finishScene(loaded,loaded.pendingReply.id);
-  assert.deepEqual([activeCombatTarget(loaded).hp,activeCombatTarget(loaded).maxHp],[71,78]);
-  const expected=[['precision',30,48],['arcane',24,24],['arcane',24,0]];
+  assert.deepEqual([activeCombatTarget(loaded).hp,activeCombatTarget(loaded).maxHp],[77,84]);
+  const expected=[['precision',30,54],['arcane',24,30],['arcane',24,6],['melee',6,0]];
   for (const [mode,damage,remaining] of expected) {
+    if (activeCombatTarget(s).hp===30) {
+      assert.match(s.log.findLast(row=>row.combatHit).text,/다음 반격은 강공/);
+      const choices=cityActions(s);
+      assert.match(expeditionActionPad(s,choices,'discover-city'),/보스 강공 예고/);
+      const incoming=choices.find(row=>row.id==='tower10-attack-melee').incomingDamage;
+      const base=16;
+      assert.equal(incoming,Math.ceil(base*1.25));
+      for (const [action,kind,loss] of [['defend','blocked',8],['skill','interrupted',12]]) {
+        let defended=structuredClone(s);
+        const before=playerHp(s);
+        const choice=choices.find(row=>row.id==='tower10-combat-'+action);
+        assert.equal(choice.incomingDamage,loss);
+        advanceScene(defended,{kind:'discover',discovery:choice.id,expectedTurn:defended.turn},true);
+        const receipt=defended.pendingReply.scene.log.find(row=>row.enemyStrike);
+        assert.equal(receipt.enemyStrike.bossCounter,kind);
+        const wrong=structuredClone(defended);
+        delete wrong.pendingReply.scene.log.find(row=>row.enemyStrike).enemyStrike.bossCounter;
+        assert.throws(()=>restoreRecord(wrong));
+        defended=restoreRecord(structuredClone(defended));
+        finishScene(defended,defended.pendingReply.id);
+        assert.equal(playerHp(defended),before-loss);
+        assert.ok(!activeCombatTarget(defended)?.bossCounterReady);
+      }
+    } else assert.ok(!activeCombatTarget(s).bossCounterReady);
     attack(s,mode,true);
     const receipt=s.pendingReply.scene.log.find(row=>row.combatHit);
-    assert.deepEqual([receipt.combatHit.damage,receipt.combatHit.hp,receipt.combatHit.maxHp],[damage,remaining,78]);
+    assert.deepEqual([receipt.combatHit.damage,receipt.combatHit.hp,receipt.combatHit.maxHp],[damage,remaining,84]);
+    assert.equal(receipt.enemyStrike.bossCounter,remaining===6 ? 'heavy' : undefined);
     assert.deepEqual(receipt.enemyStrike.target,{kind:'player',name:'아람'});
     assert.equal(receipt.enemyStrike.hp,playerHp(s)-receipt.enemyStrike.damage);
     s=restoreRecord(structuredClone(s));
     finishScene(s,s.pendingReply.id);
     assert.equal(s.tower.clearedFloors.includes(10),remaining===0);
   }
-  assert.equal(s.log.filter(r=>r.enemyStrike?.kind==='counter' && r.enemyStrike.floor===10).length,3);
+  assert.equal(s.log.filter(r=>r.enemyStrike?.kind==='counter' && r.enemyStrike.floor===10).length,4);
   assert.equal(s.items['loot.Z01.3'],1);
 });
 
@@ -100,6 +126,32 @@ test('a 54 HP zone boss first hit staged in an older save keeps the same fight u
   assert.equal(expeditionScene(s).boss.maxHp,54);
   assert.equal(hit.enemyStrike.hp,before-hit.enemyStrike.damage);
   assert.equal(s.items['loot.Z01.3'],1);
+});
+
+test('an unsettled version-two boss attack resumes at 78 HP and keeps its original counters',()=>{
+  let s=firstZoneBoss();
+  attack(s,'precision',true);
+  const scene=s.pendingReply.scene;
+  const receipt=scene.log.find(row=>row.combatHit);
+  Object.assign(receipt.combatHit,{exchangeVersion:2,maxHp:78,hp:48});
+  scene.tower.enemyHp[10]=48;
+  for (const line of scene.log) line.text=line.text.replaceAll('84/84','78/78').replaceAll('54/84','48/78');
+  s=restoreRecord(structuredClone(s));
+  finishScene(s,s.pendingReply.id);
+  assert.equal(activeCombatTarget(s).maxHp,78);
+  attack(s,'arcane');
+  s=restoreRecord(structuredClone(s));
+  assert.deepEqual([activeCombatTarget(s).hp,activeCombatTarget(s).bossCounterReady],[24,false]);
+  let defending=structuredClone(s);
+  advanceScene(defending,{kind:'discover',discovery:'tower10-combat-defend',expectedTurn:defending.turn},true);
+  defending=restoreRecord(structuredClone(defending));
+  const defended=defending.pendingReply.scene.log.find(row=>row.enemyStrike).enemyStrike;
+  assert.deepEqual([defended.damage,defended.bossCounter],[8,undefined]);
+  finishScene(defending,defending.pendingReply.id);
+  assert.equal(activeCombatTarget(defending).maxHp,78);
+  attack(s,'arcane');
+  assert.ok(s.tower.clearedFloors.includes(10));
+  assert.equal(s.log.findLast(row=>row.combatHit).enemyStrike.damage,16);
 });
 
 test('three basic attacks use all six effective stats and the investment preview matches the real attack',()=>{
@@ -231,7 +283,7 @@ test('only living travellers take one hit each in turn, even when the attack cle
     const {scene}=s.pendingReply;
     const line=scene.log.find(row=>row.combatHit),strike=line.enemyStrike;
     const target={kind:name==='아람' ? 'player' : 'companion',name};
-    assert.equal(line.combatHit.exchangeVersion,2);
+    assert.equal(line.combatHit.exchangeVersion,3);
     assert.deepEqual(strike.target,target);
     assert.ok(strike.damage>0);
     assert.equal(strike.hp,before[names.indexOf(name)]-strike.damage);
@@ -394,7 +446,7 @@ test('peaceful encounters and the token gate remain authored, and malformed enem
     assert.equal(activeCombatTarget(state),null);
   }
   const upper={...s,place:'tower176',tower:{...s.tower,activeFloor:176,observedFloors:[176],clearedFloors:[]}};
-  assert.equal(activeCombatTarget(upper).maxHp,368);
+  assert.equal(activeCombatTarget(upper).maxHp,397);
   const inherited=structuredClone(s);
   delete inherited.tower.enemyHp;
   assert.deepEqual(restoreRecord(inherited).tower.enemyHp,{});

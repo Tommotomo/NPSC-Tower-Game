@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {createGame,moveTo,restoreRecord,updatePlayerProfile} from '../dist/game/engine.js';
 import {advanceJob,equipJobWeapon,getJobView,restJobMana,useJobSkill} from '../dist/game/job-system.js';
 import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {fieldView,performFieldAction} from '../dist/game/field-kit.js';
 import {applyConfirmedUpdates} from '../dist/game/rp-updates.js';
 import {playerSheetInquiry} from '../dist/game/player-sheet-inquiry.js';
@@ -17,7 +18,13 @@ test('the same newly observed floor spends prepared XP and HP once through scene
   s=choose(s,getJobView(s).options[0].id);
   moveTo(s,'tower0');stageCityEncounter(s,'tower0-register');
   for (let n=1;n<=3;n++) {
-    moveTo(s,'tower'+n);stageCityEncounter(s,'tower'+n+'-trace');stageCityEncounter(s,'tower'+n+'-response');
+    moveTo(s,'tower'+n);
+    stageCityEncounter(s,s.place+'-trace');
+    if (n===3) {
+      assert.equal(s.player.sheet.resources.hp,0);
+      stageCityEncounter(s,'tower3-take-cover');
+    }
+    stageCityEncounter(s,s.place+'-response');
   }
   moveTo(s,'tower4');stageCityEncounter(s,'tower4-monster-trace');stageCityEncounter(s,'tower4-monster-response');
   field(s,'use','loot.Z01.2');const boot=fieldView(s).bag.find(i=>i.name==='송진 덧댄 등반화');
@@ -45,7 +52,7 @@ test('relic surveys activate prepared MP exactly once, and later map inspection 
   let s=choose(choose(createGame({name:'시험자',sheet:{level:'30',resources:{mp:1,maxMp:12}}}),'scout'),'standard-bearer');
   moveTo(s,'tower0');stageCityEncounter(s,'tower0-register');
   for (let n=1;n<=10;n++) {
-    moveTo(s,'tower'+n);stageCityEncounter(s,'tower'+n+'-trace');stageCityEncounter(s,'tower'+n+'-response');
+    moveTo(s,'tower'+n);stageCityEncounter(s,safeTraceId(s));stageCityEncounter(s,s.place+'-response');
   }
   moveTo(s,'tower11');s.items['item.relic.waterwheel']=1;
   const rally=getJobView(s).skills.find(skill=>skill.effect==='rally');

@@ -166,13 +166,21 @@ function localChoices(state,current) {
     const pair = partyChoices(state);
     if (state.ui.stay) return pair;
     const actions = cityActions(state);
-    const encounter = actions.find(action => ['-trace','-response','-register'].some(suffix=>action.id === here.id+suffix));
+    const opening = actions.find(action=>action.id===here.id+'-survey-lead');
+    const direct = actions.find(action => ['-trace','-response','-register'].some(suffix=>action.id === here.id+suffix));
+    const defend = actions.find(action=>action.combatTactic?.kind==='defend');
+    const cover = actions.find(action=>action.id===here.id+'-trace-cover' || action.id===here.id+'-take-cover');
+    const encounter = opening || (direct?.blocked ? defend || cover : direct);
     const attack = actions.filter(action=>action.damage && action.id.includes('-attack-')).sort((a,b)=>b.damage-a.damage)[0];
     const crisisRetreat = actions.find(action=>action.combatTactic?.kind==='retreat' && action.combatTactic.crisis);
     const optional = actions.find(action => action.id.includes('-monster-'));
     const destination = placeById[here.ascentTo || here.exits[0]];
     const move = here.ascentTo ? destination.name+'에 들어간다.' : destination.towerFloor+'층으로 내려간다.';
     const next = encounter?.label || move;
+    if (attack?.bossCounter==='heavy' && defend) {
+      const skill=actions.find(action=>action.combatSkill && !action.blocked);
+      return [defend.label,skill?.label || attack.label];
+    }
     if (attack) return [attack.label,next];
     if (crisisRetreat) return [crisisRetreat.label,next];
     return [next, optional?.label || pair.findLast(label => label !== next)];

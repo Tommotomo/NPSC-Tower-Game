@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createGame,moveTo,restoreRecord,setLocation} from '../dist/game/engine.js';
 import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {fieldView,performFieldAction} from '../dist/game/field-kit.js';
 import {TOWER_LOOT} from '../dist/game/tower-db.js';
 import {travelExits} from '../dist/game/travel-exits.js';
@@ -12,7 +13,7 @@ function ascend(end) {
   stageCityEncounter(s,'tower0-register');
   for (let n=1;n<=end;n++) {
     moveTo(s,'tower'+n);
-    stageCityEncounter(s,'tower'+n+'-trace');
+    stageCityEncounter(s,safeTraceId(s));
     stageCityEncounter(s,'tower'+n+'-response');
   }
   return s;

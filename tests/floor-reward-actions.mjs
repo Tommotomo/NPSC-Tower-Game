@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,moveTo,restoreRecord} from '../dist/game/engine.js';
 import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {fieldView,performFieldAction} from '../dist/game/field-kit.js';
 import {TOWER_FLOORS,towerItemSpec} from '../dist/game/tower-db.js';
 import {npcServices,applyNpcService} from '../dist/game/tower-npc-services.js';
@@ -24,7 +25,7 @@ test('the horn, silk and pole have different field outcomes, survive save/load a
       use(s,'item.floor-craft.12');
       assert.ok(s.tower.observedFloors.includes(n));
       assert.throws(()=>use(s,'item.floor-craft.12'),/이미/);
-    } else discover(s,'trace');
+    } else stageCityEncounter(s,safeTraceId(s));
     discover(s,'response');
     if (n===1) {
       use(s,'floor-reward.1');
@@ -135,7 +136,7 @@ test('every ordinary active reward can be used after a real ascent acquires it',
   for (let n=1;n<=200;n++) {
     enter(s,n);
     tryHere();
-    discover(s,'trace');discover(s,'response');
+    stageCityEncounter(s,safeTraceId(s));discover(s,'response');
     if (floorRecipes.has(n) || floorUseKinds.has(n)) {
       let item=towerItemSpec(TOWER_FLOORS[n].reward);
       if (floorRecipes.has(n)) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createGame, moveTo, PLACES} from '../dist/game/engine.js';
 import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {placeById} from '../dist/game/data.js';
 import {floorByNumber} from '../dist/game/tower-db.js';
 import {chartedPlace, renderMap, restoredRouteNote} from '../dist/ui/map.js';
@@ -11,7 +12,11 @@ test('upper-floor names first appear on arrival and remain on the map after retu
   const state=createGame({name:'이담'});
   for (let floor=0; floor<=100; floor++) {
     moveTo(state,'tower'+floor);
-    for (const action of floor === 0 ? ['register'] : ['trace','response']) stageCityEncounter(state,state.place+'-'+action);
+    if (floor === 0) stageCityEncounter(state,'tower0-register');
+    else {
+      stageCityEncounter(state,safeTraceId(state));
+      stageCityEncounter(state,state.place+'-response');
+    }
   }
   const floor = floorByNumber(101);
   const map = view => renderMap({state,places:PLACES.filter(p=>state.discovered.includes(p.id)),current:state.place,visited:state.visited,selected:'tower101',view});

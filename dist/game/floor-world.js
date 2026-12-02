@@ -4,8 +4,12 @@
 import {placeById} from './data.js';
 import {floorNpcScene,magoAtFloor} from './tower-npc.js';
 import {activeExpeditionDetails, expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
-import {makeOpeningStrike} from './expedition-combat.js';
+import {activeCombatTarget,makeOpeningStrike} from './expedition-combat.js';
+import {openingAttacks} from './expedition-ambushes.js';
+import {playResource} from './play-resources.js';
 import {fieldApproaches} from './field-approaches.js';
+import {investigationActions,investigationLead} from './dungeon-investigation.js';
+import {WORLD_MINUTES} from './world-clock.js';
 
 const outskirts = {
   redforge: {
@@ -124,10 +128,39 @@ export function floorEncounter(state) {
   return {id:state.place+'-'+action, place:state.place, people:local.floor.people, invitation:local.floor[local.stage].beat, ...local.floor[action]};
 }
 
+function lastContact(state,floor) {
+  const last=state.log.findLast(row=>row.sceneAction==='move' || (row.place && row.place!==state.place) ||
+    row.role==='system' && (row.combatHit?.floor===floor || row.combatTactic?.floor===floor ||
+      row.cityEvent===state.place+'-take-cover' || (row.longInvestigation && row.cityEvent===state.place+'-trace')));
+  return last?.place===state.place ? last : null;
+}
+
 export function floorEncounters(state) {
   const main=floorEncounter(state), side=sideExpeditionEncounter(state);
-  // Remote scouting and alternate routes resolve their own risks.
-  return [makeOpeningStrike(state,main),side,...gatheringEncounters(state),...fieldApproaches(state,main,side)].filter(Boolean);
+  let direct=makeOpeningStrike(state,main);
+  let withdraw;
+  if (main?.completeFloor>=3 && activeCombatTarget(state)) {
+    const last=lastContact(state,main.completeFloor);
+    if (playResource(state,'hp').current===0 && !last?.longInvestigation) {
+      direct={...main,blocked:'HP가 0이다. 먼저 회복하거나 엄폐 지점에서 적이 물러나기를 기다려야 한다.'};
+      withdraw={id:state.place+'-take-cover',fieldUtility:true,people:[],longInvestigation:true,
+        label:'엄폐 지점에서 적이 물러나기를 기다린다 ('+WORLD_MINUTES.longInvestigation+'분)',
+        aliases:['엄폐해서 기회를 기다린다','적이 물러나기를 기다린다'],
+        invitation:'몸을 숨긴 채 상대가 거리를 벌릴 때까지 기다리면 지형을 활용할 수 있다.',
+        prose:'몸을 숨기고 거친 숨을 죽인다. 한참 뒤 상대가 자리를 옮겨, 관찰해 둔 지형에 다가갈 틈이 생긴다.',
+        receipt:'엄폐 지점 확보 · 단서 대응 가능'};
+    } else if (last?.combatHit) direct={...main,blocked:'적이 바짝 붙어 있다. 방어로 거리를 벌린 뒤 단서에 대응할 수 있다.'};
+  }
+  let cover;
+  if (main?.observeFloor && openingAttacks[main.observeFloor]) {
+    cover={...main,id:state.place+'-trace-cover',resultEvent:main.id,longInvestigation:true,
+      label:'엄폐한 채 움직임을 지켜본다 ('+WORLD_MINUTES.longInvestigation+'분)',aliases:['엄폐해서 관찰한다','엄폐하고 관찰한다','숨어서 움직임을 지켜본다'],
+      invitation:'거리를 두고 상대의 움직임이 반복될 때까지 기다린다. 이 자리에서는 선제공격이 닿지 않는다.',
+      prose:'상대의 사정거리 밖에 몸을 숨기고 같은 움직임이 되풀이될 때까지 기다린다. '+main.prose,
+      receipt:'엄폐 관찰 · '+WORLD_MINUTES.longInvestigation+'분 · '+main.receipt};
+    if (playResource(state,'hp').current===0) direct={...direct,blocked:'HP가 0이다. 엄폐해서 관찰하거나 먼저 회복해야 한다.'};
+  }
+  return [...investigationActions(state,direct),cover,withdraw,side,...gatheringEncounters(state),...fieldApproaches(state,main,side)].filter(Boolean);
 }
 
 export function floorActions(state) {
@@ -145,6 +178,17 @@ export function activeEncounterDetails(state) {
 export function floorSceneContext(state) {
   const expedition = expeditionScene(state);
   if (expedition) {
+    const lead=expedition.boss?.stage==='signs' && investigationLead(state);
+    if (lead) {
+      expedition.situation='조사한 실마리 검증';
+      expedition.beat=lead;
+      expedition.boss={...expedition.boss,evidence:lead};
+    }
+    if (expedition.boss?.stage==='sighted') {
+      const target=activeCombatTarget(state);
+      if (target?.bossCounterReady) expedition.boss.intent='다음 공방에 강공을 준비한다. 방어로 받아내거나 전투 스킬로 끊을 수 있다.';
+      if (target?.floor>=3 && lastContact(state,target.floor)?.combatHit) expedition.boss.pressure='적이 밀착해 있다. 방어로 틈을 만들거나 엄폐하면 지형을 다시 활용할 수 있다.';
+    }
     const npc = floorNpcScene(state);
     return npc ? {...expedition,[magoAtFloor(state) ? 'roadsideCart' : 'roadsideNpc']:npc} : expedition;
   }

@@ -1,4 +1,4 @@
-import {fieldView, grantDynamicItem, takeDynamicItem} from './field-kit.js';
+import {fieldView, findFixedItem, grantDynamicItem, takeDynamicItem} from './field-kit.js';
 import {isExpeditionGrant} from './expedition.js';
 import {isMagoBellAtCart} from './mago-trade.js';
 import {npcServiceItemEffect} from './tower-npc-services.js';
@@ -119,6 +119,7 @@ export function applyItemUpdates(state, {declaration = '', gm = '', itemUpdates 
   const inTown = hasTownShops(state.place);
   const paidCoins = Number.isInteger(coinChanges?.spent) ? coinChanges.spent : 0;
   const hasCityEvent = aftermath.some(line => line.cityEvent);
+  const surveySupply = aftermath.find(line=>line.surveySupply)?.surveySupply;
   const removeLines = validSentences(gm, removeRefusal, false);
   const recorded = [];
   const touched = new Set();
@@ -139,6 +140,7 @@ export function applyItemUpdates(state, {declaration = '', gm = '', itemUpdates 
       const name = typeof update.name === 'string' ? update.name.trim() : '';
       const targetId = typeof update.id === 'string' ? update.id.trim() : '';
       if (!targetId && !validItemName(name)) continue;
+      if (surveySupply && (findFixedItem(targetId)?.id===surveySupply || findFixedItem(name)?.id===surveySupply)) continue;
       if (npcServiceItemEffect(state, name) || npcServiceItemEffect(state, targetId)) continue;
       const qty = Number.isInteger(update.quantity)
         ? Math.max(1, Math.min(99, update.quantity))

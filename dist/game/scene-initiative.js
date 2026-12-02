@@ -33,12 +33,13 @@ export function sceneInvitation(state,current) {
   if (player.sceneAction==='discover') {
     // Follow only a lead made possible by the action the player just took.
     const event=aftermath.find(line=>line.cityEvent)?.cityEvent;
-    const follow=event?.endsWith('-trace') ? event.replace(/-trace$/u,'-response') :
+    const follow=event===state.place+'-survey-lead' ? state.place+'-trace' :
+      event?.endsWith('-trace') ? event.replace(/-trace$/u,'-response') :
       ['water-view','dry-view'].includes(event) ? 'old-door' : null;
     return available.find(action=>action.id===follow) || null;
   }
   const reunion=available.find(action=>['meet-porter','return-bottle'].includes(action.id));
-  const boss=available.find(action=>action.id===state.place+'-trace' || action.id===state.place+'-response');
+  const boss=available.find(action=>action.id===state.place+'-survey-lead' || action.id===state.place+'-trace' || action.id===state.place+'-response');
   const nearby=trainingInvitation(state,floorSceneContext(resolved));
   return reunion || boss || available[0] || (nearby && !seen.has(nearby.id) ? nearby : null);
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createGame, moveTo, setLocation, restoreRecord} from '../dist/game/engine.js';
 import {cityActions,stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
 import {fieldView,performFieldAction,grantDynamicItem} from '../dist/game/field-kit.js';
 import {floorNpc,floorNpcScene,towerNpcEncounters,resolvePriorityNpc} from '../dist/game/tower-npc.js';
@@ -15,7 +16,7 @@ moveTo(base,'tower0');
 stageCityEncounter(base,'tower0-register');
 for(let f=1;f<199;f++) {
   moveTo(base,'tower'+f);
-  stageCityEncounter(base,'tower'+f+'-trace');
+  stageCityEncounter(base,safeTraceId(base));
   stageCityEncounter(base,'tower'+f+'-response');
 }
 const reopen=s=>restoreRecord(JSON.parse(JSON.stringify(s)));
@@ -209,7 +210,7 @@ test('an authored grant and payment survive narrated add/remove updates exactly 
   field(fresh,'equip',item.id);
   for(let f=1;f<flex.floor;f++) {
     moveTo(fresh,'tower'+f);
-    stageCityEncounter(fresh,'tower'+f+'-trace');stageCityEncounter(fresh,'tower'+f+'-response');
+    stageCityEncounter(fresh,safeTraceId(fresh));stageCityEncounter(fresh,'tower'+f+'-response');
   }
   step(fresh,{kind:'move',place:'tower'+flex.floor},true);
   assert.equal(flex.npcId,null);

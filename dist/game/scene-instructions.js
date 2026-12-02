@@ -85,6 +85,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (turn.action==='start-campaign' || scene.journey?.opening?.title) rules.push(chosenOpening ? '이번에 고른 첫 만남과 동행 여부는 party와 sceneNotes대로다. 예전 연습 상대는 다시 선택됐을 때만 등장한다. 동기·배경에 맞는 구체적 사건을 제시한다.' : '기록된 첫 장면과 기존 인연을 이어 간다. 도입의 제안만으로 PC가 동의하거나 출발한 것은 아니다.');
   if (scene.cityLore?.length) rules.push('cityLore의 도시 관례·전설과 이 세이브에서 확인된 사건을 구분한다. 실제 현장이나 그 인물이 겪은 일로 옮기지 않는다.');
   if (floor?.boss || floor?.sideEncounter) rules.push('floor.boss는 본길, sideEncounter는 선택할 수 있는 별개 흔적이다. signs에서는 보이는 증거만, sighted에서는 확인된 정체·행동만 묘사하고 처치나 보상을 앞당기지 않는다.');
+  if (floor?.boss?.intent || floor?.boss?.pressure) rules.push('floor.boss.intent의 예고와 pressure의 거리를 자세나 발놀림으로 보여 준다. 다음 공방은 등반자의 다음 선언에서 정산한다.');
   if (floor?.roadsideCart || floor?.roadsideNpc) rules.push('현재 층 roadsideCart·roadsideNpc에 공개된 표식·사람만 나타난다. 만나기 전에는 상인의 이름·상품을 밝히지 않는다.');
   if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
   if (!rpFocus && turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');

@@ -1,6 +1,7 @@
 import {placeById} from './data.js';
 import {floorEncounters} from './floor-world.js';
 import {playResourceValues} from './play-resources.js';
+import {activeCombatTarget} from './expedition-combat.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
 import {floorNpc,recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
 import {enterFieldFloor} from './tower-npc-services.js';
@@ -134,6 +135,7 @@ export function cityActions(state) {
   if (state.pendingReply) return [];
   return options(state).map(([id,entry]) => ({id,label:entry.label,
     ...(entry.blocked ? {blocked:entry.blocked} : {}),
+    ...(entry.enemyStrike?.bossCounter ? {bossCounter:entry.enemyStrike.bossCounter} : {}),
     ...(entry.combatHit ? {
       damage:entry.combatHit.damage,defeatsTarget:entry.combatHit.hp===0,
       incomingDamage:entry.enemyStrike?.damage ?? 0,incomingTarget:entry.enemyStrike?.target ?? null,
@@ -155,14 +157,11 @@ const attackMethods = [
   ['arcane', /^(?:마력공격(?:으로|을|(?=한다|합니다)))/u],
 ];
 
-function declaredAttack(available,action) {
-  const attacks=available.filter(([,entry])=>entry.combatHit);
-  if (!attacks.length) return null;
-  const {enemy,floor}=attacks[0][1].combatHit;
+function declaredAttackMode(enemy,floor,action) {
   const names=[enemy.replace(/\s+/gu,''),enemy.split(/\s+/u).at(-1),'눈앞의적','적','상대','보스','몬스터'];
   if (floor===3) names.push('디딤돌밑의그림자','그림자');
   const targets=names.map(name=>name.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&')).join('|');
-  const target=new RegExp('^(?:'+targets+')(?:을|를|에게|한테)','u');
+  const target=new RegExp('^(?:'+targets+')(?:을|를|에게|한테|의(?:옆구리|다리|몸통|어깨|팔)(?:을|를))','u');
   // Accept the target before or after the weapon. Any other subject, target,
   // spell or unconsumed clause leaves this as a normal roleplay declaration.
   const first=action.replace(target,'');
@@ -171,24 +170,40 @@ function declaredAttack(available,action) {
   const verb=first===action ? rest.replace(target,'') : rest;
   let mode;
   if (/^(?:공격한다|공격합니다|타격한다|강타한다)$/u.test(verb) || method && /^(?:한다|합니다)$/u.test(verb)) mode=method?.[0] ?? 'melee';
-  else if (/^(?:벤다|베어낸다|찌른다|내리친다|때린다|후려친다|검을휘두른다|주먹을휘두른다)$/u.test(verb)) mode='melee';
+  else if (/^(?:벤다|베어낸다|찌른다|내리친다|때린다|후려친다|(?:검을|칼을|창을|주먹을)휘두른다)$/u.test(verb)) mode='melee';
   else if (/^(?:쏜다|화살을쏜다|사격한다)$/u.test(verb)) mode='precision';
   if (!mode || (method && method[0]!==mode)) return null;
-  return attacks.find(([,entry])=>entry.combatHit.attack===mode);
+  return mode;
 }
 
 // A full, present-tense declaration can choose the same encounter as its
 // button. Reports, dialogue, conditions and negations cannot match this list.
-export function matchCityAction(state,words) {
-  if (state.pendingReply || state.ui.stay || typeof words !== 'string' || words.length > 2000) return null;
+export function matchCityAction(state,words,{includeBlocked=false}={}) {
+  const dungeon=state.tower?.activeFloor>0 && state.place==='tower'+state.tower.activeFloor;
+  if (state.pendingReply || (state.ui.stay && !(dungeon && state.ui.rpFocus)) || typeof words !== 'string' || words.length > 2000) return null;
   let action = words.normalize('NFKC').trim();
   if (action.startsWith('*') && action.endsWith('*')) action = action.slice(1,-1).trim();
   action = action.replace(/^(?:나는|저는|내가|제가)\s+/u,'').replace(/[.。!！]+$/u,'').replace(/\s+/gu,'');
   if (!action) return null;
-  const available=options(state).filter(([,entry])=>!entry.blocked);
-  const match = available.find(([,entry]) =>
-    [entry.label,...(entry.aliases || [])].some(words=>words.replace(/\s+/gu,'')===action)) || declaredAttack(available,action);
-  return match ? {id:match[0],label:match[1].label} : null;
+  const available=options(state).filter(([,entry])=>!entry.blocked || dungeon && includeBlocked);
+  let match = available.find(([,entry]) =>
+    [entry.label,...(entry.aliases || [])].some(words=>words.replace(/\s+/gu,'')===action));
+  if (!match && dungeon) {
+    const here=id=>available.find(([key])=>key===state.place+id);
+    const foe=activeCombatTarget(state);
+    const mode=foe && declaredAttackMode(foe.name,foe.floor,action);
+    if (mode) {
+      match=here('-attack-'+mode);
+      if (!match && includeBlocked && playResourceValues(state).hp===0) return {blocked:'HP가 0이다. 먼저 회복하거나 전투에서 물러나야 한다.'};
+    }
+    if (/^(?:주변|주위|현장|본길|지형|주변의흔적|본길의흔적|흔적)(?:을|를)(?:조사한다|살핀다|살펴본다)$/u.test(action) ||
+        state.tower.activeFloor===1 && /^(?:바닥에남은)?발자국을(?:조사한다|살핀다|살펴본다)$/u.test(action)) {
+      match=here('-survey-lead') || here('-trace');
+    } else if (/^샛길(?:의)?흔적을(?:조사한다|살핀다|살펴본다)$/u.test(action)) {
+      match=here('-monster-trace');
+    }
+  }
+  return match ? {id:match[0],label:match[1].label,...(match[1].blocked ? {blocked:match[1].blocked} : {})} : null;
 }
 
 export function cityObjective(state) {
@@ -235,6 +250,7 @@ export function stageCityEncounter(state,id) {
   state.turn++;
   const elapsed = beforePlace !== state.place
     ? travelMinutes(beforePlace, state.place, [])
+    : encounter.longInvestigation ? WORLD_MINUTES.longInvestigation
     : (encounter.combatHit || encounter.enemyStrike || encounter.combatTactic ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
   advanceWorldClock(state, elapsed);
   state.field.revision++;
@@ -265,6 +281,8 @@ export function stageCityEncounter(state,id) {
       ...(beforeDeparture ? {departurePeople:beforeDeparture} : {}),
       ...(encounter.supportFloor ? {supportFloor:encounter.supportFloor} : {}),
       ...(encounter.fieldUtility ? {fieldUtility:true} : {}),
+      ...(encounter.longInvestigation ? {longInvestigation:true} : {}),
+      ...(encounter.surveySupply ? {surveySupply:encounter.surveySupply} : {}),
       ...(settledResources.length ? {settledResources} : {}),
       ...(encounter.npcService ? {npcService:encounter.npcService} : {}),
       ...(encounter.rewards ? {towerRewards:encounter.rewards.map(item=>({id:item.id,name:item.name,quantity:1}))} : {})},

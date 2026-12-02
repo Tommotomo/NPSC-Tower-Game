@@ -166,7 +166,7 @@ test('Encounter Option A and Expedition Action Option A render tier hierarchy, l
   const padHtml = expeditionActionPad(f10, choices, 'discover-city');
   assert.match(padHtml, /EXPEDITION \/\/ 원정 행동/);
   assert.match(padHtml, /expedition-route is-hero/);
-  assert.match(padHtml, /무피해 해결 · 추천/);
+  assert.match(padHtml, /지형 활용/);
   assert.match(padHtml, /data-attack="melee"/);
   assert.match(padHtml, /DIRECT STRIKE \/\/ 직접 전투/);
 });

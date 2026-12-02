@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createGame,moveTo,PLACES,restoreRecord} from '../dist/game/engine.js';
 import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
 import {castPerson} from '../dist/game/cast-library.js';
 import {changeParty} from '../dist/game/party.js';
@@ -60,7 +61,7 @@ test('each of the ten actual floor meetings opens its full background in INFO an
       assert.ok(state.log.at(-1).text.endsWith(npc.background.join('\n\n')));
       learned.add(npc.id);
     }
-    stageCityEncounter(state,'tower'+f+'-trace');
+    stageCityEncounter(state,safeTraceId(state));
     stageCityEncounter(state,'tower'+f+'-response');
   }
   assert.deepEqual(learned,new Set(towerNpcs.map(npc=>npc.id)));

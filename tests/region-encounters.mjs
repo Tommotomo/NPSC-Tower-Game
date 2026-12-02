@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {cityActions, stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {createGame, moveTo, restoreRecord, setLocation} from '../dist/game/engine.js';
 import {expeditionScene, gatheringEncounters, seasonalFloorForZone, sideExpeditionEncounter} from '../dist/game/expedition.js';
 import {gatheringSites, monsterSites} from '../dist/game/region-encounters.js';
@@ -15,7 +16,7 @@ function depart() {
 }
 
 function clear(state) {
-  stageCityEncounter(state,state.place+'-trace');
+  stageCityEncounter(state,safeTraceId(state));
   stageCityEncounter(state,state.place+'-response');
 }
 

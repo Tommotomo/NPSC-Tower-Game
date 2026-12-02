@@ -5,7 +5,7 @@ const WEEKDAYS = Object.freeze(['일','월','화','수','목','금','토']);
 const INDOOR_PLACES = new Set(['prep','hall','gate']);
 const seoulDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 
-export const WORLD_MINUTES = Object.freeze({action:5, investigation:15, combat:10, travel:30, skill:5, rest:30});
+export const WORLD_MINUTES = Object.freeze({action:5, investigation:15, longInvestigation:45, combat:10, travel:30, skill:5, rest:30});
 export const CAMP_WAIT_HOURS = Object.freeze([1,2,4]);
 export const WAKE_HOURS = Object.freeze([4,6,8]);
 
@@ -507,6 +507,8 @@ export function recordedTurnMinutes(from,lines) {
   if (from && to && from!==to) return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute);
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;
+  if (action?.sceneAction==='discover' && lines.some(line=>line.role==='system' && line.longInvestigation===true &&
+      line.place===action.place && (line.cityEvent===action.place+'-trace' || line.cityEvent===action.place+'-take-cover'))) return WORLD_MINUTES.longInvestigation;
   if (lines.some(line=>line.combatHit || line.enemyStrike)) return WORLD_MINUTES.combat;
   if (action?.sceneAction==='inspect' || action?.sceneAction==='discover' ||
       action?.investigation || lines.some(line=>line.role==='roll')) return WORLD_MINUTES.investigation;

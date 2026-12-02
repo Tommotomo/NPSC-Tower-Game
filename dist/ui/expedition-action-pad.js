@@ -36,8 +36,13 @@ function classifyRoute(place, id, label, hasAttacks) {
     tone = isSide ? 'side' : 'clue';
     if (isMainResponse) {
       hero = true;
-      badge = hasAttacks ? '무피해 해결 · 추천' : '핵심 해결';
+      badge = hasAttacks ? '지형 활용' : '단서 확인';
     }
+  } else if (id.endsWith('-survey-lead') || id.endsWith('-survey-supply') || id.endsWith('-survey-focus') || id.endsWith('-trace-cover') || id.endsWith('-take-cover')) {
+    iconHTML = icon('search');
+    kind = id.endsWith('-survey-lead') ? '실마리 조사' : id.endsWith('-survey-supply') ? '도구 조사' : id.endsWith('-survey-focus') ? '집중 조사' : '엄폐';
+    tone = 'clue';
+    hero = true;
   } else if (id.endsWith('-trace') || id.endsWith('-survey')) {
     iconHTML = icon('search');
     kind = id.endsWith('-survey') ? '합동 조사' : '흔적 조사';
@@ -190,7 +195,7 @@ export function expeditionActionPad(state, choices, action) {
       const contentHTML = `<span class="expedition-route-ico" aria-hidden="true">${meta.iconHTML}</span>
         <span class="expedition-route-label">
           <span class="expedition-route-kicker"><small class="dossier-mono">${h(meta.kind)}</small>${badgeHTML}</span>
-          <strong>${h(label)}</strong>
+          <strong>${h(label)}</strong>${blocked ? `<small>${h(blocked)}</small>` : ''}
         </span>${meta.hero ? '<span class="expedition-route-exec dossier-mono" aria-hidden="true">EXEC</span>' : ''}`;
       const btn = renderButton({
         action,
@@ -223,6 +228,7 @@ export function expeditionActionPad(state, choices, action) {
 
   const attackSection = attacks.length
     ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투</span>${counterTargetName ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
+       ${target?.bossCounterReady ? '<div class="expedition-crisis-banner" role="status"><strong>보스 강공 예고</strong><span>다음 반격이 강해집니다. 방어 태세로 막거나 전투 스킬로 끊을 수 있습니다.</span></div>' : ''}
        ${supportBanner}
        <div class="expedition-attack-grid">${attacks.join('')}</div>`
     : (supportBanner ? supportBanner : '');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createGame,moveTo} from '../dist/game/engine.js';
+import {createGame,moveTo,restoreRecord} from '../dist/game/engine.js';
 import {cityActions,matchCityAction,stageCityEncounter} from '../dist/game/city-exploration.js';
 import {getSceneChoices} from '../dist/game/choices.js';
 import {activeCombatTarget} from '../dist/game/expedition-combat.js';
@@ -87,4 +87,63 @@ test('격퇴를 예상해도 반격을 받을 동료의 이름과 HP 피해를 �
   const receipt=state.log.findLast(line=>line.combatHit);
   assert.deepEqual(receipt.enemyStrike.target,attack.incomingTarget);
   assert.equal(companionHealth(state,'<유리>').current,before-attack.incomingDamage);
+});
+
+test('던전의 자유 입력 조사·공격과 방어 후 지형 활용이 재접속 뒤에도 같은 공방을 정산한다',()=>{
+  let state=firstFloor();
+  state.ui.rpFocus=true;
+  state.ui.stay=true;
+  const act=text=>advanceScene(state,{kind:'act',text,expectedTurn:state.turn},false);
+  assert.equal(matchCityAction(state,'주변을 조사할까?'),null);
+  act('바닥에 남은 발자국을 살펴본다.');
+  assert.ok(activeCombatTarget(state));
+  assert.equal(matchCityAction(state,'몬스터에게 칼을 휘두르지 않는다.'),null);
+  assert.equal(matchCityAction(state,'보스의 옆구리를 칼로 베어낸다.').id,'tower1-attack-melee');
+  state.ui.stay=false;
+  stageCityEncounter(state,'tower1-response');
+  moveTo(state,'tower2');
+  act('주변을 조사한다.');
+  stageCityEncounter(state,'tower2-response');
+  moveTo(state,'tower3');
+  const before=state.clock.elapsedMinutes;
+  advanceScene(state,{kind:'act',text:'엄폐하고 관찰한다.',expectedTurn:state.turn},true);
+  state=restoreRecord(structuredClone(state));
+  finishScene(state,state.pendingReply.id);
+  assert.equal(state.clock.elapsedMinutes-before,45);
+  assert.ok(state.tower.observedFloors.includes(3));
+  assert.ok(!state.log.some(row=>row.enemyStrike?.floor===3));
+  act('몬스터에게 칼을 휘두른다.');
+  const route=()=>cityActions(state).find(action=>action.id==='tower3-response');
+  assert.ok(route().blocked);
+  assert.throws(()=>stageCityEncounter(state,route().id),/방어/);
+  assert.throws(()=>act(route().label),/방어/);
+  act('방어한다.');
+  state=restoreRecord(structuredClone(state));
+  assert.ok(!route().blocked);
+  stageCityEncounter(state,route().id);
+  assert.equal(state.tower.clearedFloors.filter(floor=>floor===3).length,1);
+});
+
+test('체력이 바닥난 적대 조우에서 엄폐를 선택하면 시간을 들여 평화적으로 해결할 수 있다',()=>{
+  let state=firstFloor();
+  for (const floor of [1,2]) {
+    stageCityEncounter(state,'tower'+floor+'-trace');
+    stageCityEncounter(state,'tower'+floor+'-response');
+    moveTo(state,'tower'+(floor+1));
+  }
+  state.player.sheet.resources={hp:1,maxHp:100};
+  stageCityEncounter(state,'tower3-trace');
+  assert.equal(state.player.sheet.resources.hp,0);
+  assert.throws(()=>advanceScene(state,{kind:'act',text:'몬스터에게 칼을 휘두른다.',expectedTurn:state.turn},true),/HP가 0/);
+  assert.throws(()=>stageCityEncounter(state,'tower3-response'),/엄폐/);
+  const before=state.clock.elapsedMinutes;
+  advanceScene(state,{kind:'discover',discovery:'tower3-take-cover',expectedTurn:state.turn},true);
+  state=restoreRecord(structuredClone(state));
+  finishScene(state,state.pendingReply.id);
+  assert.equal(state.clock.elapsedMinutes-before,45);
+  assert.equal(state.player.sheet.resources.hp,0);
+  assert.ok(!state.tower.clearedFloors.includes(3));
+  assert.ok(!cityActions(state).some(action=>action.id==='tower3-take-cover'));
+  stageCityEncounter(state,'tower3-response');
+  assert.ok(state.tower.clearedFloors.includes(3));
 });

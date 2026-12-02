@@ -6,6 +6,7 @@ import {advanceJob,equipJobWeapon,getJobView,useJobSkill} from '../dist/game/job
 import {fieldView} from '../dist/game/field-kit.js';
 import {cityActions} from '../dist/game/city-exploration.js';
 import {advanceScene,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 
 const choose = (state,id) => {
   const result=advanceJob(state,id);
@@ -90,7 +91,7 @@ test('a new climber earns XP, the seal, their final awakening and mastery on the
     const place='tower'+floor;
     step(s,{kind:'move',place});
     assert.ok(cityActions(s).some(a=>a.id===place+'-trace'));
-    step(s,{kind:'discover',discovery:place+'-trace'});
+    step(s,{kind:'discover',discovery:safeTraceId(s)});
     const wait=floor===100;
     step(s,{kind:'discover',discovery:place+'-response'},wait);
     if (wait) {

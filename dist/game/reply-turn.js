@@ -260,7 +260,8 @@ export function advanceScene(state, command, useAI) {
   }
   const destination = command.kind === 'move' ? command.place : requested;
   const typedMove = Boolean(requested && requested !== state.place);
-  const offered = declaration && (!state.ui.stay || state.ui.rpFocus) && !typedMove ? matchCityAction(state,declaration) : null;
+  const offered = declaration && (!state.ui.stay || state.ui.rpFocus) && !typedMove ? matchCityAction(state,declaration,{includeBlocked:true}) : null;
+  if (offered?.blocked) throw Error(offered.blocked);
   const entersFromHall = destination === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate';
   if (command.kind === 'start-campaign' || entersFromHall) {
     stageReturningOpening(next,readOpeningChoice(command.partyStart,state.player.name),declaration);

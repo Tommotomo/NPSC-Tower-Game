@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createGame, moveTo} from '../dist/game/engine.js';
 import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {safeTraceId} from './helpers/dungeon-route.mjs';
 import {fieldView, grantDynamicItem, performFieldAction} from '../dist/game/field-kit.js';
 import {characterView} from '../dist/ui/views.js';
 import {fieldKitPanel} from '../dist/ui/field-kit.js';
@@ -47,8 +48,10 @@ test('both bags offer the 20 destinations at the summit and show the committed f
   const item = 'loot.Z20.3';
   for (let floor=0; floor<=200; floor++) {
     moveTo(state,'tower'+floor);
-    for (const action of floor === 0 ? ['register'] : ['trace','response']) {
-      stageCityEncounter(state,state.place+'-'+action);
+    if (floor === 0) stageCityEncounter(state,'tower0-register');
+    else {
+      stageCityEncounter(state,safeTraceId(state));
+      stageCityEncounter(state,state.place+'-response');
     }
   }
   const bags = () => panels(state,item).slice(2);
