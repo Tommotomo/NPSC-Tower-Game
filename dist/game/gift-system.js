@@ -4,7 +4,7 @@ import {changeCompanionHp, companionHealth} from './party-health.js';
 import {changePlayResource} from './play-resources.js';
 import {placeById} from './data.js';
 
-export const MAX_GIFTS_PER_DAY = 1;
+export const MAX_GIFTS_PER_DAY = 2;
 export const COMPANION_HP_CHARM_STEP = 15;
 export const COMPANION_HP_CHARM_MAX = 45;
 

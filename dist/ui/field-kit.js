@@ -1,5 +1,6 @@
 import {actionButton, escapeHTML as h, renderButton, renderDisclosure, renderTabs} from './shared.js';
 import {fieldView} from '../game/field-kit.js';
+import {MAX_GIFTS_PER_DAY} from '../game/gift-system.js';
 import {sourceSceneLink} from './scene-archive.js';
 import {ITEM_CATEGORY_BY_ID, summarizeItemCategories} from '../game/item-categories.js';
 import {ICON_DB_ROOT} from '../game/icon-db.js';
@@ -400,7 +401,7 @@ export function bagGiftControl(item, model) {
   }).join('');
   const labelHTML = item.giftKindLabel
     ? `<span class="bag-gift-label is-special">${h(item.giftKindLabel)}</span>`
-    : `<span class="bag-gift-label">선물 · 기본 호감도 <b>+${h(item.giftBonus)}</b> <small>(1일 1회 · 취향에 따라 반응 변화)</small></span>`;
+    : `<span class="bag-gift-label">선물 · 기본 호감도 <b>+${h(item.giftBonus)}</b> <small>(인물당 1일 ${MAX_GIFTS_PER_DAY}회 · 취향에 따라 반응 변화)</small></span>`;
   return `<div class="bag-gift">
     ${labelHTML}
     <span class="bag-gift-actions">${targets}</span>

@@ -14,7 +14,7 @@ import {changeParty} from '../dist/game/party.js';
 import {applyConfirmedUpdates} from '../dist/game/rp-updates.js';
 import {applyInnStay, innStayPreview} from '../dist/game/town-inns.js';
 import {advanceWorldClock} from '../dist/game/world-clock.js';
-import {fieldKitPanel} from '../dist/ui/field-kit.js';
+import {bagGiftControl, fieldKitPanel} from '../dist/ui/field-kit.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {townInnButton} from '../dist/ui/views.js';
 
@@ -115,8 +115,8 @@ test('all 5 towns expose a 4th specialty store with unique high-tier items and z
   assert.ok(t0Ids.has('item.facility.patron-crest'));
 });
 
-test('hidden character gift tastes produce love/dislike reactions, record discoveries only after gifting, and enforce 1 gift per character per day', () => {
-  const s = makeTownGame('bellgate', {party: ['남라온', '천태율', '연혜성']});
+test('hidden character gift tastes produce love/dislike reactions, record discoveries only after gifting, and enforce 2 gifts per character per day', () => {
+  let s = makeTownGame('bellgate', {party: ['남라온', '천태율', '연혜성']});
   s.items['item.gift.clockwork-bird'] = 2; // craft (남라온 love, 연혜성 dislike)
   s.items['item.gift.ember-spirit'] = 2;   // spice_drink (남라온 dislike)
   s.items['item.gift.plush-doll'] = 1;     // textile (천태율 dislike)
@@ -136,11 +136,24 @@ test('hidden character gift tastes produce love/dislike reactions, record discov
   assert.match(loveMsg, /매우 기뻐함/);
   assert.equal(characterAffinities(s).get('남라온').score, beforeLaon + 18);
 
-  // 2) Second gift to 남라온 on the SAME day is blocked (1/day cap) and does not consume the item!
+  // 2) Reload after one gift: the second is allowed, and the third is blocked without consuming it.
+  s = reload(s);
+  assert.equal(giftHistoryForPerson(s, '남라온').giftedToday, 1);
+  assert.equal(giftHistoryForPerson(s, '남라온').canGiftToday, true);
+  const giftView = fieldView(s);
+  assert.equal(giftView.giftTargetStates.find(row => row.name === '남라온').limit, 2);
+  assert.match(bagGiftControl(giftView.bag.find(item => item.id === 'item.gift.clockwork-bird'), giftView), /인물당 1일 2회/);
+  performFieldAction(s, {
+    type: 'gift', id: 'item.gift.clockwork-bird', person: '남라온', expectedRevision: s.field.revision,
+  });
+  assert.equal(s.items['item.gift.clockwork-bird'], 0);
+  s = reload(s);
+  assert.equal(giftHistoryForPerson(s, '남라온').giftedToday, 2);
   assert.equal(giftHistoryForPerson(s, '남라온').giftedToday, MAX_GIFTS_PER_DAY);
+  assert.equal(giftHistoryForPerson(s, '남라온').canGiftToday, false);
   assert.throws(() => performFieldAction(s, {
     type: 'gift', id: 'item.gift.ember-spirit', person: '남라온', expectedRevision: s.field.revision,
-  }), /이미 선물을 건넸어/);
+  }), /이미 선물을 건넸어 \(1일 2회\)/);
   assert.equal(s.items['item.gift.ember-spirit'], 2);
 
   // 3) Gifting a DIFFERENT character on the same day works: 천태율 dislikes plush-doll (-2 dip)
