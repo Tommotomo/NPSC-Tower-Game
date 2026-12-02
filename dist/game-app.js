@@ -95,7 +95,7 @@ let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','shop','bag','craft']);
-let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {shop:'all', bag:'all'}, fieldBagItem = null, fieldShopItem = null;
+let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all'}, fieldBagItem = null, fieldShopItem = null;
 let fieldShopId = 'general', fieldTradeMode = 'buy';
 let editingLog = null, savingLogEdit = false;
 let store, saving=Promise.resolve(true), draftVersion=0, switching=false, sending=false;
@@ -944,7 +944,7 @@ function changeFieldTab(tab,host) {
 }
 
 function changeFieldCategory(category,host) {
-  if (fieldTab !== 'shop' && fieldTab !== 'bag') return;
+  if (!['quests','shop','bag'].includes(fieldTab)) return;
   const next = category || 'all';
   if ((fieldCategories[fieldTab] || 'all') === next) return;
   sfx.play('click');
@@ -1027,8 +1027,11 @@ async function transactField(button) {
   if (host) {
     if (!host.isConnected || host.dataset.folded === 'true' || dialog.open) return;
     if (focusAfterEquipmentAction(host,button)) return;
-    const next = [...host.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && (!magoTrade || node.dataset.command === type));
-    (next || host.querySelector(`[data-act="kit-shop-item"][data-id="${CSS.escape(id)}"]`) ||
+    const next = [...host.querySelectorAll('[data-act="field-action"]:not(:disabled)')].find(node => node.dataset.id === id && !node.closest('details:not([open])') && (!magoTrade || node.dataset.command === type));
+    const questCard = host.querySelector(`.kit-quest[data-quest-id="${CSS.escape(id)}"]`);
+    const questDetail = questCard && !questCard.closest('details:not([open])') && questCard.querySelector('.kit-quest-details > summary');
+    (next || questDetail ||
+      host.querySelector(`[data-act="kit-shop-item"][data-id="${CSS.escape(id)}"]`) ||
       ((townTrade || resaleTrade) && host.querySelector('[data-act="kit-trade-mode"][aria-pressed="true"]')) ||
       host.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || host.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
   } else focusAfterEquipmentAction($('play-status-rail'),button);
@@ -1046,8 +1049,12 @@ function openPanel(id,trigger=null,fromHistory=false) {
     editingBeforePanel = null;
     const openWindow = () => {
       if (id === 'journal' && trigger?.dataset.journalQuery) journalSearch.search(trigger.dataset.journalQuery);
-      const host = playWindows.open(id,opener);
       const questId = id === 'field' && trigger?.dataset.questId;
+      if (questId) {
+        fieldTab = 'quests';
+        fieldCategories.quests = 'all';
+      }
+      const host = playWindows.open(id,opener);
       if (questId) {
         const card = host.querySelector(`.kit-quest[data-quest-id="${CSS.escape(questId)}"]`);
         if (card) {
@@ -1486,7 +1493,7 @@ function setGame(next) {
   editingLog = null; savingLogEdit = false;
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
-  fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null; fieldShopItem = null;
+  fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {quests:'all', shop:'all', bag:'all'}; fieldBagItem = null; fieldShopItem = null;
   fieldShopId = 'general'; fieldTradeMode = 'buy';
   statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null; relationFilter = 'all'; relationSort = 'score';
   journalSearch.reset();

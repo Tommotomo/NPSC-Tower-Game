@@ -91,11 +91,30 @@ function kitBar(state, model, tab, shop) {
   </header>`;
 }
 
+const questKinds = {daily:'일일',arrival:'즉석',rp:'RP 특별',bond:'인연',general:'일반'};
+
+function questKind(quest) {
+  if (quest.bond || quest.followup) return 'bond';
+  if (quest.boardKind === 'daily' || quest.boardKind === 'arrival') return quest.boardKind;
+  return quest.dynamic ? 'rp' : 'general';
+}
+
+function urgentQuest(quest) {
+  // Arrival offers already carry their urgency in the generated title/reason.
+  // This is a label, not a new deadline or a separate quest type.
+  return quest.boardKind === 'arrival' && /긴급/u.test(quest.name+' '+(quest.reasonTag || ''));
+}
+
 function questCard(quest, revision) {
   const status = quest.status;
+  const kind = questKind(quest);
+  const urgent = urgentQuest(quest);
   const marker = status === 'claimed' || status === 'ready' ? 'check' : 'letter';
-  const progress = status === 'claimed' ? h(quest.progress) :
-    gameNumber('quest:'+quest.id+':steps',quest.completedSteps)+' / '+h(quest.totalSteps)+' · '+h(quest.nextStep);
+  const nextLabel = status === 'ready' ? '보고' : status === 'active' ? '다음' : status === 'claimed' ? '완료' : '목표';
+  const next = status === 'ready' ? placeById[quest.returnTo].name+'에서 보상 받기'
+    : status === 'active' ? quest.nextStep : status === 'claimed' ? quest.progress : quest.objective;
+  const count = status === 'claimed' ? '' : '<span class="kit-quest-count" aria-label="목표 진행">'+
+    gameNumber('quest:'+quest.id+':steps',quest.completedSteps)+' / '+h(quest.totalSteps)+'</span>';
   const button = operation(quest, revision, quest.name + ' · ' + (quest.actionLabel || commandNames[quest.action] || ''));
   const cancelButton = quest.canCancel
     ? actionButton(
@@ -107,7 +126,7 @@ function questCard(quest, revision) {
         '" aria-label="' + h(quest.name + ' · ' + commandNames.cancel) + '"' + (quest.cancelBlocked ? ' disabled' : ''),
     )
     : '';
-  const actions = cancelButton || button ? '<div class="kit-settle-actions">' + cancelButton + button + '</div>' : '';
+  const actions = '<div class="kit-settle-actions">' + (button || (status === 'active' ? '<span class="kit-quest-ongoing">현장 진행 중</span>' : '')) + '</div>';
   const hint = (quest.action && quest.blocked) || (!quest.action && quest.canCancel && quest.cancelBlocked) || '';
   const checklist = status !== 'claimed' && quest.steps?.length
     ? '<ul class="kit-checklist">' + quest.steps.map(step =>
@@ -118,41 +137,50 @@ function questCard(quest, revision) {
   const item=quest.rewardItem ? '<strong>'+(money?'· ':'')+h(quest.rewardItem)+' ×1</strong>' : '';
   const affinity=quest.affinityTarget ? '<strong>'+(money || item ? '· ' : '')+h(quest.affinityTarget)+' 호감도 +2</strong>' : '';
   const rewardHTML=money+item+affinity+'<strong>'+(money || item || affinity ? '· ' : '')+'100 XP</strong>';
-  const cardAttrs = quest.bond ? ' data-quest-id="' + h(quest.id) + '" tabindex="-1"' : '';
-  const source = quest.followup ? '후속 인연 의뢰 · '
-    : quest.bond ? '인연 의뢰 · '
-    : quest.boardKind === 'daily' ? '일일 의뢰 · '
-    : quest.boardKind === 'arrival' ? '현장 랜덤 · '
-    : quest.dynamic ? 'RP 의뢰 · ' : '';
-  const reasonTag = quest.reasonTag ? '<span class="kit-reason-tag dossier-mono">' + h(quest.reasonTag) + '</span>' : '';
-  return '<article class="kit-quest" data-status="' + h(status) + '"' + (quest.boardKind ? ' data-board-kind="' + h(quest.boardKind) + '"' : '') + cardAttrs + '><header class="kit-card-head">' +
-    pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check'),marker === 'letter' ? 48 : 32) +
-    '<div><span class="kit-card-meta">' + source + h(quest.location) + reasonTag + '</span><h4>' + h(quest.name) + '</h4></div>' +
+  const cardAttrs = ' data-quest-id="' + h(quest.id) + '"' + (quest.bond ? ' tabindex="-1"' : '');
+  const typeName = quest.followup ? '후속 인연 의뢰' : kind === 'rp' ? 'RP 의뢰' : questKinds[kind]+' 의뢰';
+  const badges = '<span class="kit-quest-type" data-kind="'+kind+'" aria-label="'+typeName+'">'+questKinds[kind]+'</span>'+
+    (urgent ? '<span class="kit-quest-urgent">긴급</span>' : '');
+  const meta = h(quest.location) + (quest.reasonTag ? ' · '+h(quest.reasonTag) : '') + (quest.followup ? ' · 후속 의뢰' : '');
+  const details = renderDisclosure({className:'kit-quest-details',summary:'자세히',
+    summaryAttrs:'aria-label="'+h(quest.name+' · 의뢰 자세히')+'"',
+    bodyHTML:'<div class="kit-quest-detail-body">'+
+      (quest.description ? '<p class="kit-story">'+h(quest.description)+'</p>' : '')+
+      '<div class="kit-steps"><b>전체 목표</b><span>'+h(quest.objective)+'</span></div>'+checklist+
+      sourceSceneLink('제안받은 장면',quest.createdTurn)+cancelButton+'</div>'});
+  return '<article class="kit-quest" data-status="' + h(status) + '" data-quest-kind="'+kind+'" data-urgent="'+urgent+'"' + (quest.boardKind ? ' data-board-kind="' + h(quest.boardKind) + '"' : '') + cardAttrs + '><header class="kit-card-head">' +
+    pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check'),marker === 'letter' ? 48 : 32,marker === 'letter' ? 30 : 32) +
+    '<div class="kit-quest-heading"><h4 class="kit-quest-title">'+badges+'<span class="kit-quest-name">'+h(quest.name)+'</span></h4><span class="kit-card-meta">'+meta+'</span></div>' +
     '<span class="kit-status">' + h(statusNames[status]) + '</span></header>' +
-    '<p class="kit-story">' + h(quest.description) + '</p>' +
-    sourceSceneLink('제안받은 장면',quest.createdTurn) +
-    '<div class="kit-steps"><b>목표</b><span>' + h(quest.objective) + '</span></div>' +
-    checklist +
-    '<p class="kit-progress">' + progress + '</p>' +
-    '<div class="kit-settle"><span><small>보상</small>' + rewardHTML + '</span>' + actions + '</div>' +
-    (hint ? '<p class="kit-hint">' + h(hint) + '</p>' : '') + '</article>';
+    '<div class="kit-quest-next"><b>'+nextLabel+'</b><span>'+h(next)+'</span>'+count+'</div>' +
+    '<footer class="kit-settle"><span class="kit-quest-rewards"><small>보상</small>' + rewardHTML + '</span>' + actions + '</footer>' +
+    (hint ? '<p class="kit-hint">' + h(hint) + '</p>' : '') + details + '</article>';
 }
 
-function questList(model, place) {
-  const visible = model.quests.filter(q => q.status !== 'claimed');
-  const finished = model.quests.filter(q => q.status === 'claimed');
-  const order = {ready:0,active:1,offered:2};
-  visible.sort((a,b) => order[a.status] - order[b.status]);
+function questList(model, place, category) {
+  const selected = category === 'urgent' || Object.hasOwn(questKinds,category) ? category : 'all';
+  const matches = (q,kind) => kind === 'all' || (kind === 'urgent' ? urgentQuest(q) : questKind(q) === kind);
+  const unclaimed = model.quests.filter(q => q.status !== 'claimed');
+  const visible = unclaimed.filter(q => matches(q,selected));
+  const finished = model.quests.filter(q => q.status === 'claimed' && matches(q,selected));
+  const filterKinds = [['all','전체'],['urgent','긴급'],['arrival','즉석'],['rp','RP 특별'],['daily','일일'],['bond','인연']];
+  if (selected === 'general' || model.quests.some(q => questKind(q) === 'general')) filterKinds.push(['general','일반']);
+  const filters = '<div class="kit-quest-filters" role="group" aria-label="의뢰 유형 필터">'+filterKinds.map(([kind,label]) =>
+    '<button type="button" data-act="kit-category" data-id="'+kind+'" aria-pressed="'+(selected === kind)+'"><span>'+label+'</span><b>'+unclaimed.filter(q => matches(q,kind)).length+'</b></button>'
+  ).join('')+'</div>';
   const isLocal = q => q.origin === place || ((q.status === 'ready' || ['bond-task','deliver-quest','work-quest'].includes(q.action)) && q.returnTo === place);
   const local = visible.filter(isLocal);
   const carried = visible.filter(q => !isLocal(q));
-  const cards = rows => rows.map(q => questCard(q,model.revision)).join('');
-  const board = local.length ? cards(local) : '<p class="kit-empty">지금 이곳에 새로 들어온 의뢰는 없어.</p>';
+  const groups = rows => [['ready','완료 가능'],['active','진행 중'],['offered','수락 가능']].map(([status,label]) => {
+    const entries = rows.filter(q => q.status === status).sort((a,b) => Number(urgentQuest(b))-Number(urgentQuest(a)));
+    return entries.length ? '<section class="kit-quest-group" data-status="'+status+'"><h3 class="kit-quest-group-title">'+label+'<span>'+entries.length+'건</span></h3>'+entries.map(q => questCard(q,model.revision)).join('')+'</section>' : '';
+  }).join('');
+  const board = local.length ? groups(local) : '<p class="kit-empty">'+(selected === 'all' ? '지금 이곳에 새로 들어온 의뢰는 없어.' : '이곳에는 선택한 유형의 의뢰가 없어.')+'</p>';
   const ongoing = carried.length ? renderDisclosure({className:'kit-finished',
-    open:!local.length, summary:'다른 지역에서 받은 의뢰 '+carried.length+'건', bodyHTML:cards(carried)}) : '';
-  return board + ongoing + (finished.length ? renderDisclosure({className:'kit-finished',
+    open:!local.length, summary:'다른 지역에서 받은 의뢰 '+carried.length+'건', bodyHTML:groups(carried)}) : '';
+  return filters+'<p class="kit-quest-sort">완료 가능 → 진행 중 → 수락 가능 · 같은 상태에서는 긴급 우선</p><div class="kit-quest-list">'+board + ongoing + (finished.length ? renderDisclosure({className:'kit-finished',
     summaryHTML:'완료한 의뢰 '+gameNumber('quest:claimed',finished.length)+'건',
-    bodyHTML:finished.map(q => questCard(q,model.revision)).join('')}) : '');
+    bodyHTML:finished.map(q => questCard(q,model.revision)).join('')}) : '')+'</div>';
 }
 
 function tradeModeSwitch(mode, sellOffers = [], buyLabel = '물건 구매') {
@@ -702,7 +730,7 @@ export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field
   const shop = current === 'shop' && (model.townShops?.find(store => store.id === shopId) || model.townShops?.[0]);
   model.busy = Boolean(state.pendingReply);
   const nav = renderTabs({id, label:'현장 수첩', items:tabs, value:current, action:'field-tab', className:'kit-tabs'});
-  const pane = current === 'quests' ? questList(model,state.place)
+  const pane = current === 'quests' ? questList(model,state.place,category)
     : current === 'craft' ? craftAndEnhancePane(model)
     : current === 'shop' && model.mago ? magoStock(model, tradeMode, category, selectedShopItem)
     : shop ? townGoods(model,shop,tradeMode,category,selectedShopItem)

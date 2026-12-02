@@ -46,7 +46,7 @@ const demoModel = createDemoModelClient();
 let modelOpen = modelExample;
 let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
 let shopId = 'general', tradeMode = 'buy';
-let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, kitShopItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
+let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {quests:'all', shop:'all', bag:'all'}, kitBagItem = null, kitShopItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
 let editDraft = null, editStart = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
@@ -238,7 +238,7 @@ function playWords(words,turn) {
 
 function refocus(button) {
   const scope = ['pick','map-view','zoom','show-place'].includes(button.dataset.act) || (button.dataset.act.startsWith('preview-') || ['toggle-stay','toggle-rp-focus'].includes(button.dataset.act)) ? scene : kit;
-  const matches = [...scope.querySelectorAll('button[data-act]:enabled')];
+  const matches = [...scope.querySelectorAll('button[data-act]:enabled')].filter(node => !node.closest('details:not([open])'));
   if (button.dataset.act === 'zoom') {
     const zooms = matches.filter(b=>b.dataset.act === 'zoom');
     const control = zooms.find(b=>b.getAttribute('aria-label') === button.getAttribute('aria-label')) || zooms[0];
@@ -246,7 +246,10 @@ function refocus(button) {
     return;
   }
   const same = matches.find(b => b.dataset.act === button.dataset.act && b.dataset.id === button.dataset.id && b.dataset.command === button.dataset.command);
+  const questCard = button.dataset.id && scope.querySelector(`.kit-quest[data-quest-id="${CSS.escape(button.dataset.id)}"]`);
+  const questDetail = questCard && !questCard.closest('details:not([open])') && questCard.querySelector('.kit-quest-details > summary');
   const next = same || matches.find(b => !button.dataset.tradeDay && button.dataset.id && b.dataset.id === button.dataset.id) ||
+    questDetail ||
     matches.find(b => b.getAttribute('aria-selected') === 'true') || matches[0];
   next?.focus({preventScroll:true});
 }
@@ -453,7 +456,7 @@ async function onClick(event) {
       }
       return;
     }
-    if (act === 'kit-category' && (tab === 'shop' || tab === 'bag')) {
+    if (act === 'kit-category' && ['quests','shop','bag'].includes(tab)) {
       const next = id || 'all';
       if ((kitCategories[tab] || 'all') !== next) {
         kitCategories = {...kitCategories, [tab]: next};
@@ -499,10 +502,14 @@ async function onClick(event) {
       }
       tool = id;
       if (id === 'field' && tabs.includes(button.dataset.fieldTab)) tab = button.dataset.fieldTab;
+      const questId = id === 'field' && button.dataset.questId;
+      if (questId) { tab = 'quests'; kitCategories.quests = 'all'; }
       if (id === 'field' && button.dataset.fieldTab === 'bag') kitBagItem = bagItem;
       feedback = '';
       renderKit();
-      (kit.querySelector('[role="tab"][aria-selected="true"]') || kit).focus();
+      const questCard = questId && kit.querySelector(`.kit-quest[data-quest-id="${CSS.escape(questId)}"]`);
+      if (questCard?.closest('details')) questCard.closest('details').open = true;
+      (questCard || kit.querySelector('[role="tab"][aria-selected="true"]') || kit).focus();
       return;
     } else if (act === 'field-tab' && tabs.includes(id)) {
       if (tab === id) return;

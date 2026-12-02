@@ -41,7 +41,7 @@
 .field-kit .kit-bar-sub { font-size: 11px; color: var(--ink-muted, var(--field-muted)); }
 .field-kit .kit-bar-wallet { margin-inline-start: auto; flex: none; }
 .field-kit .kit-bar-wallet .tower-money { gap: 3px 8px; }
-.tower-money { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; max-width: 100%; }
+.tower-money { display: inline-flex; flex-wrap: wrap; align-items: center; vertical-align: middle; gap: 4px 12px; min-width: 0; max-width: 100%; }
 .money-part { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font: 650 var(--ui-type-meta)/1.45 var(--field-type); color: var(--field-ink); }
 .money-part img { display: block; width: 16px; height: 16px; flex: none; object-fit: contain; image-rendering: pixelated; }
 .money-part b { font-variant-numeric: tabular-nums; }
@@ -51,14 +51,27 @@
 .field-kit .kit-shop-route { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .field-kit .kit-shop-route p { margin: 0; font: 500 var(--ui-type-meta)/1.5 var(--field-type); color: var(--console-secondary); }
 .field-kit .kit-shop-route .tower-btn { min-height: 32px; padding: 4px 9px; font-size: var(--ui-type-meta); }
-.field-kit .kit-quest { min-width: 0; padding: 13px; border: 1px solid var(--field-line); background: var(--console-well); margin-top: var(--kit-gap); }
-.field-kit .kit-quest[data-status="ready"] { border-inline-start: 3px solid var(--field-accent); }
+.field-kit .kit-quest {
+  --kit-kind-color: var(--console-secondary);
+  --kit-urgent-color: var(--console-accent-text);
+  --kit-ready-color: color-mix(in srgb, #69994f 58%, var(--field-ink));
+  min-width: 0; padding: 13px;
+  border: 1px solid var(--border-strong, var(--field-line));
+  border-inline-start: 3px solid var(--kit-kind-color);
+  background: var(--console-well); margin-top: 8px;
+}
+.field-kit .kit-quest[data-quest-kind="daily"] { --kit-kind-color: color-mix(in srgb, var(--sub, var(--field-muted)) 50%, var(--console-secondary)); }
+.field-kit .kit-quest[data-quest-kind="arrival"] { --kit-kind-color: color-mix(in srgb, var(--sub, var(--console-secondary)) 85%, var(--field-ink)); }
+.field-kit .kit-quest[data-quest-kind="rp"] { --kit-kind-color: color-mix(in srgb, #9368bd 58%, var(--field-ink)); }
+.field-kit .kit-quest[data-quest-kind="bond"] { --kit-kind-color: color-mix(in srgb, #ae863e 60%, var(--field-ink)); }
+.field-kit .kit-quest[data-urgent="true"] { border-inline-start-color: var(--kit-urgent-color); }
+.field-kit .kit-quest[data-status="ready"] { border-inline-start-color: var(--kit-ready-color); }
 .field-kit .kit-card-head, .field-kit .kit-item-head { align-items: center; gap: 9px; }
 .field-kit :is(.kit-card-head,.kit-item-head)>div { min-width: 0; }
 .field-kit .kit-card-head h4, .field-kit .kit-item-head h4 { font: 700 var(--field-location-label-size)/1.48 var(--field-pixel); letter-spacing: 0; color: var(--field-ink); overflow-wrap: anywhere; }
 .field-kit .kit-card-meta { display: block; font: 600 var(--ui-type-eyebrow)/1.5 var(--field-type); color: var(--field-muted); }
 .field-kit .kit-quest-marker { flex: none; width: 32px; height: 32px; }
-.field-kit .kit-quest-marker.is-letter { width: 48px; height: 48px; }
+.field-kit .kit-quest-marker.is-letter { width: 48px; height: 30px; object-fit: fill; }
 .field-kit .kit-status { margin-inline-start: auto; flex: none; padding: 2px 6px; border: 1px solid var(--field-line); color: var(--field-muted); font: 600 var(--ui-type-meta)/1.5 var(--field-type); }
 .field-kit .kit-quest:is([data-status="active"],[data-status="ready"]) .kit-status { background: var(--console-selected); color: var(--console-accent-text); }
 .field-kit .kit-story, .field-kit .kit-description { margin: 11px 0; font-size: var(--ui-type-label); line-height: 1.62; color: var(--console-secondary); }
@@ -72,7 +85,7 @@
 .field-kit .kit-progress { margin: 3px 0 0; color: var(--console-secondary); font: 500 var(--ui-type-meta)/1.55 var(--field-type); }
 .field-kit .kit-settle { flex-wrap: wrap; justify-content: space-between; gap: 7px; margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--field-line); }
 .field-kit .kit-settle:empty { display: none; }
-.field-kit .kit-settle > span { display: inline-flex; gap: 7px; align-items: baseline; flex-wrap: wrap; }
+.field-kit .kit-settle > span { display: inline-flex; gap: 7px; align-items: center; flex-wrap: wrap; }
 .field-kit .kit-settle strong { font: 700 var(--ui-type-label)/1.5 var(--field-pixel); color: var(--field-ink); }
 .field-kit .kit-settle > .kit-price { align-items: center; }
 .field-kit .kit-action { margin-inline-start: auto; font: 700 var(--ui-type-label)/1.45 var(--field-type); }
@@ -81,6 +94,103 @@
 .field-kit .kit-cancel { font-weight: 600; color: var(--console-secondary); }
 .field-kit .kit-cancel:hover:not(:disabled) { border-color: var(--console-accent-text); color: var(--console-accent-text); }
 .field-kit .kit-hint { margin: 5px 0 0; font: 500 var(--ui-type-meta)/1.5 var(--field-type); color: var(--field-muted); }
+
+/* Quest board A: type before title, one next step, rewards, then optional detail. */
+.field-kit .kit-quest-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 8px; }
+.field-kit .kit-quest-filters button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 32px; padding: 5px 9px;
+  border: 1px solid var(--border-strong, var(--field-line)); border-radius: 0;
+  background: var(--console-well); color: var(--console-secondary);
+  font: 650 var(--ui-type-meta)/1.4 var(--field-type); white-space: nowrap; cursor: pointer;
+}
+.field-kit .kit-quest-filters button b { font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.field-kit .kit-quest-filters button:hover { color: var(--field-ink); background: var(--field-faint); }
+.field-kit .kit-quest-filters button[aria-pressed="true"] {
+  color: var(--field-ink); border-color: var(--sub, var(--field-accent));
+  background: var(--sub-soft, var(--field-faint)); box-shadow: inset 0 -2px var(--sub, var(--field-accent));
+}
+.field-kit .kit-quest-filters button:focus-visible,
+.field-kit .kit-quest-details > summary:focus-visible { outline: 2px solid var(--sub, var(--field-accent)); outline-offset: 2px; }
+.field-kit .kit-quest-sort {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px;
+  margin: 0 0 11px; color: var(--console-secondary); font: 500 var(--ui-type-meta)/1.5 var(--field-type);
+}
+.field-kit .kit-quest-sort strong { color: var(--field-ink); font-weight: 650; }
+.field-kit .kit-quest-list { min-width: 0; }
+.field-kit .kit-quest-group + .kit-quest-group { margin-top: 17px; }
+.field-kit .kit-quest-group-title {
+  display: flex; align-items: center; gap: 7px; margin: 0 0 7px;
+  color: var(--console-secondary); font: 700 var(--ui-type-meta)/1.5 var(--field-type);
+}
+.field-kit .kit-quest-group-title > :is(b,span) { font-size: 10px; font-variant-numeric: tabular-nums; }
+.field-kit .kit-quest-group-title::after { content: ""; height: 1px; flex: 1; margin-inline-start: 2px; background: var(--field-line); }
+.field-kit .kit-quest .kit-card-head {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: start; gap: 5px 10px;
+}
+.field-kit .kit-quest-heading { min-width: 0; }
+.field-kit .kit-quest .kit-quest-marker { align-self: center; justify-self: center; }
+.field-kit .kit-quest .kit-quest-title { font-family: var(--field-type); line-height: 1.7; }
+.field-kit .kit-quest-type, .field-kit .kit-quest-urgent {
+  display: inline-flex; align-items: center; vertical-align: 1px;
+  padding: 2px 5px; margin-inline-end: 5px;
+  border: 1px solid color-mix(in srgb, var(--kit-kind-color) 60%, transparent);
+  background: color-mix(in srgb, var(--kit-kind-color) 12%, var(--console-well)); color: var(--kit-kind-color);
+  font: 750 var(--ui-type-meta)/1.35 var(--field-type); white-space: nowrap;
+}
+.field-kit .kit-quest-urgent {
+  border-color: color-mix(in srgb, var(--kit-urgent-color) 65%, transparent);
+  background: var(--console-selected); color: var(--kit-urgent-color);
+}
+.field-kit .kit-quest-name { vertical-align: baseline; overflow-wrap: anywhere; }
+.field-kit .kit-quest .kit-card-meta { margin-top: 3px; color: var(--console-secondary); overflow-wrap: anywhere; }
+.field-kit .kit-quest .kit-status {
+  align-self: start; justify-self: end; margin: 1px 0 0; padding: 2px 5px;
+  font-size: 10px; line-height: 1.5; color: var(--console-secondary); white-space: nowrap;
+}
+.field-kit .kit-quest[data-status="active"] .kit-status { color: var(--console-accent-text); }
+.field-kit .kit-quest[data-status="ready"] .kit-status {
+  color: var(--kit-ready-color); background: color-mix(in srgb, var(--kit-ready-color) 11%, var(--console-well));
+  border-color: color-mix(in srgb, var(--kit-ready-color) 45%, transparent);
+}
+.field-kit .kit-quest-next {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px;
+  margin-top: 12px; color: var(--field-ink); font: 550 var(--ui-type-label)/1.6 var(--field-type);
+}
+.field-kit .kit-quest-next > b { color: var(--console-secondary); font-size: var(--ui-type-meta); font-weight: 600; white-space: nowrap; }
+.field-kit .kit-quest-next > span { min-width: 0; overflow-wrap: anywhere; }
+.field-kit .kit-quest-count { color: var(--console-secondary); font-size: var(--ui-type-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.field-kit .kit-quest .kit-settle { margin-top: 11px; padding-top: 9px; gap: 8px 12px; }
+.field-kit .kit-quest-rewards { min-width: 0; flex: 1 1 170px; }
+.field-kit .kit-quest .kit-settle strong { font-family: var(--field-type); font-size: var(--ui-type-meta); overflow-wrap: anywhere; }
+.field-kit .kit-quest .kit-settle small { color: var(--console-secondary); }
+.field-kit .kit-quest .kit-settle-actions { flex: 0 0 auto; }
+.field-kit .kit-quest .kit-action { min-height: 34px; padding: 6px 11px; font-size: var(--ui-type-meta); white-space: nowrap; }
+html[data-skin="field"] .tower-app .field-kit .kit-quest .kit-settle .kit-action {
+  background: color-mix(in srgb, var(--field-accent) 78%, #000); color: #fff;
+}
+html[data-skin="field"] .tower-app .field-kit .kit-quest .kit-settle .kit-action:enabled:hover {
+  background: color-mix(in srgb, var(--field-accent) 70%, #000);
+}
+.field-kit .kit-quest-ongoing { color: var(--console-secondary); font-size: var(--ui-type-meta); }
+.field-kit .kit-quest-details { min-width: 0; margin-top: 3px; }
+.field-kit .kit-quest-details > summary {
+  width: fit-content; min-height: 30px; margin-inline-start: auto; padding: 5px 0 2px 7px;
+  color: var(--console-secondary); font: 600 var(--ui-type-meta)/1.5 var(--field-type); cursor: pointer;
+}
+.field-kit .kit-quest-details > summary:hover { color: var(--field-ink); }
+.field-kit .kit-quest-details[open] > summary { color: var(--field-ink); }
+.field-kit .kit-quest-details > div {
+  min-width: 0; margin-top: 5px; padding: 11px 12px;
+  background: var(--field-faint); border: 1px solid var(--field-line); overflow-wrap: anywhere;
+}
+.field-kit .kit-quest-details .kit-story { margin-top: 0; }
+.field-kit .kit-quest-details .kit-checklist { margin-bottom: 0; color: var(--console-secondary); }
+.field-kit .kit-quest-details .kit-steps { min-width: 0; }
+.field-kit .kit-quest-details .kit-steps > span { min-width: 0; }
+.field-kit .kit-quest-details .kit-cancel { margin-top: 10px; margin-inline-start: 0; }
+.field-kit .kit-quest-details .tower-btn { max-width: 100%; white-space: normal; }
+.field-kit .kit-quest-details [data-journal-query] { margin-top: 10px; }
 .field-kit .kit-shop-toolbar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
   margin-top: var(--kit-gap);
@@ -152,7 +262,7 @@
   color: var(--ink-secondary, var(--field-muted));
 }
 .field-kit .kit-sell-summary b { color: var(--ink-primary, var(--field-ink)); font-weight: 800; }
-.field-kit .kit-sell-total { display: inline-flex; align-items: baseline; gap: 6px; }
+.field-kit .kit-sell-total { display: inline-flex; align-items: center; gap: 6px; }
 .field-kit .kit-sell-total small { font-size: 10.5px; color: var(--ink-muted, var(--field-muted)); }
 .field-kit .kit-price-total {
   font-style: normal; font-size: 11px; color: var(--ink-muted, var(--field-muted));
@@ -308,7 +418,7 @@
 .field-kit .kit-inspector-own { color: var(--ink-muted, var(--field-muted)); }
 .field-kit .kit-inspector-own b { color: var(--ink-primary, var(--field-ink)); font-weight: 800; }
 .field-kit .kit-inspector-price {
-  display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px;
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px;
   margin-inline-start: auto;
 }
 .field-kit .kit-inspector-price.is-blocked { color: var(--ink-muted, var(--field-muted)); font-weight: 700; }
@@ -336,7 +446,7 @@
   font-size: 11px;
 }
 .bag-resale-quote {
-  display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px;
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px;
   color: var(--ink-secondary, var(--field-muted)); font-weight: 600;
 }
 .bag-resale-blocked { font-size: 10px; color: var(--ink-muted, var(--field-muted)); }
@@ -605,6 +715,12 @@
 .kit-launch small { font: 600 var(--ui-type-meta)/1.35 var(--field-type); color: var(--console-accent-text); }
 .kit-launch-art { width: 32px; height: 16px; flex: none; }
 @container (max-width: 440px) {
+  .field-kit .kit-quest { padding: 11px 10px; }
+  .field-kit .kit-quest .kit-card-head { grid-template-columns: 40px minmax(0, 1fr); column-gap: 8px; }
+  .field-kit .kit-quest .kit-quest-marker.is-letter { width: 40px; height: 25px; }
+  .field-kit .kit-quest .kit-status { grid-column: 2; justify-self: start; margin-top: 0; }
+  .field-kit .kit-quest-next { gap: 6px; }
+  .field-kit .kit-quest-filters button { padding-inline: 7px; }
   .field-kit .kit-shop-split { grid-template-columns: minmax(0, 1fr); }
   .field-kit .kit-shop-shelf { max-height: min(32dvh, 220px); }
 }
@@ -637,8 +753,6 @@
 }
 
 /* Board quest tags, specialty resale tags, gift actions, and Craft & Enhance pane */
-.field-kit .kit-quest[data-board-kind="arrival"] { border-inline-start: 3px solid var(--sub, var(--field-accent)); }
-.field-kit .kit-quest[data-board-kind="daily"] { border-inline-start: 3px solid var(--field-accent); }
 .field-kit .kit-reason-tag,
 .kit-specialty-tag {
   display: inline-flex; align-items: center;
