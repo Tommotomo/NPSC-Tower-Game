@@ -1,4 +1,4 @@
-import {selectField, selectValue, setSelectOptions} from './select-field.js';
+import {focusControl, selectField, selectValue, setSelectOptions} from './select-field.js';
 import {listPartyNames, MAX_PARTY_SIZE, partyAdmission, partyRoster, travelPartner} from '../game/party.js';
 import {companionHealth} from '../game/party-health.js';
 import {actionButton, icon, renderButton, renderDisclosure, escapeHTML as h} from './shared.js';
@@ -130,7 +130,7 @@ export function focusPartyMember(root,name) {
   if (!root) return;
   const row = [...root.querySelectorAll('[data-party-member]')].find(node=>node.dataset.partyMember===name);
   if (row) row.open = true;
-  (row?.querySelector('summary') || root.querySelector('[name="partyChoice"]'))?.focus({preventScroll:true});
+  focusControl(row?.querySelector('summary') || root.querySelector('[name="partyChoice"]'),{preventScroll:true});
 }
 
 function chosenName(container) {

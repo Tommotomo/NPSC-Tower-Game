@@ -35,3 +35,19 @@ export function setSelectOptions(field, options, value='') {
 export function selectValue(field) {
   return field.value===EMPTY_CHOICE ? '' : field.value || '';
 }
+
+export function focusControl(element, options) {
+  if (!element || typeof element.focus !== 'function') return;
+  // Lit/Web Awesome controls (such as wa-select) delegate focus() to an internal
+  // shadow DOM input that remains null until the first async render finishes.
+  if ('updateComplete' in element && !element.hasUpdated && typeof element.updateComplete?.then === 'function') {
+    element.updateComplete.then(() => {
+      if (!element.isConnected || !element.hasUpdated) return;
+      if ('displayInput' in element && !element.displayInput) return;
+      element.focus(options);
+    });
+    return;
+  }
+  if ('displayInput' in element && !element.displayInput) return;
+  element.focus(options);
+}

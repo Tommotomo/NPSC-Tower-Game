@@ -11,8 +11,8 @@ import {characterAffinities} from '../game/affinity.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
 import {castPerson, castProgression} from '../game/cast-library.js';
 import {towerNpcs} from '../game/tower-npc-data.js';
-import {localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias} from '../game/party.js';
-import {extractScenePresence, isNonSceneLookup} from '../game/party-events.js';
+import {localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias, speakerAliases} from '../game/party.js';
+import {isNonSceneLookup, scanScenePresence} from '../game/party-events.js';
 import {departurePeople} from '../game/travel-presence.js';
 import { SHEET_FIELDS, STAT_FIELDS } from '../game/player-profile.js';
 import {playResourceValues} from '../game/play-resources.js';
@@ -56,8 +56,27 @@ function notebookLog(state) {
   return entries;
 }
 
-function currentStayNarratedPeople(state) {
-  if (!Array.isArray(state?.log) || !state.log.length) return [];
+function samePerson(a, b) {
+  return a === b || speakerAliases(a).includes(b) || speakerAliases(b).includes(a);
+}
+
+function removeMatchingNames(set, target) {
+  set.delete(target);
+  for (const name of [...set]) {
+    if (samePerson(name, target)) set.delete(name);
+  }
+}
+
+function hasMatchingName(set, target) {
+  if (set.has(target)) return true;
+  for (const name of set) {
+    if (samePerson(name, target)) return true;
+  }
+  return false;
+}
+
+function currentStayNarratedState(state) {
+  if (!Array.isArray(state?.log) || !state.log.length) return {present: [], departed: []};
   const pendingTurn = state.pendingReply && !state.pendingReply.scene ? state.pendingReply.turn : null;
   let stayStart = state.log.length;
   for (let i = state.log.length - 1; i >= 0; i--) {
@@ -67,7 +86,7 @@ function currentStayNarratedPeople(state) {
     stayStart = i;
     if (entry.role === 'player' && (entry.localDeparture || ['move', 'start-campaign'].includes(entry.sceneAction))) break;
   }
-  if (stayStart >= state.log.length) return [];
+  if (stayStart >= state.log.length) return {present: [], departed: []};
   const skippedTurns = new Set();
   for (let i = stayStart; i < state.log.length; i++) {
     const entry = state.log[i];
@@ -78,20 +97,34 @@ function currentStayNarratedPeople(state) {
     }
   }
   const presentInStay = new Set();
+  const departedInStay = new Set();
   for (let i = stayStart; i < state.log.length; i++) {
     const entry = state.log[i];
     if (!entry || entry.turn === pendingTurn) continue;
-    if (entry.role === 'system' && (entry.partyAction === 'dismiss' || entry.partyAction === 'leave') && entry.person) {
-      presentInStay.delete(entry.person);
-      continue;
+    if (entry.role === 'system' && entry.person) {
+      if (entry.partyAction === 'dismiss' || entry.partyAction === 'leave') {
+        removeMatchingNames(presentInStay, entry.person);
+        departedInStay.add(entry.person);
+        continue;
+      }
+      if (entry.partyAction === 'meet' || entry.partyAction === 'focus' || entry.partyAction === 'join') {
+        removeMatchingNames(departedInStay, entry.person);
+        continue;
+      }
     }
     if (entry.role === 'gm' && entry.text && !skippedTurns.has(entry.turn)) {
-      for (const name of extractScenePresence(state, entry.text)) {
+      const {present, departed} = scanScenePresence(state, entry.text);
+      for (const name of departed) {
+        removeMatchingNames(presentInStay, name);
+        departedInStay.add(name);
+      }
+      for (const name of present) {
+        removeMatchingNames(departedInStay, name);
         presentInStay.add(name);
       }
     }
   }
-  return [...presentInStay];
+  return {present: [...presentInStay], departed: [...departedInStay]};
 }
 
 function peopleRecord(state,field,log) {
@@ -100,14 +133,22 @@ function peopleRecord(state,field,log) {
   const affinities = characterAffinities(state);
   const nearby = new Map(), seen = new Map(), relations = new Map(), speech = new Map();
   const here = placeById[state.place].name;
-  const currentCityPeople = new Set(), currentSpeakers = new Set(), departed = new Set();
+  const currentCityPeople = new Set(), currentSpeakers = new Set(), departed = new Set(), rejoined = new Set();
   const travelled = new Set(), helped = new Set(), introductions = new Map();
   const recordedNpcs = new Set([...roster.helpers,...localShopkeepers(state.place),state.encounter]);
-  const narratedHere = currentStayNarratedPeople(state);
-  const speakerCandidates = [...new Set([state.encounter, ...roster.present, ...narratedHere, ...offstage, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
+  const stayState = currentStayNarratedState(state);
+  const narratedHere = stayState.present;
+  const departedInStay = new Set(stayState.departed);
+  for (const name of stayState.departed) {
+    if (!roster.travellers.includes(name)) departed.add(name);
+  }
+  const activeCandidates = [...new Set([state.encounter, ...roster.present, ...narratedHere, ...offstage, ...(field.atShop && state.place === 'prep' ? [field.merchant] : [])].filter(Boolean))];
+  const allCandidates = [...new Set([...activeCandidates, ...roster.known, ...stayState.departed])];
   for (const entry of log) {
     const {turn,place,label,text,person,rpChange,cityPeople=[]} = entry;
-    const speaker = entry.role === 'companion' && label ? resolveSpeakerAlias(label,speakerCandidates) || label : null;
+    const speaker = entry.role === 'companion' && label
+      ? resolveSpeakerAlias(label,activeCandidates) || resolveSpeakerAlias(label,allCandidates) || label
+      : null;
     if (entry.partyAction) recordedNpcs.add(person);
     for (const name of cityPeople) recordedNpcs.add(name);
     if (entry.partyAction==='meet') introductions.set(person,entry.partySource);
@@ -125,9 +166,10 @@ function peopleRecord(state,field,log) {
       relations.set(rpChange.person,{name:rpChange.person,value:rpChange.value,turn});
     }
     if (turn === state.turn && place === here) {
-      if (['leave','dismiss'].includes(entry.partyAction)) departed.add(person);
-      for (const name of cityPeople) if (!departed.has(name)) currentCityPeople.add(name);
-      if (speaker && !departed.has(speaker)) currentSpeakers.add(speaker);
+      if (['meet','focus','join'].includes(entry.partyAction) && person) rejoined.add(person);
+      if (['leave','dismiss'].includes(entry.partyAction) && person && !hasMatchingName(rejoined, person)) departed.add(person);
+      for (const name of cityPeople) if (!hasMatchingName(departed, name)) currentCityPeople.add(name);
+      if (speaker && !hasMatchingName(departed, speaker)) currentSpeakers.add(speaker);
     }
   }
   function present(name,role) {
@@ -140,6 +182,7 @@ function peopleRecord(state,field,log) {
   }
   for (const name of new Set([state.encounter,...roster.present])) {
     if (!name) continue;
+    if (!roster.travellers.includes(name) && hasMatchingName(departedInStay, name)) continue;
     const profile = partyPerson(name);
     const role = ['ai','local'].includes(introductions.get(name)) ? '장면에서 만난 인물' :
       !profile.canon && !introductions.has(name) ? '이 장면에서 만남' : profile.role;
@@ -152,7 +195,7 @@ function peopleRecord(state,field,log) {
     present(name, profile.canon ? profile.role : '이 장면에서 만남');
   }
   for (const name of narratedHere) {
-    if (departed.has(name)) continue;
+    if (hasMatchingName(departed, name)) continue;
     const profile = partyPerson(name);
     present(name, profile.canon ? profile.role : '이 장면에서 만남');
   }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createGame, PLACES, restoreRecord} from '../dist/game/engine.js';
 import {changeParty} from '../dist/game/party.js';
@@ -42,4 +43,10 @@ test('a traveller without a configured level gets a visible level even with a fa
   checkPortraits(state,'새 길잡이',null);
   changeParty(state,'join','새 길잡이');
   checkPortraits(state,'새 길잡이','LV.01','레벨 1');
+});
+
+test('presence avatar level badges stay bold for both hidden (???) and numeric levels',()=>{
+  const css = readFileSync(new URL('../dist/ui/tactical-dossier.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.presence-avatar\s+\.sb-lv-badge\s*\{[^}]*font-weight\s*:\s*[1-5]00/);
+  assert.match(css, /\.presence-avatar\s+\.sb-lv-badge\s*\{[^}]*font-weight\s*:\s*(?:700|800|900|bold)\b/);
 });

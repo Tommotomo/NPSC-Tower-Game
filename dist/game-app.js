@@ -42,6 +42,7 @@ import {rememberRequestHistory} from './ui/request-history.js';
 import {bindPlayMotion} from './ui/play-motion.js';
 import {patchNode} from './ui/hud-patch.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown} from './ui/shared.js';
+import {focusControl} from './ui/select-field.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
 
 const $ = id => document.getElementById(id);
@@ -1453,7 +1454,7 @@ bindModelPicker(content,modelClient,async (pair,field)=>{
   } finally {
     changingModel=false;
     paintReplyControls();
-    if (focused && document.activeElement===document.body) content.querySelector('[name="playModel"]')?.focus({preventScroll:true});
+    if (focused && document.activeElement===document.body) focusControl(content.querySelector('[name="playModel"]'),{preventScroll:true});
   }
 });
 document.addEventListener('error',event => {

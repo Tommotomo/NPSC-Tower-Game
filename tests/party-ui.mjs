@@ -3,7 +3,8 @@ import {test} from 'node:test';
 import {createGame,PLACES} from '../dist/game/engine.js';
 import {applyScenePartyAction,changeParty,listPartyNames} from '../dist/game/party.js';
 import {changeCompanionHp,companionHealth} from '../dist/game/party-health.js';
-import {readPartyAction,startPartyControls} from '../dist/ui/party-controls.js';
+import {focusPartyMember,readPartyAction,startPartyControls} from '../dist/ui/party-controls.js';
+import {focusControl} from '../dist/ui/select-field.js';
 import {characterView,companionView,journalView,sceneReading,sceneWriter} from '../dist/ui/views.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
@@ -132,4 +133,47 @@ test('group actions and committed story introductions share the play, journal an
   assert.deepEqual(statusData(state).party,['단우주']);
   assert.ok(renderStatusNotebook(state,'relations').includes('이전 동행'));
   assert.deepEqual(readPartyAction({dataset:{command:'meet',name:'원새벽'}}),{action:'meet',name:'원새벽'});
+});
+
+test('focusPartyMember waits for a freshly mounted wa-select before focusing after dismissing a character', async () => {
+  let resolveUpdate;
+  let focused = 0;
+  const waSelect = {
+    hasUpdated: false,
+    isConnected: true,
+    displayInput: null,
+    updateComplete: new Promise(resolve => { resolveUpdate = resolve; }),
+    focus() {
+      if (!this.displayInput) throw new TypeError("Cannot read properties of null (reading 'focus')");
+      focused++;
+    },
+  };
+  const root = {
+    querySelectorAll: () => [],
+    querySelector: selector => selector === '[name="partyChoice"]' ? waSelect : null,
+  };
+  assert.doesNotThrow(() => focusPartyMember(root, '남라온'));
+  assert.equal(focused, 0);
+
+  waSelect.hasUpdated = true;
+  waSelect.displayInput = {};
+  resolveUpdate();
+  await waSelect.updateComplete;
+  assert.equal(focused, 1);
+
+  // Detached or unrendered wa-select never throws on focusControl.
+  let resolveDetached;
+  let detachedFocused = 0;
+  const detached = {
+    hasUpdated: false,
+    isConnected: false,
+    displayInput: null,
+    updateComplete: new Promise(resolve => { resolveDetached = resolve; }),
+    focus() { detachedFocused++; },
+  };
+  assert.doesNotThrow(() => focusControl(detached, {preventScroll: true}));
+  detached.hasUpdated = true;
+  resolveDetached();
+  await detached.updateComplete;
+  assert.equal(detachedFocused, 0);
 });

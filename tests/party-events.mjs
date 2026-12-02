@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame} from '../dist/game/engine.js';
 import {changeParty,partyRoster} from '../dist/game/party.js';
-import {applyPartyEvents} from '../dist/game/party-events.js';
+import {applyPartyEvents,scanScenePresence} from '../dist/game/party-events.js';
+import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
+import {statusData} from '../dist/ui/status-data.js';
 
 const chance = {mode:'chance',candidates:[{name:'사현서'},{name:'모세'}],allowLocal:true};
 function turn(state,text,gm,events,options={}) {
@@ -134,4 +136,79 @@ test('a group declaration accepts only the intended participant, excluding bysta
     turn(s,words,'민서가 일행에 합류했다. 보리가 일행에 합류했다.');
     assert.deepEqual(partyRoster(s).travellers,wanted,words);
   }
+});
+
+test('natural RP departures dismiss non-party visitors and keep them off the right-side presence list',()=>{
+  for (const rpFocus of [false,true]) {
+    for (const [playerText,gmText] of [
+      ['라온, 잘 가. 나중에 보자.','남라온은 가볍게 손을 흔들며 골목 너머로 사라졌다.'],
+      ['남라온과 헤어진다.','남라온은 인사를 마치고 자리를 떴다.'],
+      ['알겠어, 조심히 가.','남라온은 미소를 짓고 먼저 돌아갔다.'],
+      ['잘 가.','남라온은 급한 볼일이 있다며 가게 밖으로 나갔다.'],
+      ['잘 가.','남라온의 뒷모습이 인파 속으로 멀어졌다.'],
+      ['혼자 갈래. 잘 가.','남라온은 고개를 끄덕이고 뒤돌아 떠났다.'],
+      ['안녕.','남라온이 마지막 인사를 건넸다. 그는 뒤돌아 인파 속으로 멀어졌다.'],
+    ]) {
+      const s=createGame({name:'단비'},{firstMeeting:'남라온',travelTogether:false});
+      s.ui.replyMode='ai';
+      s.ui.rpFocus=rpFocus;
+      advanceScene(s,{kind:'act',text:playerText,expectedTurn:s.turn},true);
+      finishScene(s,s.pendingReply.id,{provider:'test',model:'test',text:JSON.stringify({
+        scene:[{gm:gmText},{speaker:'남라온',text:'응, 다음에 또 보자!'}],
+      })});
+      assert.deepEqual(s.scenePeople,[],`scenePeople empty (rpFocus=${rpFocus}): ${gmText}`);
+      assert.equal(s.encounter,null,`encounter cleared (rpFocus=${rpFocus}): ${gmText}`);
+      assert.deepEqual(statusData(s).nearby,[],`nearby empty (rpFocus=${rpFocus}): ${gmText}`);
+    }
+  }
+});
+
+test('post-departure aftermath prose and non-departing actions never resurrect or falsely dismiss characters',()=>{
+  const s=createGame({name:'단비'},{firstMeeting:'남라온',travelTogether:false});
+  s.ui.replyMode='ai';
+  s.ui.rpFocus=true;
+  changeParty(s,'dismiss','남라온');
+  assert.deepEqual(statusData(s).nearby,[]);
+
+  advanceScene(s,{kind:'act',text:'혼자 주변을 둘러본다.',expectedTurn:s.turn},true);
+  finishScene(s,s.pendingReply.id,{provider:'test',model:'test',text:JSON.stringify({
+    scene:[{gm:'남라온이 떠나간 자리에는 식어가는 찻잔만 남았다. 방금 헤어진 남라온의 말투가 떠올랐다.'}],
+  })});
+  assert.deepEqual(s.scenePeople,[]);
+  assert.deepEqual(statusData(s).nearby,[]);
+
+  const nonDepartures=[
+    '남라온은 얼굴에서 웃음이 사라졌다.',
+    '남라온은 한 걸음 물러섰다.',
+    '남라온은 단비와 함께 공방으로 돌아갔다.',
+    '남라온은 떠나려다 발을 멈췄다.',
+    '남라온은 다시 본론으로 돌아갔다.',
+    '남라온이 단비 쪽으로 발걸음을 돌렸다.',
+    '남라온은 쇠새를 손등에 얹었다. 그 안에서 작은 톱니가 천천히 물려 돌아간다.',
+  ];
+  for (const gm of nonDepartures) {
+    assert.deepEqual(scanScenePresence(s,gm).departed,[],`must not treat as departure: ${gm}`);
+  }
+});
+
+test('dismissing a role-prefixed NPC or loading a save with a narrated departure clears the right-side presence list',()=>{
+  const prefixed=createGame({name:'단비'},{firstMeeting:'짐꾼 수린',travelTogether:false});
+  prefixed.log.push(
+    {id:crypto.randomUUID(),role:'gm',turn:prefixed.turn,place:prefixed.place,text:'짐꾼 수린이 밀 자루를 내려놓고 단비에게 다가왔다.'},
+    {id:crypto.randomUUID(),role:'companion',speaker:'수린',turn:prefixed.turn,place:prefixed.place,text:'어서 오세요.'},
+  );
+  changeParty(prefixed,'dismiss','짐꾼 수린');
+  assert.deepEqual(statusData(prefixed).nearby,[]);
+
+  const legacy=createGame({name:'단비'},{firstMeeting:'남라온',travelTogether:false});
+  legacy.turn++;
+  legacy.log.push(
+    {id:crypto.randomUUID(),role:'player',turn:1,place:'bellgate',sceneAction:'act',text:'잘 가.'},
+    {id:crypto.randomUUID(),role:'gm',turn:1,place:'bellgate',text:'남라온은 가볍게 손을 흔들며 골목 너머로 사라졌다.'},
+    {id:crypto.randomUUID(),role:'companion',speaker:'라온',turn:1,place:'bellgate',text:'다음에 또 봐!'},
+  );
+  assert.deepEqual(statusData(legacy).nearby,[]);
+  changeParty(legacy,'dismiss','남라온');
+  changeParty(legacy,'meet','남라온');
+  assert.deepEqual(statusData(legacy).nearby.map(p=>p.name),['남라온']);
 });

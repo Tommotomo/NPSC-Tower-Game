@@ -1,5 +1,5 @@
 import {actionButton, escapeHTML as h, renderButton} from './shared.js';
-import {selectField, selectValue, setSelectOptions} from './select-field.js';
+import {focusControl, selectField, selectValue, setSelectOptions} from './select-field.js';
 import {characterCount, INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT} from '../game/model-limits.js';
 
 export const PROVIDER_NAMES = Object.freeze({
@@ -177,7 +177,7 @@ export function mountModelSettings(container,client,{preview=false,onSaved}={}) 
         provider.disabled=fields.disabled;
         modelChoice.disabled=fields.disabled;
         form.removeAttribute('aria-busy');
-        if (loading && form.ownerDocument.activeElement===form) (fields.disabled ? button('reload') : provider).focus({preventScroll:true});
+        if (loading && form.ownerDocument.activeElement===form) focusControl(fields.disabled ? button('reload') : provider,{preventScroll:true});
       }
     }
   }

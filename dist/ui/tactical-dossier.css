@@ -4806,7 +4806,8 @@ html[data-skin="field"] .tower-app .dest-move-btn {
   list-style: none;
 }
 .presence-summary::-webkit-details-marker { display: none; }
-.presence-summary > *, .presence-avatar .sb-lv-badge { font-weight: 400; }
+.presence-summary > * { font-weight: 400; }
+.presence-avatar .sb-lv-badge { font-weight: 800; }
 .presence-summary:hover { background: var(--sub-soft); }
 .presence-summary:focus-visible, .presence-action:focus-visible {
   outline: 2px solid var(--sub);
