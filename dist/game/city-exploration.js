@@ -7,7 +7,10 @@ import {floorNpc,recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
 import {enterFieldFloor} from './tower-npc-services.js';
 import {localPeopleAtDeparture} from './travel-presence.js';
 import {refreshArrivalQuests} from './board-quests.js';
-import {includeScenePeople,scenePerson} from './party.js';
+import {includeScenePeople,scenePerson,travellingParty} from './party.js';
+import {npcGrowthActions} from './npc-activities.js';
+import {awardNpcXp} from './npc-progression.js';
+import {npcGrowthProfile} from './npc-growth-data.js';
 import {syncCharacterLevel} from './job-system.js';
 import {advanceWorldClock,travelMinutes,WORLD_MINUTES} from './world-clock.js';
 
@@ -97,6 +100,7 @@ function options(state) {
   }
   for (const local of floorEncounters(state)) available.push([local.id,local]);
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
+  for (const activity of npcGrowthActions(state)) available.push([activity.id,activity]);
   return available;
 }
 
@@ -241,17 +245,28 @@ export function stageCityEncounter(state,id) {
   const beforePlace = state.place;
   const beforeDeparture = encounter.retreatTo ? localPeopleAtDeparture(state) : null;
   const beforeResources=playResourceValues(state);
+  const participants=[...travellingParty(state)];
   recordTowerNpcAction(state,encounter);
   encounter.applyField?.(state);
   const preparation = recordExpeditionEncounter(state,{...encounter,id});
+  if (state.career.npcGrowth && encounter.npcPracticeKind) {
+    const canonical=encounter.resultEvent || id;
+    const originalIds=new Set(['city:'+canonical,
+      ...(encounter.observeFloor!=null ? ['observe:'+encounter.observeFloor] : []),
+      ...(encounter.completeFloor!=null ? ['floor:'+encounter.completeFloor] : [])]);
+    const helpers=(encounter.people ?? []).filter(name=>name!==state.player.name &&
+      !state.career.npcGrowth?.events.some(event=>originalIds.has(event.id) && event.names.includes(name) && npcGrowthProfile(name).evidenceKinds.includes(event.kind)));
+    awardNpcXp(state,{id:'npc-practice:'+canonical,names:helpers,xp:0,kind:encounter.npcPracticeKind,
+      reason:encounter.receipt || encounter.label,turn:state.turn+1});
+  }
   if (encounter.retreatTo) relocateOnRetreat(state, encounter.retreatTo);
   const afterResources=playResourceValues(state);
   const settledResources=['hp','mp'].filter(key=>afterResources[key]!==beforeResources[key]);
   state.turn++;
   const elapsed = beforePlace !== state.place
     ? travelMinutes(beforePlace, state.place, [])
-    : encounter.longInvestigation ? WORLD_MINUTES.longInvestigation
-    : (encounter.combatHit || encounter.enemyStrike || encounter.combatTactic ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation);
+    : encounter.growthMinutes ?? (encounter.longInvestigation ? WORLD_MINUTES.longInvestigation
+    : (encounter.combatHit || encounter.enemyStrike || encounter.combatTactic ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation));
   advanceWorldClock(state, elapsed);
   state.field.revision++;
   const base = {place:state.place, turn:state.turn};
@@ -275,6 +290,7 @@ export function stageCityEncounter(state,id) {
     {...base,id:crypto.randomUUID(),role:'gm',text:prose},
     ...spoken.map(({speaker,text}) => ({...base,id:crypto.randomUUID(),role:'companion',speaker,text})),
     {...base,id:crypto.randomUUID(),role:'system',text:receipt,cityEvent:encounter.resultEvent || id,people,
+      npcParticipants:participants,
       ...(encounter.combatHit ? {combatHit:encounter.combatHit} : {}),
       ...(encounter.enemyStrike ? {enemyStrike:encounter.enemyStrike} : {}),
       ...(encounter.combatTactic ? {combatTactic:encounter.combatTactic} : {}),
@@ -282,6 +298,7 @@ export function stageCityEncounter(state,id) {
       ...(encounter.supportFloor ? {supportFloor:encounter.supportFloor} : {}),
       ...(encounter.fieldUtility ? {fieldUtility:true} : {}),
       ...(encounter.longInvestigation ? {longInvestigation:true} : {}),
+      ...(encounter.npcActivity ? {npcActivity:encounter.npcActivity,growthMinutes:encounter.growthMinutes} : {}),
       ...(encounter.surveySupply ? {surveySupply:encounter.surveySupply} : {}),
       ...(settledResources.length ? {settledResources} : {}),
       ...(encounter.npcService ? {npcService:encounter.npcService} : {}),
@@ -289,6 +306,7 @@ export function stageCityEncounter(state,id) {
   );
   if (encounter.sideFinding) {
     const side=encounter.sideFinding;
+    awardNpcXp(state,{id:'city:'+side.id,names:participants,xp:60,kind:'exploration',reason:side.receipt});
     state.log.push({...base,id:crypto.randomUUID(),role:'system',text:side.receipt+' · 원정 +60 XP',cityEvent:side.id});
   }
   syncCharacterLevel(state);

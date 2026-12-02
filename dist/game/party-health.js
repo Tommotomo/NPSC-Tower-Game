@@ -8,12 +8,18 @@ function maximumHealth(name, bonuses = null, state) {
   return 100+Math.floor(level/VITAL_LEVEL_INTERVAL)*VITAL_GAIN_PER_MILESTONE+extra;
 }
 
+// Former companions also retain wounds, so the maximum is independent of
+// current party membership. Migration and replay use this same calculation.
+export function companionMaximumHealth(state,name,{legacyLevels=false}={}) {
+  return maximumHealth(name,state.field?.companionBonuses,legacyLevels ? undefined : state);
+}
+
 // Prefix the exact roster name so even a companion named "__proto__" is a safe replay key.
 const memberKey=name=>'@'+name;
 
 export function companionHealth(state,name,{legacyLevels=false}={}) {
   if (!name || name===state.player?.name || !travellingParty(state).includes(name)) return null;
-  const maximum=maximumHealth(name,state.field?.companionBonuses,legacyLevels ? undefined : state);
+  const maximum=companionMaximumHealth(state,name,{legacyLevels});
   return {current:Math.min(maximum,state.tower?.companionHp?.[memberKey(name)] ?? maximum),maximum};
 }
 
@@ -67,8 +73,8 @@ export function restCompanions(state,options) {
   for (const {name,amount} of companionRestGains(state,options)) changeCompanionHp(state,name,amount,options);
 }
 
-// Explicit player-level edits can lower the cap, including for former members.
-// Growth leaves recorded wounds (and zero HP) intact; healthy members use the new cap.
+// Growth leaves recorded wounds (and zero HP) intact; healthy members use the
+// new cap. Former members are included when explicit bonuses change a maximum.
 export function clampCompanionHealth(state) {
   const records=state.tower?.companionHp;
   if (!records) return;

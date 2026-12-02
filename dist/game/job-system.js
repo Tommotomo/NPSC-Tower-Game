@@ -8,6 +8,10 @@ import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,unpaidVitalMilestones,
 import {BASE_LEVEL_XP,flatCurve,growingCurve,MAX_LEVEL,xpToNextLevel} from './level-xp.js';
 import {curveFor,earnedXp,initialCareer,JOB_STAGE_LEVELS as levels,progression,sheetLevel,supportedLevel} from './character-progression.js';
 import {clampCompanionHealth} from './party-health.js';
+import {validNpcGrowth} from './npc-progression.js';
+import {settleNpcActivities,validNpcActivities} from './npc-activities.js';
+import {shareNpcExperience} from './npc-rewards.js';
+import {travellingParty} from './party.js';
 export {getCharacterLevel,initialCareer} from './character-progression.js';
 
 const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
@@ -113,6 +117,7 @@ function appendGrowthReceipt(state,from,to,gain,vitals) {
 
 export function syncCharacterLevel(state,options={}) {
   if (!state.career) return;
+  if (state.career.npcGrowth && options.settleActivities!==false) settleNpcActivities(state);
   const progress=progression(state,state.career);
   const {offset,level,entered}=progress;
   recordGrowth(state,progress,options);
@@ -162,6 +167,7 @@ function acquired(job,branch,stage) {
 
 export function validCareer(state) {
   const c = state.career;
+  if (c && ((Object.hasOwn(c,'npcGrowth') && !validNpcGrowth(c.npcGrowth)) || !validNpcActivities(state))) return false;
   if (!c || !Number.isInteger(c.stage) || c.stage<0 || c.stage>=levels.length ||
       (c.xpCurve!==undefined && c.xpCurve!==flatCurve.version && c.xpCurve!==growingCurve.version) ||
       (c.reserveMp !== undefined && (!Number.isSafeInteger(c.reserveMp) || c.reserveMp<0 || c.reserveMp>9999)) ||
@@ -338,8 +344,9 @@ export function useJobSkill(state,id,mode='standard') {
     const weaponPractice=view.activeWeaponSlot==='main' ? 5 : 0;
     const practice = 5*power+weaponPractice;
     next.career.bonusXp+=practice;
+    shareNpcExperience(next,{id:'skill-expedition:'+encounter.id,xp:practice,kind:'bonus',reason:skill.name+' 공동 조우 해결 추가 경험'});
     effect = [encounter.receipt,'직업 기술로 해결 · 경험치 +'+practice+(weaponPractice ? ' (주무기 숙련 +5 포함)' : ''),prepared].filter(Boolean).join(' · ');
-    event = {cityEvent:encounter.id,people:[],...(encounter.rewards ? {towerRewards:encounter.rewards.map(i=>({id:i.id,name:i.name,quantity:1}))} : {})};
+    event = {cityEvent:encounter.id,people:[],npcParticipants:[...travellingParty(next)],...(encounter.rewards ? {towerRewards:encounter.rewards.map(i=>({id:i.id,name:i.name,quantity:1}))} : {})};
     if (skill.effect==='insight' && next.career.jobId==='scout') {
       const trace=nearestScoutTrace(next);
       if (trace) {

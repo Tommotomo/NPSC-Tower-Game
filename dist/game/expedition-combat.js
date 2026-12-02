@@ -7,6 +7,7 @@ import {spendJobPreparation} from './job-preparation.js';
 import {travellingParty} from './party.js';
 import {partyAffinityPerks} from './affinity-perks.js';
 import {changeCompanionHp,clampCompanionHealth,companionHealth,restCompanions,sameCompanionHealth} from './party-health.js';
+import {npcGrowthBonus} from './npc-progression.js';
 
 export const COMBAT_SKILL_MP_COST = 3;
 export const DEFEND_MP_GAIN = 3;
@@ -57,22 +58,24 @@ const opponents=new Map(TOWER_FLOORS.filter(floor=>combatFloors.has(floor.floor)
 
 export function partyCombatSupport(state) {
   const perks=partyAffinityPerks(state);
-  const details=perks.members.map(m=>({
-    name:m.name,
-    hp:m.hp,
-    maximum:m.maxHp,
-    score:m.rawScore,
-    stage:m.stage,
-    isRomantic:m.isRomantic,
-    assist:m.active ? m.assist : 0,
-    guard:m.active ? m.guard : 0,
-    active:m.active,
-  }));
+  let assistGrowth=0,guardGrowth=0;
+  const details=perks.members.map(m=>{
+    const growth=m.active ? npcGrowthBonus(state,m.name) : 0;
+    // Growth improves coordination without overwhelming the encounter curve.
+    // The roster order makes the displayed contribution deterministic.
+    const assist=Math.min(growth,4-assistGrowth),guard=Math.min(growth,2-guardGrowth);
+    assistGrowth+=assist;guardGrowth+=guard;
+    return {
+      name:m.name,hp:m.hp,maximum:m.maxHp,score:m.rawScore,stage:m.stage,isRomantic:m.isRomantic,
+      assist:m.active ? m.assist+assist : 0,guard:m.active ? m.guard+guard : 0,active:m.active,
+      ...(growth ? {growthAssist:assist,growthGuard:guard} : {}),
+    };
+  });
   return {
-    assistDamage:perks.assistDamage,
-    guard:perks.guard,
-    attackers:perks.attackers,
-    defenders:perks.defenders,
+    assistDamage:perks.assistDamage+assistGrowth,
+    guard:perks.guard+guardGrowth,
+    attackers:details.filter(member=>member.active && member.assist>0),
+    defenders:details.filter(member=>member.active && member.guard>0),
     downed:perks.downed,
     members:details,
     skillMpDiscount:perks.combatSkillMpDiscount,
@@ -348,7 +351,7 @@ export function validStagedCombat(state,scene) {
         staggered:hit?.attack==='skill',
       };
       let expectedStrike=enemyStrike(state,floor,counter ? 'counter' : 'opening',legacyStrike,strikeOptions);
-      if (!matchesStrike(strike,expectedStrike,legacyStrike)) {
+      if (!state.career?.npcGrowth && !matchesStrike(strike,expectedStrike,legacyStrike)) {
         // Pending turns from before NPC growth retain their already resolved HP.
         legacyLevels=true;
         expectedStrike=enemyStrike(state,floor,counter ? 'counter' : 'opening',legacyStrike,{...strikeOptions,legacyLevels});
@@ -374,7 +377,7 @@ export function validStagedCombat(state,scene) {
   if (!hits.length && !incoming.length && !tactic && state.place===scene.place && scene.place==='tower'+state.tower.activeFloor &&
       scene.log.some(row=>row.role==='system' && row.cityEvent===restEvent) && !state.log.some(row=>row.cityEvent===restEvent)) {
     restCompanions(projection);
-    if (!sameCompanionHealth(projection.tower,scene.tower)) {
+    if (!state.career?.npcGrowth && !sameCompanionHealth(projection.tower,scene.tower)) {
       const legacyProjection={...state};
       restCompanions(legacyProjection,{legacyLevels:true});
       if (sameCompanionHealth(legacyProjection.tower,scene.tower)) projection.tower=legacyProjection.tower;

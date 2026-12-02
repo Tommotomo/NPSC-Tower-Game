@@ -18,7 +18,10 @@ import {departurePeople, localPeopleAtDeparture} from './travel-presence.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
 import {playResourceValues} from './play-resources.js';
 import {applyRpResources} from './rp-resources.js';
-import {FIRST_VISIT_XP, recordRpDiscovery} from './rp-exploration.js';
+import {FIRST_VISIT_XP, RP_DISCOVERY_XP, recordRpDiscovery} from './rp-exploration.js';
+import {shareNpcExperience} from './npc-rewards.js';
+import {npcActivityContext} from './npc-activities.js';
+import {npcProgress} from './npc-progression.js';
 import {recordAffinityAction} from './affinity-actions.js';
 import { applyQuestProgress } from './quest-progress.js';
 import { applyRpCurrency } from './rp-currency.js';
@@ -386,6 +389,12 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     player: {...playerContext(actor,career.level),...(!sheetInquiry && freeAction ? {vitals:playResourceValues(state)} : {})},
     party: {travellingWith:state.companion ?? null,meeting:state.encounter ?? null},
     ...(partyMembersHealth.length ? {partyHealth: partyMembersHealth} : {}),
+    ...(state.career.npcGrowth ? {partyGrowth:roster.travellers.map(name=>{
+      const progress=npcProgress(state,name);
+      return {name,level:progress.level,xp:progress.xp,nextXp:progress.nextXp,stats:progress.stats,
+        mastery:progress.mastery,training:progress.training.trainingLabel,practice:progress.training.count};
+    })} : {}),
+    npcActivities:roster.known.map(name=>({name,...npcActivityContext(state,name)})).filter(entry=>entry.current || entry.recent),
     ...(activePerks.narrationSummary ? {partyPerks: activePerks.narrationSummary} : {}),
     roster:sceneRoster(state,current,roster,chosenOpening,dossier),
     casting,
@@ -484,7 +493,8 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
   const calendarRule=declaration?.calendarKind ? '\nworldTime에는 이번 선언에서 정한 날짜가 반영되어 있다. 그 날짜와 플레이어가 지정한 시각에 맞춰 장면을 이어 간다.' : '';
   const manualClockRule = scene.worldYear !== undefined && !proseOnly
     ? '\n플레이어가 설정에서 월드 시계를 맞췄다. 현재 장면은 worldYear와 worldTime을 기준으로 이어 가고, 이전 대화에 나온 날짜나 시각은 당시의 기록으로 취급한다.' : '';
-  const system=buildSceneInstructions(scene,{chosenOpening})+calendarRule+manualClockRule+(proseOnly
+  const growthRule=state.career.npcGrowth ? '\nNPC 성장은 partyGrowth와 확정된 활동 기록을 따른다. 같은 전투의 참가자는 동일 XP를 받고, 플레이어 레벨·관계 선언만으로 NPC 레벨이나 새 능력을 올리지 않는다. 수련은 각 인물의 전문 분야와 기존 능력의 한계를 지킨다.' : '';
+  const system=buildSceneInstructions(scene,{chosenOpening})+calendarRule+manualClockRule+growthRule+(proseOnly
     ? '\n이미 확정된 일지의 지문과 대사를 다시 쓴다. 이 턴의 판정, 이동, 인물, 수치, 단서와 장부 결과는 모두 고정이다. confirmedEvents의 사실을 지키고 새로운 보상, 피해, 발견, 만남이나 장부 변경을 만들지 않는다.' : '');
   let prompt = JSON.stringify(scene);
   const tooLong = () => system.length + prompt.length > 32_000;
@@ -622,6 +632,11 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
       const outcome={player,aftermath:current.aftermath,gm:gmText,source,discoveries};
       applyRpResources(confirmed,outcome);
       recordRpDiscovery(confirmed,outcome);
+      for (const line of confirmed.log.filter(entry=>entry.rpDiscoveryOf===player.id && entry.rpDiscovery)) {
+        shareNpcExperience(confirmed,{id:'rp:'+line.place+':'+line.rpDiscovery.key,xp:RP_DISCOVERY_XP,
+          names:player.npcParticipants ?? partyRoster(state).travellers,
+          reason:line.rpDiscovery.name+' 공동 발견',kind:'research'});
+      }
     }
     applyQuestProgress(confirmed,{
       declaration:player.text, gm:gmText, dialogue, questUpdates,
@@ -698,6 +713,7 @@ function applyNarratedFastTravel(state, current, destination) {
     text: placeById[from].name + ' → ' + placeById[destination].name + ' · 빠른 이동',
     departurePeople,
     rpFastTravel: true,
+    npcParticipants:[...partyRoster(next).travellers],
   }];
   if (firstVisit) {
     travelReceipts.push({
@@ -707,7 +723,9 @@ function applyNarratedFastTravel(state, current, destination) {
       turn: current.player.turn,
       text: '첫 방문 · ' + placeById[destination].name + ' · 원정 +' + FIRST_VISIT_XP + ' XP',
       firstVisits: [destination],
+      npcParticipants:[...partyRoster(next).travellers],
     });
+    shareNpcExperience(next,{id:'visit:'+destination,xp:FIRST_VISIT_XP,reason:placeById[destination].name+' 첫 방문'});
   }
   return {next, travelReceipts, departurePeople};
 }

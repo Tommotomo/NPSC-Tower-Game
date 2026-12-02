@@ -61,6 +61,9 @@ import {equipmentIcon} from './equipment-art.js';
 import {resolveItemIcon} from './icon-db.js';
 import {companionHealAmount,itemRecovery,recoveryAction} from './item-recovery.js';
 import {changeCompanionHp,companionHealth,injuredCompanions} from './party-health.js';
+import {travellingParty,validPartyName} from './party.js';
+import {npcGrowthProfile} from './npc-growth-data.js';
+import {shareNpcExperience} from './npc-rewards.js';
 import {applyCompanionHealBonus,applyShopBuyDiscount,applyShopSellBonus,partyAffinityPerks} from './affinity-perks.js';
 import {expeditionUse,useExpeditionItem,workshopItems,chooseFirstRain,firstRainItemId} from './expedition-tools.js';
 import {floorCraftItems,passiveRewardUses} from './floor-reward-actions.js';
@@ -929,12 +932,50 @@ function useItem(s,item) {
   }
 }
 
+const questFindings={tracing:['tracing'],echo:['wick','gateBell','hallBell'],rivets:['rivet','mended'],
+  hatch:['bedding','warmed','hatched']};
+
+// The completion-time roster is not evidence of having done the work. Retain
+// performers from the actual task receipts, including companions who left.
+function questNpcParticipants(state,quest) {
+  const people=new Set();
+  const market=Object.values(cityMarkets).find(entry=>entry.visit.id===quest.id || entry.supply.id===quest.id);
+  const events=market?.visit.id===quest.id ? market.visit.events || market.visit.steps.map(([,event])=>event) : [];
+  const items=market?.supply.id===quest.id ? market.items.map(item=>prefix+item.key) : [];
+  const findings=questFindings[quest.id] || [];
+  const courier=quest.id==='courier' || quest.boardCategory==='courier';
+  let accepted=false,delivered=false;
+  for (const line of state.log) {
+    if (line.fieldId===quest.id && ['cancel','claim'].includes(line.fieldAction) ||
+        line.questEvent?.questId===quest.id && ['cancel','remove'].includes(line.questEvent.action)) {
+      people.clear();accepted=false;delivered=false;
+    }
+    if (line.fieldId===quest.id && line.fieldAction==='accept') {accepted=true;delivered=false;}
+    const delivery=courier && accepted && !delivered && line.place===(quest.targetPlace || quest.returnTo) &&
+      (line.sceneAction==='move' || line.firstVisits || Array.isArray(line.departurePeople));
+    if (delivery) delivered=true;
+    const performed=delivery || line.questProgress?.questId===quest.id || line.boardQuestDone===quest.id ||
+      line.fieldAction==='bond-task' && line.fieldId===quest.id || events.includes(line.cityEvent) ||
+      line.fieldAction==='use' && items.includes(line.fieldId) ||
+      line.fieldDiscoveries?.some(flag=>findings.includes(flag)) || quest.id==='tracing' && line.preparedPlan;
+    if (performed && Array.isArray(line.npcParticipants)) for (const name of line.npcParticipants) {
+      if (typeof name==='string' && validPartyName(name) && name!==state.player.name) people.add(name);
+    }
+  }
+  return [...people];
+}
+
+function fieldSpecialists(state,kind,names=travellingParty(state)) {
+  return names.filter(name=>travellingParty(state).includes(name) && companionHealth(state,name)?.current>0 &&
+    npcGrowthProfile(name).evidenceKinds.includes(kind));
+}
+
 export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace,quantity:requestedQty,tierId,person}={}) {
   if (['mago-buy','mago-barter','mago-reserve','mago-collect'].includes(type)) return performMagoTrade(s,{type,id,expectedRevision,tradeDay});
   if (s.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (expectedRevision!==s.field.revision) throw Error('현장 상황이 바뀌었어. 다시 확인해 줘.');
   const previousDiscoveries=s.field.discoveries.length;
-  let message, extra = {};
+  let message, extra = {}, questParticipants=null, healingAssistant=null;
   const resolveSellQty = (item) => {
     const qty = requestedQty == null ? 1 : Number(requestedQty);
     if (!Number.isSafeInteger(qty) || qty < 1 || qty > item.sellableQuantity) {
@@ -1054,6 +1095,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
       s.items[id]--;
     }
     const gained = changeCompanionHp(s, person, healAmt);
+    healingAssistant=item.companionHealBy?.name;
     const after = companionHealth(s, person);
     const healPerkNote = item.companionHealBonus > 0 && item.companionHealBy
       ? ` (${item.companionHealBy.name} 연인 시너지 +${item.companionHealBonus})`
@@ -1111,6 +1153,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
         message = resolveBoardWork(s, quest) + ' 보상을 수령할 수 있어.';
         extra = {boardQuestDone: id};
       } else {
+        questParticipants=questNpcParticipants(s,quest);
         if (quest.item) {const key=prefix+quest.item;s.items[key]=(s.items[key]||0)+1;}
         else if (quest.rewardItemSpec && !grantDynamicItem(s,quest.rewardItemSpec)) throw Error('의뢰 보상 물품을 가방에 넣을 수 없어.');
         s.field.coins+=quest.coins;
@@ -1169,7 +1212,26 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
   const newDiscoveries=s.field.discoveries.length-previousDiscoveries;
   if (newDiscoveries>0) message+=' · 원정 +'+(newDiscoveries*25)+' XP';
   s.field.revision++;
-  s.log.push({id:crypto.randomUUID(),role:'system',text:message,place:s.place,turn:s.turn,fieldAction:type,fieldId:id,...extra});
+  const receipt={id:crypto.randomUUID(),role:'system',text:message,place:s.place,turn:s.turn,fieldAction:type,fieldId:id,...extra,
+    ...(s.career?.npcGrowth ? {npcParticipants:questParticipants ?? [...travellingParty(s)]} : {}),
+    ...(newDiscoveries ? {fieldDiscoveries:s.field.discoveries.slice(previousDiscoveries)} : {})};
+  s.log.push(receipt);
+  for (const flag of receipt.fieldDiscoveries || []) shareNpcExperience(s,{id:'field:'+flag,xp:25,reason:message,
+    kind:['rivet','mended'].includes(flag) ? 'craft' : ['bedding','warmed','hatched'].includes(flag) ? 'research' : 'exploration'});
+  if (questParticipants) shareNpcExperience(s,{id:'quest:'+id+(id==='courier' ? ':'+s.field.trips : ''),xp:100,
+    names:questParticipants,reason:message,kind:'quest'});
+  if (type==='craft' || type==='enhance') {
+    const names=fieldSpecialists(s,'craft');
+    const evidenceId=type==='craft' ? 'craft:'+id : 'enhance:'+id+':'+extra.enhancement.level;
+    const evidence=shareNpcExperience(s,{id:evidenceId,xp:0,names,kind:'craft',reason:message});
+    if (evidence?.applied) receipt.npcCraftParticipants=names;
+  }
+  if (type==='heal-companion' && healingAssistant && healingAssistant!==person) {
+    const injury=s.log.findLast(line=>line.enemyStrike?.target?.kind==='companion' &&
+      line.enemyStrike.target.name===person && line.enemyStrike.damage>0);
+    if (injury) shareNpcExperience(s,{id:'healing:'+injury.id,xp:0,kind:'healing',reason:message,
+      names:fieldSpecialists(s,'healing',[healingAssistant])});
+  }
   syncCharacterLevel(s);
   return s.log.at(-1).text;
 }

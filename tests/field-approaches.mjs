@@ -99,10 +99,10 @@ test('체력 구간은 환경 피로를 바꾸고 행운 채집 결과는 슬롯
 
 test('동행한 사제의 응급처치는 층마다 한 번이며 방문 인물은 대신할 수 없다',()=>{
   const s=enter(1,{},0,'해원결'),xp=getJobView(s).totalXp;
-  assert.equal(getJobView(s).level,2); // Registration grows Haewongyeol from 49 to the stronger Lv.50 support tier.
+  assert.equal(getJobView(s).level,2); // The player's registration level-up does not raise the companion's level.
   action(s,'support-해원결');
-  assert.equal(s.player.sheet.resources.hp,4);assert.equal(getJobView(s).totalXp,xp);
-  assert.match(s.log.at(-1).text,/사제 Lv.50/);
+  assert.equal(s.player.sheet.resources.hp,2);assert.equal(getJobView(s).totalXp,xp);
+  assert.match(s.log.at(-1).text,/사제 Lv.49/);
   assert.throws(()=>action(s,'support-해원결'));
   const alone=enter(1,{},0);alone.scenePeople=['해원결'];
   assert.equal(available(alone,'support-해원결'),undefined);

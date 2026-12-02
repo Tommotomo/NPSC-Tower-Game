@@ -1,6 +1,7 @@
 import {flatCurve,growingCurve,MAX_LEVEL} from './level-xp.js';
 import {FIRST_VISIT_XP,RP_DISCOVERY_XP} from './rp-exploration.js';
 import {STAT_FIELDS} from './stat-fields.js';
+import {initialNpcGrowth} from './npc-progression.js';
 
 // Keep progression queries independent of scenes, equipment and the NPC roster.
 export const JOB_STAGE_LEVELS = [1,15,30,50,75,100,150,MAX_LEVEL];
@@ -42,6 +43,7 @@ export function initialCareer(state,{legacy=false}={}) {
   return {stage:0,jobId:null,branchId:null,weaponSlot:'main',syncedSheetLevel:start,
     xpCurve:curve.version,xpOffset:start===null ? 0 : curve.xpAt(start)-receipts,
     bonusXp:0,prepared:null,readyAt:{},lastUse:null,masteredId:null,
+    ...(!legacy ? {npcGrowth:initialNpcGrowth(state)} : {}),
     statGrowth:initialStatGrowth(Math.min(Number.MAX_SAFE_INTEGER,receipts),start===null ? curve.levelAt(receipts)-1 : 0)};
 }
 

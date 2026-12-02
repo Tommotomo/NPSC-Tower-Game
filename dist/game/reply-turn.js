@@ -11,7 +11,8 @@ import {advanceWorldClock,formatWorldClock,restPlan,WORLD_MINUTES} from './world
 import {formatMoney} from './currency.js';
 import {applyInnStay,townInn} from './town-inns.js';
 import {captureStagedScene,rememberCompletedScene} from './completed-scene.js';
-import {upgradeLevelCurve} from './job-system.js';
+import {syncCharacterLevel,upgradeLevelCurve} from './job-system.js';
+import {migrateNpcGrowth} from './npc-growth-migration.js';
 
 export { needsOpeningChoice };
 export {completedSceneTarget,buildCompletedSceneRequest,replaceCompletedScene} from './completed-scene.js';
@@ -204,6 +205,7 @@ function finishInnRest(state, command, declaration) {
   advanceWorldClock(state, plan.minutes);
   state.turn = turn;
   state.log = log;
+  syncCharacterLevel(state);
   delete state.completedScene;
   state.field.revision++;
   state.ui.scrollTop = 0;
@@ -229,6 +231,7 @@ function finishRest(state,command,declaration) {
   advanceWorldClock(state,minutes);
   state.turn=turn;
   state.log=log;
+  syncCharacterLevel(state);
   delete state.completedScene;
   state.field.revision++;
   state.ui.scrollTop=0;
@@ -364,6 +367,12 @@ export function finishScene(state, id, result) {
     recoverSavedTravel(state,setLocation);
   }
   settleBondEvent(state,id);
+  // Finish legacy pending rewards first, then migrate both sides of a possible
+  // prose replay so rewriting an old answer cannot restore the old level rule.
+  if (!state.career.npcGrowth) {
+    migrateNpcGrowth(state);
+    if (stage) migrateNpcGrowth(stage.before);
+  }
   // A v21 arrival recovered from the first answer has no staged destination to replay.
   rememberCompletedScene(state,stage?.log[0].place===state.place ? stage : null);
 }

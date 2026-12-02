@@ -290,7 +290,25 @@ function applyToPerson(state,action,person,meta) {
   return true;
 }
 
+function blocksBattlePartyChange(state,action,person,meta) {
+  const battle=state.career?.npcGrowth?.battle;
+  if (!battle || battle.floor!==state.tower?.activeFloor || state.place!=='tower'+battle.floor ||
+      state.tower.clearedFloors.includes(battle.floor)) return false;
+  const changesRoster=action==='join' ? partyAdmission(state.partyMembers,person,state.player.name).needed>0
+    : action==='leave' ? state.partyMembers.includes(person) : action==='disband' && state.partyMembers.length>0;
+  if (!changesRoster) return false;
+  const message='전투 중에는 동행을 바꿀 수 없어. 전투를 마치거나 철수한 뒤 다시 선택해 줘.';
+  if (meta.source==='menu') throw Error(message);
+  if (!state.log.some(line=>line.replyTo===meta.replyTo && line.partyBattleBlockedFor===person && line.partyBattleAction===action)) {
+    state.log.push({id:crypto.randomUUID(),role:'system',place:state.place,turn:state.turn,text:message,
+      source:meta.source,replyTo:meta.replyTo,partyBattleBlockedFor:person,partyBattleAction:action,
+      ...(meta.evidence ? {evidence:meta.evidence} : {})});
+  }
+  return true;
+}
+
 function applyAction(state,action,person,meta) {
+  if (blocksBattlePartyChange(state,action,person,meta)) return false;
   if (action==='join') {
     const {blocked,group,needed}=partyAdmission(state.partyMembers,person,state.player.name);
     if (!needed || (meta.source!=='menu' && group.some(name=>!state.partyMembers.includes(name) && !state.scenePeople.includes(name)))) return false;
@@ -332,6 +350,7 @@ export function changeParty(state,action,name) {
   if (action==='disband') {
     const members=state.partyMembers;
     if (!members.length || (name!=null && !members.includes(name))) return false;
+    blocksBattlePartyChange(state,action,name,{source:'menu'});
     for (const member of members) applyToPerson(state,'leave',member,{source:'menu'});
     return true;
   }

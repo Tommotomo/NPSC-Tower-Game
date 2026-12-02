@@ -6,6 +6,8 @@ import {spendJobPreparation} from './job-preparation.js';
 import {luckyHarvest} from './expedition-stats.js';
 import {changePlayResource,playResource} from './play-resources.js';
 import {activeCombatTarget,applyEnemyStrike,checkEnemyStrike} from './expedition-combat.js';
+import {travellingParty} from './party.js';
+import {shareNpcExperience} from './npc-rewards.js';
 
 const plaza = floorByNumber(0);
 const trail = floorByNumber(1);
@@ -268,6 +270,12 @@ export function recordExpeditionEncounter(state, encounter) {
   for (const [id,quantity] of counts) {
     if (!Number.isSafeInteger((state.items[id] || 0)+quantity)) throw Error('전리품 수량이 가방의 저장 한도에 도달했어.');
   }
+  const battleFloor=hit?.floor ?? incoming?.floor;
+  if (state.career.npcGrowth && battleFloor>0 && state.career.npcGrowth.battle?.floor!==battleFloor) {
+    state.career={...state.career,npcGrowth:{...state.career.npcGrowth,battle:{floor:battleFloor,names:[...travellingParty(state)]}}};
+  }
+  const participants=state.career.npcGrowth?.battle && state.career.npcGrowth.battle.floor===(encounter.completeFloor ?? battleFloor)
+    ? state.career.npcGrowth.battle.names : travellingParty(state);
   let floorXp=0;
   if (encounter.observeFloor != null) {
     if (state.tower.observedFloors.includes(encounter.observeFloor)) throw Error('이미 기록한 층 단서야.');
@@ -295,7 +303,19 @@ export function recordExpeditionEncounter(state, encounter) {
   const event=encounter.resultEvent || encounter.id;
   const newDiscovery=event && !state.log.some(line=>line.role==='system' && line.cityEvent===event);
   const baseXp=floorXp || (newDiscovery && !encounter.fieldUtility ? 60 : 0);
-  return [baseXp && '원정 +'+baseXp+' XP',baseXp && spendJobPreparation(state)].filter(Boolean).join(' · ');
+  const beforeBonus=state.career.bonusXp;
+  const preparation=baseXp ? spendJobPreparation(state) : '';
+  const sharedXp=baseXp+state.career.bonusXp-beforeBonus;
+  const growth=sharedXp ? shareNpcExperience(state,{
+    id:encounter.completeFloor!=null ? 'floor:'+encounter.completeFloor : encounter.observeFloor!=null ? 'observe:'+encounter.observeFloor : 'city:'+event,
+    names:participants,xp:sharedXp,reason:encounter.receipt || encounter.label || '공동 원정 완료',
+    kind:hit || state.career.npcGrowth?.battle || /monster-response/.test(event) ? 'combat' : 'exploration',
+  }) : null;
+  if (state.career.npcGrowth && (encounter.completeFloor!=null || encounter.retreatTo)) {
+    const {battle,...ledger}=state.career.npcGrowth;
+    state.career={...state.career,npcGrowth:ledger};
+  }
+  return [baseXp && '원정 +'+baseXp+' XP',preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP'].filter(Boolean).join(' · ');
 }
 
 export function expeditionScene(state) {

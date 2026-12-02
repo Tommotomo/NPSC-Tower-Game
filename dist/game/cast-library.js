@@ -2,6 +2,7 @@ import {castCanon,castContext} from './cast-canon-data.js';
 import {JOB_CATALOG} from './job-catalog.js';
 import {getCharacterLevel} from './character-progression.js';
 import {MAX_LEVEL} from './level-xp.js';
+import {npcProgress} from './npc-progression.js';
 
 const people = new Map(castCanon.map(person => [person.name,person]));
 const canaan = new Set(['모세','미리암','카인']);
@@ -22,20 +23,21 @@ export function castPerson(name) {
   return people.get(name);
 }
 
-// Canon levels describe the start of the climb. Named NPCs keep their lead
-// as the player grows, even while offstage; custom recruits start at level one.
-function growingLevel(state,base) {
-  return Math.min(MAX_LEVEL,base+(state ? getCharacterLevel(state)-1 : 0));
+// Pending scenes created before the independent ledger keep their resolved
+// legacy levels until completion. Ordinary reads never migrate a save.
+function growingLevel(state,name,base) {
+  if (state?.career?.npcGrowth) return npcProgress(state,name)?.level ?? base;
+  return Math.min(MAX_LEVEL,base+(state?.career ? getCharacterLevel(state)-1 : 0));
 }
 
 export function npcLevel(state,name) {
-  return growingLevel(state,castPerson(name)?.progression?.level ?? 1);
+  return growingLevel(state,name,castPerson(name)?.progression?.level ?? 1);
 }
 
 export function castProgression(person,state) {
   if (!person?.progression) return null;
   const {jobId, branchId, note} = person.progression;
-  const level=growingLevel(state,person.progression.level);
+  const level=growingLevel(state,person.name,person.progression.level);
   const job = JOB_CATALOG.find(entry => entry.id === jobId);
   const branch = job?.branches.find(entry => entry.id === branchId);
   return {level, job:job?.name ?? null, branch:branch?.name ?? null, note};

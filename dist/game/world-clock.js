@@ -497,6 +497,19 @@ export function travelMinutes(from,to,route) {
 
 // The committed journal in v1 slots has no timestamps. Read one charge per
 // turn, including job turns and multi-stop travel. Menus can share that turn.
+export function validNpcActivityClock(line) {
+  if (line?.npcActivity===undefined && line?.growthMinutes===undefined) return true;
+  const activity=line?.npcActivity;
+  if (!activity || typeof activity!=='object' || Array.isArray(activity) || line.role!=='system' || line.fieldUtility!==true ||
+      typeof activity.id!=='string' || !activity.id || activity.id.length>240 ||
+      !Array.isArray(activity.names) || !activity.names.length || activity.names.length>4 ||
+      new Set(activity.names).size!==activity.names.length || !activity.names.every(name=>typeof name==='string' && name.length>0 && name.length<=40) ||
+      !Number.isSafeInteger(line.growthMinutes)) return false;
+  if (activity.kind==='training') return activity.xp===(activity.names.length>1 ? 120 : 90) && line.growthMinutes===activity.xp;
+  const minutes={start:10,observe:15,interrupt:45,'antagonist-start':15};
+  return Object.hasOwn(minutes,activity.kind) && line.growthMinutes===minutes[activity.kind] && activity.xp===0;
+}
+
 export function recordedTurnMinutes(from,lines) {
   const action = lines.find(line=>line.role==='player');
   const rpClock = lines.find(line=>Number.isSafeInteger(line?.rpClockMinutes) && line.rpClockMinutes>=0);
@@ -507,6 +520,8 @@ export function recordedTurnMinutes(from,lines) {
   if (from && to && from!==to) return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute);
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;
+  const activity=lines.find(line=>line?.npcActivity && validNpcActivityClock(line) && line.place===action?.place);
+  if (action?.sceneAction==='discover' && activity) return activity.growthMinutes;
   if (action?.sceneAction==='discover' && lines.some(line=>line.role==='system' && line.longInvestigation===true &&
       line.place===action.place && (line.cityEvent===action.place+'-trace' || line.cityEvent===action.place+'-take-cover'))) return WORLD_MINUTES.longInvestigation;
   if (lines.some(line=>line.combatHit || line.enemyStrike)) return WORLD_MINUTES.combat;

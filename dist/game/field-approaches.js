@@ -5,7 +5,9 @@ import {statBand} from './expedition-stats.js';
 import {effectiveStat} from './stat-growth.js';
 import {castPerson,castProgression} from './cast-library.js';
 import {characterAffinities} from './affinity.js';
-import {companionRestGains,restCompanions} from './party-health.js';
+import {companionHealth,companionRestGains,restCompanions} from './party-health.js';
+import {npcGrowthBonus} from './npc-progression.js';
+import {npcGrowthProfile} from './npc-growth-data.js';
 
 function changeHp(state,delta) {
   return changePlayResource(state,'hp',delta);
@@ -50,31 +52,38 @@ function assistance(state,main,side) {
   const affinities=characterAffinities(state);
   const offers=[];
   for (const name of state.partyMembers) {
+    if (!(companionHealth(state,name)?.current>0)) continue;
     const person=castPerson(name);
     const career=castProgression(person,state);
-    if (!career?.job) continue;
+    if (!career) continue;
+    const profile=npcGrowthProfile(name);
     const job=person.progression.jobId;
+    const role=career.job || profile.trainingLabel;
     const score=affinities.get(name)?.score || 0;
-    const rank=1+Number(career.level>=50)+Number(score>=30);
+    const growth=npcGrowthBonus(state,name);
+    const rank=1+Number(career.level>=50)+Number(score>=30)+growth;
     const base={id:state.place+'-support-'+name,people:[name],supportFloor:floor,fieldUtility:true,
-      invitation:name+'에게 이번 층에서 한 번 '+career.job+'의 도움을 부탁할 수 있다.'};
-    const note=name+' · '+career.job+' Lv.'+career.level+(score>=30?' · 동료 신뢰':'');
+      invitation:name+'에게 이번 층에서 한 번 '+role+' 경험을 살린 도움을 부탁할 수 있다.'};
+    const note=name+' · '+role+' Lv.'+career.level+(score>=30?' · 동료 신뢰':'')+(growth ? ' · 성장 숙련 +'+growth : '');
     if (['mechanic','alchemist'].includes(job) && worn) {
       const amount=Math.min(rank,trail.wear[worn]);
-      offers.push({...base,label:name+'에게 장착품 수리를 부탁한다',prose:name+'이 장착품의 닳은 곳을 손봐 준다.',
+      offers.push({...base,npcPracticeKind:'craft',label:name+'에게 장착품 수리를 부탁한다',prose:name+'이 장착품의 닳은 곳을 손봐 준다.',
         receipt:note+' · 장착품 마모 −'+amount,applyField:s=>{s.tower.npcTrail.wear[worn]-=amount;}});
     } else if (['priest','spiritualist','alchemist'].includes(job) && Number.isInteger(health.hp) && Number.isInteger(health.maxHp) && health.hp<health.maxHp) {
       const amount=Math.min(health.maxHp-health.hp,rank*2);
-      offers.push({...base,label:name+'에게 응급 처치를 부탁한다 (HP +'+amount+')',prose:name+'이 상처를 살펴 처치한다.',
+      offers.push({...base,npcPracticeKind:'healing',label:name+'에게 응급 처치를 부탁한다 (HP +'+amount+')',prose:name+'이 상처를 살펴 처치한다.',
         receipt:note+' · HP +'+amount,applyField:s=>changeHp(s,amount)});
-    } else if (['scout','archer','rogue','scholar','scribe','mage','mechanic'].includes(job)) {
+    } else if (['scout','archer','rogue','scholar','scribe','mage','mechanic'].includes(job) ||
+        !career.job && profile.evidenceKinds.includes('research')) {
       const finding=side?.id.endsWith('-trace') ? side : main?.observeFloor ? main : null;
-      if (finding) offers.push({...finding,...base,aliases:[],fieldUtility:false,resultEvent:finding.id,
-        label:name+'에게 '+(finding===side?'샛길 정찰을':'현장 조사를')+' 부탁한다',prose:name+'의 안내에 따라 현장을 살핀다. '+finding.prose,
+      if (finding) offers.push({...finding,...base,npcPracticeKind:'research',aliases:[],fieldUtility:false,resultEvent:finding.id,
+        label:name+'에게 '+(finding===side?'샛길 정찰을':'현장 조사를')+' 부탁한다',
+        prose:career.job ? name+'의 안내에 따라 현장을 살핀다. '+finding.prose :
+          name+'와 현장에서 본 흔적을 기록하고 서로의 관측을 대조한다. '+finding.prose,
         receipt:note+' · '+finding.receipt});
-    } else if (trail?.fatigue>0) {
+    } else if (trail?.fatigue>0 && (career.job || profile.evidenceKinds.includes('protection'))) {
       const amount=Math.min(trail.fatigue,rank);
-      offers.push({...base,label:name+'에게 짐 교대를 부탁한다 (피로 −'+amount+')',prose:name+'이 한 구간 동안 무거운 짐을 나눠 든다.',
+      offers.push({...base,npcPracticeKind:'protection',label:name+'에게 짐 교대를 부탁한다 (피로 −'+amount+')',prose:name+'이 한 구간 동안 무거운 짐을 나눠 든다.',
         receipt:note+' · 환경 피로 −'+amount,applyField:s=>{s.tower.npcTrail.fatigue-=amount;}});
     }
   }

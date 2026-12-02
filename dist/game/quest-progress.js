@@ -1,4 +1,5 @@
 import {addDynamicQuest, cancelActiveQuest, fieldView, removeDynamicQuest} from './field-kit.js';
+import {travellingParty} from './party.js';
 
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
 const uncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|상상|꿈속|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:하|오|가|주|보|되|찾으|끝나)면|(?:겠|지도\s*모르|듯\s*싶|예정|계획|시도만)|(?:하지|가지|오지|주지|나지|되지|못|안)\s*(?:않|못|했|했다|한다|해)|않았|못했|거절|무산|취소|실패|아직\s*(?:안|못|남아|끝나지|완료되지|찾지|만나지|하지)|나중에|다음에\s*(?:하|가|보|찾|만나|끝내)|(?:인가|일까|할까|될까|있을까|어떨까)/u;
@@ -178,6 +179,7 @@ export function applyQuestProgress(state, {declaration = '', gm = '', dialogue =
       text: '의뢰 진행 · ' + quest.name + ' (' + stepLabel + ')',
       rpQuestOf: id,
       questProgress: {questId: quest.id, stepIndex},
+      ...(state.career?.npcGrowth ? {npcParticipants:[...travellingParty(state)]} : {}),
       source,
     });
     recorded.push({questId: quest.id, stepIndex, label: stepLabel});

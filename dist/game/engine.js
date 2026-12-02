@@ -1,6 +1,6 @@
 import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
 import { firstOpening } from './campaign-opening.js';
-import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners} from './party.js';
+import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners,travellingParty} from './party.js';
 import { thresholdModifiers } from './threshold.js';
 import {syncCharacterLevel,initialCareer,spendJobPreparation,upgradeLevelCurve,validCareer,validStagedGrowth} from './job-system.js';
 import {restoreCompletedSceneState} from './completed-scene.js';
@@ -20,8 +20,10 @@ import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
 import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
-import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,sameClockBasis,travelMinutes,validWorldClock,WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,sameClockBasis,travelMinutes,validWorldClock,validNpcActivityClock,WORLD_MINUTES} from './world-clock.js';
 import {FIRST_VISIT_XP} from './rp-exploration.js';
+import {shareNpcExperience,validStagedNpcGrowth} from './npc-rewards.js';
+import {migrateNpcGrowth} from './npc-growth-migration.js';
 export { PRESETS, PLACES, COMPANION, PRACTICE };
 
 const VERSION = 1;
@@ -59,7 +61,8 @@ function recordFirstVisits(state,firstVisits,id) {
   if (!firstVisits.length) return;
   const names=firstVisits.map(place=>placeById[place].name).join(' · ');
   addLine(state,'system','첫 방문 · '+names+' · 원정 +'+(FIRST_VISIT_XP*firstVisits.length)+' XP',
-    {firstVisits,...(id ? {id} : {})});
+    {firstVisits,npcParticipants:[...travellingParty(state)],...(id ? {id} : {})});
+  for (const place of firstVisits) shareNpcExperience(state,{id:'visit:'+place,xp:FIRST_VISIT_XP,reason:placeById[place].name+' 첫 방문'});
 }
 
 function newSlot(profile, place, discovered, explorePick=place) {
@@ -155,11 +158,11 @@ function isValidState(s) {
     && hasPlace(s.place) && Array.isArray(s.visited) && s.visited.every(hasPlace) && s.visited.includes(s.place)
     && Array.isArray(s.discovered) && s.discovered.every(hasPlace) && s.visited.every(id => s.discovered.includes(id))
     && validPartyName(s.companion) && validPartyName(s.encounter) && validPartyRoster(s) && whole(s.items?.[PRACTICE.rewardId])
-    && validField(s) && validTower(s) && validCareer(s) && s.tower.activeFloor === (placeById[s.place].towerFloor ?? null)
+    && validField(s) && validCareer(s) && validTower(s) && s.tower.activeFloor === (placeById[s.place].towerFloor ?? null)
     && PLACES.every(p => p.towerFloor == null || s.visited.includes(p.id) === s.tower.exploredFloors.includes(p.towerFloor))
     && whole(s.turn) && typeof s.completed === 'boolean' && s.practice?.id === PRACTICE.id
     && typeof s.practice.prepared === 'boolean' && whole(s.practice.attempts)
-    && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn) && (l.edited === undefined || typeof l.edited === 'boolean'))
+    && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn) && validNpcActivityClock(l) && (l.edited === undefined || typeof l.edited === 'boolean'))
     && s.ui && scenes.has(s.ui.screen) && isText(s.ui.draft)
     && (s.ui.rpFocus === undefined || typeof s.ui.rpFocus === 'boolean')
     && [s.ui.target, s.ui.explorePick, s.ui.mapPick].every(hasPlace) && ['map','list'].includes(s.ui.mapView);
@@ -200,6 +203,7 @@ function isValidPending(state) {
     && sameClockBasis(scene.clock,state.clock)
     && scene.clock.elapsedMinutes === state.clock.elapsedMinutes + recordedTurnMinutes(state.place,scene.log)
     && validStagedGrowth(state,scene)
+    && validStagedNpcGrowth(state,scene)
     && validStagedCombat(state,scene)
     && validStagedNpcPlacements(state,scene)
     && scene.log.length > 1 && scene.log.every(line => line.turn === pending.turn && line.place === scene.place);
@@ -208,7 +212,7 @@ function isValidPending(state) {
 export function restoreRecord(state,{mutableLogStart=0}={}) {
   const trail=state?.tower?.npcTrail;
   if (state?.version===VERSION && state.completedScene && !state.pendingReply &&
-      (state.career?.xpCurve!==growingCurve.version || trail && !Object.hasOwn(trail,'environmentFloor'))) {
+      (!state.career?.npcGrowth || state.career?.xpCurve!==growingCurve.version || trail && !Object.hasOwn(trail,'environmentFloor'))) {
     state=restoreCompletedSceneState(state,restoreState);
   } else state=restoreState(state);
   recoverRpCalendar(state,mutableLogStart);
@@ -266,7 +270,7 @@ function restoreState(state) {
   recoverSavedTravel(state, setLocation);
   restoreLocalPresence(state);
   // Reconcile historical level and point receipts without changing saved vitals.
-  syncCharacterLevel(state,{announce:false,grantVitals:false});
+  syncCharacterLevel(state,{announce:false,grantVitals:false,settleActivities:false});
   for (const place of placeById[state.place].exits) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
   }
@@ -294,10 +298,14 @@ function restoreState(state) {
       const arrivals=pendingScene.visited.filter(place=>!state.visited.includes(place));
       recordFirstVisits(staged,arrivals,action.id.slice(0,82)+'-first-visit');
     }
-    syncCharacterLevel(staged);
+    syncCharacterLevel(staged,{settleActivities:false});
+    pendingScene.career=staged.career;
     pendingScene.log=staged.log.slice(state.log.length);
     if (staged.player !== state.player) pendingScene.player = staged.player;
-  } else upgradeLevelCurve(state);
+  } else {
+    upgradeLevelCurve(state);
+    if (!state.pendingReply) migrateNpcGrowth(state);
+  }
   // Old saves could already be higher in the forest with both ends of the gate mapped.
   for (const record of [state,pendingScene].filter(Boolean)) {
     if (record.visited.includes('tower0') && !record.discovered.includes('forestEntrance')) record.discovered.push('forestEntrance');
@@ -421,6 +429,10 @@ export function setLocation(state, placeId, {arriving=false,via=null}={}) {
   }
   enterFieldFloor(state,floor);
   state.tower.activeFloor = floor;
+  if (state.career?.npcGrowth?.battle && state.career.npcGrowth.battle.floor!==floor) {
+    const {battle,...ledger}=state.career.npcGrowth;
+    state.career={...state.career,npcGrowth:ledger};
+  }
   state.place = placeId;
   state.encounter = null;
   state.scenePeople = [];
@@ -466,7 +478,7 @@ export function moveTo(state, placeId) {
     [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
   const ascent = placeById[placeId].towerFloor > 0 &&
     (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
-  addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : ''), {departurePeople,...(directFast
+  addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : ''), {departurePeople,npcParticipants:[...travellingParty(state)],...(directFast
     ? {rpFastTravel:true} : visitedRoute.length
     ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {})});
   if (firstVisits.length) {
@@ -491,7 +503,10 @@ function resolveThreshold(state) {
   }
   const die = d6();
   const {wisdom, wisdomModifier, bonus, reason} = thresholdModifiers(state);
+  const beforeBonus=state.career.bonusXp;
   const preparation = spendJobPreparation(state);
+  if (state.career.bonusXp>beforeBonus) shareNpcExperience(state,{id:'practice:preparation:'+state.turn,
+    xp:state.career.bonusXp-beforeBonus,kind:'bonus',reason:'문지방 공동 조사 준비 기술 적용'});
   state.field.focused = false;
   const total = die + bonus;
   const success = total >= PRACTICE.difficulty;
@@ -506,6 +521,7 @@ function resolveThreshold(state) {
     return;
   }
   state.completed = true;
+  shareNpcExperience(state,{id:'practice:threshold',xp:100,reason:'문지방 표식 공동 해결',kind:'research'});
   state.items[PRACTICE.rewardId] += 1;
   addLine(state, 'gm', '표식의 홈이 바닥의 선과 맞물린다. 문지방 옆의 작은 함이 열리고 유리병 하나가 볕을 받아 반짝인다.');
   if ((state.encounter || state.companion) === COMPANION.name) addLine(state, 'companion', '보셨죠? 제 새가 괜히 우는 게 아니라니까요! 병은 챙겨 가세요.');
@@ -533,7 +549,7 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
   state.field.revision += 1;
   state.ui.draft = '';
   state.ui.target = target;
-  addLine(state, 'player', words, {target,...departure});
+  addLine(state, 'player', words, {target,npcParticipants:[...travellingParty(state)],...departure});
 
   const stay = state.ui.stay === true && !inspect;
   const reply = interpret(state, words, target, {stay});
@@ -552,7 +568,8 @@ export function act(state, text, target = state.ui.target, {inspect=false}={}) {
         ? '접힌 양피지가 오래 말아 둔 날개처럼 다시 감긴다. 라온이 한쪽 귀를 누르자, 선 두 개가 포개지며 반달이 된다.'
         : '양피지 모서리의 오래된 접힌 자국을 따라 선 두 개가 포개진다. 등잔불에 비추니 겹친 선이 반달 하나를 그린다.';
       addLine(state, 'gm', paper+' 통로 문지방에 새겨진 홈과 같은 모양이다.', {topic:'plan'});
-      addLine(state, 'system', '준비실 도면 확인 · 첫 문지방 조사에 +1.');
+      addLine(state, 'system', '준비실 도면 확인 · 첫 문지방 조사에 +1.',{preparedPlan:true,npcParticipants:[...travellingParty(state)]});
+      shareNpcExperience(state,{id:'practice:plan',xp:0,reason:'준비실 도면 공동 분석',kind:'research'});
     }
   } else {
     if (reply.role === 'companion') {

@@ -37,6 +37,7 @@ import { sceneFontSelectHTML } from './display-prefs.js';
 import { sceneEncounterBars } from './encounter-bar.js';
 import { expeditionActionPad } from './expedition-action-pad.js';
 import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-edit.js';
+import { npcGrowthPanel } from './npc-growth.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -483,6 +484,7 @@ export function companionView({state, places, selectedCompanion=null}) {
       ${affinity ? `<section class="vx-affinity" aria-label="등반자와의 관계">${affinityReading(affinity,{showNext:true,travelling,alive})}</section>` : ''}
     </header>
     ${controls}
+    ${travelling ? npcGrowthPanel(state,person.name) : ''}
     ${latest ? `<section class="vx-last-words"><h4>${icon('blockquote')}최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
     ${introduced?.evidence ? archiveDisclosure('첫 만남',paragraphs(introduced.evidence)) : ''}
     ${details.length ? '<section class="companion-record"><h4>'+icon('notebook')+'인물 기록</h4>'+details.join('')+'</section>' : ''}
