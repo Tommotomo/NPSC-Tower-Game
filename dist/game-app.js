@@ -1,6 +1,6 @@
 import {atlasWindowView,bindAtlas} from './ui/discovery-atlas.js';
 import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
-import {formatWorldClock} from './game/world-clock.js';
+import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
 import './ui/scene/vendor/components/select.js';
 import {createAnswerCache} from './game/answer-cache.js';
 import {deleteTurnAnswer} from './game/turn-answer.js';
@@ -912,9 +912,19 @@ function renderPanel(host = dialog.open ? peek : $('play-tool')) {
   if (previous?.markup !== markup) {
     const oldModel = host.querySelector('[data-model-settings]');
     if (oldModel) unmountModelSettings(oldModel);
+    const oldClock = host.querySelector('#world-clock-form');
+    const focused = document.activeElement;
     const restoreHistory = rememberRequestHistory(host);
     host.innerHTML = markup;
     restoreHistory();
+    const newClock = host.querySelector('#world-clock-form');
+    // General settings can refresh while the player is typing into a native date field.
+    if (oldClock && newClock && oldClock.dataset.slot === newClock.dataset.slot &&
+        oldClock.elements.worldDate.disabled === newClock.elements.worldDate.disabled &&
+        ['worldDate','worldTime'].every(name => oldClock.elements[name].defaultValue === newClock.elements[name].defaultValue)) {
+      newClock.replaceWith(oldClock);
+      if (oldClock.contains(focused)) focused.focus({preventScroll:true});
+    }
     const formHost = host.querySelector('[data-model-settings]');
     if (formHost) mountModelSettings(formHost,modelClient,{preview:designPreview,onSaved:modelSaved});
     toolRender.set(host,{view,markup});
@@ -1333,6 +1343,33 @@ async function saveProfile(form) {
     savingProfile = false;
     if (form.isConnected) {form.inert = false; submit.disabled = !canEditPlayer();}
     paintReplyControls();
+  }
+}
+
+async function saveWorldClock(form) {
+  const slot = form.dataset.slot;
+  if (designPreview || !canEditPlayer() || slot !== state.id || form.inert || !form.reportValidity()) return;
+  const date = form.elements.worldDate.value, time = form.elements.worldTime.value;
+  const unchanged = date === form.elements.worldDate.defaultValue && time === form.elements.worldTime.defaultValue;
+  if (unchanged) {
+    form.querySelector('[data-clock-feedback]').textContent = '이미 저장된 날짜와 시간이야.';
+    return;
+  }
+  form.inert = true;
+  try {
+    const saved = await update(next => correctWorldClock(next,{date,time}));
+    if (!saved || state?.id !== slot) return;
+    answerCache.clear(slot);
+    show();
+    const current = peek.querySelector('#world-clock-form');
+    const message = date + ' ' + time + '으로 저장했어.';
+    if (current && dialog.open && settingsTab === 'general') {
+      current.querySelector('[data-clock-feedback]').textContent = message;
+      current.querySelector('[type="submit"]').focus({preventScroll:true});
+    } else announce(message);
+    sfx.play('success');
+  } finally {
+    form.inert = false;
   }
 }
 
@@ -2028,6 +2065,11 @@ document.addEventListener('keydown',event => {
   }
 });
 document.addEventListener('submit',async event => {
+  if (event.target.id === 'world-clock-form') {
+    event.preventDefault();
+    await saveWorldClock(event.target);
+    return;
+  }
   if (event.target.id === 'campaign-start-form') {
     event.preventDefault();
     await confirmCampaignChoice(event.target);

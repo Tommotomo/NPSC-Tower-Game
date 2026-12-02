@@ -35,7 +35,7 @@ import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './pl
 import { cityLoreForScene, cityName } from './city-lore.js';
 import {buildSceneInstructions} from './scene-instructions.js';
 import {readSceneObject} from './scene-response.js';
-import {advanceWorldClock, alignNarratedSceneDate, elapsedWorldDays, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES, worldWeather} from './world-clock.js';
+import {advanceWorldClock, alignNarratedSceneDate, calendarDayIndex, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES, worldTime, worldWeather} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
 
@@ -374,6 +374,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
   const scene = {
     adventure: expedition ? '탑 원정 · '+here.name : here.id==='bellgate' ? '탑 바깥 · '+city : city ? '탑 등반 · '+city : '선택 연습 · 연습층',
     worldTime: formatWorldClock(state),
+    ...(Object.hasOwn(state.clock,'calendarOffsetMinutes') ? {worldYear:worldTime(state).year} : {}),
     ...(weather ? {weather: {id: weather.id, label: weather.label, indoor: weather.indoor}} : {}),
     journey: journeyContext(state,current),
     stay: state.ui.stay === true,
@@ -473,7 +474,9 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     return {person:name,stage,score};
   });
   const calendarRule=declaration?.calendarKind ? '\nworldTime에는 이번 선언에서 정한 날짜가 반영되어 있다. 그 날짜와 플레이어가 지정한 시각에 맞춰 장면을 이어 간다.' : '';
-  const system=buildSceneInstructions(scene,{chosenOpening})+calendarRule+(proseOnly
+  const manualClockRule = scene.worldYear !== undefined && !proseOnly
+    ? '\n플레이어가 설정에서 월드 시계를 맞췄다. 현재 장면은 worldYear와 worldTime을 기준으로 이어 가고, 이전 대화에 나온 날짜나 시각은 당시의 기록으로 취급한다.' : '';
+  const system=buildSceneInstructions(scene,{chosenOpening})+calendarRule+manualClockRule+(proseOnly
     ? '\n이미 확정된 일지의 지문과 대사를 다시 쓴다. 이 턴의 판정, 이동, 인물, 수치, 단서와 장부 결과는 모두 고정이다. confirmedEvents의 사실을 지키고 새로운 보상, 피해, 발견, 만남이나 장부 변경을 만들지 않는다.' : '');
   let prompt = JSON.stringify(scene);
   const tooLong = () => system.length + prompt.length > 32_000;
@@ -719,13 +722,13 @@ function settledNarratedTime(clock, turnBaseMinutes, player, gm, gmText) {
   }
   if (player.calendarTime || !gmText) return player.targetElapsed;
 
-  const day = elapsedWorldDays(player.targetElapsed);
+  const day = calendarDayIndex(clock,player.targetElapsed);
   if (gm.calendarKind) {
-    return gm.calendarTime && elapsedWorldDays(gm.targetElapsed) === day ? gm.targetElapsed : player.targetElapsed;
+    return gm.calendarTime && calendarDayIndex(clock,gm.targetElapsed) === day ? gm.targetElapsed : player.targetElapsed;
   }
   // A GM time without a date describes the day established by the player.
   const onDeclaredDate = resolveNarratedClockAdvance({...clock,elapsedMinutes:player.targetElapsed}, gmText);
-  const dayDifference = elapsedWorldDays(onDeclaredDate.targetElapsed) - day;
+  const dayDifference = calendarDayIndex(clock,onDeclaredDate.targetElapsed) - day;
   if (dayDifference === 0) return onDeclaredDate.targetElapsed;
   if (onDeclaredDate.kind === 'clock' || onDeclaredDate.kind === 'period') {
     const sameDateTime = onDeclaredDate.targetElapsed - dayDifference * 24 * 60;

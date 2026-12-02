@@ -1,5 +1,6 @@
 import {placeById} from '../game/data.js';
 import {getJobView} from '../game/job-system.js';
+import {worldTime} from '../game/world-clock.js';
 import {actionButton, actionLink, escapeHTML as h, renderTabs} from './shared.js';
 import {playerEditor} from './player-editor.js';
 import {modelSettingsPanel} from './model-settings.js';
@@ -78,6 +79,26 @@ function recordList(records, busy) {
   }).join('') + '</ul>';
 }
 
+function worldClockSettings(state, {busy,preview}) {
+  if (!state?.clock) return '';
+  const {year,month,dayOfMonth,time}=worldTime(state);
+  const date=[String(year).padStart(4,'0'),String(month).padStart(2,'0'),String(dayOfMonth).padStart(2,'0')].join('-');
+  const reason=preview ? '미리보기에서는 날짜와 시간을 확인할 수 있어.' :
+    state.pendingReply ? '진행 중인 장면을 마친 뒤 변경할 수 있어.' : busy ? '현재 작업을 마친 뒤 변경할 수 있어.' : '';
+  const disabled=reason ? ' disabled' : '';
+  return `<section class="settings-card"><h3 id="world-clock-heading">월드 날짜와 시간</h3>
+    <form id="world-clock-form" class="settings-world-clock" data-slot="${h(state.id)}" aria-labelledby="world-clock-heading">
+      <label><span class="display-setting-label">날짜</span>
+        <input type="date" name="worldDate" value="${h(date)}" min="0001-01-01" max="9999-12-31" required${disabled}></label>
+      <label><span class="display-setting-label">시간</span>
+        <input type="time" name="worldTime" value="${h(time)}" step="60" required${disabled}></label>
+      <button type="submit" class="tower-btn secondary" aria-label="월드 날짜와 시간 저장"${disabled}>저장</button>
+      <output data-clock-feedback aria-live="polite"></output>
+    </form>
+    ${reason ? '<p>'+h(reason)+'</p>' : ''}
+  </section>`;
+}
+
 function displaySettingsSection(display) {
   const activeWidth = display?.layoutWidth || 'full';
   const buttons = LAYOUT_WIDTHS.map(option => {
@@ -123,6 +144,7 @@ export function gameSettingsView({state,records=[],requestHistory=[],editDraft=n
   return `<div class="vx-sheet game-settings">
     ${tabsHtml}
     <div role="tabpanel" class="settings-panel" id="settings-drawer-panel-general" aria-labelledby="settings-drawer-tab-general" data-settings-panel="general"${selected === 'general' ? '' : ' hidden'}>
+      ${worldClockSettings(state,{busy,preview})}
       <div class="settings-card">${displaySettingsSection(displaySettings)}</div>
       <div class="settings-card">${sfxSettingsSection(sfxSettings)}</div>
       ${guideLink}

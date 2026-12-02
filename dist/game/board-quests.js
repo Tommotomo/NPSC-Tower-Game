@@ -1,6 +1,6 @@
 import {placeById} from './data.js';
 import {STAT_FIELDS} from './stat-fields.js';
-import {elapsedWorldDays, worldTime, worldWeather} from './world-clock.js';
+import {adventureDay, worldTime, worldWeather} from './world-clock.js';
 import {partyRoster} from './party.js';
 import {effectiveStat} from './stat-growth.js';
 import {cityMarkets, townShopItems} from './city-markets.js';
@@ -198,7 +198,7 @@ function otherTown(place, seed, offset = 0) {
 }
 
 function currentDay(state) {
-  return elapsedWorldDays(state?.clock?.elapsedMinutes || 0) + 1;
+  return adventureDay(state?.clock) + 1;
 }
 
 export function dailyBoardQuestsForPlace(state, place = state.place) {

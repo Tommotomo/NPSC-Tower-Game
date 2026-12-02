@@ -19,27 +19,95 @@ export function elapsedWorldDays(elapsedMinutes) {
   return Math.floor((START_MINUTE + elapsedMinutes) / DAY_MINUTES);
 }
 
+export function calendarDayIndex(clock,elapsedMinutes=clock.elapsedMinutes) {
+  return elapsedWorldDays(elapsedMinutes+(clock.calendarOffsetMinutes ?? 0));
+}
+
+function minuteOfDay(clock,elapsedMinutes=clock.elapsedMinutes) {
+  const minutes=START_MINUTE+elapsedMinutes+(clock.calendarOffsetMinutes ?? 0);
+  return ((minutes % DAY_MINUTES)+DAY_MINUTES) % DAY_MINUTES;
+}
+
+// A settings correction does not refill today's stock or undo older awards.
+// Keep each prior midnight boundary for callers replaying an archived turn.
+export function adventureDay(clock,elapsedMinutes=clock?.elapsedMinutes ?? 0) {
+  const corrections=clock?.dailyClockCorrections;
+  let low=0,high=corrections?.length ?? 0;
+  while (low<high) {
+    const mid=Math.floor((low+high)/2);
+    if (corrections[mid].elapsedMinutes<=elapsedMinutes) low=mid+1;
+    else high=mid;
+  }
+  return elapsedWorldDays(elapsedMinutes+(low ? corrections[low-1].offsetMinutes : 0));
+}
+
 function dateAt(clock) {
-  return new Date(Date.parse(clock.startDate+'T00:00:00Z') + elapsedWorldDays(clock.elapsedMinutes) * DAY_MS);
+  return new Date(Date.parse(clock.startDate+'T00:00:00Z') + calendarDayIndex(clock) * DAY_MS);
+}
+
+export function sameClockBasis(left,right) {
+  if (!left || !right || left.startDate!==right.startDate || left.calendarOffsetMinutes!==right.calendarOffsetMinutes) return false;
+  const a=left.dailyClockCorrections,b=right.dailyClockCorrections;
+  return a===b || Array.isArray(a) && Array.isArray(b) && a.length===b.length &&
+    a.every((entry,i)=>entry.elapsedMinutes===b[i].elapsedMinutes && entry.offsetMinutes===b[i].offsetMinutes);
 }
 
 export function validWorldClock(clock) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clock?.startDate) ||
       !Number.isSafeInteger(clock.elapsedMinutes) || clock.elapsedMinutes < 0) return false;
+  if (Object.hasOwn(clock,'calendarOffsetMinutes') && !Number.isSafeInteger(clock.calendarOffsetMinutes)) return false;
+  if (Object.hasOwn(clock,'dailyClockCorrections')) {
+    if (!Array.isArray(clock.dailyClockCorrections) || !Object.hasOwn(clock,'calendarOffsetMinutes')) return false;
+    let last=-1,offset=0;
+    for (const entry of clock.dailyClockCorrections) {
+      if (!Number.isSafeInteger(entry?.elapsedMinutes) || entry.elapsedMinutes<=last || entry.elapsedMinutes>clock.elapsedMinutes ||
+          !Number.isSafeInteger(entry.offsetMinutes) || elapsedWorldDays(entry.elapsedMinutes+offset)!==elapsedWorldDays(entry.elapsedMinutes+entry.offsetMinutes)) return false;
+      last=entry.elapsedMinutes;
+      offset=entry.offsetMinutes;
+    }
+    if ((offset-clock.calendarOffsetMinutes)%DAY_MINUTES!==0) return false;
+  } else if ((clock.calendarOffsetMinutes ?? 0)%DAY_MINUTES!==0) return false;
   const start = new Date(clock.startDate+'T00:00:00Z');
   return Number.isFinite(start.getTime()) && start.toISOString().slice(0,10) === clock.startDate &&
     Number.isFinite(dateAt(clock).getTime());
 }
 
+export function correctWorldClock(state,{date,time}={}) {
+  if (state?.pendingReply) throw Error('진행 중인 장면이 끝난 뒤 날짜와 시각을 수정해 줘.');
+  if (!validWorldClock(state?.clock)) throw Error('현재 등반 기록의 시계를 읽을 수 없어.');
+  if (typeof date!=='string' || !/^\d{4}-\d{2}-\d{2}$/u.test(date) || date.startsWith('0000') ||
+      typeof time!=='string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(time)) throw Error('날짜와 시각을 확인해 줘.');
+  const timestamp=date+'T'+time+':00.000Z';
+  const target=new Date(timestamp);
+  if (!Number.isFinite(target.getTime()) || target.toISOString()!==timestamp) throw Error('존재하는 날짜와 시각을 입력해 줘.');
+  const clock=state.clock;
+  const start=Date.parse(clock.startDate+'T00:00:00Z');
+  const offset=(target.getTime()-start)/60_000-START_MINUTE-clock.elapsedMinutes;
+  if ((clock.calendarOffsetMinutes ?? 0)===offset) return false;
+  const next={...clock,calendarOffsetMinutes:offset};
+  const newMinute=target.getUTCHours()*60+target.getUTCMinutes();
+  if (newMinute!==minuteOfDay(clock)) {
+    const day=adventureDay(clock);
+    const offsetMinutes=day*DAY_MINUTES+newMinute-START_MINUTE-clock.elapsedMinutes;
+    const history=(clock.dailyClockCorrections ?? []).filter(entry=>entry.elapsedMinutes<clock.elapsedMinutes);
+    if ((history.at(-1)?.offsetMinutes ?? 0)!==offsetMinutes) history.push({elapsedMinutes:clock.elapsedMinutes,offsetMinutes});
+    if (history.length) next.dailyClockCorrections=history;
+    else delete next.dailyClockCorrections;
+  }
+  state.clock=next;
+  delete state.completedScene;
+  return true;
+}
+
 export function worldTime(state) {
   const clock = state.clock;
   const date = dateAt(clock);
-  const minutes = (START_MINUTE + clock.elapsedMinutes) % DAY_MINUTES;
+  const minutes = minuteOfDay(clock);
   const hour = Math.floor(minutes / 60), minute = minutes % 60;
   const time = String(hour).padStart(2,'0') + ':' + String(minute).padStart(2,'0');
   const period = hour < 5 || hour >= 21 ? '밤' : hour < 9 ? '아침' : hour < 17 ? '낮' : '저녁';
   const weekday = WEEKDAYS[date.getUTCDay()];
-  return {elapsedMinutes:clock.elapsedMinutes,day:elapsedWorldDays(clock.elapsedMinutes)+1,year:date.getUTCFullYear(),
+  return {elapsedMinutes:clock.elapsedMinutes,day:adventureDay(clock)+1,year:date.getUTCFullYear(),
     month:date.getUTCMonth()+1,dayOfMonth:date.getUTCDate(),weekday,hour,minute,time,period};
 }
 
@@ -84,8 +152,7 @@ export function restPlan(state,command) {
   } else if (command.kind==='rest-until-morning') {
     const hour = command.hour === undefined ? 8 : command.hour;
     if (!WAKE_HOURS.includes(hour)) throw Error('다음 날 일어날 시각은 04:00, 06:00, 08:00 중에서 선택해 줘.');
-    const minuteOfDay = (START_MINUTE+state.clock.elapsedMinutes) % DAY_MINUTES;
-    minutes = DAY_MINUTES-minuteOfDay+hour*60;
+    minutes = DAY_MINUTES-minuteOfDay(state.clock)+hour*60;
   } else {
     throw Error('모닥불에서 보낼 시간은 1시간, 2시간, 4시간 중에서 선택해 줘.');
   }
@@ -148,10 +215,11 @@ function resolveHourCandidates(rawHour, period) {
   return rawHour === 12 ? [12, 0] : [rawHour, rawHour + 12];
 }
 
-function advanceToClockTarget(currentElapsed, baseElapsed, hourCandidates, minute, dayOffset) {
-  const baseTotal = START_MINUTE + baseElapsed;
+function advanceToClockTarget(clock,currentElapsed, baseElapsed, hourCandidates, minute, dayOffset) {
+  const origin = START_MINUTE + (clock.calendarOffsetMinutes ?? 0);
+  const baseTotal = origin + baseElapsed;
   const baseDay = Math.floor(baseTotal / DAY_MINUTES);
-  const currentTotal = START_MINUTE + currentElapsed;
+  const currentTotal = origin + currentElapsed;
   let best = null;
   for (const h of hourCandidates) {
     const targetMod = h * 60 + minute;
@@ -169,7 +237,7 @@ function advanceToClockTarget(currentElapsed, baseElapsed, hourCandidates, minut
     }
   }
   if (!best || best.total <= baseTotal) return currentElapsed;
-  const candidateElapsed = best.total - START_MINUTE;
+  const candidateElapsed = best.total - origin;
   const jump = candidateElapsed - currentElapsed;
   if (jump > MAX_NARRATED_JUMP_MINUTES) return currentElapsed;
   if (candidateElapsed < currentElapsed && currentTotal - best.total > 15) return currentElapsed;
@@ -323,18 +391,18 @@ function calendarClockTarget(clock, cursor, base, mention) {
   const correctNarratedDate = Boolean(mention.absolute && mention.offset && offset !== null && offset <= 0);
   if (correctNarratedDate) offset = mention.offset;
   if (offset === null || offset < 0) return null;
-  const baseTime = (START_MINUTE + base) % DAY_MINUTES;
+  const baseTime = minuteOfDay(clock,base);
   // A heading can end with a comma followed by the scene, e.g. "12월 7일 오후 6시, ...".
   const spec = mention.clockSpec;
   const period = PERIOD_ANCHORS[mention.period];
-  let minuteOfDay = baseTime;
+  let targetMinute = baseTime;
   if (spec) {
     const times = spec.hours.map(hour => hour*60 + spec.minute);
-    minuteOfDay = times.find(time => time >= baseTime && offset === 0) ?? times[0];
+    targetMinute = times.find(time => time >= baseTime && offset === 0) ?? times[0];
   } else if (period) {
-    minuteOfDay = period.hour*60;
+    targetMinute = period.hour*60;
   }
-  const target = base - baseTime + offset*DAY_MINUTES + minuteOfDay;
+  const target = base - baseTime + offset*DAY_MINUTES + targetMinute;
   return {target:target < base ? cursor : target, hasTime:Boolean(spec || period), correctNarratedDate};
 }
 
@@ -379,7 +447,7 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
     const clockSpec = parseClockMention(line);
     if (clockSpec) {
       if (calendarKind) calendarTime = true;
-      const nextCursor = advanceToClockTarget(cursor, stepBase, clockSpec.hours, clockSpec.minute, dayOffset);
+      const nextCursor = advanceToClockTarget(clock,cursor, stepBase, clockSpec.hours, clockSpec.minute, dayOffset);
       if (nextCursor !== cursor) {
         cursor = nextCursor;
         stepBase = cursor;
@@ -402,10 +470,10 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
     const period = parsePeriodShift(line);
     if (period) {
       if (calendarKind) calendarTime = true;
-      const curHour = Math.floor(((START_MINUTE + stepBase) % DAY_MINUTES) / 60);
+      const curHour = Math.floor(minuteOfDay(clock,stepBase)/60);
       const alreadyInPeriod = dayOffset === 0 && curHour >= period.range[0] && curHour < period.range[1];
       if (!alreadyInPeriod) {
-        const nextCursor = advanceToClockTarget(cursor, stepBase, [period.hour], 0, dayOffset);
+        const nextCursor = advanceToClockTarget(clock,cursor, stepBase, [period.hour], 0, dayOffset);
         if (nextCursor !== cursor) {
           cursor = nextCursor;
           stepBase = cursor;

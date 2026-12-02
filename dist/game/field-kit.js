@@ -30,7 +30,7 @@ import {
   validBoardQuest,
   visibleBoardQuests,
 } from './board-quests.js';
-import {elapsedWorldDays} from './world-clock.js';
+import {adventureDay} from './world-clock.js';
 import {hasBorrowedBottle} from './city-exploration.js';
 import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
 import {JOB_WEAPONS,getJobView,syncCharacterLevel} from './job-system.js';
@@ -767,7 +767,7 @@ export function fieldView(s) {
   }));
   return {
     revision:s.field.revision,coins:s.field.coins,currency:'동화',atShop:at(s,shopPlace),shopPlace,merchant:mago?.name || market?.merchant || stores[0]?.name || '준비실 보급 상인',
-    townShops:stores,sellOffers,tradeDay:stores.length ? elapsedWorldDays(s.clock.elapsedMinutes)+1 : null,
+    townShops:stores,sellOffers,tradeDay:stores.length ? adventureDay(s.clock)+1 : null,
     mago,magoHistory,
     quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
     shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))

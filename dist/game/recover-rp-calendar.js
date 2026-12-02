@@ -15,7 +15,7 @@ function alignGm(line,action,clock) {
 // Old RP slots could keep the creation date through a player's dated scene
 // change, then log a real overnight transition from the wrong calendar day.
 export function recoverRpCalendar(state,mutableLogStart=0) {
-  if (!state.ui.rpFocus || state.turn<2 || state.pendingReply && !state.pendingReply.scene) return;
+  if (!state.ui.rpFocus || Object.hasOwn(state.clock,'calendarOffsetMinutes') || state.turn<2 || state.pendingReply && !state.pendingReply.scene) return;
   const {clock,log,turn}=state;
   const last=log.findLastIndex(line=>line.role==='player');
   const previous=last>=1 ? log.findLastIndex((line,index)=>index<last && line.role==='player') : -1;

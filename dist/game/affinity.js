@@ -2,7 +2,7 @@ import {listPartyNames,resolveSpeakerAlias,validPartyName} from './party.js';
 import {isNonSceneLookup} from './party-events.js';
 import {addressedPartyName} from './party-story.js';
 import {sceneSpeaker} from './scene-memory.js';
-import {elapsedWorldDays,recordedTurnMinutes,WORLD_MINUTES} from './world-clock.js';
+import {adventureDay,recordedTurnMinutes,WORLD_MINUTES} from './world-clock.js';
 
 const tiers = [
   {stage:'원수',min:-100}, {stage:'적대 관계',min:-89}, {stage:'경계하는 사이',min:-59},
@@ -179,7 +179,7 @@ export function characterAffinities(state) {
       if (due>elapsedMinutes) continue;
       const periods = Math.floor((elapsedMinutes-due)/companionshipMinutes)+1;
       for (let i=0; i<periods && record.score<record.ceiling; i++) {
-        awardGain(record,2,elapsedWorldDays(due+i*companionshipMinutes),false);
+        awardGain(record,2,adventureDay(state.clock,due+i*companionshipMinutes),false);
       }
       nextCompanionBonus.set(record,due+periods*companionshipMinutes);
     }
@@ -211,7 +211,7 @@ export function characterAffinities(state) {
     }
     previousTurn=turn;
     previousPlace=action?.place ?? lines[0].place;
-    const day = elapsedWorldDays(elapsedMinutes);
+    const day = adventureDay(state.clock,elapsedMinutes);
     const words = action?.text ? declarationKey(action.text) : '';
     const respondent = words ? turnDialogue(state,action,lines) : null;
     // A repair or an insult gets its own effect, not an extra conversation bonus.

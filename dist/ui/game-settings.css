@@ -65,6 +65,34 @@
 .game-settings p, .settings-records small { color: var(--console-secondary); }
 .settings-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .settings-current strong { color: var(--field-ink); overflow-wrap: anywhere; }
+.settings-world-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.settings-world-clock label {
+  display: grid;
+  flex: 1 1 9rem;
+  min-width: 0;
+  gap: 4px;
+}
+.settings-world-clock label:nth-of-type(2) { flex-basis: 7rem; }
+.settings-world-clock input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong, var(--console-border));
+  background: var(--bg-input, var(--console-well));
+  color: var(--ink-primary, var(--field-ink));
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.settings-world-clock button { min-height: 36px; }
+.settings-world-clock output { flex-basis: 100%; color: var(--console-secondary); font-size: .85rem; }
+.settings-world-clock output:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .settings-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .settings-records { list-style: none; padding: 0; }
 .settings-records li { display: grid; gap: 3px; min-width: 0; }
@@ -250,6 +278,8 @@ html[data-skin="field"] .top-actions .settings-toggle {
 }
 
 @media (max-width: 420px) {
+  .settings-world-clock { display: grid; grid-template-columns: minmax(0,1fr); }
+  .settings-world-clock :is(input,button) { min-height: 44px; }
   .provider-key-row { grid-template-columns: minmax(0,1fr); }
   .sfx-settings-controls { grid-template-columns: minmax(0,1fr); }
   .layout-width-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1,6 +1,6 @@
 import {STAT_FIELDS} from './stat-fields.js';
 import {placeById} from './data.js';
-import {elapsedWorldDays} from './world-clock.js';
+import {adventureDay} from './world-clock.js';
 import {formatMoney} from './currency.js';
 
 const validStatKeys = new Set(STAT_FIELDS.map(f => f.key));
@@ -197,7 +197,7 @@ export function enhanceEquipment(state, item, tierId) {
 export function floorOreVein(state) {
   const floor = placeById[state.place]?.towerFloor;
   if (!Number.isInteger(floor) || floor < 1) return null;
-  const day = elapsedWorldDays(state.clock?.elapsedMinutes || 0) + 1;
+  const day = adventureDay(state.clock) + 1;
   const primary = floor >= 41 ? dungeonOreItems[3]
     : floor >= 21 ? dungeonOreItems[2]
     : floor >= 11 ? dungeonOreItems[1]

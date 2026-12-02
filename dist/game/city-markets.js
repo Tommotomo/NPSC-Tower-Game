@@ -1,4 +1,4 @@
-import {elapsedWorldDays} from './world-clock.js';
+import {adventureDay} from './world-clock.js';
 
 // The city jobs follow encounters that are already playable at the oven, workshop,
 // docks and garden. Completing a field purchase never completes a story encounter.
@@ -277,7 +277,7 @@ export function townShopPrice(id) {
 
 export function townShops(state) {
   if (!hasTownShops(state.place)) return [];
-  const day = elapsedWorldDays(state.clock.elapsedMinutes);
+  const day = adventureDay(state.clock);
   return townStores[state.place].map(({id,name,regular,rotation})=>({
     id,name,items:[...regular.map(item=>({...item,daily:false})),{...rotation[day % rotation.length],daily:true}],
   }));

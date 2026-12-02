@@ -20,7 +20,7 @@ import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
 import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
-import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,travelMinutes,validWorldClock,WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,sameClockBasis,travelMinutes,validWorldClock,WORLD_MINUTES} from './world-clock.js';
 import {FIRST_VISIT_XP} from './rp-exploration.js';
 export { PRESETS, PLACES, COMPANION, PRACTICE };
 
@@ -197,7 +197,7 @@ function isValidPending(state) {
     && ['move','inspect','act','discover','start-campaign'].includes(action.sceneAction)
     && scene.field?.revision === state.field.revision + 1 && Object.hasOwn(scene,'tower')
     && isValidState({...state, ...scene, turn:pending.turn,log:state.log.concat(scene.log)})
-    && scene.clock?.startDate === state.clock.startDate
+    && sameClockBasis(scene.clock,state.clock)
     && scene.clock.elapsedMinutes === state.clock.elapsedMinutes + recordedTurnMinutes(state.place,scene.log)
     && validStagedGrowth(state,scene)
     && validStagedCombat(state,scene)
