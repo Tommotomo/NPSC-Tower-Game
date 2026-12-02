@@ -41,17 +41,18 @@ function partyRules(scene,rules) {
 function ledgerRules(scene,rules) {
   const turn=scene.thisTurn, kit=scene.fieldKit || {}, words=turn.declaration || '';
   const free=turn.action==='act';
-  const trade=Boolean(kit.shop?.items?.length) || /상점|가격|구매|판매|흥정|지갑|화폐|환전|물물교환|[금은동]화|보석.{0,8}얼마/u.test(words);
+  const trade=Boolean(kit.shop?.items?.length) || /상점|가격|구매|판매|흥정|지갑|화폐|환전|물물교환|거래|지불|결제|계산|동전|[금은동]화|보석.{0,8}얼마/u.test(words);
   const questFocus=Boolean(kit.offers?.length) || /의뢰|임무|보상|수락|납품|철회/u.test(words);
   const quests=questFocus || Boolean(kit.quests?.length);
   const goods=trade || questFocus || /가방|소지품|물품|재료|습득|건네|반납|분실|선물|물약|회복약|주워|줍는|장비/u.test(words);
-  if (trade) rules.push('fieldKit의 coins·price는 동화 환산액이다. 보석→금화→은화→동화 순으로 한 단위가 아래 단위 100개다. 현재 상인의 재고·교환 조건·보유량을 따르고 구매·지불은 수첩에서 확정한다.');
-  if (kit.shop?.stores) rules.push('마을 매장은 오늘의 가격표를 따른다. 가방의 sellPrice는 한 개를 팔 때 받는 동화다. 매입도 수첩에서 확정하며 거래를 묘사한 대가로 itemUpdates를 생성하지 않는다.');
+  if (trade) rules.push('fieldKit의 coins·price는 동화 환산액이다. 보석→금화→은화→동화 순으로 한 단위가 아래 단위 100개다. 현재 상인의 재고·가격·교환 조건·보유량을 따르며 보유금이 부족하면 결제가 성립하지 않는다.');
+  if (kit.shop?.stores) rules.push('마을 매장은 오늘의 가격표를 따른다. 가방의 sellPrice는 한 개를 팔 때 받는 동화다. RP에서 물품을 거래·구매·판매할 때는 대금(coinUpdates)과 물품(itemUpdates)을 실제 보유금·소지품 한도 안에서 함께 기록한다.');
   if (free || quests || goods) rules.push('선택적 변경 배열의 evidence에는 방금 일어난 일을 밝힌 gm의 근거 문장을 그대로 인용한다. 질문·소문·예정·거절과 이미 장부에 반영된 결과에는 변경을 쓰지 않는다.');
   if (free || quests) rules.push('새 의뢰 제안은 "questUpdates":[{"action":"offer","name":"의뢰명","objective":"목표","issuer":"의뢰인","evidence":"gm 근거 문장"}] 형식이다. PC가 수락하면 accept다.');
   if (quests) rules.push('기존 의뢰는 questId로 지목한다. 실제 끝낸 단계는 step, 전체 달성은 completed:true, 철회·취소는 action:"remove"/"cancel"이다. 보상 수령은 장부를 따른다.');
   if (questFocus) rules.push('새 의뢰의 실제 조건에 맞게 description,steps,coins,returnTo,rewardItem을 쓴다.');
-  if (free || goods) rules.push('PC가 실제 물건을 받으면 "itemUpdates":[{"action":"add","name":"물품명","quantity":1,"evidence":"gm 근거 문장"}] 형식으로 실제 수량을 쓴다. 소비·반납은 remove다.');
+  if (free || goods) rules.push('PC가 실제 물건을 받거나 거래·구매로 얻으면 "itemUpdates":[{"action":"add","name":"물품명","quantity":1,"evidence":"gm 근거 문장"}] 형식으로 실제 수량을 쓴다. 건네기·판매·교환·소비·반납은 remove다.');
+  if (free || trade) rules.push('PC가 화폐(동화·은화·금화·보석)를 지불·소비하면 "coinUpdates":[{"action":"spend","amount":5,"evidence":"gm 근거 문장"}], 받으면 action:"gain"으로 동화 환산 정수를 함께 기록한다.');
   if (goods) rules.push('물품과 rewardItem은 category('+itemClasses+'), subcategory, description으로 구분한다. 수치가 확정된 회복품만 설명과 같은 effect:{resource:"hp" 또는 "mp",amount:1~9999}를 붙인다. 획득만으로 HP·MP를 바꾸지 않는다.');
   if (free) rules.push('PC 시트가 실제로 바뀌면 updates에 최종값 value와 이번 선언 또는 gm의 근거 문장을 그대로 적는다. 관계는 field "relationship"과 person을 함께 쓴다. 시도나 NPC의 변화는 PC 수치에 기록하지 않는다.');
   if (free) rules.push('이능이 발동하면 player.vitals.mp에서 명시된 비용(생략 시 MP 1)을 뺀다. 잔량이 부족하면 발동에 실패한다. 소모·피해·회복은 gm에 실제 PC 이름과 자원의 전후 수치를 적는다. 예를 들어 여울이 MP 10에서 3을 쓰면 gm에 “여울의 MP가 10에서 7로 줄었다.”를 쓰고 "updates":[{"field":"mp","value":7,"evidence":"여울의 MP가 10에서 7로 줄었다."}]를 보낸다. 새 현장 단서를 확인하면 "discoveries":[{"name":"단서 이름","evidence":"이번 gm 근거 문장"}]에 기록한다. XP 정산은 게임이 한다.');
@@ -75,8 +76,8 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   rules.push(prose);
   if (!rpFocus) rules.push(choices);
   rules.push(rpFocus
-    ? 'worldTime은 기본 진행 시각이다. 롤플레잉 집중 모드다. 이야기의 자연스러운 전개와 캐릭터 상호작용을 최우선으로 삼는다. 플레이어가 원하거나 장면 흐름상 자연스럽다면 인접 경로에 묶이지 않고 다른 도시·장소로의 빠른 이동과 도착을 지문에 바로 서술할 수 있으며, 시간 경과나 특정 시각(예: 오후 6시, 저녁 여섯 시, 다음 날 아침 8시)에 이르는 전개도 지문에 자연스럽게 서술할 수 있다(시간 언급이 없으면 worldTime을 따른다). 행동 선택지는 제공하지 않는다. 전투 피해·경험치·재화 장부는 임의로 바꾸지 않는다.'
-    : 'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·재화·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다.');
+    ? 'worldTime은 기본 진행 시각이다. 롤플레잉 집중 모드다. 이야기의 자연스러운 전개와 캐릭터 상호작용을 최우선으로 삼는다. 플레이어가 원하거나 장면 흐름상 자연스럽다면 인접 경로에 묶이지 않고 다른 도시·장소로의 빠른 이동과 도착을 지문에 바로 서술할 수 있으며, 시간 경과나 특정 시각(예: 오후 6시, 저녁 여섯 시, 다음 날 아침 8시)에 이르는 전개도 지문에 자연스럽게 서술할 수 있다(시간 언급이 없으면 worldTime을 따른다). 행동 선택지는 제공하지 않는다. 전투 피해·경험치 장부는 임의로 바꾸지 않으며, 재화·소지품 변경은 보유 한도 안에서 근거 문장과 함께 기록한다.'
+    : 'worldTime은 이 행동을 마친 시각이다. 시간대 묘사는 그 시각과 장소의 환경을 따른다. location과 confirmedEvents는 게임이 확정한 도착지·판정·피해·보상이다. 새 이동·시간 경과·경험치·전투 결과를 임의로 처리하거나 이후 층의 답을 누설하지 않는다. 재화·소지품 변경은 보유 한도 안에서 근거 문장과 함께 기록한다.');
   if (turn.action==='act') rules.push('이번 선언과 직전 응답에서 이어 쓴다. 대화 중 PC 시트는 참고 자료로만 쓰고 현장 인물의 말이나 행동으로 답한다. sceneNotes가 있으면 그 답이나 단서를 발전시킨다. 질문·침묵·거절은 이동이나 수락이 아니다.');
   else rules.push('선택한 이동·조사·만남의 sceneNotes와 확정 사건에 맞춰 무엇이 달라졌는지 보여 준다.');
   if (scene.stay && !rpFocus) rules.push('머무르기 중이다. 현재 자리에서 선택한 대화나 일을 이어 간다.');

@@ -17,6 +17,7 @@ import {applyRpResources} from './rp-resources.js';
 import {FIRST_VISIT_XP, recordRpDiscovery} from './rp-exploration.js';
 import {recordAffinityAction} from './affinity-actions.js';
 import { applyQuestProgress } from './quest-progress.js';
+import { applyRpCurrency } from './rp-currency.js';
 import { applyItemUpdates } from './item-updates.js';
 import {dossierSubjects,fieldPrompt,speakerDossier} from './scene-projection.js';
 import { fieldView } from './field-kit.js';
@@ -504,7 +505,7 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
 export function parseReply(text) {
   const reply = readSceneObject(text);
   const invalid = reason => new Error('AI 장면 응답 형식 오류 · '+reason);
-  if (Object.keys(reply).some(key => !['scene','gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates','discoveries'].includes(key))) {
+  if (Object.keys(reply).some(key => !['scene','gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates','coinUpdates','discoveries'].includes(key))) {
     throw invalid('장면에 지원하지 않는 항목이 있어.');
   }
   function records(key,limit) {
@@ -556,12 +557,12 @@ export function parseReply(text) {
   const partyEvents = Array.isArray(reply.partyEvents) ? reply.partyEvents.slice(0,16)
     : reply.partyEvents && typeof reply.partyEvents==='object' ? [reply.partyEvents] : [];
   return {lines, choices:readChoicePair(reply.choices), updates:records('updates',32),
-    partyEvents,questUpdates:records('questUpdates',16),itemUpdates:records('itemUpdates',16),discoveries:records('discoveries',8)};
+    partyEvents,questUpdates:records('questUpdates',16),itemUpdates:records('itemUpdates',16),coinUpdates:records('coinUpdates',8),discoveries:records('discoveries',8)};
 }
 
 // Evaluate only this turn's declaration and committed GM text. A copy keeps a
 // malformed reply or a failed validation from touching the visible save.
-function commitTurnUpdates(state, current, log, source, {updates,questUpdates,itemUpdates,discoveries} = {}) {
+function commitTurnUpdates(state, current, log, source, {updates,questUpdates,itemUpdates,coinUpdates,discoveries} = {}) {
   const player = current.player;
   const confirmed = {...state, log, career:structuredClone(state.career), field: structuredClone(state.field), items: {...state.items}};
   delete confirmed.pendingReply;
@@ -570,12 +571,13 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
   const dialogue = turnLines.filter(line=>line.role==='companion').map(line=>line.text).join('\n');
   if (!gm.some(line=>line.topic==='player.sheet') && !current.aftermath.some(line=>line.combatHit || line.enemyStrike)) {
     const gmText = gm.map(line=>line.text).join('\n\n');
+    const freeAction = (!player.sceneAction || player.sceneAction==='act') && !current.aftermath.some(line=>isCastRecordLookup(player,line));
     recordAffinityAction(confirmed,player,current.aftermath.find(line=>line.affinityAction)?.affinityAction);
     applyConfirmedUpdates(confirmed,{
       declaration:player.text, gm:gmText, updates,
       turn:player.turn, id:player.id, source,
     });
-    if ((!player.sceneAction || player.sceneAction==='act') && !current.aftermath.some(line=>isCastRecordLookup(player,line))) {
+    if (freeAction) {
       const outcome={player,aftermath:current.aftermath,gm:gmText,source,discoveries};
       applyRpResources(confirmed,outcome);
       recordRpDiscovery(confirmed,outcome);
@@ -584,8 +586,14 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
       declaration:player.text, gm:gmText, dialogue, questUpdates,
       turn:player.turn, id:player.id, source,
     });
+    const coinChanges = freeAction
+      ? applyRpCurrency(confirmed,{
+          declaration:player.text, gm:gmText, coinUpdates, aftermath:current.aftermath,
+          turn:player.turn, id:player.id, source,
+        })
+      : {spent:0, gained:0, changes:[]};
     applyItemUpdates(confirmed,{
-      gm:gmText, itemUpdates,
+      declaration:player.text, gm:gmText, itemUpdates, coinChanges, aftermath:current.aftermath, freeAction,
       turn:player.turn, id:player.id, source,
     });
   }

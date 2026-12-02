@@ -264,7 +264,7 @@ export function statusData(state) {
     })),
     currency:{
       label:field.currency, amount:field.coins,
-      transactions:log.filter(entry => ['buy','sell','claim','town-buy','town-sell'].includes(entry.fieldAction)),
+      transactions:log.filter(entry => ['buy','sell','claim','town-buy','town-sell','rp-spend','rp-gain'].includes(entry.fieldAction)),
     },
     effects:field.effects,
     log,
