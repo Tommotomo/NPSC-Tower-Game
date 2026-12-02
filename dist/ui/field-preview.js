@@ -46,7 +46,7 @@ const demoModel = createDemoModelClient();
 let modelOpen = modelExample;
 let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quests';
 let shopId = 'general', tradeMode = 'buy';
-let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
+let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {shop:'all', bag:'all'}, kitBagItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
 let editDraft = null, editStart = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
@@ -203,8 +203,16 @@ function renderKit(force=false,selectedCompanion) {
 }
 
 function renderNotebook() {
-  const markup = renderStatusNotebook(state,statusTab,{id:'preview-notebook',bagCategory,bagItem});
-  if (notebookMarkup !== markup) notebook.innerHTML = markup;
+  const openDetails = new Set([...notebook.querySelectorAll('details[open][data-notebook-detail]')].map(node => node.dataset.notebookDetail));
+  const markup = renderStatusNotebook(state,statusTab,{id:'preview-notebook',bagCategory,bagItem,relationFilter,relationSort});
+  if (notebookMarkup !== markup) {
+    notebook.innerHTML = markup;
+    if (openDetails.size) {
+      for (const detail of notebook.querySelectorAll('details[data-notebook-detail]')) {
+        if (openDetails.has(detail.dataset.notebookDetail)) detail.open = true;
+      }
+    }
+  }
   notebookMarkup = markup;
   motion.sync();
 }
@@ -402,6 +410,24 @@ async function onClick(event) {
       state.ui.stay = false;
       renderScene();
       refocus(button);
+      return;
+    }
+    if (act === 'relation-filter') {
+      const next = ['all', 'current', 'past'].includes(id) ? id : 'all';
+      if (relationFilter !== next) {
+        relationFilter = next;
+        renderNotebook();
+      }
+      notebook.querySelector(`[data-act="relation-filter"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    if (act === 'relation-sort') {
+      const next = id === 'recent' ? 'recent' : 'score';
+      if (relationSort !== next) {
+        relationSort = next;
+        renderNotebook();
+      }
+      notebook.querySelector('[data-act="relation-sort"]')?.focus({preventScroll:true});
       return;
     }
     if (act === 'bag-category') {

@@ -57,3 +57,40 @@ test('detailed affinity distinguishes the highest ordinary tier from a full mete
   assert.match(romance,/확정된 관계/);
   assert.doesNotMatch(romance,/affinity-track|호감도 만점/);
 });
+
+test('status notebook renders a compact affinity leaderboard with filtering, sorting, and expandable details',()=>{
+  const state=createGame({name:'단비'},{firstMeeting:'하나'});
+  changeParty(state,'join','사현서');
+  changeParty(state,'cooperate','사현서');
+  changeParty(state,'meet','남라온');
+  applyConfirmedUpdates(state,{id:crypto.randomUUID(),declaration:'나와 사현서는 동료가 되었다.'});
+  applyConfirmedUpdates(state,{id:crypto.randomUUID(),declaration:'나와 남라온은 경계하는 사이가 되었다.'});
+  changeParty(state,'dismiss','남라온');
+
+  const allByScore=renderStatusNotebook(state,'status',{relationFilter:'all',relationSort:'score'});
+  const order=html=>[...html.matchAll(/data-rel-person="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(order(allByScore),['사현서','하나','남라온']);
+  assert.match(allByScore,/전체 3/);
+  assert.match(allByScore,/현재 2/);
+  assert.match(allByScore,/이전 1/);
+  assert.match(allByScore,/호감도순 ↓/);
+  assert.match(allByScore,/class="sb-rel-badge is-sub">동행<\/span>/);
+  assert.match(allByScore,/class="sb-rel-badge">협력<\/span>/);
+  assert.match(allByScore,/class="sb-rel-badge is-here">현장<\/span>/);
+  assert.match(allByScore,/class="sb-rel-score dossier-mono is-pos">\+10<\/b>/);
+  assert.match(allByScore,/class="sb-rel-score dossier-mono is-neg">-30<\/b>/);
+  assert.match(allByScore,/class="sb-rel-bar-fill is-pos" style="width:10%"/);
+  assert.match(allByScore,/class="sb-rel-target dossier-mono">10\/60<\/span>/);
+  assert.match(allByScore,/data-notebook-detail="rel:사현서"/);
+
+  const currentOnly=renderStatusNotebook(state,'status',{relationFilter:'current',relationSort:'score'});
+  assert.deepEqual(order(currentOnly),['사현서','하나']);
+  assert.match(currentOnly,/data-act="relation-filter" data-id="current" aria-pressed="true"/);
+
+  const pastOnly=renderStatusNotebook(state,'status',{relationFilter:'past',relationSort:'score'});
+  assert.deepEqual(order(pastOnly),['남라온']);
+
+  const byRecent=renderStatusNotebook(state,'status',{relationFilter:'all',relationSort:'recent'});
+  assert.match(byRecent,/최근순 ↓/);
+  assert.deepEqual(order(byRecent).slice(0,2),['사현서','하나']);
+});

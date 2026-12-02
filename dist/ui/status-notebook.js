@@ -190,7 +190,97 @@ function cover(state, model) {
     </header>`;
 }
 
-function statusSheet(state,model) {
+const signedScore = score => (score > 0 ? '+' + score : String(score));
+
+function buildRelationEntries(model) {
+  const partySet = new Set(model.party);
+  const helperSet = new Set(model.helpers);
+  const nearbySet = new Set(model.nearby.map(person => person.name));
+  const pastMap = new Map(model.pastPeople.map(person => [person.name, person]));
+  const names = [];
+  const seen = new Set();
+  for (const name of [...model.affinities.keys(), ...pastMap.keys()]) {
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    names.push(name);
+  }
+  return names.map((name, index) => {
+    const record = model.affinities.get(name) ?? null;
+    const past = pastMap.get(name) ?? null;
+    const isCurrent = nearbySet.has(name);
+    const history = past
+      ? [past.travelled && '이전 동행', past.helped && '이전 협력', past.place, past.turn ? past.turn + '턴' : '프롤로그'].filter(Boolean).join(' · ')
+      : '';
+    return {
+      name,
+      index,
+      record,
+      score: record?.score ?? 0,
+      hasAffinity: Boolean(record),
+      isCurrent,
+      isParty: partySet.has(name),
+      isHelper: helperSet.has(name),
+      recency: past?.turn ?? (isCurrent ? model.turn : -1),
+      history,
+    };
+  });
+}
+
+function relationRowHTML(entry) {
+  const {name, record, score, hasAffinity, isCurrent, isParty, isHelper, history} = entry;
+  const isSpecial = Boolean(record && record.nextScore === null && record.stage !== '절친');
+  const isNegative = hasAffinity && score < 0;
+  const isWarmSpecial = isSpecial && !isNegative && record.stage !== '헤어진 사이';
+  const scoreTone = !hasAffinity ? 'is-zero'
+    : isNegative ? 'is-neg'
+    : isWarmSpecial ? 'is-special'
+    : score >= 30 ? 'is-high'
+    : score > 0 ? 'is-pos'
+    : 'is-zero';
+  const fillTone = isNegative ? 'is-neg' : isWarmSpecial ? 'is-special' : score >= 30 ? 'is-high' : 'is-pos';
+  const barPct = hasAffinity ? Math.min(100, Math.abs(score)) : 0;
+  const stageText = record?.stage || '만남 기록';
+  const scoreText = hasAffinity ? signedScore(score) : '—';
+  const targetText = !hasAffinity ? '—'
+    : isSpecial ? '확정'
+    : record.nextScore !== null ? `${score}/${record.nextScore}`
+    : score === 100 ? 'MAX'
+    : `${score}/100`;
+
+  const badges = [
+    isParty && '<span class="sb-rel-badge is-sub">동행</span>',
+    isHelper && '<span class="sb-rel-badge">협력</span>',
+    !isParty && isCurrent && '<span class="sb-rel-badge is-here">현장</span>',
+  ].filter(Boolean).join('');
+
+  return `<details class="sb-rel-row" data-notebook-detail="rel:${h(name)}" data-rel-person="${h(name)}">
+    <summary class="sb-rel-head">
+      <div class="sb-rel-top">
+        <div class="sb-rel-who">
+          <span class="sb-rel-name">${h(name)}</span>
+          ${badges}
+        </div>
+        <div class="sb-rel-stat">
+          <span class="sb-rel-stage${isWarmSpecial ? ' is-special' : isNegative ? ' is-neg' : ''}">${h(stageText)}</span>
+          <b class="sb-rel-score dossier-mono ${scoreTone}">${h(scoreText)}</b>
+        </div>
+      </div>
+      <div class="sb-rel-bar-row">
+        <div class="sb-rel-bar-track" aria-hidden="true"><div class="sb-rel-bar-fill ${fillTone}" style="width:${barPct}%"></div></div>
+        <span class="sb-rel-target dossier-mono">${h(targetText)}</span>
+      </div>
+    </summary>
+    <div class="sb-rel-body">
+      ${affinityReading(record, {showNext: true})}
+      <div class="sb-rel-meta">
+        <span>${isCurrent ? '현재 같은 장소' : '이전 만남 기록'}</span>
+        ${history ? `<span class="dossier-mono">${h(history)}</span>` : ''}
+      </div>
+    </div>
+  </details>`;
+}
+
+function statusSheet(state, model, {relationFilter = 'all', relationSort = 'score'} = {}) {
   const numericVals = model.attributes.map(([, , v]) => v).filter(Number.isFinite);
   const statSumVal = numericVals.length ? numericVals.reduce((a, b) => a + b, 0) : null;
   const statSumHTML = statSumVal !== null ? `SUM // ${gameNumber('stat:sum', statSumVal)}` : 'UNRECORDED';
@@ -208,30 +298,52 @@ function statusSheet(state,model) {
     bodyHTML: facts(secondary) + (model.identity.description ? `<p class="sb-profile-text">${h(model.identity.description)}</p>` : ''),
   });
 
+  const entries = buildRelationEntries(model);
+  const currentCount = entries.filter(entry => entry.isCurrent).length;
+  const pastCount = entries.length - currentCount;
+  const activeFilter = ['all', 'current', 'past'].includes(relationFilter) ? relationFilter : 'all';
+  const activeSort = relationSort === 'recent' ? 'recent' : 'score';
+
+  const partyShort = partySizeText(model.party).split(' · ')[0];
   const partyText = model.party.length ? model.party.join(', ') : '혼자 이동 중';
-  const relRows = [['동행 중', partyText+' · '+partySizeText(model.party)]];
-  if (model.helpers.length) relRows.push(['현장 협력 중', model.helpers.join(', ')]);
-  for (const r of model.reportedRelationships) relRows.push([r.name + ' (역할극 기록)', r.value]);
-  const nearbyNames = new Set(model.nearby.map(person=>person.name));
-  const pastRows = new Map(model.pastPeople.map(({name, place, turn, travelled, helped}) => [
-    name,
-    [travelled && '이전 동행', helped && '이전 협력', place, turn ? turn + '턴' : '프롤로그'].filter(Boolean).join(' · '),
-  ]));
-  const currentRows = new Map();
-  for (const name of model.affinities.keys()) {
-    if (nearbyNames.has(name)) currentRows.set(name,'');
-    else if (!pastRows.has(name)) pastRows.set(name,'');
-  }
-  function relationshipGroup(title,rows) {
-    if (!rows.size) return '';
-    const people = [...rows].map(([name,history]) => `<div><dt ${helper}>${h(name)}</dt><dd>
-      ${affinityReading(model.affinities.get(name),{showNext:true})}${history ? '<small>'+h(history)+'</small>' : ''}</dd></div>`).join('');
-    return `<div class="sb-sub-block"><span class="sb-sub-k dossier-mono" ${helper}>${h(title)}</span><dl class="sb-facts sb-affinities">${people}</dl></div>`;
-  }
+  const summaryPills = [
+    `<span class="sb-rel-pill${model.party.length ? ' is-sub' : ''} dossier-mono">동행 · ${h(partyText)} · ${h(partyShort)}</span>`,
+    model.helpers.length ? `<span class="sb-rel-pill">현장 협력 중 · ${h(model.helpers.join(', '))}</span>` : '',
+    ...model.reportedRelationships.map(r => `<span class="sb-rel-pill is-note">역할극 기록 · ${h(r.name)}: ${h(r.value)}</span>`),
+  ].filter(Boolean).join('');
+
+  const filterButtons = [
+    ['all', `전체 ${entries.length}`, `전체 인물 ${entries.length}명`],
+    ['current', `현재 ${currentCount}`, `현재 만난 인물 ${currentCount}명`],
+    ['past', `이전 ${pastCount}`, `이전에 만난 인물 ${pastCount}명`],
+  ].map(([key, label, ariaLabel]) =>
+    `<button type="button" class="sb-rel-filter dossier-mono${activeFilter === key ? ' is-active' : ''}" data-act="relation-filter" data-id="${key}" aria-pressed="${activeFilter === key}" aria-label="${h(ariaLabel)}" title="${h(ariaLabel)}">${h(label)}</button>`
+  ).join('');
+
+  const sortButton = `<button type="button" class="sb-rel-sort dossier-mono" data-act="relation-sort" data-id="${activeSort === 'score' ? 'recent' : 'score'}" aria-label="호감도 정렬 기준 전환">${activeSort === 'score' ? '호감도순 ↓' : '최근순 ↓'}</button>`;
+
+  const filtered = entries
+    .filter(entry => activeFilter === 'all' ? true : activeFilter === 'current' ? entry.isCurrent : !entry.isCurrent)
+    .sort((a, b) => {
+      if (activeSort === 'score') {
+        return (b.score - a.score) || (Number(b.isCurrent) - Number(a.isCurrent)) || (Number(b.isParty) - Number(a.isParty)) || (b.recency - a.recency) || (a.index - b.index);
+      }
+      return (Number(b.isCurrent) - Number(a.isCurrent)) || (b.recency - a.recency) || (b.score - a.score) || (a.index - b.index);
+    });
+
+  const listHTML = entries.length
+    ? `<div class="sb-rel-toolbar">
+        <div class="sb-rel-filters" role="group" aria-label="인연 목록 필터">${filterButtons}</div>
+        ${sortButton}
+      </div>
+      ${filtered.length
+        ? `<div class="sb-rel-list">${filtered.map(relationRowHTML).join('')}</div>`
+        : `<p class="sb-rel-empty">${activeFilter === 'current' ? '현재 대면 중인 인물이 없습니다.' : '이전에 만난 인물이 없습니다.'}</p>`}`
+    : '<p class="sb-rel-empty">아직 만난 인물이 없습니다.</p>';
+
   const relSummaryParts = [
-    facts(relRows),
-    relationshipGroup('현재 만난 인물',currentRows),
-    relationshipGroup('이전에 만난 인물',pastRows),
+    `<div class="sb-rel-summary">${summaryPills}</div>`,
+    listHTML,
     model.relationships ? `<div class="sb-sub-block"><span class="sb-sub-k dossier-mono" ${helper}>등반자가 기록한 관계</span><p class="sb-profile-text">${h(model.relationships)}</p></div>` : '',
     actionButton('만남·동행 관리 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="companion"'),
   ].join('');
@@ -239,7 +351,7 @@ function statusSheet(state,model) {
   const relationsDetail = renderDisclosure({
     className: 'sb-detail',
     attrs: 'data-notebook-detail="dossier-relations"',
-    summaryHTML: `<strong ${emphasis}>인연 · 관계</strong><span class="dossier-mono" ${helper}>${currentRows.size + pastRows.size}명</span>`,
+    summaryHTML: `<strong ${emphasis}>인연 · 관계</strong><span class="dossier-mono" ${helper}>${entries.length}명</span>`,
     bodyHTML: relSummaryParts,
   });
 
@@ -546,14 +658,14 @@ function currencyBar(model) {
 }
 
 /** The notebook is a projection of the current slot. Switching a sheet never mutates a save. */
-export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-status-rail', bagCategory = 'all', bagItem = null} = {}) {
+export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-status-rail', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score'} = {}) {
   const selected = normalizeTab(activeTab);
   const model = statusData(state);
   const prefix = id + '-notebook';
   const index = renderTabs({id: prefix, label: '오퍼레이터 도시에 탭', items: tabs, value: selected, action: 'status-tab', className: 'sb-tabs' + (model.career?.canAdvance ? ' has-job-ready' : '')});
 
   const renderByKey = {
-    status: () => statusSheet(state,model),
+    status: () => statusSheet(state, model, {relationFilter, relationSort}),
     quest: () => questSheet(state, model),
     bag: () => bagSheet(state, model, bagCategory, bagItem),
     job: () => jobSheet(state, model),

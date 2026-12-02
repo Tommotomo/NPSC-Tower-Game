@@ -80,7 +80,7 @@ let creationDraft = {};
 let editDraft = null, editStart = null, savingProfile = false;
 let changingParty = false, campaignPrompt = null;
 let toolBeforeSettings = 'map', modelOpen = false, settingsTab = 'general';
-let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null;
+let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score';
 let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
 let closing = false, afterClose = null;
@@ -642,7 +642,7 @@ function campaignEntryButton() {
 
 function showPlay() {
   const editingLogId = editingLog?.surface === 'scene' ? editingLog.id : null;
-  const html = sceneView({state,companion:scenePerson(state),statusTab,notebookOpen,bagCategory,bagItem,editingLogId});
+  const html = sceneView({state,companion:scenePerson(state),statusTab,notebookOpen,bagCategory,bagItem,relationFilter,relationSort,editingLogId});
   const form = $('action-form');
   motion.sync();
   if (!form || shownSlot !== state.id) {
@@ -1407,7 +1407,7 @@ function setGame(next) {
   stopWaitingTimer();
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {shop:'all', bag:'all'}; fieldBagItem = null;
   fieldShopId = 'general'; fieldTradeMode = 'buy';
-  statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null;
+  statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null; relationFilter = 'all'; relationSort = 'score';
   journalSearch.reset();
   playWindows.clear();
   state = next; creating = false; activePanel = 'map'; replyError = '';
@@ -1797,6 +1797,26 @@ document.addEventListener('click',async event => {
       revealMapSelection(mapHost()?.querySelector('.floor-map__viewport'),true);
       showToast('TARGET', `지도에서 [${placeName(target)}] 지점을 포커스했습니다.`);
     }
+    return;
+  }
+  if (action === 'relation-filter') {
+    const next = ['all', 'current', 'past'].includes(id) ? id : 'all';
+    if (relationFilter === next) return;
+    sfx.play('click');
+    relationFilter = next;
+    showPlay();
+    motion.sync();
+    $('play-status-rail')?.querySelector(`[data-act="relation-filter"][data-id="${CSS.escape(next)}"]`)?.focus({preventScroll:true});
+    return;
+  }
+  if (action === 'relation-sort') {
+    const next = id === 'recent' ? 'recent' : 'score';
+    if (relationSort === next) return;
+    sfx.play('click');
+    relationSort = next;
+    showPlay();
+    motion.sync();
+    $('play-status-rail')?.querySelector('[data-act="relation-sort"]')?.focus({preventScroll:true});
     return;
   }
   if (action === 'bag-category') {

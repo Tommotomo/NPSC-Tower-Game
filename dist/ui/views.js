@@ -371,9 +371,9 @@ export function sceneArtwork(state,{controls=true}={}) {
   </header>`;
 }
 
-export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, editingLogId = null}) {
+export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', editingLogId = null}) {
   return `<div class="play-desk is-reading-layout${notebookOpen ? ' notebook-open' : ''}">
-    ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem})}
+    ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem,relationFilter,relationSort})}
     <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
       ${sceneArtwork(state)}
       <div class="vx-scene-meta">
