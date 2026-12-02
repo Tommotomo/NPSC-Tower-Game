@@ -98,7 +98,7 @@ export function expeditionActionPad(state, choices, action) {
   for (const option of choices) {
     const {id, label, damage, incomingDamage, incomingTarget, defeatsTarget, combatSkill, combatTactic, assistDamage, guardBonus, blocked} = option;
     const disabled = Boolean(state.pendingReply || blocked);
-    const baseAttrs = `data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${blocked ? ` title="${h(blocked)}"` : ''}${disabled ? ' disabled' : ''}`;
+    const baseAttrs = `data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${blocked ? ` data-expedition-locked title="${h(blocked)}"` : ''}${disabled ? ' disabled' : ''}`;
     const attack = profiles.find(entry => id === state.place + '-attack-' + entry.id);
     if (attack) {
       if (!counterTargetName && incomingTarget?.name) counterTargetName = incomingTarget.name;

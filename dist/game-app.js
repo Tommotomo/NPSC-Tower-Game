@@ -377,7 +377,7 @@ function paintReplyControls() {
   }
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"],[data-act="inn-open"]')) {
-    button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct();
+    button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct() || button.hasAttribute('data-expedition-locked');
   }
   for (const button of content.querySelectorAll('[data-job-stage]')) {
     button.disabled = button.hasAttribute('data-job-locked') || !canAct();
