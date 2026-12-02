@@ -5,10 +5,11 @@ import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
 import {expeditionEncounter, nearestScoutTrace, recordExpeditionEncounter} from './expedition.js';
 import {matchSkillProfile,traitProfile} from './job-aptitude.js';
 import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,unpaidVitalMilestones,validStatGrowth,VITAL_GAIN_PER_MILESTONE} from './stat-growth.js';
-import {FIRST_VISIT_XP,RP_DISCOVERY_XP} from './rp-exploration.js';
 import {BASE_LEVEL_XP,flatCurve,growingCurve,MAX_LEVEL,xpToNextLevel} from './level-xp.js';
+import {curveFor,earnedXp,initialCareer,JOB_STAGE_LEVELS as levels,progression,sheetLevel,supportedLevel} from './character-progression.js';
+import {clampCompanionHealth} from './party-health.js';
+export {getCharacterLevel,initialCareer} from './character-progression.js';
 
-const levels = [1,15,30,50,75,100,150,MAX_LEVEL];
 const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
 const arms = new Map();
 for (const entry of JOB_CATALOG.flatMap(job=>[job,...job.branches])) {
@@ -26,63 +27,6 @@ function currentWeapon(state, defaultWeapon) {
   if (!id) return null;
   return JOB_WEAPONS.find(item=>item.id === id && state.items?.[id] > 0)
     || state.field.dynamicItems?.find(item=>item.id === id && item.quantity > 0) || null;
-}
-
-// Permanent receipts survive revisions, interrupted scenes and pre-career saves.
-// Reopening a notebook or replaying a resolved encounter never awards XP again.
-function earnedXp(state) {
-  const events = new Set(), firstVisits = new Set(), findings = new Set();
-  for (const line of state.log || []) {
-    if (line?.role !== 'system') continue;
-    if (line.cityEvent && !line.fieldUtility && !/^tower\d+-(?:trace|response|register)$/.test(line.cityEvent)) events.add(line.cityEvent);
-    if (Array.isArray(line.firstVisits)) for (const place of line.firstVisits) firstVisits.add(place);
-    if (line.rpDiscovery?.key) findings.add(line.place+':'+line.rpDiscovery.key);
-  }
-  const field = state.field || {};
-  const tower = state.tower || {};
-  return 100 * ((tower.clearedFloors?.length || 0) + (field.trips || 0) + Number(state.completed === true)
-      + Object.values(field.quests || {}).filter(q=>q === 'claimed').length)
-    + 25 * ((tower.observedFloors?.length || 0) + (field.discoveries?.length || 0))
-    + 60 * events.size + FIRST_VISIT_XP * firstVisits.size + RP_DISCOVERY_XP * findings.size;
-}
-
-function sheetLevel(sheet) {
-  const match = /^(?:(?:lv\.?|level|레벨)\s*)?(\d+)(?:\s*레벨)?$/iu.exec(String(sheet?.level ?? '').trim());
-  return match ? Number(match[1]) : null;
-}
-
-const supportedLevel = value=>value === null ? null : Math.min(MAX_LEVEL,Math.max(1,value));
-const curveFor = career=>career.xpCurve===growingCurve.version ? growingCurve : flatCurve;
-
-export function initialCareer(state,{legacy=false}={}) {
-  const start = supportedLevel(sheetLevel(state.player?.sheet));
-  const receipts=earnedXp(state);
-  const curve=legacy ? flatCurve : growingCurve;
-  return {stage:0,jobId:null,branchId:null,weaponSlot:'main',syncedSheetLevel:start,
-    xpCurve:curve.version,xpOffset:start===null ? 0 : curve.xpAt(start)-receipts,
-    bonusXp:0,prepared:null,readyAt:{},lastUse:null,masteredId:null,
-    statGrowth:initialStatGrowth(Math.min(Number.MAX_SAFE_INTEGER,receipts),start===null ? curve.levelAt(receipts)-1 : 0)};
-}
-
-function progression(state,career) {
-  const curve=curveFor(career);
-  const earned = earnedXp(state)+career.bonusXp;
-  let offset = career.xpOffset;
-  const raw = Math.max(0,earned+offset);
-  const previousLevel=curve.levelAt(raw);
-  const entered = sheetLevel(state.player?.sheet);
-  const recorded = supportedLevel(entered);
-  const legacy = career.syncedSheetLevel === undefined;
-  if (recorded !== null && recorded !== career.syncedSheetLevel && (!legacy || previousLevel !== recorded)) {
-    // A numeric setting is the player's chosen level, even after advancement.
-    offset = curve.xpAt(recorded)-earned;
-  } else if (legacy && recorded === null && previousLevel<levels[career.stage]) {
-    // An unnumbered old sheet keeps its previously displayed career level.
-    const withinLevel=raw-curve.xpAt(previousLevel);
-    offset = curve.xpAt(levels[career.stage])+withinLevel-earned;
-  }
-  const xp = Math.max(0,earned+offset);
-  return {curve,offset,xp,level:curve.levelAt(xp),entered,receipts:Math.min(Number.MAX_SAFE_INTEGER,earned)};
 }
 
 // Rebase only the cost of levels already reached. Unspent XP (including
@@ -177,6 +121,7 @@ export function syncCharacterLevel(state,options={}) {
   if (entered !== null && entered !== level) {
     state.player = {...state.player,sheet:{...state.player.sheet,level:String(level)}};
   }
+  clampCompanionHealth(state);
 }
 
 export function validStagedGrowth(state,scene) {

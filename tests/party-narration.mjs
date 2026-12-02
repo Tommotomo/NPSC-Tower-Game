@@ -171,5 +171,5 @@ test('a new local character retains the introduction that the player actually wi
   assert.equal(state.encounter,'수린');
   changeParty(state,'join','수린');
   stage(state,'수린아, 아까 말한 나루가 어디야?');
-  assert.deepEqual(packet(state).roster.voices,[{name:'수린',introduction:evidence}]);
+  assert.deepEqual(packet(state).roster.voices,[{name:'수린',progression:{level:1,job:null,branch:null},introduction:evidence}]);
 });

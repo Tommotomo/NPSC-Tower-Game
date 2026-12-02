@@ -69,12 +69,12 @@ export function canAppearHere(state,name) {
   return name !== state.player.name && !!route && (route.includes(name) || route.includes(travelPartner(name,state.player.name)));
 }
 
-function candidate(name,playerName) {
+function candidate(name,state) {
   const person=castPerson(name);
   if (!person) return {name,role:'현장에서 만날 인물',cue:''};
   const speech=characterSpeechSamples(person);
-  const progression = castProgression(person);
-  const partner=travelPartner(name,playerName);
+  const progression = castProgression(person,state);
+  const partner=travelPartner(name,state.player.name);
   return {name, gender:person.gender, role:person.role, cue:observable[name]+(partner ? ' '+partner+'도 곁에 함께 있다.' : ''),
     ...(partner ? {accompaniedBy:partner} : {}),
     ...(progression ? {progression:{level:progression.level,job:progression.job,branch:progression.branch}} : {}),
@@ -122,7 +122,7 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
     const chosen=[...new Set([...direct,...mentioned.map(p=>p.name)])]
       .filter(name=>name!==state.player.name && !roster.present.includes(name));
     if (chosen.length) {
-      return {mode:'free',candidates:chosen.slice(0,4).map(name=>candidate(name,state.player.name)),allowLocal:true};
+      return {mode:'free',candidates:chosen.slice(0,4).map(name=>candidate(name,state)),allowLocal:true};
     }
     const localPool=(pool || []).filter(name=>name!==state.player.name && !roster.present.includes(name));
     const seed=state.id+'|'+state.place+'|'+player.turn;
@@ -130,7 +130,7 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
     const candidates=localPool
       .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
         stableRank(seed+'|'+left)-stableRank(seed+'|'+right))
-      .slice(0,2).map(name=>candidate(name,state.player.name));
+      .slice(0,2).map(name=>candidate(name,state));
     return {mode:'free',candidates,allowLocal:true};
   }
   const privacyText=/마주|맞닥|우연히.{0,20}만[나난]/u.test(text) ? text.replace(walkingAlone,'') : text;
@@ -144,7 +144,7 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
   const incoming=[...text.matchAll(approachesPlayer)];
   const named=seek.test(text) || incoming.length ? soughtNames(text,state,roster,mentioned,incoming) : [];
   if (named.length) {
-    const candidates=named.filter(name=>canAppearHere(state,name) || !castPerson(name)).slice(0,3).map(name=>candidate(name,state.player.name));
+    const candidates=named.filter(name=>canAppearHere(state,name) || !castPerson(name)).slice(0,3).map(name=>candidate(name,state));
     return candidates.length ? {mode:'sought',candidates,allowLocal:false} : noCasting();
   }
   // An active conversation or a mention of a particular offstage person
@@ -164,6 +164,6 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
       !leftBehind.includes(name) && !leftBehind.includes(travelPartner(name,state.player.name)))
     .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
       stableRank(seed+'|'+left)-stableRank(seed+'|'+right))
-    .slice(0,2).map(name=>candidate(name,state.player.name));
+    .slice(0,2).map(name=>candidate(name,state));
   return {mode:activelySeeking ? 'sought':'chance',candidates,allowLocal:true};
 }

@@ -221,7 +221,7 @@ export function validTower(state) {
   if (!validNpcTrail(t.npcTrail)) return false;
   if (!Array.isArray(t.observedFloors) || !t.observedFloors.every(f => f > 0 && exploredSet.has(f))) return false;
   const observedSet = new Set(t.observedFloors);
-  if (!validEnemyHealth(t,state.log) || !validCompanionHealth(t,state.field?.companionBonuses)) return false;
+  if (!validEnemyHealth(t,state.log) || !validCompanionHealth(t,state.field?.companionBonuses,state)) return false;
   if (observedSet.size !== t.observedFloors.length || t.hornObserved !== observedSet.has(1)) return false;
   if (t.highestFloor !== Math.max(0, ...exploredSet)) return false;
   const firstZoneEnd = zoneById('Z01').endFloor;

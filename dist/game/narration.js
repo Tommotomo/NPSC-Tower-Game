@@ -241,8 +241,9 @@ function sceneRoster(state, current, roster, chosenOpening, dossier) {
   const voices = otherVoices.flatMap(person=>{
     if (!person.canon) {
       const introduction = storyIntroduction(state,person.name)?.evidence;
-      if (!introduction && !person.expedition) return [];
+      if (!introduction && !person.expedition && !person.progression) return [];
       return [{name:person.name,...(person.expedition ? {gender:person.gender,role:person.role} : {}),
+        ...(person.progression ? {progression:person.progression} : {}),
         ...(introduction ? {introduction:clip(introduction,240)} : {})}];
     }
     if (person.name===state.encounter || person.name===state.companion) return [];
@@ -471,7 +472,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
       .map(line => ({role:line.role,...(line.speaker ? {speaker:line.speaker} : {}),text:clip(line.text,current.player.sceneAction==='start-campaign' ? 2000 : 700)}));
   }
   scene.offstageReferences = sheetInquiry ? {people:[]} : offstageReferences(current.player.text,publicContext,actor.name,
-    [...roster.present,...casting.candidates.map(person=>person.name)]);
+    [...roster.present,...casting.candidates.map(person=>person.name)],state);
   const relatedNames = new Set([...roster.present,...scene.offstageReferences.people.map(person=>person.name)]);
   scene.confirmedRelationships = confirmedRelationships(state,current.player.text,relatedNames);
   const affinities = characterAffinities(state);

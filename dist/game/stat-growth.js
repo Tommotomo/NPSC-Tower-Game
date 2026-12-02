@@ -1,6 +1,7 @@
 import {STAT_FIELDS} from './stat-fields.js';
 import {BASE_LEVEL_XP,MAX_LEVEL} from './level-xp.js';
 import {equipmentStatBonus} from './equipment-enhance.js';
+export {initialStatGrowth} from './character-progression.js';
 
 const statNames = new Map(STAT_FIELDS.map(({key,label})=>[key,label]));
 const emptyAllocation = ()=>Object.fromEntries(STAT_FIELDS.map(({key})=>[key,0]));
@@ -16,10 +17,6 @@ export function unpaidVitalMilestones(from,to,paid=[]) {
     if (!paid.includes(level)) levels.push(level);
   }
   return levels;
-}
-
-export function initialStatGrowth(receiptXp=0,earned=0) {
-  return {earned,receiptXp,allocated:emptyAllocation()};
 }
 
 export function validStatGrowth(growth) {

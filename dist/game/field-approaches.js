@@ -51,7 +51,7 @@ function assistance(state,main,side) {
   const offers=[];
   for (const name of state.partyMembers) {
     const person=castPerson(name);
-    const career=castProgression(person);
+    const career=castProgression(person,state);
     if (!career?.job) continue;
     const job=person.progression.jobId;
     const score=affinities.get(name)?.score || 0;

@@ -9,7 +9,7 @@ import {getJobView} from '../game/job-system.js';
 import {effectiveStat} from '../game/stat-growth.js';
 import {characterAffinities} from '../game/affinity.js';
 import {sceneSpeaker} from '../game/scene-memory.js';
-import {castPerson, castProgression} from '../game/cast-library.js';
+import {castPerson} from '../game/cast-library.js';
 import {towerNpcs} from '../game/tower-npc-data.js';
 import {localShopkeepers, partyPerson, partyRoster, resolveSpeakerAlias, speakerAliases} from '../game/party.js';
 import {isNonSceneLookup, scanScenePresence} from '../game/party-events.js';
@@ -178,12 +178,13 @@ function peopleRecord(state,field,log) {
     const canon = castPerson(name);
     const knownNpc = recordedNpcs.has(name) || towerNpcRoles.has(name) || canon;
     const kind = roster.travellers.includes(name) ? 'party' : knownNpc ? 'npc' : 'extra';
-    nearby.set(name,{name,kind,role:towerNpcRoles.get(name) ?? role,...(canon ? {progression:castProgression(canon)} : {}),affection:affinities.get(name) ?? null,thought:null,speech:speech.get(name) ?? null});
+    const progression = partyPerson(name,state).progression;
+    nearby.set(name,{name,kind,role:towerNpcRoles.get(name) ?? role,...(progression ? {progression} : {}),affection:affinities.get(name) ?? null,thought:null,speech:speech.get(name) ?? null});
   }
   for (const name of new Set([state.encounter,...roster.present])) {
     if (!name) continue;
     if (!roster.travellers.includes(name) && hasMatchingName(departedInStay, name)) continue;
-    const profile = partyPerson(name);
+    const profile = partyPerson(name,state);
     const role = ['ai','local'].includes(introductions.get(name)) ? '장면에서 만난 인물' :
       !profile.canon && !introductions.has(name) ? '이 장면에서 만남' : profile.role;
     present(name,role);
@@ -191,12 +192,12 @@ function peopleRecord(state,field,log) {
   if (field.atShop && state.place === 'prep') present(field.merchant,'보급 상인');
   for (const name of currentCityPeople) present(name,'이 장면에서 만남');
   for (const name of currentSpeakers) {
-    const profile = partyPerson(name);
+    const profile = partyPerson(name,state);
     present(name, profile.canon ? profile.role : '이 장면에서 만남');
   }
   for (const name of narratedHere) {
     if (hasMatchingName(departed, name)) continue;
-    const profile = partyPerson(name);
+    const profile = partyPerson(name,state);
     present(name, profile.canon ? profile.role : '이 장면에서 만남');
   }
   return {

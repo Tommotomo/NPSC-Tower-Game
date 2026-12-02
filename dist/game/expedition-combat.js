@@ -6,7 +6,7 @@ import {openingAttacks} from './expedition-ambushes.js';
 import {spendJobPreparation} from './job-preparation.js';
 import {travellingParty} from './party.js';
 import {partyAffinityPerks} from './affinity-perks.js';
-import {changeCompanionHp,companionHealth,restCompanions,sameCompanionHealth} from './party-health.js';
+import {changeCompanionHp,clampCompanionHealth,companionHealth,restCompanions,sameCompanionHealth} from './party-health.js';
 
 export const COMBAT_SKILL_MP_COST = 3;
 export const DEFEND_MP_GAIN = 3;
@@ -96,7 +96,7 @@ export function isGuardCharged(state,floor=state.tower?.activeFloor) {
   return false;
 }
 
-function strikeTarget(state,rotate) {
+function strikeTarget(state,rotate,options) {
   const player={kind:'player',name:state.player.name};
   const members=travellingParty(state);
   if (!rotate || !members.length) return player;
@@ -108,16 +108,16 @@ function strikeTarget(state,rotate) {
   for (let step=1;step<=party.length;step++) {
     const name=party[(previous+step)%party.length];
     if (name===player.name) return player;
-    if (companionHealth(state,name)?.current>0) return {kind:'companion',name};
+    if (companionHealth(state,name,options)?.current>0) return {kind:'companion',name};
   }
   return player;
 }
 
-function enemyStrike(state,floor,kind,legacy=false,{guarded=false,staggered=false}={}) {
+function enemyStrike(state,floor,kind,legacy=false,{guarded=false,staggered=false,legacyLevels=false}={}) {
   const foe=opponents.get(floor);
-  const target=strikeTarget(state,kind==='counter' && !legacy);
+  const target=strikeTarget(state,kind==='counter' && !legacy,{legacyLevels});
   const isPlayer=target.kind==='player';
-  const pool=isPlayer ? playResource(state,'hp') : companionHealth(state,target.name);
+  const pool=isPlayer ? playResource(state,'hp') : companionHealth(state,target.name,{legacyLevels});
   if (!foe || !pool || pool.current<=0) return null;
   const support=legacy ? {guard:0} : partyCombatSupport(state);
   const armor=(isPlayer ? Math.floor((effectiveStat(state,'VIT') ?? 0)/4) : 0)+support.guard;
@@ -151,9 +151,9 @@ export function checkEnemyStrike(state,strike,kind) {
   }
 }
 
-export function applyEnemyStrike(state,strike) {
+export function applyEnemyStrike(state,strike,options) {
   if (!strike || !(strike.damage>0)) return;
-  if (strike.target?.kind==='companion') changeCompanionHp(state,strike.target.name,-strike.damage);
+  if (strike.target?.kind==='companion') changeCompanionHp(state,strike.target.name,-strike.damage,options);
   else changePlayResource(state,'hp',-strike.damage);
 }
 
@@ -334,6 +334,7 @@ export function validStagedCombat(state,scene) {
   if (incoming.length>1) return false;
   if (hits.length || incoming.length || tactic?.kind==='defend') {
     const floor=state.tower.activeFloor, receipt=incoming[0], strike=receipt?.enemyStrike;
+    let legacyLevels=false;
     if ((hit && !legacyHit || tactic?.kind==='defend') && !strike) return false;
     if (strike) {
       const counter=Boolean(hits.length || tactic?.kind==='defend');
@@ -342,16 +343,22 @@ export function validStagedCombat(state,scene) {
       if (tactic?.kind==='defend' && (receipt!==tactics[0] || !strike.guarded)) return false;
       if (hit?.attack==='skill' && !strike.staggered) return false;
       if (hit && hit.attack!=='skill' && (strike.guarded || strike.staggered)) return false;
-      const expectedStrike=enemyStrike(state,floor,counter ? 'counter' : 'opening',legacyStrike,{
+      const strikeOptions={
         guarded:tactic?.kind==='defend',
         staggered:hit?.attack==='skill',
-      });
+      };
+      let expectedStrike=enemyStrike(state,floor,counter ? 'counter' : 'opening',legacyStrike,strikeOptions);
+      if (!matchesStrike(strike,expectedStrike,legacyStrike)) {
+        // Pending turns from before NPC growth retain their already resolved HP.
+        legacyLevels=true;
+        expectedStrike=enemyStrike(state,floor,counter ? 'counter' : 'opening',legacyStrike,{...strikeOptions,legacyLevels});
+      }
       if (receipt.role!=='system' || scene.place!==state.place || !matchesStrike(strike,expectedStrike,legacyStrike)) return false;
       if (!counter && (!openingAttacks[floor] || receipt.cityEvent!==state.place+'-trace' ||
           state.tower.observedFloors.includes(floor) || !scene.tower.observedFloors.includes(floor))) return false;
     }
     // A combat turn staged by an older save has no incoming strike. Preserve its original HP.
-    if (strike) applyEnemyStrike(projection,strike);
+    if (strike) applyEnemyStrike(projection,strike,{legacyLevels});
     if (strike?.kind==='opening' || hits[0]?.combatHit.hp===0) spendJobPreparation(projection);
     const milestones=(scene.career?.statGrowth?.vitalMilestones?.length ?? 0)-(state.career?.statGrowth?.vitalMilestones?.length ?? 0);
     if (milestones>0) growPlayResources(projection,milestones*VITAL_GAIN_PER_MILESTONE);
@@ -367,8 +374,15 @@ export function validStagedCombat(state,scene) {
   if (!hits.length && !incoming.length && !tactic && state.place===scene.place && scene.place==='tower'+state.tower.activeFloor &&
       scene.log.some(row=>row.role==='system' && row.cityEvent===restEvent) && !state.log.some(row=>row.cityEvent===restEvent)) {
     restCompanions(projection);
+    if (!sameCompanionHealth(projection.tower,scene.tower)) {
+      const legacyProjection={...state};
+      restCompanions(legacyProjection,{legacyLevels:true});
+      if (sameCompanionHealth(legacyProjection.tower,scene.tower)) projection.tower=legacyProjection.tower;
+    }
   }
-  if (!sameCompanionHealth(projection.tower,scene.tower)) return false;
+  const healthProjection={...state,...scene,tower:projection.tower,log:state.log.concat(scene.log)};
+  clampCompanionHealth(healthProjection);
+  if (!sameCompanionHealth(healthProjection.tower,scene.tower)) return false;
   for (const floor of scene.tower.clearedFloors) delete expected[floor];
   const staged=scene.tower.enemyHp;
   return Object.keys(expected).length===Object.keys(staged).length && Object.entries(expected).every(([floor,hp])=>staged[floor]===hp);

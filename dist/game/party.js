@@ -1,5 +1,5 @@
 import {castCanon} from './cast-canon-data.js';
-import {castPerson,characterReference} from './cast-library.js';
+import {castPerson,characterReference,npcLevel} from './cast-library.js';
 import {metMagoHere,metTowerNpcs,permitsMagoPresence} from './tower-npc.js';
 
 const customRole = '직접 등록한 인물';
@@ -85,9 +85,10 @@ export function partyPerson(name,state) {
   if (!person) {
     const npc=metTowerNpcs(state).find(record=>record.name===name);
     return {name,role:npc?.role ?? customRole,...(npc ? {gender:npc.gender} : {}),canon:false,expedition:Boolean(npc),
+      ...(state && travellingParty(state).includes(name) ? {progression:{level:npcLevel(state,name),job:null,branch:null}} : {}),
       craft:npc?.background.join('\n\n') ?? '',appearance:'',manner:'',speech:[],relationships:[]};
   }
-  const ref = characterReference(person);
+  const ref = characterReference(person,state);
   return {name,gender:ref.gender,role:ref.title,canon:true,progression:ref.progression,craft:ref.background.join('\n\n'),appearance:ref.appearance.join('\n\n'),
     manner:ref.behavior.join('\n\n'),speech:ref.speech,...(ref.voice ? {voice:ref.voice} : {}),relationships:ref.relationships,
     ...(ref.brief ? {brief:ref.brief} : {}),...(ref.summary ? {summary:ref.summary} : {}),
@@ -180,7 +181,7 @@ export function travellingParty(state) {
 export function npcPortraitLevel(state,name) {
   if (!name || name === state.player?.name) return null;
   const level = castPerson(name)?.progression?.level;
-  if (travellingParty(state).includes(name)) return level ?? 1;
+  if (travellingParty(state).includes(name)) return npcLevel(state,name);
   return level == null ? null : '???';
 }
 

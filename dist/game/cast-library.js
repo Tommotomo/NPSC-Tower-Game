@@ -1,5 +1,7 @@
 import {castCanon,castContext} from './cast-canon-data.js';
 import {JOB_CATALOG} from './job-catalog.js';
+import {getCharacterLevel} from './character-progression.js';
+import {MAX_LEVEL} from './level-xp.js';
 
 const people = new Map(castCanon.map(person => [person.name,person]));
 const canaan = new Set(['모세','미리암','카인']);
@@ -20,9 +22,20 @@ export function castPerson(name) {
   return people.get(name);
 }
 
-export function castProgression(person) {
+// Canon levels describe the start of the climb. Named NPCs keep their lead
+// as the player grows, even while offstage; custom recruits start at level one.
+function growingLevel(state,base) {
+  return Math.min(MAX_LEVEL,base+(state ? getCharacterLevel(state)-1 : 0));
+}
+
+export function npcLevel(state,name) {
+  return growingLevel(state,castPerson(name)?.progression?.level ?? 1);
+}
+
+export function castProgression(person,state) {
   if (!person?.progression) return null;
-  const {level, jobId, branchId, note} = person.progression;
+  const {jobId, branchId, note} = person.progression;
+  const level=growingLevel(state,person.progression.level);
   const job = JOB_CATALOG.find(entry => entry.id === jobId);
   const branch = job?.branches.find(entry => entry.id === branchId);
   return {level, job:job?.name ?? null, branch:branch?.name ?? null, note};
@@ -84,10 +97,10 @@ export function speechRegister(person) {
 
 // Only attributed material enters a model request. Archival material whose
 // speaker is unknown remains solely a reading reference in the atlas.
-export function characterReference(person) {
+export function characterReference(person,state) {
   const {title,background,appearance,behavior,speech,voice,brief} = person.profile;
   return {
-    name:person.name, gender:person.gender, title, background, appearance, behavior, speech, brief, progression:castProgression(person),
+    name:person.name, gender:person.gender, title, background, appearance, behavior, speech, brief, progression:castProgression(person,state),
     ...(voice ? {voice} : {}),
     ...(brief && brief !== person.summary ? {summary:person.summary} : {}),
     ...(brief && person.details?.length ? {records:person.details} : {}),
@@ -118,7 +131,7 @@ export function mentionedPeople(text, actorName, {includeCompanion = false, rela
   return candidates.sort((a,b)=>a.index-b.index).map(entry=>entry.person);
 }
 
-export function offstageReferences(words, pastTurns, actorName, presentNames = ['남라온']) {
+export function offstageReferences(words, pastTurns, actorName, presentNames = ['남라온'], state) {
   const present = new Set(presentNames);
   const offstage = text => mentionedPeople(text,actorName,{includeCompanion:true}).filter(person=>!present.has(person.name));
   let subjects = offstage(words);
@@ -133,7 +146,7 @@ export function offstageReferences(words, pastTurns, actorName, presentNames = [
   }
   const includeGroup = groupWasNamed || subjects.some(p=>canaan.has(p.name));
   return {
-    people:subjects.map(characterReference),
+    people:subjects.map(person=>characterReference(person,state)),
     ...(includeGroup ? {groups:{가나안:castContext.groups.가나안}} : {}),
   };
 }

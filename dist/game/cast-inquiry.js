@@ -69,11 +69,11 @@ export function castTestimony(words, speaker, present = []) {
   return {role:'companion',topic:'cast.testimony',speaker,text};
 }
 
-function record(person, section) {
+function record(person, section, state) {
   const profile = person.profile;
   if (section.key === 'gender') return person.gender;
   if (section.key === 'progression') {
-    const progression = castProgression(person);
+    const progression = castProgression(person,state);
     return [person.role, castProgressionLabel(progression), progression?.note].filter(Boolean).join('\n');
   }
   if (section.key === 'identity') return profile.brief || profile.background.join('\n\n') || profile.title;
@@ -156,7 +156,7 @@ export function castInquiry(words, actorName, interlocutor, state) {
       continue;
     }
     for (const person of subjects) {
-      const excerpt = record(person, section);
+      const excerpt = record(person, section, state);
       passages.push(excerpt
         ? '도시록에서 ' + person.name + '의 ' + section.label + ' 항목을 펼친다.\n\n' + excerpt
         : person.name + ' — ' + section.label + ' 기록 없음.');
