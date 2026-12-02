@@ -12,6 +12,7 @@ import {rpAbilityCost} from './rp-resources.js';
 import {playResource} from './play-resources.js';
 import { arrivalNarration, companionGesture, interpret } from './narrative.js';
 import { initialField, validField } from './field-kit.js';
+import { refreshArrivalQuests } from './board-quests.js';
 import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-db.js';
 import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} from './tower-npc.js';
 import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
@@ -428,6 +429,9 @@ export function setLocation(state, placeId, {arriving=false,via=null}={}) {
   if (via && !state.visited.includes(via)) state.visited.push(via);
   if (!state.visited.includes(placeId)) state.visited.push(placeId);
   state.ui.target = state.ui.explorePick = state.ui.mapPick = placeId;
+  if (arriving && state.field && placeById[placeId]?.region) {
+    refreshArrivalQuests(state, placeId);
+  }
 }
 
 export function moveTo(state, placeId) {

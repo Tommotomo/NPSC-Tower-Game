@@ -26,8 +26,8 @@ export function equipmentPanel(equipment, revision, busy) {
       <li class="equip-cand-row">
         <img src="${h(candidate.icon)}" width="16" height="16" alt="" loading="lazy" draggable="false">
         <div class="equip-cand-meta">
-          <strong>${h(candidate.name)}</strong>
-          ${candidate.condition || candidate.description ? `<small>${h(candidate.condition || candidate.description)}</small>` : ''}
+          <strong>${h(candidate.name)}${candidate.enhancement ? ` <em class="equip-enh-badge dossier-mono">+${h(candidate.enhancement.level)}</em>` : ''}</strong>
+          ${candidate.enhancement?.summary ? `<small class="equip-stat-inline dossier-mono">${h(candidate.enhancement.summary)}</small>` : (candidate.condition || candidate.description ? `<small>${h(candidate.condition || candidate.description)}</small>` : '')}
         </div>
         ${wearButton(candidate, slot, revision, false, busy, 'eq-mini-btn is-primary')}
       </li>`).join('');
@@ -49,8 +49,9 @@ export function equipmentPanel(equipment, revision, busy) {
         </div>
         <div class="equip-slot-info">
           <div class="equipment-current">
-            ${item ? `<strong class="equip-slot-name">${h(item.name)}</strong>` : '<span class="equipment-empty equip-slot-name is-empty">비어 있음 · 미착용</span>'}
+            ${item ? `<strong class="equip-slot-name">${h(item.name)}</strong>${item.enhancement ? `<span class="equip-enh-badge dossier-mono">+${h(item.enhancement.level)}</span>` : ''}` : '<span class="equipment-empty equip-slot-name is-empty">비어 있음 · 미착용</span>'}
           </div>
+          ${item?.enhancement?.summary ? `<div class="equip-stat-pills dossier-mono">${h(item.enhancement.summary)}</div>` : ''}
           <div class="equip-slot-sub${item?.description ? ' equipment-description' : ''}">${item ? h(item.description || '장착 중인 장비') : (available.length ? `가방에 장착 가능 ${available.length}종` : '장착 가능한 보유 장비 없음')}</div>
         </div>
       </div>

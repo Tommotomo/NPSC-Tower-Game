@@ -235,6 +235,12 @@ export function characterAffinities(state) {
         if (line.cityEvent && Array.isArray(line.people)) {
           for (const name of line.people) awardOnce(person(name),'event:'+line.cityEvent,2,day);
         }
+        if (line.giftAction?.person && Number.isInteger(line.giftAction.points) && line.giftAction.points > 0) {
+          awardOnce(person(line.giftAction.person),'gift:'+line.id,line.giftAction.points,day,true);
+        }
+        if (line.questAffinity?.person && Number.isInteger(line.questAffinity.points) && line.questAffinity.points > 0) {
+          awardOnce(person(line.questAffinity.person),'quest:'+line.id,line.questAffinity.points,day,false);
+        }
         if (line.rpChange?.field==='relationship') {
           const record = person(line.rpChange.person);
           const key = 'fact:'+(line.rpUpdateOf || line.id);

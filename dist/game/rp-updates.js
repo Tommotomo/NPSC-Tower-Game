@@ -3,6 +3,7 @@ import {changePlayResource,playResource,playResourceValues} from './play-resourc
 import {partyRoster,resolveSpeakerAlias} from './party.js';
 import {getJobView} from './job-system.js';
 import {effectiveStat} from './stat-growth.js';
+import {equipmentStatBonus} from './equipment-enhance.js';
 import {turnVitalGrowth} from './rp-resources.js';
 
 const numericFields = new Map([...STAT_FIELDS, ...RESOURCE_FIELDS,
@@ -132,7 +133,8 @@ function statement(state,sentence,gm,proposals) {
   const text = fieldMatch[2].trim();
   if (numericFields.has(field)) {
     const latest=proposals.get(field+'\n')?.value ?? currentValue(state,field);
-    return numberChange(text,field,latest,state.career?.statGrowth?.allocated?.[field] ?? 0);
+    const invested=(state.career?.statGrowth?.allocated?.[field] ?? 0)+(statKeys.has(field) ? equipmentStatBonus(state,field) : 0);
+    return numberChange(text,field,latest,invested);
   }
   if (!textFields.has(field)) return null;
   // Free prose must actually assert a new value. Field notation is also accepted for the player's own declaration.
@@ -308,7 +310,7 @@ export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],tur
       if (value.length>textFields.get(field).maxLength) continue;
     }
     if (numericFields.has(field) && field!=='level') {
-      if (statKeys.has(field)) patch.sheet.stats[field]=value-(state.career?.statGrowth?.allocated?.[field] ?? 0);
+      if (statKeys.has(field)) patch.sheet.stats[field]=value-(state.career?.statGrowth?.allocated?.[field] ?? 0)-equipmentStatBonus(state,field);
       else if (field==='hp' || field==='mp') {
         const cap=field==='hp' ? 'maxHp' : 'maxMp';
         const pool=playResource(state,field);

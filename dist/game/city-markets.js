@@ -81,29 +81,97 @@ export const cityMarkets = {
 // and weapons are recognized by the character's job after purchase.
 export const townShopItems = [];
 const townPrices = new Map();
+const specialtyOrigins = new Map();
 
 function offer(id,price) {
   townPrices.set(id,price);
   return {id,price};
 }
 
-function localItem(key,name,price,category,subcategory,description,effect) {
+function localItem(key,name,price,category,subcategory,description,extra={}) {
   const entry = offer('item.town.'+key,price);
-  townShopItems.push({...entry,name,category,subcategory,description,...(effect && {effect})});
+  const full = {...entry,name,category,subcategory,description,...extra};
+  townShopItems.push(full);
+  if (extra.originPlace) specialtyOrigins.set(entry.id,{origin:extra.originPlace,price});
   return entry;
 }
 
 function potion(key,name,price,resource,amount) {
-  return localItem(key,name,price,'소모품','물약·비약',resource.toUpperCase()+' '+amount+' 회복.',{resource,amount});
+  return localItem(key,name,price,'소모품','물약·비약',resource.toUpperCase()+' '+amount+' 회복.',{effect:{resource,amount}});
 }
 
 const armor = (key,name,price,description)=>localItem(key,name,price,'장비','방어구',description);
 const charm = (key,name,price,description)=>localItem(key,name,price,'장비','장신구·부적',description);
 const weapon = (name,price)=>offer('item.job.weapon.'+name.replaceAll(' ','-'),price);
 
+// --- Core & Utility Consumables ---
 const health = potion('health','작은 체력 포션',3,'hp',4);
 const mana = potion('mana','작은 마력 포션',3,'mp',4);
 const bandage = offer('item.npc.bandage',2);
+const repairKit = localItem('repair-kit','장비 수리 키트',5,'소모품','정비·윤활',
+  '마모된 장착 장비 1종의 상태를 양호하게 복구하는 휴대 공구 묶음.',{utility:'repair'});
+const waterproofWax = localItem('waterproof-wax','방수 밀랍',4,'소모품','정비·윤활',
+  '겉옷과 장화에 문질러 탑의 젖음 상태를 해소하고 환경 피로를 1 덜어낸다.',{utility:'dry'});
+const windBalm = localItem('wind-balm','방풍 연고',4,'소모품','응급·치료',
+  '바람에 시린 손목과 뺨에 발라 바람 피로를 해소하고 환경 피로를 1 덜어낸다.',{utility:'wind'});
+const herbPack = localItem('herb-pack','허브 찜질팩',5,'소모품','응급·치료',
+  '따뜻한 약초 찜질로 환경 피로를 모두 풀고 HP 4를 회복한다.',{utility:'fatigue',effect:{resource:'hp',amount:4}});
+const signalFlare = localItem('flare','길잡이 신호탄',4,'소모품','신호·탐사',
+  '짧은 불빛으로 어두운 길목을 비춰 다음 조사·문지방 판정에 집중(+1)을 부여한다.',{utility:'focus'});
+
+// --- Provisions & Gifts ---
+const barleyRation = localItem('barley-ration','겨울보리 건빵',4,'식료품','보존식·간식',
+  '바삭하게 구운 원정 비상식. 먹으면 HP 5 회복, 환경 피로 1 경감.',{effect:{resource:'hp',amount:5},utility:'snack',giftBonus:2});
+const smokedJerky = localItem('smoked-jerky','훈제 어포',5,'식료품','보존식·간식',
+  '바닷바람에 말린 짭조름한 어포. HP 6 회복. 동행자와 나누기도 좋다.',{effect:{resource:'hp',amount:6},giftBonus:2});
+const honeyFruit = localItem('honey-fruit','꿀 절임 건과',5,'식료품','보존식·간식',
+  '달콤하게 졸인 말린 과일. MP 6 회복. 지친 동료에게 건네면 기뻐한다.',{effect:{resource:'mp',amount:6},giftBonus:3});
+const warmStew = localItem('warm-stew','보온 국병',7,'식료품','빵·조리식',
+  '김이 살아 있는 진한 스튜. HP 6 · MP 4 동시 회복 및 환경 피로 1 경감.',{utility:'meal',giftBonus:3});
+const chamomileTea = localItem('chamomile-tea','캐모마일 찻잎',4,'식료품','차·음료',
+  '은은한 꽃향기가 마음을 가라앉힌다. MP 4 회복, 선물 시 호감도 +3.',{effect:{resource:'mp',amount:4},giftBonus:3});
+const sugarDrop = localItem('sugar-drop','수제 설탕과자',4,'식료품','보존식·간식',
+  '작은 종이봉투에 담긴 맑은 사탕. HP 3 회복, 선물 시 호감도 +3.',{effect:{resource:'hp',amount:3},giftBonus:3});
+const scentPouch = localItem('scent-pouch','버들향 향낭',6,'기념품','선물·기념품',
+  '말린 버들잎과 허브를 담은 비단 주머니. 동료에게 선물하면 호감도 +4.',{giftBonus:4});
+const clockworkBox = localItem('clockwork-box','작은 태엽 오르골',9,'기념품','선물·기념품',
+  '태엽을 감으면 맑은 종소리가 울리는 오르골. 동료에게 선물하면 호감도 +4.',{giftBonus:4});
+
+// --- Shared Crafting Materials ---
+const hempCord = localItem('hemp-cord','질긴 삼줄',3,'재료','섬유·부자재',
+  '물기와 마찰에 강한 굵은 삼줄. 방수 횃불이나 현장 장비 보수에 쓰인다.');
+const beeswax = localItem('beeswax','밀랍 덩어리',3,'재료','연료·화공',
+  '노랗게 굳힌 천연 밀랍. 방수 횃불, 수리 키트, 연고 조합의 기본 재료.');
+const copperWire = localItem('copper-wire','구리 철사',4,'재료','광물·금속',
+  '가늘게 뽑은 구리선 다발. 장비 수리 키트나 은 세공 장식 제작에 쓰인다.');
+const pureWater = localItem('pure-water','정제수',3,'재료','식재료·곡물',
+  '맑게 걸러 밀봉한 물병. 상위 마력 비약과 원정 차 세트 조합에 쓰인다.');
+const herbBundle = localItem('herb-bundle','약초 다발',4,'재료','식물·약재',
+  '그늘에서 말린 약초 묶음. 진한 회복 비약, 방풍 연고, 응급 키트 제작 재료.');
+
+// --- Regional Trade Specialties (sell at 140~160% in other towns) ---
+const tradeMalt = localItem('trade-malt','맷돌골 발효 맥아',6,'재료','식재료·곡물',
+  '종문성 화덕에서 말린 향긋한 발효 맥아. 다른 마을 상점에 팔면 특산 시세를 받는다.',{originPlace:'bellgate'});
+const tradeBell = localItem('trade-bell','황동 풍경 종',8,'기념품','선물·기념품',
+  '종문성 장인이 깎은 작은 풍경 종. 타 지역 교역품이자 호감도 선물(+3)로 인기다.',{originPlace:'bellgate',giftBonus:3});
+const tradeRivet = localItem('trade-rivet','노을쇠 단조 리벳 묶음',7,'재료','광물·금속',
+  '노을쇠 대장간에서 단련한 정밀 리벳. 다른 마을에서 높은 값에 거래된다.',{originPlace:'redforge'});
+const tradeIngot = localItem('trade-ingot','정련 철괴',10,'재료','광물·금속',
+  '불순물을 덜어낸 단단한 철괴. 장비 강화(+3 이하)나 원거리 교역에 쓰인다.',{originPlace:'redforge'});
+const tradeSail = localItem('trade-sail','방수 돛천 두루마리',7,'재료','섬유·부자재',
+  '밀랍 처리를 마친 돛나루 특산 방수 천. 타 지역 상인이 비싸게 사들인다.',{originPlace:'sailport'});
+const tradeSalt = localItem('trade-salt','바다소금 결정',6,'재료','식재료·곡물',
+  '항구 염전에서 거둔 굵은 소금 결정. 내륙 마을로 가져가면 좋은 시세를 받는다.',{originPlace:'sailport'});
+const tradeLotus = localItem('trade-lotus','수몰정원 연꽃 찻잎',7,'식료품','차·음료',
+  '물버들뜰의 맑은 물가에서 딴 찻잎. MP 5 회복, 선물(+3)과 원거리 교역에 모두 좋다.',{originPlace:'floodgarden',effect:{resource:'mp',amount:5},giftBonus:3});
+const tradeGlass = localItem('trade-glass','초록 유리구슬 함',9,'기념품','선물·기념품',
+  '수몰정원 빛을 닮은 유리구슬 상자. 타 지역 교역과 선물(+4)에 쓰인다.',{originPlace:'floodgarden',giftBonus:4});
+const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
+  '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
+const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
+  '어둠 속에서도 은은히 빛나는 원정 분필. 사용하면 집중(+1) 부여, 타 마을 교역도 가능.',{originPlace:'tower0',utility:'focus'});
+
+// --- Existing Tool Offers ---
 const bell = offer('item.field.bell',4);
 const hammer = offer('item.field.hammer',5);
 const rope = offer('item.tower.rope',3);
@@ -111,8 +179,8 @@ const chalk = offer('item.tower.chalk',2);
 const float = offer('item.workshop.loot.Z02.2',6);
 const waterRope = offer('item.workshop.loot.Z02.1',6);
 
-function general(name,tool,localPotion,extraTool) {
-  return {id:'general',name,regular:[health,mana,tool],rotation:[localPotion,extraTool,bandage]};
+function general(name,regular,rotation) {
+  return {id:'general',name,regular,rotation};
 }
 
 function equipment(name,regular,rotation) {
@@ -121,46 +189,83 @@ function equipment(name,regular,rotation) {
 
 const townStores = {
   bellgate:[
-    general('맷돌골 길손 잡화점',bell,potion('malt','겨울맥아 포션',5,'hp',8),chalk),
+    general('맷돌골 길손 잡화점',
+      [health,mana,bell,barleyRation,chamomileTea,hempCord,pureWater],
+      [potion('malt','겨울맥아 포션',5,'hp',8),chalk,bandage,repairKit]),
     equipment('황동장 무기점',[
       weapon('한손검',7),
       armor('gate-vest','성문 누비 조끼',6,'겨울 아침 성문을 지키는 파수꾼의 솜 누비 조끼.'),
+      armor('gate-mail','성문 사슬 조끼',12,'누비 안감 위에 얇은 철고리를 엮어 충격에 강한 중급 방어구.'),
       charm('gate-charm','황동 종 목걸이',4,'작은 황동 종 안에 맷돌골의 밀 이삭을 새겼다.'),
     ],[weapon('단궁',8),weapon('철퇴',9),weapon('장창',8)]),
   ],
   redforge:[
-    general('대장간 골목 잡화점',hammer,potion('ember','잔불빛 포션',5,'mp',8),offer('item.workshop.loot.Z04.1',6)),
+    general('대장간 골목 잡화점',
+      [health,mana,hammer,repairKit,copperWire,beeswax,warmStew],
+      [potion('ember','잔불빛 포션',5,'mp',8),offer('item.workshop.loot.Z04.1',6),bandage,signalFlare]),
     equipment('노을쇠 대장간',[
       weapon('전투망치',8),
       armor('forge-guard','노을쇠 팔보호대',7,'얇은 철편을 포개어 손목 너비에 맞춰 조이는 팔보호대.'),
+      armor('forge-apron','대장장이 내열 앞치마',13,'불티와 열기를 막아 주는 두꺼운 무두질 가죽 앞치마.'),
       charm('forge-ring','담금질 강철 반지',5,'쇠를 식힐 때 번진 푸른 띠가 마디를 두른다.'),
     ],[weapon('양손도끼',10),weapon('대검',10),weapon('건틀릿',8)]),
   ],
   sailport:[
-    general('돛나루 선구 잡화점',waterRope,potion('seafoam','바다거품 포션',5,'hp',8),float),
+    general('돛나루 선구 잡화점',
+      [health,mana,waterRope,waterproofWax,smokedJerky,hempCord,sugarDrop],
+      [potion('seafoam','바다거품 포션',5,'hp',8),float,bandage,clockworkBox]),
     equipment('푸른 돛 무구점',[
       weapon('세이버',8),
       armor('dock-coat','잔교 방수 외투',7,'갑판에 물이 들이쳐도 안감이 젖지 않도록 밀랍을 먹인 외투.'),
       charm('dock-bracelet','뱃사람의 매듭 팔찌',4,'끊어진 돛줄에서 성한 가닥만 골라 엮은 팔찌.'),
+      charm('sail-compass','항해사의 나침반 팬던트',11,'안개 낀 항로에서도 방향을 놓치지 않는 정밀 황동 나침반.'),
     ],[weapon('손쇠뇌',9),weapon('레이피어',9),weapon('투척 단검',7)]),
   ],
   floodgarden:[
-    general('물버들 약초 잡화점',float,potion('willow','버들이슬 포션',5,'mp',8),waterRope),
+    general('물버들 약초 잡화점',
+      [health,mana,float,herbPack,herbBundle,pureWater,scentPouch],
+      [potion('willow','버들이슬 포션',5,'mp',8),waterRope,bandage,honeyFruit]),
     equipment('돌담 아래 무구점',[
       weapon('지팡이',7),
       armor('garden-boots','버들껍질 장화',6,'물에 잠긴 징검돌을 디딜 때 신는 질긴 장화.'),
       charm('garden-brooch','수련잎 브로치',5,'수련잎의 잎맥을 초록 유리 안에 새겼다.'),
+      charm('willow-ring','버들향 은반지',11,'맑은 물결 무늬를 새긴 세공 은반지. 마력 흐름을 고르게 한다.'),
     ],[weapon('낫',7),weapon('장궁',9),weapon('치유 지팡이',9)]),
   ],
   tower0:[
-    general('마른 우물 원정 잡화점',rope,potion('first-step','첫걸음 포션',5,'hp',8),chalk),
+    general('마른 우물 원정 잡화점',
+      [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
+      [potion('first-step','첫걸음 포션',5,'hp',8),chalk,bandage,warmStew]),
     equipment('길드 앞 장비점',[
       weapon('창',7),
       armor('trail-cape','초행길 어깨망토',5,'짐끈이 어깨를 누르는 자리에 가죽을 한 겹 덧댔다.'),
       charm('trail-pendant','층계표 목걸이',4,'첫 계단을 본뜬 작은 나무패를 목에 건다.'),
+      charm('climber-belt','원정대 가죽 벨트',10,'보조 주머니와 장비 고리가 달린 튼튼한 등반가용 벨트.'),
     ],[weapon('봉',6),weapon('석궁',9),weapon('한손도끼',8)]),
   ],
 };
+
+export const townLocalExtras = {
+  bellgate: {merchant: cityMarkets.bellgate.merchant, offers: [tradeMalt, tradeBell]},
+  redforge: {merchant: cityMarkets.redforge.merchant, offers: [tradeRivet, tradeIngot]},
+  sailport: {merchant: cityMarkets.sailport.merchant, offers: [tradeSail, tradeSalt]},
+  floodgarden: {merchant: cityMarkets.floodgarden.merchant, offers: [tradeLotus, tradeGlass]},
+  tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
+};
+
+const ROUTE_ORDER = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+
+export function townSpecialtySellPrice(itemId, place) {
+  const spec = specialtyOrigins.get(itemId);
+  if (!spec || !hasTownShops(place) || spec.origin === place) return null;
+  const dist = Math.abs(ROUTE_ORDER.indexOf(spec.origin) - ROUTE_ORDER.indexOf(place));
+  const mult = dist >= 3 ? 1.6 : dist === 2 ? 1.5 : 1.4;
+  return Math.max(spec.price + 2, Math.round(spec.price * mult));
+}
+
+export function isSpecialtyItem(itemId) {
+  return specialtyOrigins.has(itemId);
+}
 
 export function hasTownShops(place) {
   return Object.hasOwn(townStores,place);

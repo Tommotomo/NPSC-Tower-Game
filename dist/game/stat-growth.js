@@ -1,5 +1,6 @@
 import {STAT_FIELDS} from './stat-fields.js';
 import {BASE_LEVEL_XP,MAX_LEVEL} from './level-xp.js';
+import {equipmentStatBonus} from './equipment-enhance.js';
 
 const statNames = new Map(STAT_FIELDS.map(({key,label})=>[key,label]));
 const emptyAllocation = ()=>Object.fromEntries(STAT_FIELDS.map(({key})=>[key,0]));
@@ -45,7 +46,9 @@ export function effectiveStat(state,key) {
   if (!statNames.has(key)) return null;
   const base=state.player?.sheet?.stats?.[key];
   const growth=state.career?.statGrowth?.allocated?.[key] ?? 0;
-  return Number.isInteger(base) ? base+growth : growth || null;
+  const equip=equipmentStatBonus(state,key);
+  const extra=growth+equip;
+  return Number.isInteger(base) ? base+extra : extra || null;
 }
 
 export function investStat(state,key,expectedRevision) {

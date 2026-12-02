@@ -1,0 +1,693 @@
+import {placeById} from './data.js';
+import {STAT_FIELDS} from './stat-fields.js';
+import {elapsedWorldDays, worldTime, worldWeather} from './world-clock.js';
+import {partyRoster} from './party.js';
+import {effectiveStat} from './stat-growth.js';
+import {cityMarkets, townShopItems} from './city-markets.js';
+import {dungeonOreItems, floorOreVein} from './equipment-enhance.js';
+
+export const DAILY_QUEST_PREFIX = 'bdq.';
+export const ARRIVAL_QUEST_PREFIX = 'baq.';
+export const MAX_BOARD_QUESTS = 32;
+
+const BOARD_KINDS = new Set(['daily', 'arrival']);
+const BOARD_CATEGORIES = new Set(['supply', 'courier', 'investigate', 'social', 'expedition']);
+const VALID_STATS = new Set(STAT_FIELDS.map(f => f.key));
+const STAT_LABEL = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
+const TOWN_PLACES = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+
+const whole = n => Number.isSafeInteger(n) && n >= 0;
+const cleanText = (v, max) => typeof v === 'string'
+  ? v.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max)
+  : '';
+
+export function isBoardQuestId(id) {
+  return typeof id === 'string' && (id.startsWith(DAILY_QUEST_PREFIX) || id.startsWith(ARRIVAL_QUEST_PREFIX));
+}
+
+export function validBoardQuest(q) {
+  if (!q || typeof q !== 'object' || Array.isArray(q)) return false;
+  if (!isBoardQuestId(q.id) || q.id.length > 64) return false;
+  if (!BOARD_KINDS.has(q.boardKind) || !BOARD_CATEGORIES.has(q.category)) return false;
+  if (!cleanText(q.name, 60) || !cleanText(q.objective, 240)) return false;
+  if (q.description !== undefined && typeof q.description !== 'string') return false;
+  if (q.issuer !== undefined && (typeof q.issuer !== 'string' || q.issuer.length > 40)) return false;
+  if (!Object.hasOwn(placeById, q.place) || !Object.hasOwn(placeById, q.returnTo)) return false;
+  if (!whole(q.coins) || q.coins > 1000) return false;
+  if (!Array.isArray(q.steps) || q.steps.length < 1 || q.steps.length > 3) return false;
+  if (!q.steps.every(step => typeof step === 'string' && cleanText(step, 120).length > 0)) return false;
+  if (q.day !== undefined && (!Number.isSafeInteger(q.day) || q.day < 1)) return false;
+  if (q.createdTurn !== undefined && !whole(q.createdTurn)) return false;
+  if (q.reqItemId !== undefined && (typeof q.reqItemId !== 'string' || !q.reqItemId || q.reqItemId.length > 64)) return false;
+  if (q.reqItemName !== undefined && (typeof q.reqItemName !== 'string' || !q.reqItemName || q.reqItemName.length > 48)) return false;
+  if (q.reqQty !== undefined && (!Number.isSafeInteger(q.reqQty) || q.reqQty < 1 || q.reqQty > 20)) return false;
+  if (q.targetPlace !== undefined && !Object.hasOwn(placeById, q.targetPlace)) return false;
+  if (q.rewardItemId !== undefined && (typeof q.rewardItemId !== 'string' || !q.rewardItemId || q.rewardItemId.length > 64)) return false;
+  if (q.affinityTarget !== undefined && (typeof q.affinityTarget !== 'string' || !q.affinityTarget || q.affinityTarget.length > 40)) return false;
+  if (q.checkStat !== undefined && !VALID_STATS.has(q.checkStat)) return false;
+  if (q.reasonTag !== undefined && (typeof q.reasonTag !== 'string' || q.reasonTag.length > 48)) return false;
+  return true;
+}
+
+function hashSeed(...parts) {
+  let h = 2166136261 >>> 0;
+  for (const part of parts) {
+    const str = String(part ?? '');
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    h ^= 0xff;
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822519) >>> 0;
+  h ^= h >>> 13;
+  return h >>> 0;
+}
+
+function pick(list, seed, offset = 0) {
+  if (!list.length) return null;
+  return list[hashSeed(seed, offset) % list.length];
+}
+
+const ISSUERS = {
+  bellgate: ['맷돌골 화덕 당번', '황동장 문지기', '종문성 길드 서기', '성문 제분공'],
+  redforge: ['노을쇠 대장간 장인', '광차 선로 감독', '공방 견습공', '화로 연료상'],
+  sailport: ['푸른 돛 잔교지기', '승강항 선장', '잔교 식당 주인', '부두 화물 서기'],
+  floodgarden: ['물버들뜰 뱃사공', '수몰 정원 약초상', '돌담 수위 관리인', '뱃전 장터 주인'],
+  tower0: ['문턱도시 원정 서기', '마른 우물 보급관', '등반 길드 안내원', '층계 점검관'],
+  forestEntrance: ['경계 문틀 파수꾼', '숲 초입 정찰병'],
+  tower: ['원정대 선행 정찰병', '층계 측량 서기', '길드 현장 연락원'],
+};
+
+function issuerFor(place, seed, offset = 0) {
+  const pool = ISSUERS[place] || (placeById[place]?.towerFloor > 0 ? ISSUERS.tower : ISSUERS.tower0);
+  return pick(pool, seed, offset);
+}
+
+const DAILY_SUPPLY_POOLS = {
+  bellgate: [
+    {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 8, rewardItemId: 'item.town.barley-ration',
+      name: '화덕 천막 묶음줄 보충', desc: '성문 바람에 천막 끈이 닳았다. 질긴 삼줄을 가져다주면 보수와 비상식을 챙겨 준다.'},
+    {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 10, rewardItemId: 'item.town.chamomile-tea',
+      name: '황동장 경첩 주조용 원석 납품', desc: '성문 아치의 낡은 황동 고리를 새로 부을 구리 원석을 찾고 있다.'},
+    {reqItemId: 'item.town.trade-salt', reqItemName: '바다소금 결정', reqQty: 1, coins: 14, rewardItemId: 'item.town.health',
+      name: '맷돌골 제빵용 바다소금 구함', desc: '항구에서 올라오는 바다소금이 늦어졌다. 한 묶음만 건네주면 후하게 사례한다.'},
+    {reqItemId: 'item.town.herb-bundle', reqItemName: '약초 다발', reqQty: 1, coins: 9, rewardItemId: 'item.town.sugar-drop',
+      name: '성문 야간 당번용 약초 보급', desc: '밤이슬을 맞고 선 문지기들에게 달여 줄 약초 다발을 모으는 중이다.'},
+    {reqItemId: 'item.town.pure-water', reqItemName: '정제수', reqQty: 1, coins: 8, rewardItemId: 'item.town.mana',
+      name: '반죽실 맑은 물 조달', desc: '화덕 옆 반죽에 쓸 정제수가 동났다. 맑은 물병 하나를 급히 구한다.'},
+  ],
+  redforge: [
+    {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 11, rewardItemId: 'item.town.repair-kit',
+      name: '대장간 구리 원석 매입', desc: '탑에서 캔 질 좋은 구리 원석을 노을쇠 공방에서 시세보다 높게 사들인다.'},
+    {reqItemId: 'item.ore.iron', reqItemName: '청철 원석', reqQty: 1, coins: 16, rewardItemId: 'item.town.warm-stew',
+      name: '청철 합금 시험재 납품', desc: '장인이 새 경첩 핀을 단련할 청철 원석을 급히 찾고 있다.'},
+    {reqItemId: 'item.town.beeswax', reqItemName: '밀랍 덩어리', reqQty: 1, coins: 8, rewardItemId: 'item.town.copper-wire',
+      name: '녹 방지용 밀랍 조달', desc: '갓 식힌 철제 부품에 바를 밀랍 덩어리가 모자란다.'},
+    {reqItemId: 'item.town.trade-sail', reqItemName: '방수 돛천 두루마리', reqQty: 1, coins: 15, rewardItemId: 'item.town.repair-kit',
+      name: '광차 덮개용 방수천 납품', desc: '비를 막아 줄 돛나루 방수 돛천을 구해 오면 공방에서 넉넉히 치러 준다.'},
+    {reqItemId: 'item.town.trade-malt', reqItemName: '맷돌골 발효 맥아', reqQty: 1, coins: 13, rewardItemId: 'item.town.health',
+      name: '공방 식당 발효 맥아 납품', desc: '야근하는 대장장이들에게 끓여 줄 구수한 맥아를 종문성 쪽에서 구한다.'},
+  ],
+  sailport: [
+    {reqItemId: 'item.town.waterproof-wax', reqItemName: '방수 밀랍', reqQty: 1, coins: 10, rewardItemId: 'item.town.smoked-jerky',
+      name: '잔교 밧줄 방수 밀랍 보충', desc: '바닷바람에 삭은 잔교 밧줄에 먹일 방수 밀랍을 구하고 있다.'},
+    {reqItemId: 'item.town.trade-rivet', reqItemName: '노을쇠 단조 리벳 묶음', reqQty: 1, coins: 16, rewardItemId: 'item.town.mana',
+      name: '승강항 도르래 리벳 보수재', desc: '노을쇠에서 단조한 튼튼한 리벳 묶음이 있으면 바로 매입한다.'},
+    {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 8, rewardItemId: 'item.town.sugar-drop',
+      name: '부두 계류용 예비 삼줄 납품', desc: '다음 승강선이 들어오기 전에 낡은 계류줄을 교체할 삼줄이 필요하다.'},
+    {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 11, rewardItemId: 'item.town.smoked-jerky',
+      name: '나침반 수리용 구리 원석 구함', desc: '바닷소금에 부식된 항해 기구를 고칠 구리 원석을 매입한다.'},
+    {reqItemId: 'item.town.trade-lotus', reqItemName: '수몰정원 연꽃 찻잎', reqQty: 1, coins: 15, rewardItemId: 'item.town.chamomile-tea',
+      name: '선장실 손님용 연꽃 찻잎 구함', desc: '물버들뜰에서 나는 향긋한 연꽃 찻잎을 잔교 식당에서 찾는다.'},
+  ],
+  floodgarden: [
+    {reqItemId: 'item.town.herb-bundle', reqItemName: '약초 다발', reqQty: 1, coins: 9, rewardItemId: 'item.town.scent-pouch',
+      name: '수몰 정원 약초 건조대 보충', desc: '습기가 올라 약초가 귀해졌다. 잘 마른 약초 다발을 가져다주면 사례한다.'},
+    {reqItemId: 'item.town.pure-water', reqItemName: '정제수', reqQty: 1, coins: 8, rewardItemId: 'item.town.honey-fruit',
+      name: '차 끓일 정제수 납품', desc: '물때가 바뀐 날엔 강물 대신 정제수로 차를 우린다.'},
+    {reqItemId: 'item.ore.silver', reqItemName: '은 원석', reqQty: 1, coins: 22, rewardItemId: 'item.town.scent-pouch',
+      name: '수몰등 반사경용 은 원석 매입', desc: '안개 속 말뚝 등불을 밝힐 은 원석을 뱃전 장터에서 고가로 구한다.'},
+    {reqItemId: 'item.town.trade-bell', reqItemName: '황동 풍경 종', reqQty: 1, coins: 17, rewardItemId: 'item.town.herb-pack',
+      name: '버드나무 말뚝 풍경 종 납품', desc: '안개가 짙을 때 소리로 배를 부를 황동 풍경 종을 구한다.'},
+    {reqItemId: 'item.town.beeswax', reqItemName: '밀랍 덩어리', reqQty: 1, coins: 8, rewardItemId: 'item.town.health',
+      name: '나룻배 틈새 메울 밀랍 조달', desc: '배 밑바닥 나무 이음새에 먹일 밀랍 덩어리가 필요하다.'},
+  ],
+  tower0: [
+    {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 10, rewardItemId: 'item.town.health',
+      name: '초행 등반가 장비 보수용 원석', desc: '탑 1~10층에서 캔 구리 원석을 길드 보급대에 납품하면 즉시 정산해 준다.'},
+    {reqItemId: 'item.town.barley-ration', reqItemName: '겨울보리 건빵', reqQty: 1, coins: 9, rewardItemId: 'item.town.flare',
+      name: '원정대 비상식량 보충', desc: '오늘 출발할 소대의 휴대 식량이 빠듯하다. 겨울보리 건빵을 납품해 달라.'},
+    {reqItemId: 'item.town.repair-kit', reqItemName: '장비 수리 키트', reqQty: 1, coins: 11, rewardItemId: 'item.town.mana',
+      name: '길드 대여 장비 정비 키트 납품', desc: '귀환한 등반가들의 장비를 손볼 장비 수리 키트가 급히 필요하다.'},
+    {reqItemId: 'item.ore.iron', reqItemName: '청철 원석', reqQty: 1, coins: 16, rewardItemId: 'item.town.warm-stew',
+      name: '상위 층계 쐐기용 청철 납품', desc: '층계 고정 쐐기를 깎을 청철 원석을 원정 보급대에서 매입 중이다.'},
+    {reqItemId: 'item.town.wind-balm', reqItemName: '방풍 연고', reqQty: 1, coins: 9, rewardItemId: 'item.town.honey-fruit',
+      name: '바람 구역 선발대용 연고 납품', desc: '강풍 층으로 떠나는 정찰대에게 챙겨 줄 방풍 연고를 모으고 있다.'},
+  ],
+};
+
+const TOWN_WORK_POOLS = {
+  bellgate: [
+    {name: '성문 화덕 굴뚝 통풍 점검', stat: 'WIS', coins: 9, rewardItemId: 'item.town.barley-ration',
+      desc: '아침 연기가 골목으로 깔린다. 굴뚝 덮개와 바람 방향을 살피고 조정해 달라.'},
+    {name: '맷돌골 밀자루 하역 지원', stat: 'STR', coins: 9, rewardItemId: 'item.ore.copper',
+      desc: '수레 두 대 분량의 밀자루가 성문 앞에 쌓였다. 창고 선반까지 옮길 일손이 필요하다.'},
+    {name: '황동장 출입 장부 대조', stat: 'INT', coins: 10, rewardItemId: 'item.town.mana',
+      desc: '어젯밤 들어온 상단 수레와 통행패 기록이 어긋난다. 장부를 꼼꼼히 맞춰 달라.'},
+  ],
+  redforge: [
+    {name: '광차 선로 볼트 조임 점검', stat: 'STR', coins: 10, rewardItemId: 'item.ore.copper',
+      desc: '철종이 울릴 때마다 경사로 선로가 덜컹거린다. 느슨한 볼트를 찾아 단단히 조여 달라.'},
+    {name: '화로 송풍구 불씨 세기 측정', stat: 'WIS', coins: 10, rewardItemId: 'item.town.repair-kit',
+      desc: '대장간 화로의 공기 흐름이 고르지 않다. 송풍구 개폐 각도를 가늠해 기록해 달라.'},
+    {name: '공방 도구 선반 정리 및 검수', stat: 'DEX', coins: 9, rewardItemId: 'item.town.copper-wire',
+      desc: '수리 대기 부품이 뒤섞였다. 규격별로 빠르게 분류해 작업표에 걸어 달라.'},
+  ],
+  sailport: [
+    {name: '푸른 돛 잔교 밧줄 장력 점검', stat: 'DEX', coins: 10, rewardItemId: 'item.town.hemp-cord',
+      desc: '조류가 세진 잔교의 매듭이 풀리지 않았는지 말뚝마다 돌며 확인해 달라.'},
+    {name: '승강항 화물 송장 대조 작업', stat: 'INT', coins: 10, rewardItemId: 'item.town.smoked-jerky',
+      desc: '내려온 상자와 올라갈 국병 수량이 맞지 않는다. 부두 송장을 정리해 달라.'},
+    {name: '안개 부표 등불 심지 교체', stat: 'VIT', coins: 10, rewardItemId: 'item.town.waterproof-wax',
+      desc: '찬 바닷바람을 맞으며 잔교 끝 부표의 젖은 심지를 새 것으로 갈아 끼워야 한다.'},
+  ],
+  floodgarden: [
+    {name: '수몰 돌담 이끼 틈새 수위 확인', stat: 'WIS', coins: 10, rewardItemId: 'item.town.herb-bundle',
+      desc: '간밤 물이 차오른 돌담 표식을 확인하고 오늘 나룻배가 지나갈 안전한 수로를 기록해 달라.'},
+    {name: '버드나무 밧줄 다리 보강 작업', stat: 'STR', coins: 10, rewardItemId: 'item.town.pure-water',
+      desc: '물 위 집을 잇는 밧줄 다리가 흔들린다. 말뚝 묶음을 당겨 단단히 고정해 달라.'},
+    {name: '물밑 떠내려온 약초 바구니 건지기', stat: 'LUK', coins: 11, rewardItemId: 'item.town.chamomile-tea',
+      desc: '정원 수로 어딘가에 걸린 약초 바구니를 찾아 건져 오면 넉넉히 사례한다.'},
+  ],
+  tower0: [
+    {name: '마른 우물 광장 게시판 정리', stat: 'INT', coins: 9, rewardItemId: 'item.town.flare',
+      desc: '오래된 층계 경보와 최신 귀환 보고서를 추려 등반 게시판에 다시 정리해 달라.'},
+    {name: '초행 등반가 대여 장비 검수', stat: 'DEX', coins: 10, rewardItemId: 'item.town.repair-kit',
+      desc: '반납된 밧줄과 랜턴의 이상 유무를 손으로 꼼꼼히 점검해 목록에 적어 달라.'},
+    {name: '1층 경계 계단 안전 표식 보수', stat: 'VIT', coins: 10, rewardItemId: 'item.ore.copper',
+      desc: '지워진 형광 분필 표식을 계단 모서리마다 다시 선명하게 덧그려 달라.'},
+  ],
+};
+
+function otherTown(place, seed, offset = 0) {
+  const others = TOWN_PLACES.filter(id => id !== place);
+  return pick(others, seed, offset);
+}
+
+function currentDay(state) {
+  return elapsedWorldDays(state?.clock?.elapsedMinutes || 0) + 1;
+}
+
+export function dailyBoardQuestsForPlace(state, place = state.place) {
+  const info = placeById[place];
+  if (!info?.region) return [];
+  const day = currentDay(state);
+  const seed = hashSeed(state.id || 'slot', 'daily', place, day);
+  const floor = info.towerFloor ?? null;
+  const result = [];
+
+  // Daily #1: Supply / item delivery
+  if (DAILY_SUPPLY_POOLS[place]) {
+    const spec = pick(DAILY_SUPPLY_POOLS[place], seed, 11);
+    const issuer = issuerFor(place, seed, 13);
+    result.push({
+      id: `${DAILY_QUEST_PREFIX}${day}.${place}.supply`,
+      boardKind: 'daily',
+      category: 'supply',
+      name: spec.name,
+      description: spec.desc,
+      objective: `${spec.reqItemName} ×${spec.reqQty}을(를) 확보해 ${info.name}에서 납품한다.`,
+      issuer,
+      place,
+      returnTo: place,
+      coins: spec.coins,
+      day,
+      reqItemId: spec.reqItemId,
+      reqItemName: spec.reqItemName,
+      reqQty: spec.reqQty,
+      ...(spec.rewardItemId ? {rewardItemId: spec.rewardItemId} : {}),
+      steps: [`${spec.reqItemName} ×${spec.reqQty} 납품`],
+      reasonTag: '일일 보급',
+    });
+  } else {
+    const vein = floor > 0 ? floorOreVein({...state, place}) : null;
+    const reqOre = vein?.primary || dungeonOreItems[0];
+    const supplyChoices = [
+      {reqItemId: reqOre.id, reqItemName: reqOre.name, reqQty: 1, coins: Math.max(10, reqOre.price * 2 + 4),
+        rewardItemId: 'item.town.health',
+        name: `${info.name} 광석 표본 납품`,
+        desc: `길드 측량반이 ${info.name} 지질 분석용으로 ${reqOre.name} 1점을 요청했다.`},
+      {reqItemId: 'item.town.health', reqItemName: '작은 체력 포션', reqQty: 1, coins: 9,
+        rewardItemId: reqOre.id,
+        name: `${info.name} 선발대 비상 약품 인계`,
+        desc: `선발대 연락원이 비상용 작은 체력 포션 1개를 구한다. 대신 채굴한 ${reqOre.name}를 건네준다.`},
+    ];
+    const spec = pick(supplyChoices, seed, 17);
+    result.push({
+      id: `${DAILY_QUEST_PREFIX}${day}.${place}.supply`,
+      boardKind: 'daily',
+      category: 'supply',
+      name: spec.name,
+      description: spec.desc,
+      objective: `${spec.reqItemName} ×${spec.reqQty}을(를) ${info.name}에서 전달한다.`,
+      issuer: issuerFor(place, seed, 19),
+      place,
+      returnTo: place,
+      coins: spec.coins,
+      day,
+      reqItemId: spec.reqItemId,
+      reqItemName: spec.reqItemName,
+      reqQty: spec.reqQty,
+      ...(spec.rewardItemId ? {rewardItemId: spec.rewardItemId} : {}),
+      steps: [`${spec.reqItemName} ×${spec.reqQty} 납품`],
+      reasonTag: '일일 원정 보급',
+    });
+  }
+
+  // Daily #2: Town courier OR local work / expedition survey
+  if (TOWN_PLACES.includes(place)) {
+    const useCourier = (hashSeed(seed, 23) % 2) === 0;
+    if (useCourier) {
+      const target = otherTown(place, seed, 29);
+      const targetName = placeById[target].name;
+      const parcels = ['봉인된 상단 장부', '급행 약초 표본 상자', '장인의 검수 도면 통', '등반 길드 연락 서신'];
+      const parcel = pick(parcels, seed, 31);
+      result.push({
+        id: `${DAILY_QUEST_PREFIX}${day}.${place}.courier`,
+        boardKind: 'daily',
+        category: 'courier',
+        name: `${targetName}행 급행 인계 · ${parcel}`,
+        description: `${info.name}에서 묶은 ${parcel}을(를) 오늘 안에 ${targetName} 접수처로 전해야 한다.`,
+        objective: `${targetName}(으)로 이동해 ${parcel}을(를) 전하고 현지에서 보상을 수령한다.`,
+        issuer: issuerFor(place, seed, 37),
+        place,
+        returnTo: target,
+        targetPlace: target,
+        coins: 11 + (hashSeed(seed, 41) % 5),
+        day,
+        steps: [`${targetName} 도착 · 물품 전달`],
+        reasonTag: '일일 전령',
+      });
+    } else {
+      const work = pick(TOWN_WORK_POOLS[place], seed, 43);
+      result.push({
+        id: `${DAILY_QUEST_PREFIX}${day}.${place}.work`,
+        boardKind: 'daily',
+        category: 'investigate',
+        name: work.name,
+        description: work.desc,
+        objective: `${info.name}에서 현장 작업을 마치고 결과를 보고한다.`,
+        issuer: issuerFor(place, seed, 47),
+        place,
+        returnTo: place,
+        coins: work.coins,
+        day,
+        checkStat: work.stat,
+        ...(work.rewardItemId ? {rewardItemId: work.rewardItemId} : {}),
+        steps: [`${info.name} 현장 작업 완료`],
+        reasonTag: `일일 현장 · ${STAT_LABEL.get(work.stat) || work.stat}`,
+      });
+    }
+  } else {
+    const vein = floor > 0 ? floorOreVein({...state, place}) : null;
+    const rewardOre = vein?.primary?.id || 'item.ore.copper';
+    const stat = pick(['WIS', 'DEX', 'VIT', 'INT'], seed, 53);
+    result.push({
+      id: `${DAILY_QUEST_PREFIX}${day}.${place}.expedition`,
+      boardKind: 'daily',
+      category: 'expedition',
+      name: `${info.name} 일일 경로 정찰`,
+      description: `층계의 지형 변화와 기척을 확인해 길드 지도에 반영할 현장 기록이 필요하다.`,
+      objective: `${info.name}에서 주변 지형과 안전 경로를 정찰하고 보고한다.`,
+      issuer: issuerFor(place, seed, 59),
+      place,
+      returnTo: place,
+      coins: 10 + Math.min(18, Math.floor((floor || 1) / 3)),
+      day,
+      checkStat: stat,
+      rewardItemId: rewardOre,
+      steps: [`${info.name} 경로 정찰 완료`],
+      reasonTag: '일일 층계 정찰',
+    });
+  }
+
+  return result;
+}
+
+const KNOWN_BUYABLE_ITEMS = new Map([
+  ...dungeonOreItems.map(i => [i.id, i]),
+  ...townShopItems.map(i => [i.id, i]),
+  ...Object.values(cityMarkets).flatMap(m => m.items.map(i => ['item.field.' + i.key, i])),
+]);
+
+function highestPlayerStat(state, seed) {
+  let best = 'STR';
+  let bestVal = -1;
+  for (let i = 0; i < STAT_FIELDS.length; i++) {
+    const key = STAT_FIELDS[i].key;
+    const val = effectiveStat(state, key);
+    if (val > bestVal || (val === bestVal && (hashSeed(seed, i) % 2 === 0))) {
+      bestVal = val;
+      best = key;
+    }
+  }
+  return {key: best, value: bestVal, label: STAT_LABEL.get(best) || best};
+}
+
+function ownedUrgentSupplyCandidates(state, place) {
+  const candidates = [];
+  for (const [id, qty] of Object.entries(state.items || {})) {
+    if (!(qty > 0)) continue;
+    const item = KNOWN_BUYABLE_ITEMS.get(id);
+    if (!item) continue;
+    if (['장비', '도구', '의뢰품'].includes(item.category)) continue;
+    if (item.originPlace && item.originPlace === place) continue;
+    const priority = id.startsWith('item.ore.') ? 3 : item.originPlace ? 3 : item.category === '재료' ? 2 : 1;
+    candidates.push({id, item, priority});
+  }
+  candidates.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
+  return candidates;
+}
+
+const STAT_COMMISSIONS = {
+  STR: {title: '무거운 자재 운반·고정', reward: 'item.ore.copper',
+    desc: '일반 일꾼 둘이 들기 버거운 보수 자재를 옮겨야 한다. 힘 있는 등반가의 손길을 구한다.'},
+  DEX: {title: '좁은 틈새 부품 정밀 회수', reward: 'item.town.hemp-cord',
+    desc: '손이 닿기 까다로운 난간 아래로 중요 부품이 떨어졌다. 재빠르고 정교한 손놀림이 필요하다.'},
+  INT: {title: '훼손된 현장 기록 해독 대조', reward: 'item.town.mana',
+    desc: '물에 번진 구역 기록과 장부를 대조해 누락된 수치를 복원할 지혜로운 조력자를 찾는다.'},
+  VIT: {title: '장시간 거친 현장 보수 지원', reward: 'item.town.barley-ration',
+    desc: '교대 인력이 부족해 끈기 있게 버티며 보수 작업을 마무리할 튼튼한 등반가가 필요하다.'},
+  WIS: {title: '기류·마력 이상 징후 측량', reward: 'item.town.herb-bundle',
+    desc: '오늘따라 주변 기척이 미묘하게 흔들린다. 감각이 예민한 이가 원인을 살펴봐 주길 바란다.'},
+  LUK: {title: '유실된 상단 소품 현장 수색', reward: 'item.ore.copper',
+    desc: '혼잡한 길목에서 작은 봉인 주머니를 잃어버렸다. 눈썰미와 운이 좋은 이를 찾고 있다.'},
+};
+
+function meaningfulAbility(player) {
+  const raw = cleanText(player?.ability, 40);
+  if (!raw || /미정|비각성|없음|무능력/u.test(raw)) return '';
+  return raw;
+}
+
+function meaningfulJob(state) {
+  const raw = cleanText(state?.career?.currentJob || state?.player?.sheet?.job || state?.player?.job, 30);
+  if (!raw || /미정|없음|무직|초행/u.test(raw)) return '';
+  return raw;
+}
+
+export function rollArrivalBoardQuests(state, place = state.place) {
+  const info = placeById[place];
+  if (!info?.region) return [];
+  const day = currentDay(state);
+  const turn = state.turn || 0;
+  const rev = state.field?.revision || 0;
+  const seed = hashSeed(state.id || 'slot', 'arrival', place, turn, rev, day);
+  const floor = info.towerFloor ?? null;
+  const pool = [];
+
+  // 1. Companion co-op quest (grants companion affinity on completion!)
+  const travellers = partyRoster(state).travellers || [];
+  if (travellers.length > 0) {
+    const partner = pick(travellers, seed, 101);
+    const themes = [
+      {title: `${partner}와 함께하는 ${info.name} 합동 답사`,
+        desc: `${info.name}에 도착하자 현지 안내원이 ${partner}와 함께 둘러보면 좋을 특이 지점을 귀띔했다.`},
+      {title: `${partner}와 맞추는 현장 기록 점검`,
+        desc: `${partner}와 호흡을 맞춰 ${info.name} 주변의 작은 의뢰를 처리하면 현지 신뢰도 쌓고 친분도 깊어진다.`},
+    ];
+    const theme = pick(themes, seed, 103);
+    pool.push({
+      bucket: 'social',
+      category: 'social',
+      name: theme.title,
+      description: theme.desc,
+      objective: `${info.name}에서 ${partner}와 함께 현장 과제를 마치고 보고한다.`,
+      issuer: issuerFor(place, seed, 107),
+      place,
+      returnTo: place,
+      coins: 10 + (hashSeed(seed, 109) % 4),
+      affinityTarget: partner,
+      checkStat: 'WIS',
+      steps: [`${partner}와 합동 과제 수행`],
+      reasonTag: `동행 인연 · ${partner}`,
+    });
+  }
+
+  // 2. Urgent buyer for an item ALREADY carried in the player's bag
+  const owned = ownedUrgentSupplyCandidates(state, place);
+  if (owned.length > 0) {
+    const picked = owned[hashSeed(seed, 121) % Math.min(owned.length, 4)];
+    const basePrice = picked.item.price || 4;
+    const bonusCoins = Math.max(8, Math.round(basePrice * 1.9) + 3);
+    pool.push({
+      bucket: 'bag-supply',
+      category: 'supply',
+      name: `긴급 매입 · ${picked.item.name}`,
+      description: `도착하자마자 ${info.name} 상인이 가방의 ${picked.item.name}을(를) 알아보고 시세보다 훨씬 후한 값을 불렀다.`,
+      objective: `소지 중인 ${picked.item.name} ×1을(를) ${info.name}에서 바로 납품한다.`,
+      issuer: issuerFor(place, seed, 127),
+      place,
+      returnTo: place,
+      coins: bonusCoins,
+      reqItemId: picked.id,
+      reqItemName: picked.item.name,
+      reqQty: 1,
+      steps: [`${picked.item.name} ×1 즉시 납품`],
+      reasonTag: '소지품 긴급 매입',
+    });
+  }
+
+  // 3. Player's highest stat tailored commission
+  const topStat = highestPlayerStat(state, seed);
+  const statSpec = STAT_COMMISSIONS[topStat.key];
+  const floorOre = floor > 0 ? floorOreVein({...state, place})?.primary?.id : null;
+  pool.push({
+    bucket: 'stat',
+    category: 'investigate',
+    name: `${info.name} ${statSpec.title}`,
+    description: statSpec.desc,
+    objective: `${info.name}에서 뛰어난 ${topStat.label}(${topStat.key})을(를) 살려 의뢰를 수행한다.`,
+    issuer: issuerFor(place, seed, 131),
+    place,
+    returnTo: place,
+    coins: 9 + Math.min(8, Math.floor(Math.max(0, topStat.value - 8) / 2)),
+    checkStat: topStat.key,
+    rewardItemId: floorOre || statSpec.reward,
+    steps: [`${topStat.label} 현장 작업 수행`],
+    reasonTag: `${topStat.label} 특화`,
+  });
+
+  // 4. Ability or Job tailored commission
+  const ability = meaningfulAbility(state.player);
+  const job = meaningfulJob(state);
+  if (ability) {
+    const shortAb = ability.length > 14 ? ability.slice(0, 14) + '…' : ability;
+    pool.push({
+      bucket: 'profile',
+      category: 'investigate',
+      name: `이능 협력 요청 · ${info.name}`,
+      description: `당신의 이능(${shortAb}) 소문을 들은 현지 담당자가 일반 도구로 풀기 어려운 현장 점검을 부탁했다.`,
+      objective: `${info.name}에서 이능을 응용해 의뢰 현장을 안정화하고 보고한다.`,
+      issuer: issuerFor(place, seed, 137),
+      place,
+      returnTo: place,
+      coins: 12,
+      checkStat: 'INT',
+      rewardItemId: floorOre || 'item.town.mana',
+      steps: [`이능으로 현장 문제 해결`],
+      reasonTag: '이능 맞춤 의뢰',
+    });
+  } else if (job) {
+    pool.push({
+      bucket: 'profile',
+      category: 'investigate',
+      name: `${job} 전문 의뢰 · ${info.name}`,
+      description: `${info.name} 현장 책임자가 숙련된 ${job}의 안목이 필요하다며 즉석에서 일을 맡겼다.`,
+      objective: `${info.name}에서 ${job}의 경험을 살려 의뢰를 마친다.`,
+      issuer: issuerFor(place, seed, 139),
+      place,
+      returnTo: place,
+      coins: 11,
+      checkStat: topStat.key,
+      rewardItemId: floorOre || 'item.town.repair-kit',
+      steps: [`${job} 현장 작업 완료`],
+      reasonTag: `직업 맞춤 · ${job}`,
+    });
+  }
+
+  // 5. Weather / Time-of-day / Floor / Express Courier commission
+  const time = state.clock ? worldTime(state) : {period: '낮'};
+  const weather = state.clock ? worldWeather(state) : {id: 'clear', label: '맑음'};
+  if (floor > 0) {
+    const vein = floorOreVein({...state, place});
+    const ore = vein?.primary || dungeonOreItems[0];
+    pool.push({
+      bucket: 'env',
+      category: 'expedition',
+      name: `${floor}층 광맥 파편 정밀 조사`,
+      description: `${floor}층 암벽 틈새에서 ${ore.name} 기운이 강하게 잡혔다. 주변 안전을 살피고 표본 좌표를 기록해 달라.`,
+      objective: `${info.name}에서 광맥 주변을 조사하고 길드 측량표를 남긴다.`,
+      issuer: issuerFor(place, seed, 149),
+      place,
+      returnTo: place,
+      coins: 11 + Math.min(15, Math.floor(floor / 3)),
+      checkStat: 'WIS',
+      rewardItemId: ore.id,
+      steps: [`${floor}층 광맥 좌표 기록`],
+      reasonTag: `${floor}층 현장 조우`,
+    });
+  } else if (['rain', 'windy', 'mist'].includes(weather.id)) {
+    pool.push({
+      bucket: 'env',
+      category: 'investigate',
+      name: `${weather.label} 대비 ${info.name} 긴급 점검`,
+      description: `갑작스러운 ${weather.label}로 인해 ${info.name} 노점과 길표가 흔들리고 있다. 빠르게 둘러보고 보강해 달라.`,
+      objective: `${weather.label} 속 ${info.name}의 시설 상태를 점검하고 보고한다.`,
+      issuer: issuerFor(place, seed, 151),
+      place,
+      returnTo: place,
+      coins: 11,
+      checkStat: 'VIT',
+      rewardItemId: weather.id === 'windy' ? 'item.town.wind-balm' : 'item.town.waterproof-wax',
+      steps: [`${weather.label} 현장 안전 점검`],
+      reasonTag: `${weather.label} 돌발 의뢰`,
+    });
+  } else if (time.period === '밤' || time.period === '저녁') {
+    pool.push({
+      bucket: 'env',
+      category: 'investigate',
+      name: `${time.period} 순찰 · ${info.name} 등불 확인`,
+      description: `해가 기운 ${info.name} 골목의 가로등과 문빗장을 한 바퀴 돌며 이상이 없는지 확인해 달라.`,
+      objective: `${info.name}의 ${time.period} 순찰을 마치고 이상 없음을 보고한다.`,
+      issuer: issuerFor(place, seed, 157),
+      place,
+      returnTo: place,
+      coins: 10,
+      checkStat: 'DEX',
+      rewardItemId: 'item.town.flare',
+      steps: [`${time.period} 순찰 완료`],
+      reasonTag: `${time.period} 현장 의뢰`,
+    });
+  } else if (TOWN_PLACES.includes(place)) {
+    const dest = otherTown(place, seed, 163);
+    const destName = placeById[dest].name;
+    pool.push({
+      bucket: 'env',
+      category: 'courier',
+      name: `즉석 특사 · ${destName} 긴급 서신`,
+      description: `지금 막 ${destName}(으)로 떠날 인편을 찾던 서기가 당신을 붙잡고 밀랍 봉인 서신을 내밀었다.`,
+      objective: `${destName}에 도착해 서신을 전하고 현지에서 사례를 받는다.`,
+      issuer: issuerFor(place, seed, 167),
+      place,
+      returnTo: dest,
+      targetPlace: dest,
+      coins: 12 + (hashSeed(seed, 173) % 5),
+      steps: [`${destName} 도착 · 긴급 서신 전달`],
+      reasonTag: '즉석 특사',
+    });
+  } else {
+    pool.push({
+      bucket: 'env',
+      category: 'expedition',
+      name: `${info.name} 경계 표식 점검`,
+      description: `던전 초입의 나무 문틀과 종열매 오솔길 표식이 흐려졌다. 진입 전 안전 표시를 다시 확인해 달라.`,
+      objective: `${info.name}에서 경계 표식과 초입 안전 상태를 확인하고 보고한다.`,
+      issuer: issuerFor(place, seed, 179),
+      place,
+      returnTo: place,
+      coins: 10,
+      checkStat: 'WIS',
+      rewardItemId: 'item.ore.copper',
+      steps: [`${info.name} 경계 안전 확인`],
+      reasonTag: '경계 현장 의뢰',
+    });
+  }
+
+  // Pick 2 distinct quests prioritizing situational variety
+  const picked = [];
+  const usedBuckets = new Set();
+  const start = hashSeed(seed, 191) % pool.length;
+  for (let offset = 0; offset < pool.length && picked.length < 2; offset++) {
+    const cand = pool[(start + offset) % pool.length];
+    if (usedBuckets.has(cand.bucket)) continue;
+    usedBuckets.add(cand.bucket);
+    const {bucket: _ignored, ...rest} = cand;
+    picked.push({
+      ...rest,
+      id: `${ARRIVAL_QUEST_PREFIX}${place}.${turn}r${rev}.${picked.length + 1}`,
+      boardKind: 'arrival',
+      day,
+      createdTurn: turn,
+    });
+  }
+  return picked;
+}
+
+export function storedBoardQuests(state) {
+  return Array.isArray(state?.field?.boardQuests) ? state.field.boardQuests : [];
+}
+
+function pruneBoardQuests(state, list) {
+  if (list.length <= MAX_BOARD_QUESTS) return list;
+  const statuses = state.field?.quests || {};
+  const active = list.filter(q => statuses[q.id] === 'active');
+  const offered = list.filter(q => !statuses[q.id]);
+  const claimed = list.filter(q => statuses[q.id] === 'claimed');
+  const keep = [...active, ...offered];
+  const remaining = Math.max(0, MAX_BOARD_QUESTS - keep.length);
+  return [...keep, ...claimed.slice(-remaining)].slice(0, MAX_BOARD_QUESTS);
+}
+
+export function refreshArrivalQuests(state, place = state.place) {
+  if (!state?.field || !placeById[place]?.region) return [];
+  const statuses = state.field.quests || {};
+  // Keep all accepted/active and claimed board quests; replace unaccepted arrival offers
+  const preserved = storedBoardQuests(state).filter(q => Boolean(statuses[q.id]));
+  const fresh = rollArrivalBoardQuests(state, place);
+  const existingIds = new Set(preserved.map(q => q.id));
+  const merged = [...preserved, ...fresh.filter(q => !existingIds.has(q.id))];
+  state.field.boardQuests = pruneBoardQuests(state, merged);
+  return fresh;
+}
+
+export function visibleBoardQuests(state) {
+  const stored = storedBoardQuests(state);
+  const storedIds = new Set(stored.map(q => q.id));
+  const daily = dailyBoardQuestsForPlace(state).filter(q => !storedIds.has(q.id));
+  return [...daily, ...stored];
+}
+
+export function findBoardQuest(state, id) {
+  if (!isBoardQuestId(id)) return null;
+  const stored = storedBoardQuests(state).find(q => q.id === id);
+  if (stored) return stored;
+  return dailyBoardQuestsForPlace(state).find(q => q.id === id) || null;
+}
+
+export function ensureBoardQuestStored(state, id) {
+  if (!isBoardQuestId(id)) return null;
+  const list = storedBoardQuests(state);
+  const existing = list.find(q => q.id === id);
+  if (existing) return existing;
+  const daily = dailyBoardQuestsForPlace(state).find(q => q.id === id);
+  if (!daily) return null;
+  state.field.boardQuests = pruneBoardQuests(state, [...list, daily]);
+  return daily;
+}
+
+export function resolveBoardWork(state, quest) {
+  const statKey = quest.checkStat || 'WIS';
+  const statVal = effectiveStat(state, statKey);
+  const statName = STAT_LABEL.get(statKey) || statKey;
+  if (quest.affinityTarget) {
+    return `${quest.affinityTarget}와 호흡을 맞춰 「${quest.name}」 현장 과제를 매끄럽게 마쳤다 (${statName} ${statVal}).`;
+  }
+  if (quest.reasonTag === '이능 맞춤 의뢰' && state.player?.ability) {
+    return `이능(${state.player.ability})을 활용해 「${quest.name}」 현장을 안정화했다.`;
+  }
+  return `${statName}(${statKey} ${statVal})을(를) 발휘해 「${quest.name}」 현장 작업을 완수했다.`;
+}

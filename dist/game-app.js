@@ -94,7 +94,7 @@ let waitStartedAt = 0, waitTimer = null;
 let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
-const fieldTabs = new Set(['quests','shop','bag']);
+const fieldTabs = new Set(['quests','shop','bag','craft']);
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {shop:'all', bag:'all'}, fieldBagItem = null, fieldShopItem = null;
 let fieldShopId = 'general', fieldTradeMode = 'buy';
 let editingLog = null, savingLogEdit = false;
@@ -988,7 +988,7 @@ async function transactField(button) {
     if ((magoTrade || townTrade || resaleTrade) && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
     return;
   }
-  if (type === 'use' || type === 'town-sell' || type === 'sell') {
+  if (type === 'use' || type === 'town-sell' || type === 'sell' || type === 'gift') {
     const stillOwned = fieldView(state).bag.some(item => item.id === id);
     if (!stillOwned) {
       if (bagItem === id) bagItem = null;
@@ -996,11 +996,11 @@ async function transactField(button) {
       if (fieldShopItem === id) fieldShopItem = null;
     }
   }
-  if (type === 'accept') sfx.play('questAccept');
+  if (type === 'accept' || type === 'deliver-quest' || type === 'work-quest') sfx.play('questAccept');
   else if (type === 'cancel') sfx.play('questCancel');
-  else if (type === 'claim') sfx.play('questClaim');
-  else if (type === 'buy' || magoTrade || townTrade || type === 'sell') sfx.play('buy');
-  else if (type === 'use') sfx.play('use', {itemId: id});
+  else if (type === 'claim' || type === 'enhance') sfx.play('questClaim');
+  else if (type === 'buy' || magoTrade || townTrade || type === 'sell' || type === 'craft' || type === 'mine-ore') sfx.play('buy');
+  else if (type === 'use' || type === 'gift') sfx.play('use', {itemId: id});
   else if (type === 'equip' || type === 'unequip') sfx.play('combatGuard', {swap: true});
   const afterLevel = getJobView(state).level;
   if (afterLevel > beforeLevel) {
@@ -1010,7 +1010,7 @@ async function transactField(button) {
   const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
-  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기'}[type];
+  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴',gift:'선물','deliver-quest':'의뢰 납품','work-quest':'의뢰 수행'}[type];
   showToast(actionLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (!retainFocus) return;
   if (host) {

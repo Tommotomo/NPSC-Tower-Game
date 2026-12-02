@@ -11,7 +11,7 @@ import {operatorPortrait} from './tactical-intel.js';
 import {renderJobNotebook} from './job-notebook.js';
 import {statAllocation} from './stat-allocation.js';
 import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
-import {bagResaleControl} from './field-kit.js';
+import {bagGiftControl, bagResaleControl} from './field-kit.js';
 
 const tabs = [
   ['status', '능력'],
@@ -435,9 +435,14 @@ function questSheet(state, model) {
         ? `<button type="button" class="sb-quest-action-btn is-cancel dossier-mono" data-act="field-action" data-command="cancel" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}" aria-label="${h(quest.name + ' · 의뢰 중단')}"${live.cancelBlocked ? ` disabled title="${h(live.cancelBlocked)}"` : ''}>중단</button>`
         : '';
       const hint = (live?.action && live.blocked) || (!live?.action && live?.canCancel && live.cancelBlocked) || '';
+      const kindLabel = live?.followup ? '후속 인연 의뢰'
+        : live?.bond ? '인연 의뢰'
+        : live?.boardKind === 'daily' ? '일일 의뢰'
+        : live?.boardKind === 'arrival' ? (live.reasonTag ? `현장 · ${live.reasonTag}` : '현장 랜덤')
+        : live?.dynamic ? 'RP 의뢰' : '현장 의뢰';
       return `<article class="sb-quest-card is-field${qReady ? ' is-ready' : ''}">
         <div class="sb-quest-top">
-          <span class="sb-quest-kind dossier-mono">${live?.followup ? '후속 인연 의뢰' : live?.bond ? '인연 의뢰' : live?.dynamic ? 'RP 의뢰' : '현장 의뢰'}</span>
+          <span class="sb-quest-kind dossier-mono">${h(kindLabel)}</span>
           <span class="sb-quest-state dossier-mono">${h(quest.statusLabel)}</span>
         </div>
         ${renderDisclosure({
@@ -459,7 +464,11 @@ function questSheet(state, model) {
     ? `<div class="sb-block-label dossier-mono">COMPLETED · ${completedQuests.length}</div>
        <div class="sb-quest-done-list">${completedQuests.map(quest => {
          const live = liveById.get(quest.id);
-         const kind = live?.followup ? '후속 인연 의뢰' : live?.bond ? '인연 의뢰' : live?.dynamic ? 'RP 의뢰' : '현장 의뢰';
+         const kind = live?.followup ? '후속 인연 의뢰'
+           : live?.bond ? '인연 의뢰'
+           : live?.boardKind === 'daily' ? '일일 의뢰'
+           : live?.boardKind === 'arrival' ? '현장 랜덤'
+           : live?.dynamic ? 'RP 의뢰' : '현장 의뢰';
          return `<details class="sb-quest-done" data-notebook-detail="quest-${h(quest.id)}">
            <summary class="sb-quest-done-row">
              <span class="sb-quest-done-check dossier-mono" aria-hidden="true">✓</span>
@@ -498,10 +507,13 @@ function bagSlot(item, bagById, selectedItemId, equippedIds) {
   const isEquipped = equippedIds.has(item.id);
   const canUseNow = Boolean(live?.action === 'use' && !live?.blocked);
   const isSelected = selectedItemId === item.id;
-  const label = `${item.name} (${item.category} · ${item.subcategory}, ${item.quantity}개${isEquipped ? ', 장착 중' : ''})`;
-  return `<button type="button" class="sb-bag-slot" data-act="bag-item" data-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-pressed="${isSelected}" aria-label="${h(label)}" title="${h(`${item.name} — ${item.category} · ${item.subcategory}`)}">
+  const enh = live?.enhancement;
+  const enhTag = enh ? ` +${enh.level}` : '';
+  const label = `${item.name}${enhTag} (${item.category} · ${item.subcategory}, ${item.quantity}개${isEquipped ? ', 장착 중' : ''})`;
+  return `<button type="button" class="sb-bag-slot" data-act="bag-item" data-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-pressed="${isSelected}" aria-label="${h(label)}" title="${h(`${item.name}${enhTag} — ${item.category} · ${item.subcategory}`)}">
     ${isEquipped ? '<span class="sb-slot-eq dossier-mono" aria-hidden="true">E</span>'
       : canUseNow ? '<span class="sb-slot-dot" aria-hidden="true"></span>' : ''}
+    ${enh ? `<span class="sb-slot-enh dossier-mono" aria-hidden="true">+${h(enh.level)}</span>` : ''}
     <img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false">
     <span class="sr-only">${h(item.name)}</span>
     <span class="sb-slot-qty dossier-mono">${gameNumber('item:' + item.id, item.quantity)}</span>
@@ -517,12 +529,14 @@ function bagDetailDock(item, kit, bagById) {
     ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${h(live.actionLabel || (blocked ? '사용 불가' : 'USE · 사용'))}</button>`
     : '';
   const footNote = blocked ? live.blocked : item.usageLabel;
+  const enh = live?.enhancement;
+  const enhPill = enh ? `<div class="bag-enh-pill dossier-mono">+${h(enh.level)} · ${h(enh.summary)}</div>` : '';
   return `<section class="sb-bag-dock is-open" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" aria-label="${h(item.name)} 상세 정보">
     <header class="sb-dock-head">
       <div class="sb-dock-icon"><img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false"></div>
       <div class="sb-dock-title-wrap">
         <div class="sb-dock-title-row">
-          <strong class="sb-dock-name" ${emphasis}>${h(item.name)}</strong>
+          <strong class="sb-dock-name" ${emphasis}>${h(item.name)}${enh ? ` <em class="equip-enh-badge dossier-mono">+${h(enh.level)}</em>` : ''}</strong>
           <span class="sb-dock-qty dossier-mono">×${h(formatNumber.format(item.quantity))}</span>
         </div>
         <span class="item-cat-tag is-compact" data-cat-id="${h(item.categoryId)}" data-cat-tone="${h(item.categoryTone)}" title="${h(item.categorySummary || item.categoryLabel)}">
@@ -532,10 +546,11 @@ function bagDetailDock(item, kit, bagById) {
       </div>
       <button type="button" class="sb-dock-close dossier-mono" data-act="bag-item-close" aria-label="아이템 상세 닫기" title="닫기">×</button>
     </header>
+    ${enhPill}
     <p class="sb-dock-desc">${h(item.description)}</p>
     ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
     ${hasUseAction ? `<footer class="sb-dock-foot"><span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>${actionHTML}</footer>` : ''}
-    ${bagEquipmentControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
+    ${bagEquipmentControl(live,kit)}${bagGiftControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
   </section>`;
 }
 

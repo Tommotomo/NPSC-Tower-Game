@@ -26,7 +26,7 @@ test('each local shop sells only its stock; eight commissions can be completed o
     assert.equal(model.atShop,true);
     assert.equal(model.shopPlace,city);
     assert.deepEqual(model.shop.map(item=>item.id),stock.map(goods));
-    assert.deepEqual(model.quests.filter(q=>q.status==='offered').map(q=>q.id),[visit,supply]);
+    assert.deepEqual(model.quests.filter(q=>q.status==='offered' && !q.board).map(q=>q.id),[visit,supply]);
     for(const other of route.filter(entry=>entry[0]!==city)){
       assert.throws(()=>operate(s,'buy',goods(other[2][0])),/살 수 있어/);
       if(!s.field.quests[other[3]]) assert.throws(()=>operate(s,'accept',other[3]));
