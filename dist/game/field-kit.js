@@ -24,9 +24,11 @@ import {
 import {
   ensureBoardQuestStored,
   findBoardQuest,
-  MAX_BOARD_QUESTS,
+  isGeneratedBoardQuestId,
+  MAX_BOARD_OFFERS,
   resolveBoardWork,
   storedBoardQuests,
+  storeBoardQuests,
   validBoardQuest,
   visibleBoardQuests,
 } from './board-quests.js';
@@ -333,6 +335,11 @@ function boardQuestAsDefinition(bq) {
   };
 }
 
+export function cancelActiveQuest(state, quest) {
+  delete state.field.quests[quest.id];
+  if (quest.board) storeBoardQuests(state);
+}
+
 function findQuestDefinition(s, id) {
   if (questById.has(id)) return questById.get(id);
   const dq = dynamicQuestList(s).find(entry => entry.id === id);
@@ -494,7 +501,7 @@ export function initialField() {
 export function validField(state) {
   const f=state.field;
   const record = x => !!x && typeof x==='object' && !Array.isArray(x);
-  if (!record(f) || !whole(f.coins) || !whole(f.revision) || !whole(f.trips) || typeof f.focused!=='boolean') return false;
+  if (!record(f) || !record(f.quests) || !whole(f.coins) || !whole(f.revision) || !whole(f.trips) || typeof f.focused!=='boolean') return false;
   if (f.dynamicQuests !== undefined) {
     if (!Array.isArray(f.dynamicQuests) || f.dynamicQuests.length > MAX_DYNAMIC_QUESTS) return false;
     const seenQ = new Set();
@@ -513,10 +520,12 @@ export function validField(state) {
   }
   if (!validEnhancements(f.enhancements) || !validMinedFloors(f.minedFloors)) return false;
   if (f.boardQuests !== undefined) {
-    if (!Array.isArray(f.boardQuests) || f.boardQuests.length > MAX_BOARD_QUESTS) return false;
+    if (!Array.isArray(f.boardQuests)) return false;
     const seenB = new Set();
+    let offered = 0;
     for (const bq of f.boardQuests) {
       if (!validBoardQuest(bq) || questById.has(bq.id) || seenB.has(bq.id)) return false;
+      if (!f.quests[bq.id] && ++offered>MAX_BOARD_OFFERS) return false;
       seenB.add(bq.id);
     }
   }
@@ -528,9 +537,19 @@ export function validField(state) {
     const dynamic = dynamicItemList(state).find(item=>item.id === id && item.quantity > 0);
     return dynamic && {...dynamic,...itemCategoryMeta(dynamic)};
   })) return false;
-  return record(f.quests) && Object.entries(f.quests).every(([id,status])=>(questById.has(id) || dynamicQuestIds.has(id) || boardQuestIds.has(id))
-      && (status==='active' || (status==='claimed' && id!=='courier')))
-    && Array.isArray(f.discoveries) && new Set(f.discoveries).size===f.discoveries.length
+  const archivedClaims = new Set();
+  for (const [id,status] of Object.entries(f.quests)) {
+    if (status!=='active' && !(status==='claimed' && id!=='courier')) return false;
+    if (questById.has(id) || dynamicQuestIds.has(id) || boardQuestIds.has(id)) continue;
+    // An older board could drop a settled definition. Its claim receipt still
+    // guards the reward and its completed status still contributes experience.
+    if (status!=='claimed' || !isGeneratedBoardQuestId(id)) return false;
+    archivedClaims.add(id);
+  }
+  if (archivedClaims.size && Array.isArray(state.log)) {
+    for (const line of state.log) if (line?.role==='system' && line.fieldAction==='claim') archivedClaims.delete(line.fieldId);
+  }
+  return !archivedClaims.size && Array.isArray(f.discoveries) && new Set(f.discoveries).size===f.discoveries.length
     && f.discoveries.every(id=>discoveryKeys.has(id)) && record(state.items)
     && [...items,...towerBagItems].every(item=>!Object.hasOwn(state.items,item.id) || whole(state.items[item.id]));
 }
@@ -1011,14 +1030,15 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     const quest=findQuestDefinition(s,id);
     if (type==='cancel') {
       if (!quest || s.field.quests[id]!=='active') throw Error('진행 중인 의뢰만 취소할 수 있어.');
-      delete s.field.quests[id];
+      cancelActiveQuest(s,quest);
       message=quest.name+' 의뢰를 중단했다.';
     } else {
       const view=quest && questView(s,quest,cityRecords(s));
       if (!view || view.action!==type || view.blocked) throw Error(view?.blocked || '지금 진행할 수 없는 의뢰야.');
       if (type==='accept') {
+        s.field.quests[id]='active';
         if (quest.board) ensureBoardQuestStored(s, id);
-        s.field.quests[id]='active';message=quest.name+' 의뢰를 받았다.';
+        message=quest.name+' 의뢰를 받았다.';
       } else if (type==='bond-task') {
         message=quest.result;
       } else if (type==='deliver-quest') {

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>장기 저장본 의뢰와 층 이동</title>
+<h1>장기 저장본 의뢰와 층 이동</h1>
+<output>검사 중…</output>
+<iframe title="격리된 게임 저장본" style="width:100%;height:75vh"></iframe>
+<script type="module">
+import {createGame,validateRecord} from '../dist/game/engine.js';
+import {advanceScene} from '../dist/game/reply-turn.js';
+import {advanceWorldClock} from '../dist/game/world-clock.js';
+import {dailyBoardQuestsForPlace} from '../dist/game/board-quests.js';
+import {performFieldAction} from '../dist/game/field-kit.js';
+import {openGameStore} from '../dist/game/game-store.js';
+
+const frame=document.querySelector('iframe'), output=document.querySelector('output');
+const app=new URL('../dist/',location.href), dbName='board-save-test-'+crypto.randomUUID();
+const nativeDB=window.indexedDB;
+const records=new Map();
+const isolatedStorage={get length(){return records.size;},key:i=>[...records.keys()][i]??null,
+  getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,String(v)),removeItem:k=>records.delete(k)};
+function bindStorage(w) {
+  Object.defineProperty(w,'indexedDB',{value:{open:(_name,version)=>nativeDB.open(dbName,version)}});
+  Object.defineProperty(w,'localStorage',{value:isolatedStorage});
+}
+bindStorage(window);
+const store=await openGameStore();
+const find=s=>frame.contentDocument?.querySelector(s);
+let answer;
+window.setupBoardCheck=w=>{
+  bindStorage(w);
+  const original=w.fetch.bind(w);
+  w.fetch=async(input,init)=>{
+    const path=new URL(input.url||input,app).pathname;
+    if (!path.startsWith('/api/game-model/')) return original(input,init);
+    if (path.endsWith('/scene')) return new Promise(resolve=>{
+      answer=()=>resolve(w.Response.json({model:'fixture',provider:'openai',text:JSON.stringify({gm:'바람이 계단을 지나간다.'})}));
+    });
+    return w.Response.json({provider:'openai',model:'fixture',configuredProviders:['openai'],
+      registeredModels:[{provider:'openai',model:'fixture'}]});
+  };
+};
+function check(ok,message) {if (!ok) throw Error(message);}
+async function until(fn,message) {
+  for (let i=0;i<150;i++) {
+    const error=find('#error:not([hidden]),#modal-error:not([hidden])')?.textContent.trim();
+    if (error) throw Error(message+' · '+error);
+    const result=await fn();
+    if (result) return result;
+    await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  throw Error(message);
+}
+async function move(place) {
+  const button=await until(()=>find('.vx-scene-exits [data-act="move"][data-id="'+place+'"]:enabled'),'층 이동 버튼 '+place);
+  check(button.getClientRects().length,'표시된 층 이동 버튼 '+place);
+  button.click();
+}
+async function run() {
+  const state=createGame({name:'단비'});
+  state.ui.replyMode='ai';
+  const act=command=>advanceScene(state,{...command,expectedTurn:state.turn},false);
+  act({kind:'move',place:'tower0'});
+  act({kind:'discover',discovery:'tower0-register'});
+  act({kind:'move',place:'forestEntrance'});
+  state.field.boardQuests=[];
+  const claimed=[];
+  for (let i=0;i<32;i++) {
+    const {id}=dailyBoardQuestsForPlace(state).find(q=>q.category==='expedition');
+    for (const type of ['accept','work-quest','claim']) performFieldAction(state,{type,id,expectedRevision:state.field.revision});
+    claimed.push(id);
+    advanceWorldClock(state,1440);
+  }
+  check(state.field.boardQuests.length===32,'수락·정산한 의뢰 32건');
+  const nextId=dailyBoardQuestsForPlace(state)[0].id, beforeTurn=state.turn;
+  await store.save(state);
+  const doc=new DOMParser().parseFromString(await (await fetch(app)).text(),'text/html');
+  const base=doc.createElement('base'), setup=doc.createElement('script');
+  base.href=app.href; setup.textContent='parent.setupBoardCheck(window)';
+  doc.head.prepend(base,setup);
+  const html='<!doctype html>'+doc.documentElement.outerHTML;
+  async function openGame() {
+    const previous=frame.contentDocument;
+    frame.srcdoc=html;
+    await until(()=>frame.contentDocument!==previous && find('#draft') && find('[name="playModel"]:enabled'),'게임 다시 열기');
+  }
+  await openGame();
+  find('[data-act="open-panel"][data-id="field"]').click();
+  const accept=await until(()=>find('[data-command="accept"][data-id="'+nextId+'"]:enabled'),'새 의뢰 수락 버튼');
+  accept.click();
+  await until(async()=>(await store.load()).field.quests[nextId]==='active','33번째 의뢰 저장');
+  find('#window-field [data-window-action="close"]').click();
+  await move('tower1');
+  await until(()=>answer,'1층 이동 AI 답변 대기');
+  const staged=await store.load();
+  check(staged.place==='forestEntrance' && staged.pendingReply?.scene?.place==='tower1','출발지와 대기 중 도착지 복원');
+  answer();
+  await until(async()=>(await store.load()).place==='tower1','1층 도착 저장');
+  await openGame();
+  const picker=find('[name="playModel"]');
+  picker.value='@practice';
+  picker.dispatchEvent(new frame.contentWindow.Event('change',{bubbles:true}));
+  await until(async()=>(await store.load()).ui.replyMode==='practice' && find('[name="playModel"]:enabled'),'기본 서술 선택');
+  await move('forestEntrance');
+  await until(async()=>(await store.load()).place==='forestEntrance','기본 서술로 입구 귀환');
+  await openGame();
+  const final=await store.load();
+  validateRecord(final);
+  check(final.turn===beforeTurn+2 && !final.pendingReply && final.field.quests[nextId]==='active','새로고침 뒤 의뢰와 두 이동 유지');
+  const definitions=new Set(final.field.boardQuests.map(q=>q.id));
+  check(definitions.has(nextId) && claimed.every(id=>definitions.has(id) && final.field.quests[id]==='claimed'),'정산한 의뢰 상태와 상세 보관');
+  output.textContent='PASS · 의뢰 33건, 1층 AI 이동 대기·완료, 기본 서술 귀환, IndexedDB 재접속';
+}
+try {await run();} catch(error) {output.textContent='FAIL · '+error.message; throw error;}
+finally {frame.remove();store.close();nativeDB.deleteDatabase(dbName);}
+</script>
+</html>

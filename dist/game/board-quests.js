@@ -8,7 +8,8 @@ import {dungeonOreItems, floorOreVein} from './equipment-enhance.js';
 
 export const DAILY_QUEST_PREFIX = 'bdq.';
 export const ARRIVAL_QUEST_PREFIX = 'baq.';
-export const MAX_BOARD_QUESTS = 32;
+export const MAX_BOARD_OFFERS = 32;
+export {MAX_BOARD_OFFERS as MAX_BOARD_QUESTS};
 
 const BOARD_KINDS = new Set(['daily', 'arrival']);
 const BOARD_CATEGORIES = new Set(['supply', 'courier', 'investigate', 'social', 'expedition']);
@@ -23,6 +24,13 @@ const cleanText = (v, max) => typeof v === 'string'
 
 export function isBoardQuestId(id) {
   return typeof id === 'string' && (id.startsWith(DAILY_QUEST_PREFIX) || id.startsWith(ARRIVAL_QUEST_PREFIX));
+}
+
+export function isGeneratedBoardQuestId(id) {
+  if (!isBoardQuestId(id) || id.length>64) return false;
+  const match=/^bdq\.[1-9]\d*\.([a-zA-Z0-9]+)\.(?:supply|courier|work|expedition)$/u.exec(id)
+    || /^baq\.([a-zA-Z0-9]+)\.(?:0|[1-9]\d*)r(?:0|[1-9]\d*)\.[12]$/u.exec(id);
+  return Boolean(match && Object.hasOwn(placeById,match[1]) && placeById[match[1]].region);
 }
 
 export function validBoardQuest(q) {
@@ -631,15 +639,12 @@ export function storedBoardQuests(state) {
   return Array.isArray(state?.field?.boardQuests) ? state.field.boardQuests : [];
 }
 
-function pruneBoardQuests(state, list) {
-  if (list.length <= MAX_BOARD_QUESTS) return list;
+// Active objectives and settled rewards belong to the saved adventure.
+// Only unaccepted offers can age out of the board's short list.
+export function storeBoardQuests(state, list=storedBoardQuests(state)) {
   const statuses = state.field?.quests || {};
-  const active = list.filter(q => statuses[q.id] === 'active');
-  const offered = list.filter(q => !statuses[q.id]);
-  const claimed = list.filter(q => statuses[q.id] === 'claimed');
-  const keep = [...active, ...offered];
-  const remaining = Math.max(0, MAX_BOARD_QUESTS - keep.length);
-  return [...keep, ...claimed.slice(-remaining)].slice(0, MAX_BOARD_QUESTS);
+  const expired = new Set(list.filter(q=>!statuses[q.id]).slice(0,-MAX_BOARD_OFFERS));
+  state.field.boardQuests = expired.size ? list.filter(q=>!expired.has(q)) : list;
 }
 
 export function refreshArrivalQuests(state, place = state.place) {
@@ -650,7 +655,7 @@ export function refreshArrivalQuests(state, place = state.place) {
   const fresh = rollArrivalBoardQuests(state, place);
   const existingIds = new Set(preserved.map(q => q.id));
   const merged = [...preserved, ...fresh.filter(q => !existingIds.has(q.id))];
-  state.field.boardQuests = pruneBoardQuests(state, merged);
+  storeBoardQuests(state,merged);
   return fresh;
 }
 
@@ -675,7 +680,7 @@ export function ensureBoardQuestStored(state, id) {
   if (existing) return existing;
   const daily = dailyBoardQuestsForPlace(state).find(q => q.id === id);
   if (!daily) return null;
-  state.field.boardQuests = pruneBoardQuests(state, [...list, daily]);
+  storeBoardQuests(state,[...list,daily]);
   return daily;
 }
 
