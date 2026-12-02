@@ -5,6 +5,7 @@ import {companionHealth} from './party-health.js';
 import {narratedArrival, narratedFastArrival} from './scene-travel.js';
 import {expeditionBonds} from './bond-records.js';
 import {characterAffinities} from './affinity.js';
+import {partyAffinityPerks} from './affinity-perks.js';
 import { extendLocalScene } from './local-prose.js';
 import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
 import { isRpFocusMode, setLocation } from './engine.js';
@@ -371,6 +372,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
       return h ? {name, hp: h.current, maxHp: h.maximum} : null;
     })
     .filter(Boolean);
+  const activePerks = partyAffinityPerks(state);
   const scene = {
     adventure: expedition ? '탑 원정 · '+here.name : here.id==='bellgate' ? '탑 바깥 · '+city : city ? '탑 등반 · '+city : '선택 연습 · 연습층',
     worldTime: formatWorldClock(state),
@@ -382,6 +384,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     player: {...playerContext(actor,career.level),...(!sheetInquiry && freeAction ? {vitals:playResourceValues(state)} : {})},
     party: {travellingWith:state.companion ?? null,meeting:state.encounter ?? null},
     ...(partyMembersHealth.length ? {partyHealth: partyMembersHealth} : {}),
+    ...(activePerks.narrationSummary ? {partyPerks: activePerks.narrationSummary} : {}),
     roster:sceneRoster(state,current,roster,chosenOpening,dossier),
     casting,
     companion: speakerDossier(scenePerson(state),dossier),

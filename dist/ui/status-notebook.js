@@ -3,6 +3,7 @@ import {statusData} from './status-data.js';
 import {partySizeText} from './party-controls.js';
 import {sourceSceneLink} from './scene-archive.js';
 import {affinityReading} from './affinity.js';
+import {companionHealth} from '../game/party-health.js';
 import {moneyParts} from '../game/currency.js';
 import {fieldView} from '../game/field-kit.js';
 import {summarizeItemCategories} from '../game/item-categories.js';
@@ -226,7 +227,7 @@ function buildRelationEntries(model) {
   });
 }
 
-function relationRowHTML(entry) {
+function relationRowHTML(entry, state) {
   const {name, record, score, hasAffinity, isCurrent, isParty, isHelper, history} = entry;
   const isSpecial = Boolean(record && record.nextScore === null && record.stage !== '절친');
   const isNegative = hasAffinity && score < 0;
@@ -246,9 +247,12 @@ function relationRowHTML(entry) {
     : record.nextScore !== null ? `${score}/${record.nextScore}`
     : score === 100 ? 'MAX'
     : `${score}/100`;
+  const health = isParty ? companionHealth(state, name) : null;
+  const alive = !isParty || (health?.current ?? 0) > 0;
 
   const badges = [
     isParty && '<span class="sb-rel-badge is-sub">동행</span>',
+    isParty && !alive && '<span class="sb-rel-badge is-neg">전투 불능</span>',
     isHelper && '<span class="sb-rel-badge">협력</span>',
     !isParty && isCurrent && '<span class="sb-rel-badge is-here">현장</span>',
   ].filter(Boolean).join('');
@@ -271,7 +275,7 @@ function relationRowHTML(entry) {
       </div>
     </summary>
     <div class="sb-rel-body">
-      ${affinityReading(record, {showNext: true})}
+      ${affinityReading(record, {showNext: true, travelling: isParty, alive})}
       <div class="sb-rel-meta">
         <span>${isCurrent ? '현재 같은 장소' : '이전 만남 기록'}</span>
         ${history ? `<span class="dossier-mono">${h(history)}</span>` : ''}
@@ -285,8 +289,10 @@ function statusSheet(state, model, {relationFilter = 'all', relationSort = 'scor
   const statSumVal = numericVals.length ? numericVals.reduce((a, b) => a + b, 0) : null;
   const statSumHTML = statSumVal !== null ? `SUM // ${gameNumber('stat:sum', statSumVal)}` : 'UNRECORDED';
 
+  const perkBuffs = model.affinityPerks?.activeSummaryLines || [];
   const conditions = [
     ...model.effects.map((eff, i) => `<span class="split-tag sub"><span class="split-tag-k">BUFF</span><span class="split-tag-v" data-type-text="buff:${i}" data-type-value="${h(eff)}">${h(eff)}</span></span>`),
+    ...perkBuffs.map((line, i) => `<span class="split-tag sub is-perk"><span class="split-tag-k">BOND</span><span class="split-tag-v" data-type-text="bond-buff:${i}" data-type-value="${h(line)}">${h(line)}</span></span>`),
     `<span class="split-tag"><span class="split-tag-k">ENV</span><span class="split-tag-v" data-type-text="env:condition" data-type-value="${h(model.place.environment)}">${h(model.place.environment)}</span></span>`,
   ].join('');
 
@@ -337,7 +343,7 @@ function statusSheet(state, model, {relationFilter = 'all', relationSort = 'scor
         ${sortButton}
       </div>
       ${filtered.length
-        ? `<div class="sb-rel-list">${filtered.map(relationRowHTML).join('')}</div>`
+        ? `<div class="sb-rel-list">${filtered.map(entry => relationRowHTML(entry, state)).join('')}</div>`
         : `<p class="sb-rel-empty">${activeFilter === 'current' ? '현재 대면 중인 인물이 없습니다.' : '이전에 만난 인물이 없습니다.'}</p>`}`
     : '<p class="sb-rel-empty">아직 만난 인물이 없습니다.</p>';
 

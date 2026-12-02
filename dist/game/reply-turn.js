@@ -189,16 +189,17 @@ function restFromDeclaration(text, place) {
 function finishInnRest(state, command, declaration) {
   const beforeClock = formatWorldClock(state);
   const outcome = applyInnStay(state, {hour: command.hour ?? 8});
-  const {inn, wake, plan, hpGain, mpGain, clearedExposure, healedCompanions, summary} = outcome;
+  const {inn, price, basePrice, discount, discountBy, focusGranted, wake, plan, hpGain, mpGain, clearedExposure, healedCompanions, summary} = outcome;
   const turn = state.turn + 1, place = state.place;
   const text = declaration || `${inn.name}에서 다음 날 ${wake}까지 숙박한다.`;
   const gmText = inn.prose.replace('{wake}', wake);
-  const receipt = `${inn.name} 숙박 · ${formatMoney(inn.price)} 사용 · ${beforeClock} → ${plan.label} · ${summary}`;
+  const discNote = discount > 0 && discountBy ? ` (${discountBy.name} 할인 −${discount}닢)` : '';
+  const receipt = `${inn.name} 숙박 · ${formatMoney(price)} 사용${discNote} · ${beforeClock} → ${plan.label} · ${summary}`;
   const log = state.log.concat(
     {id:crypto.randomUUID(),role:'player',place,turn,text,sceneAction:'inn-rest',restMinutes:plan.minutes},
     {id:crypto.randomUUID(),role:'gm',place,turn,topic:'rest',text:gmText},
     {id:crypto.randomUUID(),role:'system',place,turn,fieldAction:'inn-rest',fieldId:inn.id,text:receipt,
-      innRest:{innId:inn.id,innName:inn.name,price:inn.price,hpGain,mpGain,clearedExposure,healedCompanions}},
+      innRest:{innId:inn.id,innName:inn.name,price,basePrice,discount,focusGranted,hpGain,mpGain,clearedExposure,healedCompanions}},
   );
   advanceWorldClock(state, plan.minutes);
   state.turn = turn;

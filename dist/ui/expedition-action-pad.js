@@ -128,9 +128,12 @@ export function expeditionActionPad(state, choices, action) {
       const footNote = blocked
         ? blocked
         : [defeatsTarget && '격퇴', incomingTarget && `반격 경감 · ${incomingTarget.name} HP −${incomingDamage}`].filter(Boolean).join(' · ');
+      const mpDiscountBadge = combatSkill.mpDiscount > 0
+        ? ` <small title="${h((combatSkill.mpDiscountBy?.name || '연인') + ' 연인 시너지 MP 경감')}">(연인 −${h(combatSkill.mpDiscount)})</small>`
+        : '';
       const contentHTML = `<span class="expedition-tactic-head">
           <span class="expedition-tactic-title">${EXTRA_ICONS.bolt}<strong>${h(combatSkill.name)}</strong></span>
-          <span class="exp-mp-pill dossier-mono">MP −${h(combatSkill.mpCost)}</span>
+          <span class="exp-mp-pill${combatSkill.mpDiscount > 0 ? ' is-discounted' : ''} dossier-mono">MP −${h(combatSkill.mpCost)}${mpDiscountBadge}</span>
         </span>
         <span class="expedition-tactic-body">
           <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>스킬 피해</span></span>
@@ -205,6 +208,7 @@ export function expeditionActionPad(state, choices, action) {
     const bits = [];
     if (support.assistDamage > 0) bits.push(`협공 +${support.assistDamage} (${support.attackers.map(a => a.name).join('·')})`);
     if (support.guard > 0) bits.push(`방어 지원 −${support.guard}`);
+    if (support.skillMpDiscount > 0) bits.push(`연인 시너지 · 전투 스킬 MP −${support.skillMpDiscount}`);
     if (support.assistDamage === 0 && support.defenders.length > 0) bits.push('호감도 10+부터 협공 합류');
     if (support.downed.length > 0) bits.push(`전투 불능: ${support.downed.map(d => d.name).join(', ')} (치료 필요)`);
     supportBanner = `<div class="expedition-support-bar dossier-mono">

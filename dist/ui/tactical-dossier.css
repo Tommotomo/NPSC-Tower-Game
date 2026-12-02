@@ -5009,6 +5009,109 @@ html[data-skin="field"] .tower-app .dest-move-btn {
 .affinity-track::after { content: ""; position: absolute; inset: -1px auto -1px 50%; width: 1px; background: var(--ink-muted); }
 .affinity-next { font-size: 11px; }
 .affinity-hint { margin: 6px 0 0; font-size: 12px; }
+.affinity-perks {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border-hair);
+}
+.affinity-perks.is-inactive { opacity: 0.72; }
+.affinity-perk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.affinity-perk-status {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+.affinity-perk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.affinity-perk-chip {
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  border: 1px solid var(--sub-border);
+  background: var(--sub-soft);
+  color: var(--sub);
+}
+.affinity-perk-chip.is-muted {
+  border-color: var(--border-hair);
+  background: var(--bg-input);
+  color: var(--ink-muted);
+}
+.affinity-perk-next {
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+.affinity-perk-roadmap {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.affinity-roadmap-row {
+  padding: 7px 9px;
+  border: 1px solid var(--border-hair);
+  background: var(--bg-input);
+}
+.affinity-roadmap-row.is-active {
+  border-color: var(--sub-border);
+  border-inline-start: 3px solid var(--sub);
+  background: var(--sub-soft);
+}
+.affinity-roadmap-row.is-unlocked {
+  border-inline-start: 3px solid var(--border-strong);
+}
+.affinity-roadmap-row.is-locked { opacity: 0.68; }
+.affinity-roadmap-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.affinity-roadmap-req {
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+.affinity-roadmap-state {
+  margin-inline-start: auto;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  border: 1px solid var(--border-hair);
+  color: var(--ink-secondary);
+}
+.affinity-roadmap-row.is-active .affinity-roadmap-state {
+  border-color: var(--sub-border);
+  color: var(--sub);
+}
+.affinity-roadmap-desc {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+.inn-price-orig {
+  opacity: 0.65;
+  font-size: 0.9em;
+}
+.inn-discount-tag {
+  margin-inline-start: 4px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-style: normal;
+  border: 1px solid var(--sub-border);
+  background: var(--sub-soft);
+  color: var(--sub);
+}
 .status-notebook .sb-affinities dd { white-space: normal; }
 .status-notebook .sb-affinities dt { overflow-wrap: anywhere; }
 

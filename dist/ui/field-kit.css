@@ -791,3 +791,30 @@ html[data-theme="day"] .bag-heal-label b { color: #2e8450; }
   color: var(--sub, var(--console-accent-text));
 }
 .field-kit .kit-craft-btn { min-height: 26px; padding: 3px 10px; font-size: 11px; }
+
+/* Affinity passive discount / bonus badges */
+.kit-price-orig {
+  margin-inline-end: 4px;
+  font-size: 10px;
+  color: var(--ink-muted, var(--field-muted));
+  opacity: 0.72;
+}
+.kit-perk-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 4px;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 750;
+  line-height: 1.35;
+  font-style: normal;
+  border: 1px solid rgba(104, 182, 132, 0.45);
+  background: rgba(104, 182, 132, 0.14);
+  color: #68b684;
+  vertical-align: middle;
+}
+html[data-theme="day"] .kit-perk-tag {
+  color: #267847;
+  background: rgba(46, 132, 80, 0.11);
+  border-color: rgba(46, 132, 80, 0.36);
+}

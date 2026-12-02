@@ -9,7 +9,8 @@ export function chooseCampfireTime(button,state) {
   const modal=doc.createElement('dialog');
   modal.className='campfire-dialog';
   modal.setAttribute('aria-labelledby','campfire-title');
-  const inn=townInn(state.place);
+  const innInfo=innStayPreview(state);
+  const inn=innInfo?.inn || townInn(state.place);
   function options(kind,values) {
     return values.map(value=>{
       const wait=kind==='camp-wait';
@@ -21,7 +22,7 @@ export function chooseCampfireTime(button,state) {
     <h2 id="campfire-title">모닥불</h2>
     <fieldset><legend>시간 보내기</legend><div class="campfire-options">${options('camp-wait',CAMP_WAIT_HOURS)}</div></fieldset>
     <fieldset><legend>잠들기 · 다음 날</legend><div class="campfire-options">${options('rest-until-morning',WAKE_HOURS)}</div></fieldset>
-    ${inn ? `<p class="campfire-inn-hint">HP·MP·피로·동료 체력 완전 회복은 <strong>${h(inn.name)}</strong>(동화 ${inn.price}닢)에서 숙박할 수 있어.</p>` : ''}
+    ${inn ? `<p class="campfire-inn-hint">HP·MP·피로·동료 체력 완전 회복은 <strong>${h(inn.name)}</strong>(동화 ${innInfo ? innInfo.price : inn.price}닢)에서 숙박할 수 있어.</p>` : ''}
     <p class="campfire-plan" aria-live="polite">예정 시각 <strong class="campfire-arrival"></strong></p>
     <div class="campfire-actions"><button type="button" data-act="campfire-cancel">취소</button>
       <button type="submit" data-act="campfire-confirm">시간 보내기</button></div>
@@ -87,11 +88,20 @@ export function chooseInnStay(button, state) {
     const compText = info.companions.map(c => `${c.name} ${c.current}→${c.maximum}`).join(', ');
     recoveryRows.push(`<li><span>동행자 회복</span><strong class="dossier-mono is-gain">${h(compText)}</strong></li>`);
   }
+  if (info.focusBonus) {
+    const byName = info.focusBy?.name ? `${info.focusBy.name} 연인` : '연인';
+    recoveryRows.push(`<li><span>${h(byName)} 기상 보너스</span><strong class="dossier-mono is-gain">다음 판정 집중(+1) 부여</strong></li>`);
+  }
 
   const wakeOptions = WAKE_HOURS.map(hour => {
     const label = String(hour).padStart(2, '0') + ':00';
     return `<label><input type="radio" name="inn-wake" value="${hour}"${hour === 8 ? ' checked' : ''}><span>${label}</span></label>`;
   }).join('');
+
+  const discountTag = info.discount > 0 && info.discountBy
+    ? ` <em class="inn-discount-tag dossier-mono">${h(info.discountBy.name)} 할인 −${h(info.discount)}닢</em>`
+    : '';
+  const origPriceHTML = info.discount > 0 ? `<s class="inn-price-orig">${h(info.basePrice)}</s> ` : '';
 
   modal.innerHTML = `<form method="dialog">
     <div class="inn-head">
@@ -99,7 +109,7 @@ export function chooseInnStay(button, state) {
       <p class="inn-flavor">${h(info.inn.flavor)}</p>
     </div>
     <div class="inn-cost-row">
-      <span>1박 숙박비 ${renderMoney(info.inn.price)}</span>
+      <span>1박 숙박비 ${origPriceHTML}${renderMoney(info.price)}${discountTag}</span>
       <span class="inn-wallet">보유 ${renderMoney(info.coins, {balance: true})}</span>
     </div>
     <ul class="inn-recovery-list" aria-label="숙박 회복 예정">${recoveryRows.join('')}</ul>
@@ -108,7 +118,7 @@ export function chooseInnStay(button, state) {
     ${info.blocked ? `<p class="inn-blocked" role="alert">${h(info.blocked)}</p>` : ''}
     <div class="campfire-actions">
       <button type="button" data-act="inn-cancel">취소</button>
-      <button type="submit" data-act="inn-confirm"${info.blocked ? ' disabled' : ''}>숙박하기 · 동화 ${info.inn.price}닢</button>
+      <button type="submit" data-act="inn-confirm"${info.blocked ? ' disabled' : ''}>숙박하기 · 동화 ${info.price}닢</button>
     </div>
   </form>`;
 

@@ -39,6 +39,7 @@ import {equipmentIcon} from './equipment-art.js';
 import {resolveItemIcon} from './icon-db.js';
 import {companionHealAmount,itemRecovery,recoveryAction} from './item-recovery.js';
 import {changeCompanionHp,companionHealth,injuredCompanions} from './party-health.js';
+import {applyCompanionHealBonus,applyShopBuyDiscount,applyShopSellBonus,partyAffinityPerks} from './affinity-perks.js';
 import {expeditionUse,useExpeditionItem,workshopItems,chooseFirstRain,firstRainItemId} from './expedition-tools.js';
 import {floorCraftItems,passiveRewardUses} from './floor-reward-actions.js';
 import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
@@ -561,10 +562,10 @@ function useBlock(s,item,records) {
   }
 }
 
-function buyBlock(s,item,records) {
+function buyBlock(s,item,records,effectivePrice=item.price) {
   if (!at(s,item.place)) return placeById[item.place].name+'에서 살 수 있어.';
   if (item.finding && records.used.has(item.id)) return '이 물품의 현장 작업을 마쳤어.';
-  if (s.field.coins<item.price) return '보유금이 부족해.';
+  if (s.field.coins<effectivePrice) return '보유금이 부족해.';
   if (!whole(quantity(s,item.key)+1)) return '가방 보유 수량이 한도에 도달했어.';
   const permanent = {scroll:'tracing',candle:'wick',bell:'hallBell',hammer:'mended',ore:'rivet',herb:'bedding',egg:'hatched'};
   if (found(s,permanent[item.key])) return '이 물품의 현장 작업을 마쳤어.';
@@ -669,13 +670,19 @@ export function fieldView(s) {
     decorated.icon = resolveItemIcon(decorated);
     bag.push(decorated);
   }
+  const perks = partyAffinityPerks(s);
   const boardQuests = visibleBoardQuests(s).map(boardQuestAsDefinition);
   const allQuests = [...quests, ...boardQuests, ...dynamicQuestList(s).map(dynamicQuestAsDefinition)];
   for (const item of bag) {
     item.wearSlot = wearSlot(item);
     item.enhancement = itemEnhancement(s, item.id);
     item.giftBonus = giftBonusForItem(item);
-    item.companionHeal = companionHealAmount(item, item.consumable);
+    const baseHeal = companionHealAmount(item, item.consumable);
+    const healInfo = applyCompanionHealBonus(baseHeal, perks);
+    item.companionHeal = healInfo.amount;
+    item.companionHealBase = healInfo.baseAmount;
+    item.companionHealBonus = healInfo.bonus;
+    item.companionHealBy = healInfo.by;
     if (item.wearSlot) {
       item.icon = equipmentIcon(item) || item.icon;
       const wear = s.tower?.npcTrail?.wear?.[item.id] || 0;
@@ -688,14 +695,40 @@ export function fieldView(s) {
   const equipment = equippedSlots(s,bag,career?.equippedWeapon);
   const trail = s.tower?.npcTrail;
   const fieldStock=items.filter(item=>item.place===shopPlace)
-    .map(item=>({...item,owned:quantity(s,item.key),action:'buy',blocked:pending || buyBlock(s,item,records)}));
+    .map(item=>{
+      const pricing = applyShopBuyDiscount(item.price, perks);
+      return {
+        ...item,
+        price: pricing.price,
+        basePrice: pricing.basePrice,
+        priceDiscount: pricing.discount,
+        discountRate: pricing.rate,
+        discountBy: pricing.by,
+        owned: quantity(s, item.key),
+        action: 'buy',
+        blocked: pending || buyBlock(s, item, records, pricing.price),
+      };
+    });
   const stores=catalogs.map(({id,name,items:stock})=>({
     id,name,offers:stock.map(row=>{
       const item=byId.get(row.id) || towerItemsById.get(row.id);
       const owned=s.items[item.id] || 0;
-      const blocked=pending || (s.field.coins<row.price ? '보유금이 부족해.'
+      const pricing = applyShopBuyDiscount(row.price, perks);
+      const blocked=pending || (s.field.coins<pricing.price ? '보유금이 부족해.'
         : !whole(owned+1) ? '가방 보유 수량이 한도에 도달했어.' : '');
-      return decorateItem({...item,...row,icon:item.icon || resolveItemIcon(item),owned,action:'town-buy',blocked});
+      return decorateItem({
+        ...item,
+        ...row,
+        price: pricing.price,
+        basePrice: pricing.basePrice,
+        priceDiscount: pricing.discount,
+        discountRate: pricing.rate,
+        discountBy: pricing.by,
+        icon: item.icon || resolveItemIcon(item),
+        owned,
+        action: 'town-buy',
+        blocked,
+      });
     }),
   }));
   const localExtra = townLocalExtras[s.place];
@@ -703,9 +736,22 @@ export function fieldView(s) {
     const extraOffers = (localExtra?.offers || []).map(row => {
       const item = byId.get(row.id) || towerItemsById.get(row.id);
       const owned = s.items[item.id] || 0;
-      const blocked = pending || (s.field.coins < row.price ? '보유금이 부족해.'
+      const pricing = applyShopBuyDiscount(row.price, perks);
+      const blocked = pending || (s.field.coins < pricing.price ? '보유금이 부족해.'
         : !whole(owned + 1) ? '가방 보유 수량이 한도에 도달했어.' : '');
-      return decorateItem({...item, ...row, icon: item.icon || resolveItemIcon(item), owned, action: 'town-buy', blocked});
+      return decorateItem({
+        ...item,
+        ...row,
+        price: pricing.price,
+        basePrice: pricing.basePrice,
+        priceDiscount: pricing.discount,
+        discountRate: pricing.rate,
+        discountBy: pricing.by,
+        icon: item.icon || resolveItemIcon(item),
+        owned,
+        action: 'town-buy',
+        blocked,
+      });
     });
     stores.push({
       id: 'local',
@@ -717,10 +763,14 @@ export function fieldView(s) {
   const atMerchant = atTownShop || Boolean(mago) || at(s, 'prep');
   const sellAction = atTownShop ? 'town-sell' : 'sell';
   const sellOffers = bag.map(item => {
-    const basePrice = townShopPrice(item.id) ?? item.price ?? (item.wearSlot ? 6 : 2);
+    const shopBasePrice = townShopPrice(item.id);
+    const basePrice = shopBasePrice ?? item.price ?? (item.wearSlot ? 6 : 2);
     const specialtyPrice = townSpecialtySellPrice(item.id, s.place);
-    const price = specialtyPrice ?? Math.max(1, Math.floor(basePrice / 2));
+    const baseSellPrice = specialtyPrice ?? Math.max(1, Math.floor(basePrice / 2));
     const specialtyBonus = specialtyPrice != null;
+    const soldInShop = shopBasePrice != null || byId.has(item.id);
+    const sellPricing = applyShopSellBonus(baseSellPrice, basePrice, perks, {isSpecialty: specialtyBonus, soldInShop});
+    const price = sellPricing.price;
     const isEquipped = equipment.some(slot => slot.item?.id === item.id);
     const reserveOne = isEquipped || (item.id === firstRainItemId && !s.tower?.firstRainZone);
     const sellableQuantity = item.categoryId === 'quest' ? 0 : Math.max(0, item.quantity - (reserveOne ? 1 : 0));
@@ -737,6 +787,10 @@ export function fieldView(s) {
       owned: item.quantity,
       sellableQuantity,
       price,
+      baseSellPrice: sellPricing.basePrice,
+      sellBonus: sellPricing.bonus,
+      sellBonusRate: sellPricing.rate,
+      sellBonusBy: sellPricing.by,
       allPrice,
       specialtyBonus,
       action: sellAction,
@@ -772,7 +826,7 @@ export function fieldView(s) {
     quests:allQuests.map(q=>questView(s,q,records)).filter(Boolean),
     shop:mago ? mago.offers.map(item=>decorateItem({...item,action:'mago-buy',blocked:item.buyBlocked}))
       : fieldStock.length ? fieldStock : stores[0]?.offers || [],
-    bag,equipment,recipes,oreVein,enhanceTargets,giftTargets:giftTargets(s),injuredCompanions:injuredCompanions(s),busy:Boolean(s.pendingReply),
+    bag,equipment,recipes,oreVein,enhanceTargets,giftTargets:giftTargets(s),injuredCompanions:injuredCompanions(s),affinityPerks:perks,busy:Boolean(s.pendingReply),
     effects:[...(at(s,'gate') && !s.completed && found(s,'wick') ? ['통풍구 위치 기록 · 문지방 판정 +1'] : []),
       ...(at(s,'gate') && !s.completed && s.field.focused ? ['집중 · 다음 문지방 판정 +1'] : []),
       ...(trail?.fatigue ? ['환경 피로 '+trail.fatigue] : []),
@@ -832,7 +886,10 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     if (buying) {
       s.items[id]=item.owned+1;
       s.field.coins-=item.price;
-      message=shop.name+' · '+item.name+' ×1 구매 · '+formatMoney(item.price)+' 사용.';
+      const discNote = item.priceDiscount > 0 && item.discountBy
+        ? ` (${item.discountBy.name} 흥정 -${Math.round(item.discountRate * 100)}%)`
+        : '';
+      message=shop.name+' · '+item.name+' ×1 구매 · '+formatMoney(item.price)+' 사용'+discNote+'.';
       extra={townTrade:{shopId,day:view.tradeDay,price:item.price}};
     } else {
       const {qty, total} = resolveSellQty(item);
@@ -842,7 +899,10 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
         s.items[id]=item.owned-qty;
       }
       s.field.coins+=total;
-      message=shop.name+' · '+item.name+' ×'+qty+' 판매 · '+formatMoney(total)+' 획득.';
+      const bonusNote = item.sellBonus > 0 && item.sellBonusBy
+        ? ` (${item.sellBonusBy.name} 흥정 +${Math.round(item.sellBonusRate * 100)}%)`
+        : '';
+      message=shop.name+' · '+item.name+' ×'+qty+' 판매 · '+formatMoney(total)+' 획득'+bonusNote+'.';
       extra={townTrade:{shopId,day:view.tradeDay,price:total,quantity:qty}};
     }
   } else if (type === 'sell') {
@@ -861,7 +921,10 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     }
     s.field.coins += total;
     const merchantName = view.mago ? view.mago.name : view.merchant;
-    message = merchantName + ' · ' + item.name + ' ×' + qty + ' 판매 · ' + formatMoney(total) + ' 획득.';
+    const bonusNote = item.sellBonus > 0 && item.sellBonusBy
+      ? ` (${item.sellBonusBy.name} 흥정 +${Math.round(item.sellBonusRate * 100)}%)`
+      : '';
+    message = merchantName + ' · ' + item.name + ' ×' + qty + ' 판매 · ' + formatMoney(total) + ' 획득' + bonusNote + '.';
     extra = {sale: {merchant: merchantName, price: total, quantity: qty}};
   } else if (type === 'equip' || type === 'unequip') {
     const {equipment} = fieldView(s);
@@ -918,7 +981,10 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     }
     const gained = changeCompanionHp(s, person, healAmt);
     const after = companionHealth(s, person);
-    message = `${person} 치료 · ${item.name} ×1 사용 · ${person} HP +${gained} (${after.current}/${after.maximum}) · 호감도 +1.`;
+    const healPerkNote = item.companionHealBonus > 0 && item.companionHealBy
+      ? ` (${item.companionHealBy.name} 연인 시너지 +${item.companionHealBonus})`
+      : '';
+    message = `${person} 치료 · ${item.name} ×1 사용 · ${person} HP +${gained}${healPerkNote} (${after.current}/${after.maximum}) · 호감도 +1.`;
     extra = {companionHeal: {person, itemId: item.id, itemName: item.name, amount: gained, hp: after.current, maxHp: after.maximum, points: 1}};
   } else if (type === 'use' && towerItemsById.has(id)) {
     const item = towerItemsById.get(id);
@@ -1008,9 +1074,15 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
       const item=byId.get(id);
       if (!item) throw Error('알 수 없는 물품이야.');
       const records=cityRecords(s);
-      const reason=type==='buy' ? buyBlock(s,item,records) : !quantity(s,item.key) ? '가방에 없는 물품이야.' : useBlock(s,item,records);
+      const pricing = type==='buy' ? applyShopBuyDiscount(item.price, partyAffinityPerks(s)) : null;
+      const reason=type==='buy' ? buyBlock(s,item,records,pricing.price) : !quantity(s,item.key) ? '가방에 없는 물품이야.' : useBlock(s,item,records);
       if (reason) throw Error(reason);
-      if (type==='buy') {s.field.coins-=item.price;s.items[id]=quantity(s,item.key)+1;message=item.name+' ×1 구매 · '+formatMoney(item.price)+' 사용.';}
+      if (type==='buy') {
+        s.field.coins-=pricing.price;
+        s.items[id]=quantity(s,item.key)+1;
+        const discNote = pricing.discount > 0 && pricing.by ? ` (${pricing.by.name} 흥정 -${Math.round(pricing.rate * 100)}%)` : '';
+        message=item.name+' ×1 구매 · '+formatMoney(pricing.price)+' 사용'+discNote+'.';
+      }
       else message=useItem(s,item);
     }
   } else throw Error('알 수 없는 현장 행동이야.');

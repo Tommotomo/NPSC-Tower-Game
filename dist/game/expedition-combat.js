@@ -5,13 +5,12 @@ import {changePlayResource,growPlayResources,playResource} from './play-resource
 import {openingAttacks} from './expedition-ambushes.js';
 import {spendJobPreparation} from './job-preparation.js';
 import {travellingParty} from './party.js';
-import {characterAffinities} from './affinity.js';
+import {partyAffinityPerks} from './affinity-perks.js';
 import {changeCompanionHp,companionHealth,restCompanions,sameCompanionHealth} from './party-health.js';
 
 export const COMBAT_SKILL_MP_COST = 3;
 export const DEFEND_MP_GAIN = 3;
 
-const NEGATIVE_STAGES = new Set(['원수','적대 관계','경계하는 사이','서먹한 사이','헤어진 사이']);
 const DEFAULT_SKILL_NAMES = Object.freeze({melee:'전력 강타',precision:'급소 연격',arcane:'마력 방출'});
 const jobById = new Map(JOB_CATALOG.map(job=>[job.id,job]));
 
@@ -54,38 +53,28 @@ const opponents=new Map(TOWER_FLOORS.filter(floor=>combatFloors.has(floor.floor)
   }));
 
 export function partyCombatSupport(state) {
-  const members=travellingParty(state);
-  if (!members.length) return {assistDamage:0,guard:0,attackers:[],defenders:[],downed:[],members:[]};
-  const affinities=characterAffinities(state);
-  let assistDamage=0, guard=0;
-  const attackers=[], defenders=[], downed=[], details=[];
-  for (const name of members) {
-    const health=companionHealth(state,name);
-    const entry=affinities.get(name);
-    const rawScore=entry?.score ?? 0;
-    const stage=entry?.stage ?? '얼굴만 아는 사이';
-    if (!health || health.current<=0) {
-      const row={name,hp:0,maximum:health?.maximum ?? 100,score:rawScore,stage,assist:0,guard:0,active:false};
-      downed.push(row);
-      details.push(row);
-      continue;
-    }
-    const warmConfirmed=Boolean(entry?.confirmed && !NEGATIVE_STAGES.has(stage) && rawScore>=0);
-    const score=warmConfirmed ? Math.max(rawScore,30) : rawScore;
-    let assist=0, cover=0;
-    if (score>=90) { assist=4; cover=3; }
-    else if (score>=60) { assist=3; cover=2; }
-    else if (score>=30) { assist=2; cover=2; }
-    else if (score>=10) { assist=1; cover=1; }
-    else if (score>=0) { assist=0; cover=1; }
-    assistDamage+=assist;
-    guard+=cover;
-    const row={name,hp:health.current,maximum:health.maximum,score:rawScore,stage,assist,guard:cover,active:true};
-    if (assist>0) attackers.push(row);
-    if (cover>0) defenders.push(row);
-    details.push(row);
-  }
-  return {assistDamage,guard,attackers,defenders,downed,members:details};
+  const perks=partyAffinityPerks(state);
+  const details=perks.members.map(m=>({
+    name:m.name,
+    hp:m.hp,
+    maximum:m.maxHp,
+    score:m.rawScore,
+    stage:m.stage,
+    isRomantic:m.isRomantic,
+    assist:m.active ? m.assist : 0,
+    guard:m.active ? m.guard : 0,
+    active:m.active,
+  }));
+  return {
+    assistDamage:perks.assistDamage,
+    guard:perks.guard,
+    attackers:perks.attackers,
+    defenders:perks.defenders,
+    downed:perks.downed,
+    members:details,
+    skillMpDiscount:perks.combatSkillMpDiscount,
+    skillMpBy:perks.combatSkillMpBy,
+  };
 }
 
 export function isGuardCharged(state,floor=state.tower?.activeFloor) {
@@ -214,6 +203,7 @@ function activeJobSkillName(state) {
 }
 
 export function combatSkillProfile(state) {
+  const support=partyCombatSupport(state);
   const profiles=combatDamageProfile(state);
   const best=profiles.slice().sort((a,b)=>b.baseDamage-a.baseDamage)[0];
   const skillName=activeJobSkillName(state) || DEFAULT_SKILL_NAMES[best.id];
@@ -221,9 +211,11 @@ export function combatSkillProfile(state) {
   const subtotal=skillBase+best.assistDamage;
   const guardBonus=isGuardCharged(state) ? Math.max(3,Math.round(subtotal*0.3)) : 0;
   const mp=playResource(state,'mp').current;
-  const mpCost=COMBAT_SKILL_MP_COST;
+  const mpDiscount=support.skillMpDiscount || 0;
+  const mpCost=Math.max(1,COMBAT_SKILL_MP_COST-mpDiscount);
   return {
-    id:'skill',name:skillName,baseAttack:best.id,stat:best.stat,mpCost,mp,
+    id:'skill',name:skillName,baseAttack:best.id,stat:best.stat,mpCost,baseMpCost:COMBAT_SKILL_MP_COST,
+    mpDiscount,mpDiscountBy:support.skillMpBy || null,mp,
     canUse:mp>=mpCost,
     blocked:mp>=mpCost ? '' : 'MP '+mpCost+' 필요 (현재 MP '+mp+' · 방어 태세로 회복)',
     baseDamage:skillBase,assistDamage:best.assistDamage,assistBy:best.assistBy,
@@ -406,13 +398,13 @@ export function combatActions(state,response) {
       skill.guardBonus>0 && '반격 태세 +'+skill.guardBonus,
     ].filter(Boolean);
     const skillAction={id:state.place+'-combat-skill',...skillCompletion,combatHit:skillHit,
-      combatSkill:{name:skill.name,mpCost:skill.mpCost,stat:skill.stat},
+      combatSkill:{name:skill.name,mpCost:skill.mpCost,baseMpCost:skill.baseMpCost,mpDiscount:skill.mpDiscount,mpDiscountBy:skill.mpDiscountBy,stat:skill.stat},
       blocked:skill.blocked,people:[],
       assistDamage:skill.assistDamage,assistBy:skill.assistBy,guardBonus:skill.guardBonus,guardSupport:support.guard,
-      label:'전투 스킬 「'+skill.name+'」 (MP '+skill.mpCost+' · 예상 피해 '+skillDmg+' · 반격 25% 경감)',
+      label:'전투 스킬 「'+skill.name+'」 (MP '+skill.mpCost+(skill.mpDiscount>0 ? ' · 연인 −'+skill.mpDiscount : '')+' · 예상 피해 '+skillDmg+' · 반격 25% 경감)',
       aliases:['전투 스킬','전투 스킬을 쓴다',skill.name,skill.name+'을 쓴다',skill.name+'을 사용한다'],
-      invitation:'MP '+skill.mpCost+'을 소모해 「'+skill.name+'」으로 '+skillDmg+'의 큰 피해를 입히고 적의 반격을 흐트러뜨릴 수 있다.',
-      receipt:'전투 스킬 「'+skill.name+'」 (MP −'+skill.mpCost+') · '+target.name+' · 피해 '+skillDmg+
+      invitation:'MP '+skill.mpCost+'을 소모해 「'+skill.name+'」으로 '+skillDmg+'의 큰 피해를 입히고 적의 반격을 흐트러뜨릴 수 있다.'+(skill.mpDiscount>0 && skill.mpDiscountBy ? ' ('+skill.mpDiscountBy.name+' 연인 시너지로 MP −'+skill.mpDiscount+')' : ''),
+      receipt:'전투 스킬 「'+skill.name+'」 (MP −'+skill.mpCost+(skill.mpDiscount>0 ? ' · 연인 경감' : '')+') · '+target.name+' · 피해 '+skillDmg+
         (skillBonusTags.length ? ' ('+skillBonusTags.join(' · ')+')' : '')+' · '+skillResult+
         (skillLoot ? ' · '+target.floor+'층 조우 완료 · '+skillLoot+' 획득' : ''),
       prose:'MP '+skill.mpCost+'을 끌어모아 「'+skill.name+'」을(를) 펼쳤다.'+

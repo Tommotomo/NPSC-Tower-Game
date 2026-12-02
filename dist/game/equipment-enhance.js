@@ -2,6 +2,7 @@ import {STAT_FIELDS} from './stat-fields.js';
 import {placeById} from './data.js';
 import {adventureDay} from './world-clock.js';
 import {formatMoney} from './currency.js';
+import {applyEnhanceCoinDiscount, partyAffinityPerks} from './affinity-perks.js';
 
 const validStatKeys = new Set(STAT_FIELDS.map(f => f.key));
 const statLabel = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
@@ -144,20 +145,26 @@ export function enhanceOptionsForItem(state, item) {
   if (!item?.wearSlot) return [];
   const current = state.field?.enhancements?.[item.id]?.level || 0;
   const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
+  const perks = partyAffinityPerks(state);
   return ENHANCE_TIERS.map(tier => {
     const bonus = tier.bonuses[item.wearSlot] || {STR: 1};
     const mat = ownedMaterial(state, tier);
+    const pricing = applyEnhanceCoinDiscount(tier.coins, perks);
     const blocked = pending
       || (current >= MAX_ENHANCE_LEVEL ? '최대 강화(+5)에 도달했어.' : '')
       || (current >= tier.maxLevel ? `${tier.shortLabel}로는 +${tier.maxLevel}까지만 강화할 수 있어.` : '')
       || (!mat ? `${tier.materials[0].name} 1개가 필요해.` : '')
-      || ((state.field?.coins || 0) < tier.coins ? `공임 ${formatMoney(tier.coins)}이 부족해.` : '');
+      || ((state.field?.coins || 0) < pricing.coins ? `공임 ${formatMoney(pricing.coins)}이 부족해.` : '');
     return {
       tierId: tier.id,
       label: tier.shortLabel,
       fullLabel: tier.label,
       maxLevel: tier.maxLevel,
-      coins: tier.coins,
+      coins: pricing.coins,
+      baseCoins: pricing.baseCoins,
+      coinDiscount: pricing.discount,
+      discountRate: pricing.rate,
+      discountBy: pricing.by,
       materialName: mat?.name || tier.materials[0].name,
       materialOwned: mat?.qty || 0,
       bonus,
@@ -178,7 +185,7 @@ export function enhanceEquipment(state, item, tierId) {
   if (!mat) throw Error(tier.materials[0].name + ' 1개가 필요해.');
 
   state.items[mat.id] = (state.items[mat.id] || 0) - 1;
-  state.field.coins -= tier.coins;
+  state.field.coins -= option.coins;
   state.field.enhancements ??= {};
   const prev = state.field.enhancements[item.id] || {level: 0, stats: {}};
   const nextStats = {...prev.stats};
@@ -188,9 +195,12 @@ export function enhanceEquipment(state, item, tierId) {
   const nextLevel = prev.level + 1;
   state.field.enhancements[item.id] = {level: nextLevel, stats: nextStats};
   const addedLabel = Object.entries(option.bonus).map(([k, v]) => `${statLabel.get(k) || k}(${k}) +${v}`).join(', ');
+  const discountNote = option.coinDiscount > 0 && option.discountBy
+    ? ` · ${option.discountBy.name} 공임 -${Math.round(option.discountRate * 100)}%`
+    : '';
   return {
-    text: `${item.name} +${nextLevel} 강화 완료 (${mat.name} ×1 · ${formatMoney(tier.coins)} 사용) · ${addedLabel} 부여.`,
-    enhancement: {itemId: item.id, tierId, level: nextLevel, added: option.bonus},
+    text: `${item.name} +${nextLevel} 강화 완료 (${mat.name} ×1 · ${formatMoney(option.coins)} 사용${discountNote}) · ${addedLabel} 부여.`,
+    enhancement: {itemId: item.id, tierId, level: nextLevel, added: option.bonus, coins: option.coins, baseCoins: option.baseCoins, coinDiscount: option.coinDiscount},
   };
 }
 
@@ -210,14 +220,30 @@ export function floorOreVein(state) {
   const hasHammer = (state.items?.['item.field.hammer'] || 0) > 0;
   const luckBase = (state.player?.sheet?.stats?.LUK || 0) + (state.career?.statGrowth?.allocated?.LUK || 0) + equipmentStatBonus(state, 'LUK');
   const bonusYield = hasHammer || luckBase >= 14 ? 1 : 0;
+  const perks = partyAffinityPerks(state);
+  const affinityPrimaryBonus = perks.miningPrimaryBonus || 0;
+  const affinitySecondaryGuaranteed = Boolean(secondary && perks.miningSecondaryGuaranteed);
+  const secondaryGuaranteed = Boolean(secondary && (affinitySecondaryGuaranteed || ((floor + day) % 2 === 0)));
+  const bonusReasons = [
+    hasHammer ? '세공 망치 +1' : luckBase >= 14 ? '행운 보너스 +1' : '',
+    affinityPrimaryBonus > 0 && perks.miningBy ? `${perks.miningBy.name}(${perks.miningBy.stage}) +${affinityPrimaryBonus}` : '',
+  ].filter(Boolean);
+  const secondaryReason = affinitySecondaryGuaranteed && perks.miningBy
+    ? `${perks.miningBy.name}(${perks.miningBy.stage}) 보조 원석 확정`
+    : '';
   const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
   return {
     floor,
     day,
     primary,
     secondary,
-    quantity: 1 + bonusYield,
-    bonusReason: hasHammer ? '세공 망치 +1' : luckBase >= 14 ? '행운 보너스 +1' : '',
+    quantity: 1 + bonusYield + affinityPrimaryBonus,
+    affinityPrimaryBonus,
+    affinitySecondaryGuaranteed,
+    secondaryGuaranteed,
+    miningBy: perks.miningBy,
+    bonusReason: bonusReasons.join(' · '),
+    secondaryReason,
     alreadyMined,
     blocked: pending || (alreadyMined ? '오늘 이 층의 광맥은 이미 채굴했어. 자정 이후나 다른 층에서 다시 캘 수 있어.' : ''),
   };
@@ -227,18 +253,20 @@ export function mineFloorOre(state) {
   const vein = floorOreVein(state);
   if (!vein) throw Error('탑 던전(1층 이상)에서만 광맥을 채굴할 수 있어.');
   if (vein.blocked) throw Error(vein.blocked);
-  const {floor, day, primary, secondary, quantity} = vein;
+  const {floor, day, primary, secondary, quantity, secondaryGuaranteed, affinityPrimaryBonus, affinitySecondaryGuaranteed, miningBy} = vein;
   state.items[primary.id] = (state.items[primary.id] || 0) + quantity;
   let extraOre = null;
-  if (secondary && ((floor + day) % 2 === 0)) {
+  if (secondary && secondaryGuaranteed) {
     state.items[secondary.id] = (state.items[secondary.id] || 0) + 1;
     extraOre = secondary;
   }
   state.field.minedFloors ??= {};
   state.field.minedFloors[String(floor)] = day;
   const yields = [`${primary.name} ×${quantity}`, ...(extraOre ? [`${extraOre.name} ×1`] : [])].join(' · ');
+  const perkTriggered = affinityPrimaryBonus > 0 || (Boolean(extraOre) && affinitySecondaryGuaranteed);
+  const perkNote = perkTriggered && miningBy ? ` (${miningBy.name} 동행 채굴 보너스)` : '';
   return {
-    text: `${floor}층 광맥 채굴 완료 · ${yields} 획득.`,
+    text: `${floor}층 광맥 채굴 완료 · ${yields} 획득${perkNote}.`,
     mined: {floor, day, items: [{id: primary.id, quantity}, ...(extraOre ? [{id: extraOre.id, quantity: 1}] : [])]},
   };
 }

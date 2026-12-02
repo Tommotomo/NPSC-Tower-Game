@@ -14,7 +14,8 @@ import { chartedPlace } from './map.js';
 import { renderStatusNotebook } from './status-notebook.js';
 import { cityActions, cityObjective } from '../game/city-exploration.js';
 import { hasTownShops } from '../game/city-markets.js';
-import { townInn } from '../game/town-inns.js';
+import { innStayPreview, townInn } from '../game/town-inns.js';
+import { companionHealth } from '../game/party-health.js';
 import { floorActions, floorSceneContext } from '../game/floor-world.js';
 import { canEnterFloor, floorByNumber } from '../game/tower-db.js';
 import { magoAtFloor } from '../game/tower-npc.js';
@@ -28,7 +29,7 @@ import { castCareerLabel, cleanSpeechSample } from '../game/cast-library.js';
 import { sceneSpeaker } from '../game/scene-memory.js';
 import { expeditionBonds } from '../game/bond-records.js';
 import { characterAffinities } from '../game/affinity.js';
-import { affinityReading } from './affinity.js';
+import { affinityPerkRoadmap, affinityReading } from './affinity.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
 import { gameNumber } from './play-motion.js';
 import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-intel.js';
@@ -240,14 +241,20 @@ export function townShopButton(state) {
 }
 
 export function townInnButton(state) {
-  const inn = townInn(state.place);
-  if (!inn) return '';
+  const info = innStayPreview(state);
+  if (!info) return '';
+  const {inn, price, discount, discountBy, focusBonus} = info;
   const disabled = state.pendingReply ? ' disabled' : '';
+  const bonusParts = [
+    discount > 0 && discountBy ? `${discountBy.name} 할인 −${discount}닢` : '',
+    focusBonus ? '기상 집중(+1)' : '',
+  ].filter(Boolean);
+  const titleText = `${inn.name} · 동화 ${price}닢으로 다음 날 아침까지 완전 회복${bonusParts.length ? ` (${bonusParts.join(' · ')})` : ''}`;
   return renderButton({
     action:'inn-open',
     className:'tower-btn secondary linked-action-btn inn-open',
-    attrs:`data-turn="${state.turn}" aria-haspopup="dialog" data-town-inn title="${h(inn.name)} · 동화 ${inn.price}닢으로 다음 날 아침까지 완전 회복"${disabled}`,
-    contentHTML:`${icon('moon')}<span>여관 · ${inn.price}닢</span>`,
+    attrs:`data-turn="${state.turn}" aria-haspopup="dialog" data-town-inn title="${h(titleText)}"${disabled}`,
+    contentHTML:`${icon('moon')}<span>여관 · ${price}닢</span>`,
   });
 }
 
@@ -447,6 +454,8 @@ export function companionView({state, places, selectedCompanion=null}) {
   const affinity=characterAffinities(state).get(person.name);
   const introduced=storyIntroduction(state,person.name);
   const travelling=roster.travellers.includes(person.name);
+  const compHealth=travelling ? companionHealth(state,person.name) : null;
+  const alive=!travelling || (compHealth?.current ?? 0) > 0;
   const details = [];
   if (person.craft && (!introduced || person.expedition || castIdentityKnown(state,person.name))) {
     details.push(archiveDisclosure('인물 배경',paragraphs(person.craft)));
@@ -470,12 +479,13 @@ export function companionView({state, places, selectedCompanion=null}) {
         <p class="companion-where">${icon('location-filled')}${h(here.name)}</p>
       </div>
       <span class="companion-status">${travelling ? '동행 중' : '대화 중'}</span></div>
-      ${affinity ? `<section class="vx-affinity" aria-label="등반자와의 관계">${affinityReading(affinity,{showNext:true})}</section>` : ''}
+      ${affinity ? `<section class="vx-affinity" aria-label="등반자와의 관계">${affinityReading(affinity,{showNext:true,travelling,alive})}</section>` : ''}
     </header>
     ${controls}
     ${latest ? `<section class="vx-last-words"><h4>${icon('blockquote')}최근 장면 속 대사</h4><blockquote>${h(latest.text)}</blockquote></section>` : ''}
     ${introduced?.evidence ? archiveDisclosure('첫 만남',paragraphs(introduced.evidence)) : ''}
     ${details.length ? '<section class="companion-record"><h4>'+icon('notebook')+'인물 기록</h4>'+details.join('')+'</section>' : ''}
+    ${affinity ? archiveDisclosure('동행 단계별 패시브 혜택', affinityPerkRoadmap(affinity, {travelling, alive})) : ''}
     ${affinity ? archiveDisclosure('관계 변화 안내','<p>함께 현장 사건을 겪거나 협력을 시작하면 2점, 파티에서 연속으로 24시간 동행할 때마다 2점이 올라. 이런 자연 상승은 한 사람당 게임 하루 최대 6점이야.</p><p>상대가 답한 새로운 대화는 1점, 감사나 격려처럼 마음을 전한 대화는 2점이야. 자연 상승과 대화·롤플레잉·화해를 모두 합쳐 하루 최대 10점까지 올라. 한도는 게임 시각 00:00에 갱신돼.</p><p>모욕과 배신은 호감도를 낮추고, 사과와 화해는 관계를 회복해. 90점부터는 절친이고 100점이 만점이야. 연인은 두 사람이 서로 사귀기로 한 장면에서 기록돼.</p>') : ''}
     ${expeditionArchive}
     ${person.canon ? actionLink('도시록에서 인물 기록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/#people/'+encodeURIComponent(person.name),{newTab:true,glyph:'arrow-up-right'}) : ''}

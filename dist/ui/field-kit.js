@@ -191,18 +191,23 @@ function itemFilter(entries, categories, selectedCategory, label) {
 
 function shopTile(item, selectedId, {selling = false, mago = false} = {}) {
   const isSelected = selectedId === item.id;
+  const origPriceHTML = !selling && !mago && item.priceDiscount > 0
+    ? `<s class="kit-price-orig dossier-mono">${h(item.basePrice)}</s>`
+    : '';
   const priceHTML = item.price > 0
-    ? `<div class="kit-price">${renderMoney(item.price)}</div>`
+    ? `<div class="kit-price">${origPriceHTML}${renderMoney(item.price)}</div>`
     : `<div class="kit-price is-blocked">불가</div>`;
   let metaHTML = '';
   if (mago) {
     metaHTML = `<span class="kit-tile-own dossier-mono">재고 <b>${h(item.stock)}</b>${item.owned ? ' · ×' + h(item.owned) : ''}</span>`;
   } else if (selling) {
     const specTag = item.specialtyBonus ? '<span class="kit-specialty-tag dossier-mono">특산 ↑</span>' : '';
-    metaHTML = `${specTag}<span class="kit-tile-own dossier-mono">×${gameNumber('item:' + item.id, item.owned)}</span>`;
+    const perkTag = item.sellBonus > 0 ? `<span class="kit-perk-tag dossier-mono">흥정 +${h(Math.round(item.sellBonusRate * 100))}%</span>` : '';
+    metaHTML = `${specTag}${perkTag}<span class="kit-tile-own dossier-mono">×${gameNumber('item:' + item.id, item.owned)}</span>`;
   } else {
     const daily = item.daily ? '<span class="kit-tile-daily">입고</span>' : '';
-    metaHTML = `${daily}<span class="kit-tile-own dossier-mono">보유 <b>${gameNumber('item:' + item.id, item.owned)}</b></span>`;
+    const discTag = item.priceDiscount > 0 ? `<span class="kit-perk-tag dossier-mono">−${h(Math.round(item.discountRate * 100))}%</span>` : '';
+    metaHTML = `${daily}${discTag}<span class="kit-tile-own dossier-mono">보유 <b>${gameNumber('item:' + item.id, item.owned)}</b></span>`;
   }
   return `<button type="button" class="kit-shop-tile kit-item${isSelected ? ' is-selected' : ''}" data-act="kit-shop-item" data-id="${h(item.id)}" data-cat-id="${h(item.categoryId || '')}" data-cat-tone="${h(item.categoryTone || '')}" aria-pressed="${isSelected}" title="${h(item.name)}">
     <div class="kit-tile-top">
@@ -223,19 +228,23 @@ function shopBuyInspector(model, item, {tradeAttrs = '', actionLabel = null} = {
   const canShowReason = item.blocked && (Boolean(tradeAttrs) || model.atShop);
   const metaText = [item.category, item.subcategory].filter(Boolean).join(' · ');
   const daily = item.daily ? '<span class="kit-daily">오늘 입고</span>' : '';
+  const discTag = item.priceDiscount > 0 && item.discountBy
+    ? `<em class="kit-perk-tag dossier-mono">${h(item.discountBy.name)} 흥정 −${h(Math.round(item.discountRate * 100))}%</em>`
+    : '';
+  const origPriceHTML = item.priceDiscount > 0 ? `<s class="kit-price-orig dossier-mono">${h(item.basePrice)}</s> ` : '';
   return `<aside class="kit-shop-inspector" data-item-id="${h(item.id)}" data-cat-id="${h(item.categoryId || '')}" data-cat-tone="${h(item.categoryTone || '')}" aria-label="${h(item.name)} 상품 정보">
     <header class="kit-inspector-head">
       <span class="kit-inspector-ico">${pixel(item.icon, 'kit-item-art')}</span>
       <div class="kit-inspector-title">
         <h4>${h(item.name)}</h4>
-        <div class="kit-inspector-meta"><span>${h(metaText || item.usageLabel || '')}</span>${daily}</div>
+        <div class="kit-inspector-meta"><span>${h(metaText || item.usageLabel || '')}</span>${daily}${discTag}</div>
       </div>
     </header>
     <p class="kit-description" data-pixel-type>${h(item.description)}</p>
     <div class="kit-inspector-foot">
       <div class="kit-inspector-row">
         <span class="kit-inspector-own">보유 <b>${h(item.owned)}</b>개</span>
-        ${item.price > 0 ? `<span class="kit-inspector-price">${renderMoney(item.price)}</span>` : ''}
+        ${item.price > 0 ? `<span class="kit-inspector-price">${origPriceHTML}${renderMoney(item.price)}</span>` : ''}
       </div>
       <div class="kit-inspector-actions">${button}</div>
       ${canShowReason ? `<p class="kit-hint">${h(item.blocked)}</p>` : ''}
@@ -299,7 +308,7 @@ function sellInspector(model, item, tradeAttrs) {
     <p class="kit-description">${h(item.description)}</p>
     <div class="kit-inspector-foot">
       <div class="kit-inspector-row">
-        <span class="kit-inspector-own">매입가${item.specialtyBonus ? ' <em class="kit-specialty-tag dossier-mono">타 지역 특산 시세 ↑</em>' : ''}</span>
+        <span class="kit-inspector-own">매입가${item.specialtyBonus ? ' <em class="kit-specialty-tag dossier-mono">타 지역 특산 시세 ↑</em>' : ''}${item.sellBonus > 0 && item.sellBonusBy ? ` <em class="kit-perk-tag dossier-mono">${h(item.sellBonusBy.name)} 흥정 +${h(Math.round(item.sellBonusRate * 100))}%</em>` : ''}</span>
         ${priceHTML}
       </div>
       <div class="kit-inspector-actions">${allBtn}${oneBtn}</div>
@@ -357,7 +366,7 @@ export function bagResaleControl(item, model) {
     )
     : '';
   return `<div class="bag-resale">
-    <span class="bag-resale-quote">매입가 ${renderMoney(offer.price)}${offer.specialtyBonus ? ' <em class="kit-specialty-tag dossier-mono">특산 ↑</em>' : ''}${offer.blocked ? ` <small class="bag-resale-blocked">(${h(offer.blocked)})</small>` : ''}</span>
+    <span class="bag-resale-quote">매입가 ${renderMoney(offer.price)}${offer.specialtyBonus ? ' <em class="kit-specialty-tag dossier-mono">특산 ↑</em>' : ''}${offer.sellBonus > 0 ? ` <em class="kit-perk-tag dossier-mono">흥정 +${h(Math.round(offer.sellBonusRate * 100))}%</em>` : ''}${offer.blocked ? ` <small class="bag-resale-blocked">(${h(offer.blocked)})</small>` : ''}</span>
     <span class="bag-resale-actions">${allBtn}${oneBtn}</span>
   </div>`;
 }
@@ -386,8 +395,11 @@ export function bagCompanionHealControl(item, model) {
     'equipment-button bag-heal-btn',
     `data-command="heal-companion" data-id="${h(item.id)}" data-person="${h(name)}" data-revision="${h(model.revision)}" aria-label="${h(`${name}에게 ${item.name} 사용 · HP +${item.companionHeal}`)}"${model.busy ? ' disabled' : ''}`,
   )).join('');
+  const bonusTag = item.companionHealBonus > 0 && item.companionHealBy
+    ? ` <em class="kit-perk-tag dossier-mono">${h(item.companionHealBy.name)} 연인 +${h(item.companionHealBonus)}</em>`
+    : '';
   return `<div class="bag-heal">
-    <span class="bag-heal-label">동료 치료 · HP <b>+${h(item.companionHeal)}</b> · 호감도 <b>+1</b></span>
+    <span class="bag-heal-label">동료 치료 · HP <b>+${h(item.companionHeal)}</b>${bonusTag} · 호감도 <b>+1</b></span>
     <span class="bag-heal-actions">${targets}</span>
   </div>`;
 }
@@ -533,7 +545,13 @@ function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null, tr
 }
 
 function craftAndEnhancePane(model) {
+  const perks = model.affinityPerks;
   const vein = model.oreVein;
+  const oreSubText = vein?.secondary
+    ? (vein.secondaryReason
+      ? `${vein.secondary.name} 추가 확정 (${vein.secondaryReason}) · 하루 층당 1회`
+      : `채굴 시 확률적으로 ${vein.secondary.name} 추가 획득 · 하루 층당 1회`)
+    : '캐낸 원석으로 장비를 강화해 스탯을 부여할 수 있어.';
   const oreBanner = vein
     ? `<section class="kit-ore-banner" aria-label="${h(vein.floor)}층 광맥 채굴">
         <div class="kit-ore-info">
@@ -541,7 +559,7 @@ function craftAndEnhancePane(model) {
           <div>
             <span class="kit-card-meta dossier-mono">${h(vein.floor)}층 암벽 광맥 · 등반 ${h(vein.day)}일차</span>
             <h4>${h(vein.primary.name)} ×${h(vein.quantity)}${vein.bonusReason ? ` <em class="kit-reason-tag dossier-mono">${h(vein.bonusReason)}</em>` : ''}</h4>
-            <p class="kit-ore-sub">${h(vein.secondary ? `채굴 시 확률적으로 ${vein.secondary.name} 추가 획득 · 하루 층당 1회` : '캐낸 원석으로 장비를 강화해 스탯을 부여할 수 있어.')}</p>
+            <p class="kit-ore-sub">${h(oreSubText)}</p>
           </div>
         </div>
         <div class="kit-ore-action">
@@ -558,7 +576,8 @@ function craftAndEnhancePane(model) {
       const summary = gear.enhancement?.summary || '';
       const tierBtns = gear.options.map(opt => {
         const label = `${opt.label} (+${opt.bonusText})`;
-        const costMeta = `${opt.materialName} ${opt.materialOwned}/1 · ${opt.coins}동화`;
+        const coinText = opt.coinDiscount > 0 ? `${opt.baseCoins}→${opt.coins}동화` : `${opt.coins}동화`;
+        const costMeta = `${opt.materialName} ${opt.materialOwned}/1 · ${coinText}`;
         return `<button type="button" class="kit-enhance-btn${opt.blocked ? '' : ' is-ready'}" data-act="field-action" data-command="enhance" data-id="${h(gear.id)}" data-tier-id="${h(opt.tierId)}" data-revision="${h(model.revision)}" aria-label="${h(`${gear.name} ${opt.fullLabel} (${opt.bonusText})`)}"${opt.blocked ? ` disabled title="${h(opt.blocked)}"` : ''}>
           <strong>${h(label)}</strong>
           <small class="dossier-mono">${h(costMeta)}</small>
@@ -586,29 +605,39 @@ function craftAndEnhancePane(model) {
     const ings = recipe.ingredients.map(ing =>
       `<span class="kit-ing-chip dossier-mono${ing.ok ? ' is-ok' : ' is-miss'}">${h(ing.label)} ${h(ing.owned)}/${h(ing.qty)}</span>`
     ).join('');
+    const bonusBadge = recipe.bonusActive
+      ? ` <em class="kit-perk-tag dossier-mono">×2 보너스</em>`
+      : '';
     return `<article class="kit-craft-card${recipe.craftable ? ' is-ready' : ''}" data-recipe-id="${h(recipe.id)}">
       <div class="kit-craft-head">
         <span class="kit-dock-ico">${pixel(recipe.result.icon, 'kit-tile-art', 32)}</span>
         <div class="kit-craft-title">
-          <h4>${h(recipe.result.name)}${recipe.ownedResult ? ` <small class="dossier-mono">×${h(recipe.ownedResult)}</small>` : ''}</h4>
+          <h4>${h(recipe.result.name)}${recipe.ownedResult ? ` <small class="dossier-mono">×${h(recipe.ownedResult)}</small>` : ''}${bonusBadge}</h4>
           <p class="kit-craft-desc">${h(recipe.result.description)}</p>
         </div>
       </div>
       <div class="kit-craft-foot">
         <div class="kit-ing-list">${ings}</div>
-        ${actionButton('제작', 'field-action', '', 'tower-btn kit-action kit-craft-btn',
+        ${actionButton(recipe.bonusActive ? '제작 (×2)' : '제작', 'field-action', '', 'tower-btn kit-action kit-craft-btn',
           `data-command="craft" data-id="${h(recipe.id)}" data-revision="${h(model.revision)}" aria-label="${h(recipe.result.name + ' 제작')}"${recipe.blocked ? ' disabled title="' + h(recipe.blocked) + '"' : ''}`)}
       </div>
     </article>`;
   }).join('')}</div>`;
 
+  const enhanceHeadNote = perks?.enhanceDiscountRate > 0 && perks.enhanceBy
+    ? `${perks.enhanceBy.name} 공임 −${Math.round(perks.enhanceDiscountRate * 100)}% 적용`
+    : '장착 시 스탯 실시간 합산';
+  const craftHeadNote = perks?.craftDailyBonus > 0 && perks.craftBy
+    ? `${perks.craftBy.name} 협조 · 소모품·식료품 ×2 (${perks.craftBonusRemaining}/${perks.craftDailyBonus}회 남음)`
+    : `${recipes.length}종 조합`;
+
   return `${oreBanner}
     <section class="kit-craft-section" aria-label="장비 강화">
-      <div class="kit-section-head dossier-mono"><span>ENHANCE · 장비 강화 (+1 ~ +5)</span><small>장착 시 스탯 실시간 합산</small></div>
+      <div class="kit-section-head dossier-mono"><span>ENHANCE · 장비 강화 (+1 ~ +5)</span><small>${h(enhanceHeadNote)}</small></div>
       ${enhanceHTML}
     </section>
     <section class="kit-craft-section" aria-label="현장 제작">
-      <div class="kit-section-head dossier-mono"><span>CRAFT · 간이 현장 제작</span><small>${h(recipes.length)}종 조합</small></div>
+      <div class="kit-section-head dossier-mono"><span>CRAFT · 간이 현장 제작</span><small>${h(craftHeadNote)}</small></div>
       ${recipesHTML}
     </section>`;
 }

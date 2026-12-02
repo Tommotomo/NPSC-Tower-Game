@@ -1,5 +1,6 @@
 import {changePlayResource, playResourceValues} from './play-resources.js';
 import {partyRoster} from './party.js';
+import {currentPerkDay, isCraftBonusItem, partyAffinityPerks} from './affinity-perks.js';
 
 export const craftedSupplyItems = [
   {
@@ -158,6 +159,7 @@ function consumeIngredient(state, spec) {
 
 export function craftRecipesView(state) {
   const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
+  const perks = partyAffinityPerks(state);
   return CRAFT_RECIPES.map(recipe => {
     const result = craftedById.get(recipe.resultId);
     const ingredients = recipe.ingredients.map(spec => {
@@ -166,10 +168,18 @@ export function craftRecipesView(state) {
     });
     const missing = ingredients.find(ing => !ing.ok);
     const blocked = pending || (missing ? `${missing.label} ×${missing.qty} 필요` : '');
+    const bonusEligible = isCraftBonusItem(result);
+    const bonusActive = bonusEligible && perks.craftBonusRemaining > 0;
     return {
       id: recipe.id,
       result,
       ownedResult: state.items?.[result.id] || 0,
+      outputQuantity: bonusActive ? 2 : 1,
+      bonusEligible,
+      bonusActive,
+      craftDailyBonus: perks.craftDailyBonus,
+      craftBonusRemaining: perks.craftBonusRemaining,
+      craftBy: perks.craftBy,
       ingredients,
       craftable: !blocked,
       blocked,
@@ -186,10 +196,20 @@ export function performCraft(state, recipeId) {
     if (!consumeIngredient(state, spec)) throw Error('재료가 부족해 제작할 수 없어.');
   }
   const result = view.result;
-  state.items[result.id] = (state.items[result.id] || 0) + 1;
+  const qty = view.bonusActive ? 2 : 1;
+  state.items[result.id] = (state.items[result.id] || 0) + qty;
+  if (view.bonusActive) {
+    const bonusDay = currentPerkDay(state);
+    const by = view.craftBy?.name || '동행자';
+    const remainAfter = Math.max(0, view.craftBonusRemaining - 1);
+    return {
+      text: `현장 제작 완료 · ${result.name} ×${qty} 획득 (${by} 협조 보너스 +1 · 오늘 남은 보너스 ${remainAfter}/${view.craftDailyBonus}회).`,
+      crafted: {recipeId, itemId: result.id, name: result.name, quantity: qty, bonusDay, bonusCount: 1, bonusBy: by},
+    };
+  }
   return {
     text: `현장 제작 완료 · ${result.name} ×1 획득.`,
-    crafted: {recipeId, itemId: result.id, name: result.name},
+    crafted: {recipeId, itemId: result.id, name: result.name, quantity: 1},
   };
 }
 

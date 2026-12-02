@@ -270,6 +270,7 @@ export function statusData(state) {
       transactions:log.filter(entry => ['buy','sell','claim','town-buy','town-sell','enhance','inn-rest','rp-spend','rp-gain'].includes(entry.fieldAction)),
     },
     effects:field.effects,
+    affinityPerks:field.affinityPerks,
     log,
   };
 }

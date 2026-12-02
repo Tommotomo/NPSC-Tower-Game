@@ -2,6 +2,7 @@ import {formatMoney} from './currency.js';
 import {changePlayResource,playResource} from './play-resources.js';
 import {healAllCompanions,injuredCompanions} from './party-health.js';
 import {restPlan,WAKE_HOURS} from './world-clock.js';
+import {applyInnDiscount,partyAffinityPerks} from './affinity-perks.js';
 
 export const TOWN_INNS = Object.freeze({
   bellgate: Object.freeze({
@@ -69,16 +70,25 @@ export function innStayPreview(state, hour = 8) {
   const wet = trail?.wet || 0;
   const wind = trail?.wind || 0;
   const companions = injuredCompanions(state);
+  const perks = partyAffinityPerks(state);
+  const pricing = applyInnDiscount(inn.price, perks);
+  const focusBonus = Boolean(perks.innMorningFocus);
   const coins = state.field?.coins ?? 0;
-  const affordable = coins >= inn.price;
+  const affordable = coins >= pricing.price;
   const blocked = state.pendingReply
     ? '진행 중인 장면을 먼저 마쳐 줘.'
     : !affordable
-      ? `숙박비 ${formatMoney(inn.price)}이 부족해 (보유 ${formatMoney(coins)}).`
+      ? `숙박비 ${formatMoney(pricing.price)}이 부족해 (보유 ${formatMoney(coins)}).`
       : '';
-  const needsRecovery = hpGain > 0 || mpGain > 0 || fatigue > 0 || wet > 0 || wind > 0 || companions.length > 0;
+  const needsRecovery = hpGain > 0 || mpGain > 0 || fatigue > 0 || wet > 0 || wind > 0 || companions.length > 0 || (focusBonus && !state.field?.focused);
   return {
     inn,
+    price: pricing.price,
+    basePrice: pricing.basePrice,
+    discount: pricing.discount,
+    discountBy: pricing.by,
+    focusBonus,
+    focusBy: focusBonus ? perks.innBy : null,
     hour: wakeHour,
     wake,
     plan,
@@ -98,12 +108,14 @@ export function applyInnStay(state, {hour = 8} = {}) {
   if (!inn) throw Error('마을 여관이 있는 곳에서만 숙박할 수 있어.');
   if (state.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (!WAKE_HOURS.includes(hour)) throw Error('다음 날 일어날 시각은 04:00, 06:00, 08:00 중에서 선택해 줘.');
+  const perks = partyAffinityPerks(state);
+  const pricing = applyInnDiscount(inn.price, perks);
   const coins = state.field?.coins ?? 0;
-  if (coins < inn.price) throw Error(`숙박비 ${formatMoney(inn.price)}이 부족해.`);
+  if (coins < pricing.price) throw Error(`숙박비 ${formatMoney(pricing.price)}이 부족해.`);
   const plan = restPlan(state, {kind: 'rest-until-morning', hour});
   const wake = String(hour).padStart(2, '0') + ':00';
 
-  state.field.coins -= inn.price;
+  state.field.coins -= pricing.price;
   const hp = playResource(state, 'hp');
   const mp = playResource(state, 'mp');
   const hpGain = hp.maximum !== null && hp.current < hp.maximum
@@ -122,6 +134,11 @@ export function applyInnStay(state, {hour = 8} = {}) {
   }
 
   const healedCompanions = healAllCompanions(state);
+  let focusGranted = false;
+  if (perks.innMorningFocus && state.field) {
+    focusGranted = !state.field.focused;
+    state.field.focused = true;
+  }
   const notes = [];
   if (hpGain > 0) notes.push(`HP +${hpGain} 완전 회복`);
   if (mpGain > 0) notes.push(`MP +${mpGain} 완전 회복`);
@@ -129,10 +146,20 @@ export function applyInnStay(state, {hour = 8} = {}) {
   if (healedCompanions.length) {
     notes.push(`동료 완전 회복 (${healedCompanions.map(c => `${c.name} +${c.amount}`).join(', ')})`);
   }
+  if (perks.innMorningFocus) {
+    const byName = perks.innBy?.name ? `${perks.innBy.name} 연인` : '연인';
+    notes.push(focusGranted ? `${byName} 기상 보너스 · 다음 판정 집중(+1)` : `${byName} 기상 · 집중 유지`);
+  }
   if (!notes.length) notes.push('컨디션 양호 · 완전 휴식');
 
   return {
     inn,
+    price: pricing.price,
+    basePrice: pricing.basePrice,
+    discount: pricing.discount,
+    discountBy: pricing.by,
+    focusGranted,
+    focusBonus: Boolean(perks.innMorningFocus),
     hour,
     wake,
     plan,
