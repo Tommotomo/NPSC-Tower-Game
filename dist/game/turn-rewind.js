@@ -3,6 +3,7 @@ import {earnedXp} from './character-progression.js';
 import {recordedTurnMinutes, validWorldClock} from './world-clock.js';
 import {TOWER_ZONES} from './tower-db-data.js';
 import {isGeneratedBoardQuestId} from './board-quests.js';
+import {isQuestSettlementReceipt} from './field-kit.js';
 import {validPartyName} from './party.js';
 import {validateRecord} from './engine.js';
 
@@ -358,7 +359,7 @@ function reconcileLegacyState(state, toTurn, uncoveredRemovedLog) {
   if (state.field?.quests && isPlain(state.field.quests)) {
     const knownBoardIds = new Set((state.field.boardQuests || []).map(q => q.id));
     const survivingClaims = new Set(
-      state.log.filter(l => l?.role === 'system' && l.fieldAction === 'claim' && l.fieldId).map(l => l.fieldId),
+      state.log.filter(l => isQuestSettlementReceipt(l) && l.fieldId).map(l => l.fieldId),
     );
     for (const [id, status] of Object.entries(state.field.quests)) {
       if (status === 'claimed' && isGeneratedBoardQuestId(id) && !knownBoardIds.has(id) && !survivingClaims.has(id)) {

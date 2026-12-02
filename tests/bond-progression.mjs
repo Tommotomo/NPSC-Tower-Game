@@ -149,7 +149,8 @@ test('a legacy first commission can lead to a second entirely in town, with clim
   const relation = () => bondProgress(s).get(story.id);
   for (let i=0; i<5; i++) rest(s);
   work('accept');
-  work('bond-task');
+  // Legacy unsettled bond-task receipt cancelled before claiming never unlocks trust.
+  s.log.push({id:crypto.randomUUID(),role:'system',turn:s.turn,place:s.place,text:story.quest.complete,fieldAction:'bond-task',fieldId:firstId});
   work('cancel');
   work('accept');
   s = load(s);
@@ -158,11 +159,12 @@ test('a legacy first commission can lead to a second entirely in town, with clim
   assert.equal(relation().heard.has('trust'),false);
   work('bond-task');
   s = load(s);
+  assert.equal(s.field.quests[firstId],'claimed');
   assert.equal(relation().firstQuestDone,true);
+  assert.throws(()=>work('claim'));
   rest(s);
   assert.equal(relation().heard.has('trust'),true);
   assert.equal(relation().offers.has(sequel),false);
-  work('claim');
   for (let i=0; i<3; i++) rest(s);
   assert.equal(relation().offers.has(sequel),true);
   assert.equal(relation().floors.size,0);
@@ -188,13 +190,14 @@ test('a legacy first commission can lead to a second entirely in town, with clim
   }
   changeParty(s,'leave',story.people[1]);
   finish('bond-task');
+  assert.equal(s.field.quests[sequel],'claimed');
   for (let i=0; i<4; i++) rest(s);
   assert.equal(relation().heard.has('epilogue'),false);
   changeParty(s,'join',story.people[1]);
   rest(s);
   const ending = () => s.log.filter(line=>line.bondId===story.id && line.bondEvent==='epilogue');
   assert.deepEqual(ending().map(line=>line.text),BOND_CHAPTERS[story.id].epilogue.lines);
-  finish('claim');
+  assert.throws(()=>finish('claim'));
   s = load(s);
   for (let i=0; i<4; i++) rest(s);
   assert.equal(ending().length,2);

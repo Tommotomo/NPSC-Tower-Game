@@ -67,7 +67,7 @@ async function run() {
   const claimed=[];
   for (let i=0;i<32;i++) {
     const {id}=dailyBoardQuestsForPlace(state).find(q=>q.category==='expedition');
-    for (const type of ['accept','work-quest','claim']) performFieldAction(state,{type,id,expectedRevision:state.field.revision});
+    for (const type of ['accept','work-quest']) performFieldAction(state,{type,id,expectedRevision:state.field.revision});
     claimed.push(id);
     advanceWorldClock(state,1440);
   }

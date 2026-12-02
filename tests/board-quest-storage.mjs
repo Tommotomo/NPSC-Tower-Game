@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createGame,restoreRecord,validateRecord} from '../dist/game/engine.js';
-import {fieldView,performFieldAction} from '../dist/game/field-kit.js';
+import {fieldView,isQuestSettlementReceipt,performFieldAction} from '../dist/game/field-kit.js';
 import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
 import {getJobView} from '../dist/game/job-system.js';
 import {applyQuestProgress} from '../dist/game/quest-progress.js';
@@ -14,7 +14,8 @@ function claimSupply(s,id) {
   const definition=s.field.boardQuests.find(q=>q.id===id);
   s.items[definition.reqItemId]=(s.items[definition.reqItemId] || 0)+definition.reqQty;
   op(s,'deliver-quest',id);
-  op(s,'claim',id);
+  assert.equal(s.field.quests[id],'claimed');
+  assert.throws(()=>op(s,'claim',id));
 }
 
 test('a full board keeps accepted and claimed objectives when accepting work, travelling, cancelling and reloading',()=>{
@@ -72,8 +73,11 @@ test('an old pruned claim retains its reward only with a valid board ID and its 
   assert.equal(restored.field.coins,coins);
   assert.equal(getJobView(restored).xp,xp);
   const unverified=structuredClone(s);
-  unverified.log=unverified.log.filter(line=>line.fieldAction!=='claim');
+  unverified.log=unverified.log.filter(line=>!isQuestSettlementReceipt(line));
   assert.throws(()=>validateRecord(unverified));
+  const legacyUnsettled=structuredClone(s);
+  for (const line of legacyUnsettled.log) if (line.fieldId===id) delete line.questSettled;
+  assert.throws(()=>validateRecord(legacyUnsettled));
   const invalid='bdq.unsupported';
   s.field.quests[invalid]='claimed';
   s.log.push({...s.log.at(-1),id:crypto.randomUUID(),fieldId:invalid});

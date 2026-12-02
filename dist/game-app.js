@@ -1060,9 +1060,9 @@ async function transactField(button) {
       if (fieldShopItem === id) fieldShopItem = null;
     }
   }
-  if (type === 'accept' || type === 'deliver-quest' || type === 'work-quest') sfx.play('questAccept');
+  if (type === 'accept') sfx.play('questAccept');
   else if (type === 'cancel') sfx.play('questCancel');
-  else if (type === 'claim' || type === 'enhance' || type === 'repair-gear') sfx.play('questClaim');
+  else if (type === 'claim' || type === 'deliver-quest' || type === 'work-quest' || type === 'bond-task' || type === 'enhance' || type === 'repair-gear') sfx.play('questClaim');
   else if (type === 'buy' || magoTrade || townTrade || type === 'sell' || type === 'craft' || type === 'mine-ore' || type === 'claim-supply') sfx.play('buy');
   else if (type === 'heal-companion') sfx.play('combatHeal');
   else if (type === 'use' || type === 'gift') sfx.play('use', {itemId: id});
@@ -1075,7 +1075,7 @@ async function transactField(button) {
   const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
-  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','repair-gear':'장비 수리','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴','claim-supply':'길드 일일 보급',gift:'선물','heal-companion':'동료 치료','deliver-quest':'의뢰 납품','work-quest':'의뢰 수행'}[type];
+  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','repair-gear':'장비 수리','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴','claim-supply':'길드 일일 보급',gift:'선물','heal-companion':'동료 치료','deliver-quest':'의뢰 납품 · 완료','work-quest':'의뢰 수행 · 완료','bond-task':'인연 의뢰 · 완료'}[type];
   showToast(actionLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (!retainFocus) return;
   if (host) {

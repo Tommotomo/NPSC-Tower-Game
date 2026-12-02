@@ -81,7 +81,7 @@ test('unified supply renewal renders Quest A without details accordion, fixed 4-
     [kitCss, /\.money-part img\s*\{[^}]*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
     [kitCss, /\.kit-shop-tile \.kit-price \.money-part img\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
     [kitCss, /\.kit-ico img\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
-    [kitCss, /\.kit-ico \.kit-quest-marker\.is-letter\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
+    [kitCss, /\.kit-ico \.kit-quest-marker\.is-emblem\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
     [kitCss, /\.kit-ico \.kit-quest-marker\.is-check\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
     [kitCss, /\.kit-tile-art\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],
     [kitCss, /\.kit-item-art\s*\{\s*width:\s*(\d+)px;\s*height:\s*(\d+)px/],

@@ -66,24 +66,24 @@ test('courier rewards go to the delivery companions and a later trip has its own
   assert.equal(state.career.npcGrowth.events.filter(event=>event.id.startsWith('quest:courier:')).length,2);
 });
 
-for (const category of ['supply','work']) test('board '+category+' rewards the recorded workers instead of a late claimant companion',()=>{
+for (const category of ['supply','work']) test('board '+category+' settles and rewards active workers immediately without a second claim click',()=>{
   let state=createGame({name:'별'},{firstMeeting:'남라온',travelTogether:true});
   const offer=boardOffer(state,category);
   assert.ok(offer);
   const definition=findBoardQuest(state,offer.id);
   op(state,'accept',offer.id);
+  const before=getJobView(state).totalXp;
   if (category==='supply') {
     state.items[definition.reqItemId]=definition.reqQty;
     op(state,'deliver-quest',offer.id);
   } else op(state,'work-quest',offer.id);
-  changeParty(state,'leave','남라온');
-  changeParty(state,'join','늦은 동료');
-  const before=getJobView(state).totalXp;
-  op(state,'claim',offer.id);
   assert.equal(getJobView(state).totalXp-before,100);
   assert.equal(xp(state,'남라온'),100);
-  assert.equal(xp(state,'늦은 동료'),0);
+  changeParty(state,'leave','남라온');
+  changeParty(state,'join','늦은 동료');
   assert.throws(()=>op(state,'claim',offer.id));
+  assert.throws(()=>op(state,category==='supply' ? 'deliver-quest' : 'work-quest',offer.id));
+  assert.equal(xp(state,'늦은 동료'),0);
   state=reload(state);
   assert.equal(xp(state,'남라온'),100);
 });
@@ -107,8 +107,9 @@ test('old task receipts without participants never guess a current companion as 
   const state=createGame({name:'별'},{firstMeeting:'남라온',travelTogether:true});
   const offer=boardOffer(state,'work');
   op(state,'accept',offer.id);
-  op(state,'work-quest',offer.id);
-  delete state.log.findLast(line=>line.boardQuestDone===offer.id).npcParticipants;
+  // Legacy unsettled work receipt from before single-step settlement and participant snapshots.
+  state.log.push({id:crypto.randomUUID(),role:'system',turn:state.turn,place:state.place,
+    text:'현장 작업을 마쳤다.',fieldAction:'work-quest',fieldId:offer.id,boardQuestDone:offer.id});
   changeParty(state,'leave','남라온');
   changeParty(state,'join','늦은 동료');
   op(state,'claim',offer.id);

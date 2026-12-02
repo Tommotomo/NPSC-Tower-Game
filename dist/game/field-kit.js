@@ -59,7 +59,7 @@ import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
 import {JOB_WEAPONS,getJobView,syncCharacterLevel} from './job-system.js';
 import {wearSlot,validEquipment,equippedSlots,changeEquipment} from './equipment.js';
 import {equipmentIcon} from './equipment-art.js';
-import {resolveItemIcon} from './icon-db.js';
+import {resolveItemIcon, resolveQuestIcon} from './icon-db.js';
 import {companionHealAmount,itemRecovery,recoveryAction} from './item-recovery.js';
 import {changeCompanionHp,companionHealth,injuredCompanions} from './party-health.js';
 import {travellingParty,validPartyName} from './party.js';
@@ -522,6 +522,10 @@ export function initialField() {
   return {revision:0,coins:8,quests:{},discoveries:[],focused:false,trips:0};
 }
 
+export function isQuestSettlementReceipt(line) {
+  return Boolean(line?.role === 'system' && (line.fieldAction === 'claim' || line.questSettled === true));
+}
+
 export function validField(state) {
   const f=state.field;
   const record = x => !!x && typeof x==='object' && !Array.isArray(x);
@@ -573,7 +577,7 @@ export function validField(state) {
     archivedClaims.add(id);
   }
   if (archivedClaims.size && Array.isArray(state.log)) {
-    for (const line of state.log) if (line?.role==='system' && line.fieldAction==='claim') archivedClaims.delete(line.fieldId);
+    for (const line of state.log) if (isQuestSettlementReceipt(line)) archivedClaims.delete(line.fieldId);
   }
   return !archivedClaims.size && Array.isArray(f.discoveries) && new Set(f.discoveries).size===f.discoveries.length
     && f.discoveries.every(id=>discoveryKeys.has(id)) && record(state.items)
@@ -651,12 +655,16 @@ function questView(s,q,records) {
   const rewardLabel = rewardParts.join(' · ');
   const ownedReq = q.reqItemId ? (s.items[q.reqItemId] || 0) : 0;
   const needReq = q.reqQty || 1;
+  const settlesQuest = ['claim', 'deliver-quest', 'work-quest', 'bond-task'].includes(action);
+  const reqItem = q.reqItemId ? findFixedItem(q.reqItemId) : null;
+  const icon = resolveQuestIcon({...q, ...(reqItem ? {reqItem} : {})});
   return {
-    id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,canCancel,
+    id:q.id,name:q.name,description:q.description,objective:q.objective,status,action,steps,canCancel,icon,
     dynamic:Boolean(q.dynamic), issuer:q.issuer || '',
+    ...(settlesQuest ? {settlesQuest:true} : {}),
     ...(q.bond ? {bond:true,followup:q.followup} : {}),
     ...(q.board ? {board:true,boardKind:q.boardKind,boardCategory:q.boardCategory,reasonTag:q.reasonTag || '',affinityTarget:q.affinityTarget || null} : {}),
-    ...(action==='bond-task' ? {actionLabel:q.taskLabel} : action==='deliver-quest' ? {actionLabel:'납품하기'} : action==='work-quest' ? {actionLabel:'현장 수행'} : {}),
+    ...(action==='bond-task' ? {actionLabel:q.taskLabel} : action==='deliver-quest' ? {actionLabel:'납품 · 보상 받기'} : action==='work-quest' ? {actionLabel:'현장 수행 · 보상 받기'} : {}),
     cancelBlocked:canCancel && s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '',
     rewardAmount:q.coins, rewardItem:item?.name,
     rewardLabel,
@@ -665,13 +673,13 @@ function questView(s,q,records) {
     progress:status==='claimed' ? '보상 수령 완료' : done+' / '+totalSteps+' · '+nextStep,
     blocked:s.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.'
       : action==='bond-task' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 의뢰를 수행해 줘.'
-      : action==='deliver-quest' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 납품할 수 있어.'
       : action==='deliver-quest' && ownedReq < needReq ? `${q.reqItemName} ×${needReq}이(가) 필요해 (보유 ${ownedReq}).`
-      : action==='work-quest' && !at(s,q.place) ? placeById[q.place].name+'에서 의뢰를 수행해 줘.'
+      : action==='deliver-quest' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 납품할 수 있어.'
+      : action==='work-quest' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 의뢰를 수행해 줘.'
       : action==='claim' && !at(s,q.returnTo) ? placeById[q.returnTo].name+'에서 보상을 받아 줘.'
-      : action==='claim' && !whole(s.field.coins+q.coins) ? '보유금이 저장 한도에 도달했어.'
-      : action==='claim' && q.id==='courier' && !whole(s.field.trips+1) ? '배달 기록이 저장 한도에 도달했어.'
-      : action==='claim' && item ? itemGrantBlock(s,item) : '',
+      : settlesQuest && !whole(s.field.coins+q.coins) ? '보유금이 저장 한도에 도달했어.'
+      : settlesQuest && q.id==='courier' && !whole(s.field.trips+1) ? '배달 기록이 저장 한도에 도달했어.'
+      : settlesQuest && item ? itemGrantBlock(s,item) : '',
   };
 }
 
@@ -1153,31 +1161,48 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
         s.field.quests[id]='active';
         if (quest.board) ensureBoardQuestStored(s, id);
         message=quest.name+' 의뢰를 받았다.';
-      } else if (type==='bond-task') {
-        message=quest.result;
-      } else if (type==='deliver-quest') {
-        const reqQty = quest.reqQty || 1;
-        if ((s.items[quest.reqItemId] || 0) < reqQty) throw Error(`${quest.reqItemName} ×${reqQty}이(가) 부족해.`);
-        s.items[quest.reqItemId] -= reqQty;
-        message = `${quest.name} · ${quest.reqItemName} ×${reqQty} 납품 완료. 보상을 수령할 수 있어.`;
-        extra = {boardQuestDone: id};
-      } else if (type==='work-quest') {
-        message = resolveBoardWork(s, quest) + ' 보상을 수령할 수 있어.';
-        extra = {boardQuestDone: id};
       } else {
-        questParticipants=questNpcParticipants(s,quest);
-        if (quest.item) {const key=prefix+quest.item;s.items[key]=(s.items[key]||0)+1;}
-        else if (quest.rewardItemSpec && !grantDynamicItem(s,quest.rewardItemSpec)) throw Error('의뢰 보상 물품을 가방에 넣을 수 없어.');
-        s.field.coins+=quest.coins;
-        if (id==='courier') {s.field.trips++;delete s.field.quests.courier;}
-        else s.field.quests[id]='claimed';
-        if (quest.affinityTarget) extra = {questAffinity: {person: quest.affinityTarget, points: 2}};
-        const goods=[
-          quest.coins>0 && formatMoney(quest.coins),
-          view.rewardItem && view.rewardItem+' ×1',
-          quest.affinityTarget && quest.affinityTarget+' 호감도 +2',
-        ].filter(Boolean);
-        message=quest.name+' 완료 · '+(goods.length ? goods.join(' · ')+' 획득 · ' : '')+'원정 +100 XP.';
+        const settleQuest = ({participants, leadText = '', extraFields = {}} = {}) => {
+          questParticipants = participants;
+          if (quest.item) {const key=prefix+quest.item;s.items[key]=(s.items[key]||0)+1;}
+          else if (quest.rewardItemSpec && !grantDynamicItem(s,quest.rewardItemSpec)) throw Error('의뢰 보상 물품을 가방에 넣을 수 없어.');
+          s.field.coins+=quest.coins;
+          if (id==='courier') {s.field.trips++;delete s.field.quests.courier;}
+          else s.field.quests[id]='claimed';
+          extra = {
+            ...extraFields,
+            questSettled: true,
+            ...(quest.affinityTarget ? {questAffinity: {person: quest.affinityTarget, points: 2}} : {}),
+          };
+          const goods=[
+            quest.coins>0 && formatMoney(quest.coins),
+            view.rewardItem && view.rewardItem+' ×1',
+            quest.affinityTarget && quest.affinityTarget+' 호감도 +2',
+          ].filter(Boolean);
+          const payout=(goods.length ? goods.join(' · ')+' 획득 · ' : '')+'원정 +100 XP.';
+          message=leadText ? `${leadText} ${payout}` : `${quest.name} 완료 · ${payout}`;
+        };
+        if (type==='bond-task') {
+          settleQuest({participants:[...travellingParty(s)], leadText:quest.result});
+        } else if (type==='deliver-quest') {
+          const reqQty = quest.reqQty || 1;
+          if ((s.items[quest.reqItemId] || 0) < reqQty) throw Error(`${quest.reqItemName} ×${reqQty}이(가) 부족해.`);
+          if (quest.rewardItemSpec && itemGrantBlock(s, quest.rewardItemSpec)) throw Error('의뢰 보상 물품을 가방에 넣을 수 없어.');
+          s.items[quest.reqItemId] -= reqQty;
+          settleQuest({
+            participants:[...travellingParty(s)],
+            leadText:`${quest.name} · ${quest.reqItemName} ×${reqQty} 납품 완료 ·`,
+            extraFields:{boardQuestDone: id},
+          });
+        } else if (type==='work-quest') {
+          settleQuest({
+            participants:[...travellingParty(s)],
+            leadText:resolveBoardWork(s, quest),
+            extraFields:{boardQuestDone: id},
+          });
+        } else {
+          settleQuest({participants:questNpcParticipants(s,quest)});
+        }
       }
     }
   } else if (type==='buy' || type==='use') {

@@ -3,7 +3,7 @@ import {fieldView} from '../game/field-kit.js';
 import {MAX_GIFTS_PER_DAY} from '../game/gift-system.js';
 import {sourceSceneLink} from './scene-archive.js';
 import {ITEM_CATEGORY_BY_ID, summarizeItemCategories} from '../game/item-categories.js';
-import {ICON_DB_ROOT} from '../game/icon-db.js';
+import {ICON_DB_ROOT, resolveQuestIcon} from '../game/icon-db.js';
 import {placeById} from '../game/data.js';
 import {gameNumber} from './play-motion.js';
 import {renderMoney} from './money.js';
@@ -14,7 +14,7 @@ const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방'], ['craft'
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용',
   sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기',
-  'deliver-quest':'납품하기', 'work-quest':'현장 수행', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', 'claim-supply':'일일 보급 수령', gift:'선물하기', 'heal-companion':'동료 치료'};
+  'deliver-quest':'납품 · 보상 받기', 'work-quest':'현장 수행 · 보상 받기', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', 'claim-supply':'일일 보급 수령', gift:'선물하기', 'heal-companion':'동료 치료'};
 const shopLabels = {general:'잡화점', equipment:'장비점', special:'특화 · 선물', local:'특산품점', blacksmith:'대장간'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
 const pixel = (src, cls, width=32, height=width) =>
@@ -110,7 +110,9 @@ function questCard(quest, revision) {
   const status = quest.status;
   const kind = questKind(quest);
   const urgent = urgentQuest(quest);
-  const marker = status === 'claimed' || status === 'ready' ? 'check' : 'letter';
+  const isDoneMarker = status === 'claimed' || status === 'ready';
+  const markerSrc = isDoneMarker ? kitArt('check') : (quest.icon || resolveQuestIcon(quest));
+  const markerCls = 'kit-quest-marker ' + (isDoneMarker ? 'is-check' : 'is-emblem');
   const nextLabel = status === 'ready' ? '보고' : status === 'active' ? '다음' : status === 'claimed' ? '완료' : '목표';
   const next = status === 'ready' ? placeById[quest.returnTo].name+'에서 보상 받기'
     : status === 'active' ? quest.nextStep : status === 'claimed' ? quest.progress : quest.objective;
@@ -148,7 +150,7 @@ function questCard(quest, revision) {
   const meta = h(quest.location) + (quest.reasonTag ? ' · '+h(quest.reasonTag) : '') + (quest.followup ? ' · 후속 의뢰' : '');
   const sceneLink = sourceSceneLink('제안받은 장면',quest.createdTurn);
   return '<article class="kit-quest" data-status="' + h(status) + '" data-quest-kind="'+kind+'" data-urgent="'+urgent+'"' + (quest.boardKind ? ' data-board-kind="' + h(quest.boardKind) + '"' : '') + cardAttrs + '><header class="kit-card-head">' +
-    '<span class="kit-ico">' + pixel(kitArt(marker),'kit-quest-marker ' + (marker === 'letter' ? 'is-letter' : 'is-check'),marker === 'letter' ? 48 : 32,marker === 'letter' ? 30 : 32) + '</span>' +
+    '<span class="kit-ico">' + pixel(markerSrc, markerCls, 32, 32) + '</span>' +
     '<div class="kit-quest-heading"><h4 class="kit-quest-title">'+badges+'<span class="kit-quest-name">'+h(quest.name)+'</span></h4><span class="kit-card-meta">'+meta+'</span></div>' +
     '<span class="kit-status">' + h(statusNames[status]) + '</span></header>' +
     (quest.description ? '<p class="kit-story">' + h(quest.description) + '</p>' : '') +

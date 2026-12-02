@@ -455,9 +455,10 @@ function questSheet(state, model) {
     ? activeQuests.map(quest => {
       const live = liveById.get(quest.id);
       const qReady = quest.status === 'ready';
-      const actionLabel = live?.actionLabel || {claim:'완료 처리', accept:'수락'}[live?.action];
+      const highlightClaim = live?.action === 'claim' || (Boolean(live?.settlesQuest) && !live?.blocked);
+      const actionLabel = live?.actionLabel || {claim:'완료 처리', accept:'수락', 'deliver-quest':'납품 · 보상 받기', 'work-quest':'현장 수행 · 보상 받기'}[live?.action];
       const actionBtn = live?.action && actionLabel
-        ? `<button type="button" class="sb-quest-action-btn${live.action === 'claim' ? ' is-claim' : ''} dossier-mono" data-act="field-action" data-command="${h(live.action)}" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}"${live.blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${h(actionLabel)}</button>`
+        ? `<button type="button" class="sb-quest-action-btn${highlightClaim ? ' is-claim' : ''} dossier-mono" data-act="field-action" data-command="${h(live.action)}" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}"${live.blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${h(actionLabel)}</button>`
         : '';
       const cancelBtn = live?.canCancel
         ? `<button type="button" class="sb-quest-action-btn is-cancel dossier-mono" data-act="field-action" data-command="cancel" data-id="${h(quest.id)}" data-revision="${h(kit.revision)}" aria-label="${h(quest.name + ' · 의뢰 중단')}"${live.cancelBlocked ? ` disabled title="${h(live.cancelBlocked)}"` : ''}>중단</button>`

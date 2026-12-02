@@ -8,6 +8,8 @@ import {advanceScene} from '../dist/game/reply-turn.js';
 import {changeParty} from '../dist/game/party.js';
 import {BOND_STORIES} from '../dist/game/bond-stories.js';
 import {fieldCommand, fieldKitPanel} from '../dist/ui/field-kit.js';
+import {statusData} from '../dist/ui/status-data.js';
+import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {gameNumber} from '../dist/ui/play-motion.js';
 
 const render = (state, category='all') => fieldKitPanel(state,'quests',{category});
@@ -53,6 +55,7 @@ test('actual daily, arrival, urgent and RP offers have title-leading badges and 
   assert.ok(urgent,'actual urgent supply offer');
   const markup=render(state);
   assert.deepEqual(new Set(cards(markup).map(entry=>attr(entry,'data-quest-id'))),new Set(model.quests.map(entry=>entry.id)));
+  const seenIcons=new Set();
   for (const [quest,kind,label] of [
     [daily[0],'daily','일일'],[arrival[0],'arrival','즉석'],[rp,'rp','RP 특별'],
     [model.quests.find(entry=>entry.id==='oven-shift'),'general','일반'],
@@ -64,8 +67,11 @@ test('actual daily, arrival, urgent and RP offers have title-leading badges and 
     assert.match(heading,new RegExp('class="kit-quest-type"[^>]*>'+label+'<','u'));
     assert.ok(heading.indexOf('kit-quest-type')<heading.indexOf('kit-quest-name'));
     assert.ok(heading.includes(quest.name));
-    assert.match(html,/class="kit-quest-marker is-letter"[^>]*width="48" height="30"/u);
+    assert.match(html,/class="kit-quest-marker is-emblem" src="\.\/assets\/icon-db\/[^"]+" width="32" height="32"/u);
+    assert.doesNotMatch(html,/field-kit\/letter\.png/u);
+    seenIcons.add(/class="kit-quest-marker is-emblem" src="([^"]+)"/u.exec(html)[1]);
   }
+  assert.ok(seenIcons.size>=3,'distinct quest types should display varied emblem icons, got '+[...seenIcons].join(', '));
   const urgentHeading=/<h4[^>]*>([\s\S]*?)<\/h4>/u.exec(card(markup,urgent.id))[1];
   assert.ok(urgentHeading.indexOf('kit-quest-urgent')<urgentHeading.indexOf('kit-quest-name'));
   assert.equal(attr(card(markup,urgent.id),'data-urgent'),'true');
@@ -125,7 +131,7 @@ test('status groups keep actionable commands, revision checks, progress and canc
   }
 });
 
-test('daily delivery keeps its blocked reason, inventory requirement and reward action',()=>{
+test('daily delivery stays active until delivered, validates limits atomically, and settles in one click',()=>{
   const state=createGame({name:'납품 검증'});
   const supply=fieldView(state).quests.find(entry=>entry.boardKind==='daily' && entry.boardCategory==='supply');
   act(state,'accept',supply.id);
@@ -133,17 +139,67 @@ test('daily delivery keeps its blocked reason, inventory requirement and reward 
   state.items[stored.reqItemId]=0;
   let model=fieldView(state).quests.find(entry=>entry.id===supply.id);
   let html=card(render(state,'daily'),supply.id);
+  assert.equal(model.status,'active');
   assert.equal(model.action,'deliver-quest');
+  assert.equal(model.actionLabel,'납품 · 보상 받기');
+  assert.equal(model.settlesQuest,true);
   assert.ok(html.includes(model.blocked));
   assert.match(button(html,'deliver-quest'),/\sdisabled(?:\s|>)/u);
+  assert.doesNotMatch(renderStatusNotebook(state,'quest'),/sb-quest-action-btn is-claim[^>]*data-command="deliver-quest"/u);
+
+  // Holding the item keeps status 'active' while enabling the single deliver-and-settle button.
   state.items[stored.reqItemId]=stored.reqQty;
+  model=fieldView(state).quests.find(entry=>entry.id===supply.id);
+  assert.equal(model.status,'active');
+  assert.equal(model.blocked,'');
   html=card(render(state,'daily'),supply.id);
   assert.doesNotMatch(button(html,'deliver-quest'),/\sdisabled(?:\s|>)/u);
-  act(state,'deliver-quest',supply.id);
+  assert.ok(button(html,'deliver-quest').includes('납품 · 보상 받기'));
+  assert.match(renderStatusNotebook(state,'quest'),/sb-quest-action-btn is-claim[^>]*data-command="deliver-quest"/u);
+
+  // Coin overflow blocks delivery BEFORE consuming the required item.
+  const normalCoins=state.field.coins;
+  state.field.coins=Number.MAX_SAFE_INTEGER;
+  assert.throws(()=>act(state,'deliver-quest',supply.id),/보유금/u);
+  assert.equal(state.items[stored.reqItemId],stored.reqQty);
+  state.field.coins=normalCoins;
+
+  // Delivering settles coins, reward item, XP, and currency ledger in one step with no extra claim button.
+  const receipt=act(state,'deliver-quest',supply.id);
+  assert.match(receipt,/납품 완료/u);
+  assert.match(receipt,/100 XP/u);
+  assert.equal(state.items[stored.reqItemId],0);
+  assert.equal(state.field.coins,normalCoins+supply.rewardAmount);
   html=card(render(state,'daily'),supply.id);
-  assert.equal(attr(html,'data-status'),'ready');
-  assert.equal(attr(button(html,'claim'),'data-id'),supply.id);
+  assert.equal(attr(html,'data-status'),'claimed');
+  assert.match(html,/class="kit-quest-marker is-check"/u);
+  assert.doesNotMatch(html,/data-command=/u);
   assert.match(html,/100 XP/u);
+  assert.throws(()=>act(state,'claim',supply.id));
+  assert.ok(statusData(state).currency.transactions.some(entry=>entry.text.includes(supply.name) && entry.questSettled));
+});
+
+test('legacy pre-delivered supply saves can still claim their pending reward without deducting items again',()=>{
+  const state=createGame({name:'레거시 납품'});
+  const supply=fieldView(state).quests.find(entry=>entry.boardKind==='daily' && entry.boardCategory==='supply');
+  act(state,'accept',supply.id);
+  const stored=state.field.boardQuests.find(entry=>entry.id===supply.id);
+  state.items[stored.reqItemId]=0;
+  // Simulate an older save where deliver-quest had already consumed the item without settling.
+  state.log.push({
+    id:crypto.randomUUID(),role:'system',place:state.place,turn:state.turn,
+    text:`${supply.name} · ${stored.reqItemName} ×${stored.reqQty} 납품 완료. 보상을 수령할 수 있어.`,
+    fieldAction:'deliver-quest',fieldId:supply.id,boardQuestDone:supply.id,
+  });
+  const model=fieldView(state).quests.find(entry=>entry.id===supply.id);
+  assert.equal(model.status,'ready');
+  assert.equal(model.action,'claim');
+  assert.equal(model.blocked,'');
+  const coinsBefore=state.field.coins;
+  act(state,'claim',supply.id);
+  assert.equal(state.field.coins,coinsBefore+supply.rewardAmount);
+  assert.equal(state.items[stored.reqItemId],0);
+  assert.equal(fieldView(state).quests.find(entry=>entry.id===supply.id).status,'claimed');
 });
 
 test('filtered empty, other-region and completed quests remain reachable',()=>{

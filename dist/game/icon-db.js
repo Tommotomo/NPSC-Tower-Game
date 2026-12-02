@@ -178,6 +178,18 @@ const EXACT_ITEM_ICONS = new Map([
   ['지반 감지 지팡이', itemImg(427)],
   ['조광 허리등', itemImg(451)],
   ['유인 방울', itemImg(357)],
+
+  // Town supply, ore & trade goods (prevent misleading description fallbacks)
+  ['구리 원석', farmImg('094_CopperOre.png')],
+  ['청철 원석', farmImg('100_Adamantite.png')],
+  ['은 원석', farmImg('095_SilverOre.png')],
+  ['성운 은석', farmImg('097_MystrileOre.png')],
+  ['질긴 삼줄', itemImg(401)],
+  ['정제수', potionImg(1)],
+  ['맷돌골 발효 맥아', farmImg('179_Flour.png')],
+  ['장비 수리 키트', itemImg(443)],
+  ['방수 밀랍', itemImg(290)],
+  ['수몰정원 연꽃 찻잎', farmImg('107_Jasmine.png')],
 ]);
 
 // ============================================================================
@@ -793,4 +805,109 @@ export function fallbackIconForSubcategory(category, subcategory = '', seed = ''
     : CATEGORY_DEFAULT_SUB[category] || '장면 소지품';
   const pool = SUBCATEGORY_FALLBACK_POOLS[subKey] || SUBCATEGORY_FALLBACK_POOLS['장면 소지품'];
   return seed ? pickFrom(pool, seed) : pool[0];
+}
+
+// ============================================================================
+// 8. QUEST EMBLEM RESOLVER (Varied 16x16 pixel-art icons per quest type/theme)
+// ============================================================================
+const EXACT_QUEST_ICONS = new Map([
+  // Training quests
+  ['tracing', itemImg(382)],
+  ['courier', farmImg('059_Parcel.png')],
+  ['echo', farmImg('012_Bell.png')],
+  ['rivets', farmImg('030_Hammer.png')],
+  ['hatch', eggImg(17)],
+  // City market quests
+  ['oven-shift', farmImg('177_Bread.png')],
+  ['oven-mark', farmImg('179_Flour.png')],
+  ['hinge-order', itemImg(405)],
+  ['forge-test', farmImg('099_Coal.png')],
+  ['sail-signal', itemImg(415)],
+  ['bottle-rack', farmImg('119_basket.png')],
+  ['garden-lines', itemImg(442)],
+  ['garden-gauge', farmImg('110_Clay.png')],
+]);
+
+const QUEST_SEMANTIC_RULES = [
+  [/광맥|채굴|원석|광석|암벽/u, [itemImg(24), farmImg('094_CopperOre.png'), farmImg('095_SilverOre.png'), farmImg('097_MystrileOre.png')]],
+  [/이능\s*협력|이능\s*맞춤|마력|주문|결계/u, [skillImg('buffs', 'magic_amplification.png'), skillImg('buffs', 'element_boost.png'), itemImg(420)]],
+  [/순찰|등불|가로등|부표|심지|등잔/u, [itemImg(451), farmImg('077_Candle.png'), itemImg(454)]],
+  [/장부|송장|게시판|기록\s*해독|서고|일지|증언|명부|서명/u, [farmImg('192_Book.png'), itemImg(377), itemImg(376)]],
+  [/출항표|승선권|당번판|티켓|통행패|수령\s*표|이름패/u, [farmImg('193_Ticket.png'), itemImg(113), itemImg(114)]],
+  [/도면|안내판|우회로|지도|측량|경로\s*정찰|경계\s*표식|좌표/u, [itemImg(382), itemImg(442), itemImg(433)]],
+  [/화덕|화로|굴뚝|불씨|송풍구|불자리/u, [farmImg('132_Oven.png'), skillImg('spells', 'fire_spell.png'), farmImg('099_Coal.png')]],
+  [/바퀴|도르래|톱니|기어|물레/u, [itemImg(447), itemImg(448)]],
+  [/볼트|보수|선반|도구|검수|정비|수리|다리\s*보강|부품/u, [itemImg(443), farmImg('030_Hammer.png'), itemImg(405)]],
+  [/밧줄|장력|매듭|삼줄|묶음|손수건/u, [itemImg(401), itemImg(374)]],
+  [/약초\s*바구니|바구니|씨앗|모종|찻잔|잎표|꽃/u, [farmImg('119_basket.png'), farmImg('028_JasmineSeeds.png'), farmImg('088_GreenHerb.png')]],
+  [/수위|수로|물밑|물속|나룻배|강풍|비\s*대비|안개\s*대비/u, [skillImg('spells', 'water_spell.png'), itemImg(442), skillImg('buffs', 'swiftness.png')]],
+  [/밀자루|자재\s*운반|운반|하역|꾸러미|상자|소포/u, [farmImg('189_Backpack.png'), farmImg('059_Parcel.png'), itemImg(394)]],
+  [/국숫집|배식|숟가락|밥상|그릇|식당|요리|빵/u, [itemImg(572), farmImg('131_CookingPot.png'), farmImg('177_Bread.png')]],
+  [/견본돌|짝돌|돌담|석재|받침돌/u, [farmImg('103_StoneBlock.png'), farmImg('102_Stone.png')]],
+  [/문고리|간판|그림|견본|표식|분필|쪽지/u, [itemImg(435), itemImg(381), itemImg(566)]],
+  [/유실|수색|분실|주머니|찾기|회수/u, [itemImg(388), skillImg('buffs', 'lucky_boost.png'), itemImg(433)]],
+  [/서신|편지|전언|소식/u, [farmImg('194_Mail.png'), itemImg(381)]],
+  [/토벌|처치|격퇴|전투|호위|경비|마물|괴물|위협/u, [itemImg(4), itemImg(126), skillImg('buffs', 'attack_boost.png')]],
+  [/치료|구호|약품|포션|간호|회복/u, [skillImg('spells', 'healing_spell.png'), potionImg(19), itemImg(374)]],
+  [/방울|메아리|울림|풍경\s*종/u, [itemImg(357), farmImg('012_Bell.png'), itemImg(385)]],
+];
+
+const QUEST_STAT_ICONS = {
+  STR: farmImg('030_Hammer.png'),
+  DEX: itemImg(443),
+  INT: farmImg('192_Book.png'),
+  VIT: skillImg('buffs', 'defense_boost.png'),
+  WIS: itemImg(442),
+  LUK: skillImg('buffs', 'lucky_boost.png'),
+};
+
+const QUEST_KIND_POOLS = {
+  courier: [farmImg('059_Parcel.png'), farmImg('194_Mail.png'), itemImg(394), itemImg(382)],
+  social: [skillImg('buffs', 'exp_boost.png'), itemImg(408), itemImg(350)],
+  expedition: [itemImg(442), itemImg(451), itemImg(433), itemImg(382)],
+  bond: [itemImg(350), itemImg(408), itemImg(381), farmImg('193_Ticket.png'), itemImg(451), farmImg('192_Book.png')],
+  rp: [itemImg(381), itemImg(442), itemImg(451), farmImg('192_Book.png'), itemImg(388), farmImg('059_Parcel.png'), farmImg('193_Ticket.png'), itemImg(357)],
+  general: [itemImg(382), farmImg('059_Parcel.png'), itemImg(442), itemImg(377)],
+};
+
+export function resolveQuestIcon(quest = {}) {
+  if (!quest || typeof quest !== 'object') return itemImg(381);
+  if (quest.id && EXACT_QUEST_ICONS.has(quest.id)) return EXACT_QUEST_ICONS.get(quest.id);
+
+  // Supply quests directly display the icon of the item to deliver.
+  if (quest.boardCategory === 'supply' && (quest.reqItem || quest.reqItemName || quest.reqItemId)) {
+    return resolveItemIcon(quest.reqItem || {id: quest.reqItemId || '', name: quest.reqItemName || ''});
+  }
+
+  const seed = clean(quest.id) || clean(quest.name) || clean(quest.objective);
+  const name = clean(quest.name);
+  const tag = clean(quest.reasonTag);
+  const objective = clean(quest.objective);
+
+  // Courier dispatches distinguish mail, ledgers, blueprints and parcels.
+  if (quest.boardCategory === 'courier') {
+    if (/서신|편지/u.test(name + ' ' + objective)) return farmImg('194_Mail.png');
+    if (/장부|송장|명부/u.test(name + ' ' + objective)) return farmImg('192_Book.png');
+    if (/도면|지도/u.test(name + ' ' + objective)) return itemImg(382);
+    if (/상자|꾸러미|표본/u.test(name + ' ' + objective)) return farmImg('059_Parcel.png');
+    return pickFrom(QUEST_KIND_POOLS.courier, seed);
+  }
+
+  // Companion co-op quests highlight camaraderie / shared field work.
+  if (quest.boardCategory === 'social') {
+    return pickFrom(QUEST_KIND_POOLS.social, seed);
+  }
+
+  for (const text of [name, tag, objective]) {
+    if (!text) continue;
+    for (const [pattern, pool] of QUEST_SEMANTIC_RULES) {
+      if (pattern.test(text)) return pickFrom(pool, seed);
+    }
+  }
+
+  if (quest.boardCategory === 'expedition') return pickFrom(QUEST_KIND_POOLS.expedition, seed);
+  if (quest.checkStat && Object.hasOwn(QUEST_STAT_ICONS, quest.checkStat)) return QUEST_STAT_ICONS[quest.checkStat];
+  if (quest.bond || quest.followup) return pickFrom(QUEST_KIND_POOLS.bond, seed);
+  if (quest.dynamic) return pickFrom(QUEST_KIND_POOLS.rp, seed);
+  return pickFrom(QUEST_KIND_POOLS.general, seed);
 }

@@ -249,19 +249,18 @@ test('daily quests refresh at midnight and arrival random quests react to charac
   assert.equal(rfArrival.length, 2);
   assert.ok(rfArrival.every(q => q.origin === 'redforge' && q.reasonTag));
 
-  // Accept one daily supply quest and complete via deliver-quest + claim
+  // Accept one daily supply quest and complete + settle immediately via deliver-quest
   const supplyQuest = rfDaily.find(q => q.boardCategory === 'supply');
   assert.ok(supplyQuest);
   op(s, {type: 'accept', id: supplyQuest.id});
   const storedSupply = s.field.boardQuests.find(q => q.id === supplyQuest.id);
   assert.ok(storedSupply);
   s.items[storedSupply.reqItemId] = (s.items[storedSupply.reqItemId] || 0) + (storedSupply.reqQty || 1);
-  op(s, {type: 'deliver-quest', id: supplyQuest.id});
-  assert.equal(fieldView(s).quests.find(q => q.id === supplyQuest.id).status, 'ready');
   const coinsBeforeSupply = s.field.coins;
-  op(s, {type: 'claim', id: supplyQuest.id});
+  op(s, {type: 'deliver-quest', id: supplyQuest.id});
   assert.equal(fieldView(s).quests.find(q => q.id === supplyQuest.id).status, 'claimed');
   assert.equal(s.field.coins, coinsBeforeSupply + supplyQuest.rewardAmount);
+  assert.throws(() => op(s, {type: 'claim', id: supplyQuest.id}));
 
   // Accept one arrival quest, move to Sailport -> accepted quest is preserved, 2 new Sailport arrival quests appear
   const acceptedArrival = rfArrival[0];
@@ -273,15 +272,16 @@ test('daily quests refresh at midnight and arrival random quests react to charac
   assert.equal(spArrival.length, 2);
   assert.ok(spArrival.every(q => q.origin === 'sailport'));
 
-  // Complete a work-quest (investigate/social/expedition) in Sailport or Redforge
+  // Complete a work-quest (investigate/social/expedition) in Sailport -> settles immediately
   const workQuest = spView.quests.find(q => q.board && q.status === 'offered' && ['investigate', 'social', 'expedition'].includes(q.boardCategory));
   if (workQuest) {
     const beforeAff = workQuest.affinityTarget ? (characterAffinities(s).get(workQuest.affinityTarget)?.score || 0) : null;
+    const coinsBeforeWork = s.field.coins;
     op(s, {type: 'accept', id: workQuest.id});
     op(s, {type: 'work-quest', id: workQuest.id});
-    assert.equal(fieldView(s).quests.find(q => q.id === workQuest.id).status, 'ready');
-    op(s, {type: 'claim', id: workQuest.id});
     assert.equal(fieldView(s).quests.find(q => q.id === workQuest.id).status, 'claimed');
+    assert.equal(s.field.coins, coinsBeforeWork + workQuest.rewardAmount);
+    assert.throws(() => op(s, {type: 'claim', id: workQuest.id}));
     if (workQuest.affinityTarget) {
       assert.equal(characterAffinities(s).get(workQuest.affinityTarget)?.score, beforeAff + 2);
     }

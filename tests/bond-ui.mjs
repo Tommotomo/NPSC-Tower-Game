@@ -36,9 +36,12 @@ test('a spontaneous offer opens the same playable quest from the scene and both 
     assert.ok(html.includes('data-command="bond-task" data-id="' + id + '"'));
     assert.ok(html.includes(story.quest.action));
   }
-  assert.equal(act('bond-task'),story.quest.complete);
-  for (const html of panels()) assert.ok(html.includes('data-command="claim" data-id="' + id + '"'));
-  act('claim');
+  const receipt = act('bond-task');
+  assert.ok(receipt.includes(story.quest.complete));
+  assert.ok(receipt.includes('100 XP'));
   assert.ok(fieldKitPanel(state,'quests').includes('완료한 의뢰'));
-  for (const html of panels()) assert.ok(!html.includes('data-command="claim" data-id="' + id + '"'));
+  for (const html of panels()) {
+    assert.ok(!html.includes('data-command="bond-task" data-id="' + id + '"'));
+    assert.ok(!html.includes('data-command="claim" data-id="' + id + '"'));
+  }
 });

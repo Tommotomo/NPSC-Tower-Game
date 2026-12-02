@@ -4,7 +4,7 @@ import { floorSceneContext } from '../game/floor-world.js';
 import { floorByNumber } from '../game/tower-db.js';
 import { cityObjective } from '../game/city-exploration.js';
 import { campaignOpeningTitle, isCampaignOpening } from '../game/campaign-opening.js';
-import { fieldView } from '../game/field-kit.js';
+import { fieldView, isQuestSettlementReceipt } from '../game/field-kit.js';
 import {getJobView} from '../game/job-system.js';
 import {effectiveStat} from '../game/stat-growth.js';
 import {characterAffinities} from '../game/affinity.js';
@@ -48,6 +48,7 @@ function notebookLog(state) {
       id:line.id, turn:line.turn, place:placeById[line.place].name,
       role:line.role, label:line.rpChange || (line.partyAction && ['ai','local'].includes(line.source)) ? '역할극 기록' : names[line.role] || sceneSpeaker(line,state),
       text:line.text, fieldAction:line.fieldAction ?? null,
+      ...(line.questSettled ? {questSettled:true} : {}),
       ...(line.partyAction ? {partyAction:line.partyAction,person:line.person,partySource:line.source} : {}),
       ...(line.cityEvent ? {cityPeople:line.people || []} : {}),
       ...(line.rpChange ? {rpChange:line.rpChange} : {}),
@@ -268,7 +269,7 @@ export function statusData(state) {
     })),
     currency:{
       label:field.currency, amount:field.coins,
-      transactions:log.filter(entry => ['buy','sell','claim','town-buy','town-sell','enhance','inn-rest','rp-spend','rp-gain'].includes(entry.fieldAction)),
+      transactions:log.filter(entry => ['buy','sell','claim','town-buy','town-sell','enhance','inn-rest','rp-spend','rp-gain'].includes(entry.fieldAction) || isQuestSettlementReceipt(entry)),
     },
     effects:field.effects,
     affinityPerks:field.affinityPerks,

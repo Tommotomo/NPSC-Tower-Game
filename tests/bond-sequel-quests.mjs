@@ -36,7 +36,7 @@ test('all thirteen followup commissions can be earned, worked, reopened and paid
     act(state,'accept',firstId);
     setLocation(state,story.quest.place);
     act(state,'bond-task',firstId);
-    if (index%2 === 0) act(state,'claim',firstId);
+    assert.equal(card(state,firstId).status,'claimed');
     setLocation(state,'bellgate');
     assert.equal(card(state,sequelId),undefined);
     step(state,{kind:'move',place:'tower0'});
@@ -55,22 +55,21 @@ test('all thirteen followup commissions can be earned, worked, reopened and paid
     assert.equal(offered.name,sequel.title);
     assert.equal(offered.issuer,story.people.join(' · '));
     assert.equal(offered.returnTo,sequel.place);
-    assert.equal(card(state,firstId).status,index%2 === 0 ? 'claimed' : 'ready');
+    assert.equal(card(state,firstId).status,'claimed');
     act(state,'accept',sequelId);
     assert.ok(card(state,sequelId).blocked);
     assert.throws(() => act(state,'bond-task',sequelId));
     changeParty(state,'leave',second);
     setLocation(state,sequel.place);
     const before = state.field.coins;
-    assert.equal(card(state,sequelId).actionLabel,sequel.action);
-    assert.equal(act(state,'bond-task',sequelId),sequel.complete);
-    assert.throws(() => act(state,'bond-task',sequelId));
-    state = reload(state);
-    assert.equal(card(state,sequelId).status,'ready');
     const originalRevision=state.field.revision;
-    act(state,'claim',sequelId);
+    assert.equal(card(state,sequelId).actionLabel,sequel.action);
+    const receipt = act(state,'bond-task',sequelId);
+    assert.ok(receipt.includes(sequel.complete));
+    assert.ok(receipt.includes('100 XP'));
     assert.equal(state.field.coins,before+offered.rewardAmount);
-    assert.throws(() => performFieldAction(state,{type:'claim',id:sequelId,expectedRevision:originalRevision}));
+    assert.throws(() => act(state,'bond-task',sequelId));
+    assert.throws(() => performFieldAction(state,{type:'bond-task',id:sequelId,expectedRevision:originalRevision}));
     state = reload(state);
     assert.equal(card(state,sequelId).status,'claimed');
     assert.throws(() => act(state,'claim',sequelId));
@@ -105,7 +104,8 @@ test('unrelated journal entries and model updates cannot publish or complete a s
   applyQuestProgress(state,{id:crypto.randomUUID(),source:'ai',gm:report,declaration:report,
     questUpdates:[{action:'complete',questId:id,completed:true,evidence:report}]});
   assert.equal(card(state,id).status,'active');
-  act(state,'bond-task',id);
+  // Legacy unsettled bond-task receipt can still be cancelled cleanly before claim.
+  state.log.push({id:crypto.randomUUID(),role:'system',turn:state.turn,place:state.place,text:sequel.complete,fieldAction:'bond-task',fieldId:id});
   act(state,'cancel',id);
   act(state,'accept',id);
   assert.equal(card(reload(state),id).status,'active');
