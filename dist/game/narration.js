@@ -33,7 +33,7 @@ import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './pl
 import { cityLoreForScene, cityName } from './city-lore.js';
 import {buildSceneInstructions} from './scene-instructions.js';
 import {readSceneObject} from './scene-response.js';
-import {advanceWorldClock, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock, alignNarratedSceneDate, elapsedWorldDays, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
 
@@ -310,14 +310,19 @@ function fitLongText(scene, systemLength, prompt) {
   return prompt;
 }
 
-export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
-  const current = activeTurn(state, playerEntryId, proseOnly);
+export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
+  const current = activeTurn(staged, playerEntryId, proseOnly);
   if (!current) throw new Error('이 행동은 이미 처리됐거나 다음 턴으로 넘어갔어.');
   const expeditionRecord=current.aftermath.find(line=>line.expeditionBackground);
   if (expeditionRecord) return {system:'직접 확인한 원정 인물 기록을 그대로 전달한다.',
     prompt:JSON.stringify({thisTurn:{background:expeditionRecord.text}})};
   const atlasRecord = current.aftermath.find(line=>line.topic==='atlas.record');
   if (atlasRecord) return {system:'발견 도감에 확정된 답변만 전달한다.',prompt:JSON.stringify({thisTurn:{atlasRecord:atlasRecord.text}})};
+  const turnBaseMinutes = proseOnly ? null : narratedTurnMinutes(staged,current);
+  const declaration = turnBaseMinutes === null ? null : resolveNarratedClockAdvance(staged.clock,current.player.text,{turnBaseMinutes});
+  const state = declaration?.calendarKind
+    ? {...staged,clock:{...staged.clock,elapsedMinutes:declaration.targetElapsed}}
+    : staged;
   const actor = state.player;
   const career = getJobView(state);
   const here = placeById[current.player.place];
@@ -443,7 +448,8 @@ export function buildTurnRequest(state, playerEntryId, {proseOnly=false}={}) {
     const {stage,score} = affinities.get(name);
     return {person:name,stage,score};
   });
-  const system=buildSceneInstructions(scene,{chosenOpening})+(proseOnly
+  const calendarRule=declaration?.calendarKind ? '\nworldTime에는 이번 선언에서 정한 날짜가 반영되어 있다. 그 날짜와 플레이어가 지정한 시각에 맞춰 장면을 이어 간다.' : '';
+  const system=buildSceneInstructions(scene,{chosenOpening})+calendarRule+(proseOnly
     ? '\n이미 확정된 일지의 지문과 대사를 다시 쓴다. 이 턴의 판정, 이동, 인물, 수치, 단서와 장부 결과는 모두 고정이다. confirmedEvents의 사실을 지키고 새로운 보상, 피해, 발견, 만남이나 장부 변경을 만들지 않는다.' : '');
   let prompt = JSON.stringify(scene);
   const tooLong = () => system.length + prompt.length > 32_000;
@@ -671,40 +677,61 @@ function applyNarratedFastTravel(state, current, destination) {
   return {next, travelReceipts, departurePeople};
 }
 
-function applyNarratedClockAdvance(state, current, gmText, {travelFrom = null} = {}) {
+function narratedTurnMinutes(state, current, travelFrom = null) {
   if (!isRpFocusMode(state) || !state.clock) return null;
   const action = current?.player;
   if (!action || ['start-campaign', 'camp-wait', 'rest-until-morning'].includes(action.sceneAction)) return null;
   if (current.aftermath.some(line => line.topic === 'player.sheet' || line.topic === 'cast.record' || line.combatHit || line.enemyStrike)) return null;
-  const prevPlace = state.log.slice(0, current.index).findLast(line => line?.place)?.place ?? action.place;
-  const turnBaseMinutes = travelFrom && travelFrom !== state.place
+  const prevPlace = state.log[current.index - 1]?.place ?? action.place;
+  return travelFrom && travelFrom !== state.place
     ? travelMinutes(travelFrom, state.place, [])
     : recordedTurnMinutes(prevPlace, [action, ...current.aftermath]);
-  const gmAdvance = resolveNarratedClockAdvance(state.clock, gmText, {turnBaseMinutes});
-  const playerAdvance = resolveNarratedClockAdvance(state.clock, action.text, {turnBaseMinutes});
-  let advance = null;
-  if (gmAdvance.changed) {
-    advance = gmAdvance.kind === 'period' && playerAdvance.changed && playerAdvance.kind === 'clock'
-      ? playerAdvance
-      : gmAdvance;
-  } else if (playerAdvance.changed) {
-    advance = playerAdvance;
+}
+
+function settledNarratedTime(clock, turnBaseMinutes, player, gm, gmText) {
+  if (!player.calendarKind) {
+    const preferPlayer = gm.kind === 'period' && player.kind === 'clock' && player.changed;
+    return gm.changed && !preferPlayer ? gm.targetElapsed : player.targetElapsed;
   }
-  if (!advance) return null;
+  if (player.calendarTime || !gmText) return player.targetElapsed;
+
+  const day = elapsedWorldDays(player.targetElapsed);
+  if (gm.calendarKind) {
+    return gm.calendarTime && elapsedWorldDays(gm.targetElapsed) === day ? gm.targetElapsed : player.targetElapsed;
+  }
+  // A GM time without a date describes the day established by the player.
+  const onDeclaredDate = resolveNarratedClockAdvance({...clock,elapsedMinutes:player.targetElapsed}, gmText);
+  const dayDifference = elapsedWorldDays(onDeclaredDate.targetElapsed) - day;
+  if (dayDifference === 0) return onDeclaredDate.targetElapsed;
+  if (onDeclaredDate.kind === 'clock' || onDeclaredDate.kind === 'period') {
+    const sameDateTime = onDeclaredDate.targetElapsed - dayDifference * 24 * 60;
+    if (sameDateTime >= Math.max(0,clock.elapsedMinutes - turnBaseMinutes)) return sameDateTime;
+  }
+  return player.targetElapsed;
+}
+
+function applyNarratedClockAdvance(state, current, gmText, {travelFrom = null} = {}) {
+  const turnBaseMinutes = narratedTurnMinutes(state, current, travelFrom);
+  if (turnBaseMinutes === null) return {};
+  const player = resolveNarratedClockAdvance(state.clock, current.player.text, {turnBaseMinutes});
+  const gm = resolveNarratedClockAdvance(state.clock, gmText, {turnBaseMinutes});
+  const alignDate = Boolean(player.calendarKind || gm.correctNarratedDate);
+  const targetElapsed = settledNarratedTime(state.clock, turnBaseMinutes, player, gm, gmText);
+  if (targetElapsed === state.clock.elapsedMinutes) return {alignDate};
   const baseElapsed = Math.max(0, state.clock.elapsedMinutes - turnBaseMinutes);
   const beforeLabel = formatWorldClock({clock: {...state.clock, elapsedMinutes: baseElapsed}});
-  advanceWorldClock(state, advance.deltaMinutes);
+  advanceWorldClock(state, targetElapsed - state.clock.elapsedMinutes);
   const afterLabel = formatWorldClock(state);
-  if (beforeLabel === afterLabel) return null;
   const totalTurnMinutes = Math.max(0, state.clock.elapsedMinutes - baseElapsed);
-  return {
+  const receipt = {
     id: crypto.randomUUID(),
     role: 'system',
     place: state.place,
-    turn: action.turn,
+    turn: current.player.turn,
     text: '시간 경과 · ' + beforeLabel + ' → ' + afterLabel,
     rpClockMinutes: totalTurnMinutes,
   };
+  return {alignDate,receipt};
 }
 
 function commitProjection(state,next) {
@@ -736,7 +763,7 @@ export function commitLocalTurnUpdates(state, id) {
   }
   commitTurnUpdates(next,current,next.log,'local');
   extendLocalScene(next,current);
-  const clockReceipt = applyNarratedClockAdvance(next, current, gm);
+  const {receipt:clockReceipt} = applyNarratedClockAdvance(next, current, gm);
   if (clockReceipt) next.log = next.log.concat(clockReceipt);
   commitProjection(state,next);
 }
@@ -923,9 +950,9 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     prefix[current.index] = movedPlayer;
     effectiveCurrent = {...current, player:movedPlayer};
   }
-  const clockReceipt = !proseOnly && !sheetInquiry
+  const {receipt:clockReceipt,alignDate} = !proseOnly && !sheetInquiry
     ? applyNarratedClockAdvance(next, effectiveCurrent, gmText, {travelFrom: travel ? current.player.place : null})
-    : null;
+    : {};
   const log = prefix.concat(
     travel ? travel.travelReceipts : [],
     generated,
@@ -938,6 +965,13 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     return true;
   }
   commitTurnUpdates(next,effectiveCurrent,log,'ai',parsed);
+  // Validate model-supplied evidence against the original prose before
+  // correcting the calendar label in the player's copy of the scene.
+  if (alignDate) {
+    for (const line of generated) {
+      if (line.role === 'gm') line.text = alignNarratedSceneDate(line.text,next.clock);
+    }
+  }
   commitProjection(state,next);
   return true;
 }

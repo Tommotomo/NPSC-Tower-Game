@@ -7,6 +7,7 @@ import {restoreCompletedSceneState} from './completed-scene.js';
 import {growingCurve} from './level-xp.js';
 import {validStagedCombat} from './expedition-combat.js';
 import {recoverSavedTravel} from './recover-travel.js';
+import {recoverRpCalendar} from './recover-rp-calendar.js';
 import {leavesLocalSite} from './scene-travel.js';
 import {rpAbilityCost} from './rp-resources.js';
 import {playResource} from './play-resources.js';
@@ -204,13 +205,14 @@ function isValidPending(state) {
     && scene.log.length > 1 && scene.log.every(line => line.turn === pending.turn && line.place === scene.place);
 }
 
-export function restoreRecord(state) {
+export function restoreRecord(state,{mutableLogStart=0}={}) {
   const trail=state?.tower?.npcTrail;
   if (state?.version===VERSION && state.completedScene && !state.pendingReply &&
       (state.career?.xpCurve!==growingCurve.version || trail && !Object.hasOwn(trail,'environmentFloor'))) {
-    return restoreCompletedSceneState(state,restoreState);
-  }
-  return restoreState(state);
+    state=restoreCompletedSceneState(state,restoreState);
+  } else state=restoreState(state);
+  recoverRpCalendar(state,mutableLogStart);
+  return state;
 }
 
 function restoreState(state) {

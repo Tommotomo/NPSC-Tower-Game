@@ -251,28 +251,134 @@ function parsePeriodShift(sentence) {
   return picked ? PERIOD_ANCHORS[picked] || null : null;
 }
 
+// A dated scene heading or an explicit change of scene establishes the calendar.
+// A date on a letter, an appointment or a birthday is just part of the story.
+const CALENDAR_DATE = /(?<!\d)(?:(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일|(\d{4})-(\d{2})-(\d{2}))(?!\d)/u;
+const NEXT_DAY = /(?:다음\s*날|이튿날|그다음\s*날|모레|내일)/u;
+const DATE_CONTEXT = /(?:^|오늘[은이]?|현재(?:\s*(?:장면|세계|게임))?(?:\s*날짜)?[는은가]?|지금[은이]?|(?:장면|세계|게임|극중|이야기|작중)\s*(?:의\s*)?(?:날짜|시점|시간)[는은을를:]?|날짜[는가를:]?|(?:다음\s*날|이튿날)(?:인)?|어느덧|어느새|마침내|벌써)\s*[:：,，(\[*]*\s*$/u;
+const DATE_TRANSITION = /^(?:이\s*(?:되었|됐다|됐어|됩니다|된다|밝았|찾아왔)|(?:으)?로\s*(?:(?:날짜|시간|장면|시점)[을를]?\s*)?(?:넘어|넘긴|넘겼|전환|설정|지정|선언|변경|바꾼|바꿨|이동|진행|한다|하자|하겠다))/u;
+const DATE_STATEMENT = /^(?:이다|이야|입니다|이었다|이었어|인\s*(?:지금|오늘))?(?:\s|[).,!…。！\]*]|$)/u;
+const DATE_ONLY_COMMAND = /^로(?:\s*(?:하자|해\s*줘))?[.!。！\s]*$/u;
+const DATE_PERIOD = /^\s*(새벽|아침|한낮|저녁|황혼|해질녘|한밤중|밤)(?=$|[\s,，.!…。！]|[이에는가])/u;
+const NON_SCENE_DATE = /(?:약속|예약|생일|기념일|마감일|발행일|출발일|예정일|기한|편지|쪽지|달력에\s*적힌|문서|일기장|계약서|축제일)[^,，.]{0,20}$/u;
+
+function sceneDateMention(line) {
+  const absolute = CALENDAR_DATE.exec(line);
+  const match = absolute || NEXT_DAY.exec(line);
+  if (!match) return null;
+  const before = line.slice(0,match.index);
+  const after = line.slice(match.index + match[0].length).trimStart();
+  if (NON_SCENE_DATE.test(before) || /(?:않|아니|말자|말아|말라)|(?:하|할)\s*(?:계획|예정)/u.test(after.split(/[,，]/u,1)[0])) return null;
+  const heading = DATE_CONTEXT.test(before);
+  const clause = after.replace(/^[,，]\s*/u,'').split(/[,，]/u,1)[0];
+  const clockSpec = parseClockMention(clause);
+  const periodMatch = DATE_PERIOD.exec(clause);
+  const period = periodMatch && AFTER_TIME_CUE.test(clause.slice(periodMatch[0].length)) ? periodMatch[1] : null;
+  const directCommand = heading && DATE_ONLY_COMMAND.test(after);
+  if (!directCommand && !DATE_TRANSITION.test(after) && !(heading && (DATE_STATEMENT.test(after) || period || clockSpec))) return null;
+  const relative = absolute ? /(?:다음\s*날|이튿날|모레)(?=(?:인|이자)?\s*[,，(]?\s*$)/u.exec(before)?.[0] : match[0];
+  const offset = relative ? (relative === '모레' ? 2 : 1) : 0;
+  return {absolute, offset, clockSpec, period, directCommand};
+}
+
+const CLOCK_SENTENCES = /[^.!?…。！？\n]+[.!?…。！？]*/gu;
+
+// Repair the scene's stated date without rewriting dates in speech or in an event schedule.
+export function alignNarratedSceneDate(text, clock) {
+  const date = dateAt(clock);
+  const year = date.getUTCFullYear(), month = date.getUTCMonth()+1, day = date.getUTCDate();
+  const masked = text.replace(QUOTED_SPEECH, quoted => ' '.repeat(quoted.length));
+  let result = text;
+  for (const line of Array.from(masked.matchAll(CLOCK_SENTENCES)).reverse()) {
+    if (NON_ACTUAL_TIME.test(line[0])) continue;
+    const match = sceneDateMention(line[0])?.absolute;
+    if (!match) continue;
+    const [,koYear,koMonth,koDay,isoYear,isoMonth,isoDay] = match;
+    if ((!(koYear || isoYear) || Number(koYear || isoYear) === year)
+        && Number(koMonth || isoMonth) === month && Number(koDay || isoDay) === day) continue;
+    const corrected = isoYear ? date.toISOString().slice(0,10)
+      : (koYear ? year+'년 ' : '')+month+'월 '+day+'일';
+    const index = line.index + match.index;
+    result = result.slice(0,index) + corrected + result.slice(index+match[0].length);
+  }
+  return result;
+}
+
+function calendarDayOffset(clock, baseElapsed, match) {
+  const baseDate = dateAt({...clock,elapsedMinutes:baseElapsed});
+  const [,koYear,koMonth,koDay,isoYear,isoMonth,isoDay] = match;
+  const year = Number(koYear || isoYear || baseDate.getUTCFullYear());
+  const month = Number(koMonth || isoMonth), day = Number(koDay || isoDay);
+  const target = new Date(0);
+  target.setUTCFullYear(year,month-1,day);
+  if (target.getUTCMonth() !== month-1 || target.getUTCDate() !== day) return null;
+  // At year's end an unqualified January date belongs to the following year.
+  if (!koYear && !isoYear && baseDate.getUTCMonth() === 11 && month === 1) target.setUTCFullYear(year+1);
+  return (target - baseDate) / DAY_MS;
+}
+
+function calendarClockTarget(clock, cursor, base, mention) {
+  let offset = mention.absolute ? calendarDayOffset(clock,base,mention.absolute) : mention.offset;
+  // A stale date in "the next day, December 5" cannot send December 7 backwards.
+  const correctNarratedDate = Boolean(mention.absolute && mention.offset && offset !== null && offset <= 0);
+  if (correctNarratedDate) offset = mention.offset;
+  if (offset === null || offset < 0) return null;
+  const baseTime = (START_MINUTE + base) % DAY_MINUTES;
+  // A heading can end with a comma followed by the scene, e.g. "12월 7일 오후 6시, ...".
+  const spec = mention.clockSpec;
+  const period = PERIOD_ANCHORS[mention.period];
+  let minuteOfDay = baseTime;
+  if (spec) {
+    const times = spec.hours.map(hour => hour*60 + spec.minute);
+    minuteOfDay = times.find(time => time >= baseTime && offset === 0) ?? times[0];
+  } else if (period) {
+    minuteOfDay = period.hour*60;
+  }
+  const target = base - baseTime + offset*DAY_MINUTES + minuteOfDay;
+  return {target:target < base ? cursor : target, hasTime:Boolean(spec || period), correctNarratedDate};
+}
+
 /** In RP Focus Mode, sync the world clock when narration establishes a clock time or elapsed duration. */
 export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} = {}) {
   if (!validWorldClock(clock) || typeof text !== 'string' || !text.trim()) {
     return {changed: false, kind: null, deltaMinutes: 0, targetElapsed: clock?.elapsedMinutes ?? 0};
   }
   const masked = text.normalize('NFKC').replace(QUOTED_SPEECH, ' ');
-  const lines = (masked.match(/[^.!?…。！？\n]+[.!?…。！？]*/gu) || []).map(s => s.trim()).filter(Boolean);
+  const lines = (masked.match(CLOCK_SENTENCES) || []).map(s => s.trim()).filter(Boolean);
   const baseElapsed = Math.max(0, clock.elapsedMinutes - Math.max(0, turnBaseMinutes));
   let cursor = clock.elapsedMinutes;
   let stepBase = baseElapsed;
   let matched = false;
   let kind = null;
-  const kindRank = {period: 1, duration: 2, clock: 3};
+  let calendarKind = null, calendarTime = false, correctNarratedDate = false;
+  const kindRank = {period: 1, duration: 2, clock: 3, day: 4, date: 5};
   const recordKind = nextKind => {
     if (!kind || kindRank[nextKind] >= kindRank[kind]) kind = nextKind;
   };
 
   for (const line of lines) {
-    if (NON_ACTUAL_TIME.test(line)) continue;
+    const mention = sceneDateMention(line);
+    if (NON_ACTUAL_TIME.test(line) && !mention?.directCommand) continue;
+    if (mention) {
+      const calendar = calendarClockTarget(clock,cursor,stepBase,mention);
+      if (calendar) {
+        calendarKind = mention.absolute && !calendar.correctNarratedDate ? 'date' : 'day';
+        correctNarratedDate ||= calendar.correctNarratedDate;
+        calendarTime = calendar.hasTime;
+        // Preserve the ordinary action cost when the player restates the current date.
+        cursor = Math.max(cursor,calendar.target);
+        stepBase = cursor;
+        matched = true;
+        recordKind(calendarKind);
+      }
+      continue;
+    }
+    // An incidental or impossible date must not become a duration such as "7일이 지났다".
+    if (CALENDAR_DATE.test(line)) continue;
     const dayOffset = parseDayOffset(line);
     const clockSpec = parseClockMention(line);
     if (clockSpec) {
+      if (calendarKind) calendarTime = true;
       const nextCursor = advanceToClockTarget(cursor, stepBase, clockSpec.hours, clockSpec.minute, dayOffset);
       if (nextCursor !== cursor) {
         cursor = nextCursor;
@@ -295,6 +401,7 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
     }
     const period = parsePeriodShift(line);
     if (period) {
+      if (calendarKind) calendarTime = true;
       const curHour = Math.floor(((START_MINUTE + stepBase) % DAY_MINUTES) / 60);
       const alreadyInPeriod = dayOffset === 0 && curHour >= period.range[0] && curHour < period.range[1];
       if (!alreadyInPeriod) {
@@ -309,10 +416,9 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
     }
   }
 
-  if (!matched || cursor === clock.elapsedMinutes) {
-    return {changed: false, kind: null, deltaMinutes: 0, targetElapsed: clock.elapsedMinutes};
-  }
-  return {changed: true, kind, deltaMinutes: cursor - clock.elapsedMinutes, targetElapsed: cursor};
+  const changed = matched && cursor !== clock.elapsedMinutes;
+  return {changed, kind:changed ? kind : null, deltaMinutes:cursor - clock.elapsedMinutes, targetElapsed:cursor,
+    ...(calendarKind ? {calendarKind,calendarTime} : {}), ...(correctNarratedDate ? {correctNarratedDate} : {})};
 }
 
 export function travelMinutes(from,to,route) {

@@ -48,7 +48,7 @@ async function readRecord(db,id) {
       if (page.slot!==id || page.index!==index || !Array.isArray(page.entries) || page.entries.length!==size) throw damaged();
       log.push(...page.entries);
     }
-    return restoreRecord({...record.state,log});
+    return restoreRecord({...record.state,log},{mutableLogStart:(record.sealed || 0)*PAGE_SIZE});
   });
 }
 function writePages(tx,state,record,revision,updatedAt,changedLogIndex) {
