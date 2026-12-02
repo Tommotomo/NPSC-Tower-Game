@@ -154,7 +154,7 @@ export function editLogEntry(state, id, text) {
 
 function isValidState(s) {
   return !!s && goodId(s.id) && whole(s.revision) && isText(s.updatedAt) && isText(s.createdAt) && goodId(s.player?.id)
-    && validPlayerProfile(s.player,s.turn) && validWorldClock(s.clock) && validAffinityCheckpoint(s)
+    && validPlayerProfile(s.player,s.turn) && validWorldClock(s.clock) && validAffinityCheckpoint(s) && validTurnCheckpoints(s)
     && hasPlace(s.place) && Array.isArray(s.visited) && s.visited.every(hasPlace) && s.visited.includes(s.place)
     && Array.isArray(s.discovered) && s.discovered.every(hasPlace) && s.visited.every(id => s.discovered.includes(id))
     && validPartyName(s.companion) && validPartyName(s.encounter) && validPartyRoster(s) && whole(s.items?.[PRACTICE.rewardId])
@@ -173,6 +173,28 @@ function validAffinityCheckpoint(state) {
   return point===undefined || Boolean(point && whole(point.throughTurn) && point.throughTurn<=state.turn &&
     point.scores && typeof point.scores==='object' && !Array.isArray(point.scores) &&
     Object.entries(point.scores).every(([name,score])=>validPartyName(name) && Number.isInteger(score) && Math.abs(score)<=100));
+}
+
+const CHECKPOINT_ROOTS = new Set([
+  'player','career','place','clock','encounter','companion','partyMembers','scenePeople',
+  'collaborators','visited','discovered','items','completed','practice','field','tower','affinityCheckpoint',
+]);
+
+function validTurnCheckpoints(state) {
+  const list = state.turnCheckpoints;
+  if (list === undefined) return true;
+  if (!Array.isArray(list)) return false;
+  let prev = 0;
+  for (const cp of list) {
+    if (!cp || typeof cp !== 'object' || Array.isArray(cp) || !Number.isSafeInteger(cp.turn) || cp.turn <= prev || cp.turn > state.turn) return false;
+    if (!Array.isArray(cp.undo) || !cp.undo.every(entry => Array.isArray(entry) && (entry.length === 1 || entry.length === 2)
+        && Array.isArray(entry[0]) && entry[0].length > 0 && CHECKPOINT_ROOTS.has(entry[0][0])
+        && entry[0].every(key => typeof key === 'string' && !['__proto__','constructor','prototype'].includes(key)))) {
+      return false;
+    }
+    prev = cp.turn;
+  }
+  return true;
 }
 
 function isValidPending(state) {

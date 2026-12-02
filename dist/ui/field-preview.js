@@ -3,6 +3,7 @@ import {focusAfterEquipmentAction} from './equipment.js';
 import './scene/vendor/components/select.js';
 import {createGame, createTrainingGame, updatePlayerProfile} from '../game/engine.js';
 import {deleteTurnAnswer} from '../game/turn-answer.js';
+import {applyRewindUndoSnapshot, captureRewindUndoSnapshot, rewindToBeforeTurn} from '../game/turn-rewind.js';
 import {placeById, PLACES} from '../game/data.js';
 import {getComposerChoices} from '../game/choices.js';
 import {advanceScene, campaignEntry, finishScene, sceneAction} from '../game/reply-turn.js';
@@ -19,7 +20,7 @@ import {createDemoModelClient, mountModelSettings, unmountModelSettings} from '.
 import {createView, characterView, companionView, journalView, stayButton, townShopButton, cityDiscoveryControls,
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
-import {bindJournalSearch, confirmTurnAnswerDeletion, refreshOpenJournal} from './scene-archive.js';
+import {bindJournalSearch, confirmTurnAnswerDeletion, refreshOpenJournal, resolveTurnRewindTarget} from './scene-archive.js';
 import {bindMapPanning, chartedPlace, mapPlaces, mapTravelPlan, routeButtonLabel, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './map.js';
 import {actionButton, escapeHTML as h, tabsKeydown} from './shared.js';
 import {chooseCampfireTime} from './campfire.js';
@@ -48,6 +49,7 @@ let tab = marketExample ? 'shop' : tabs.includes(requested) ? requested : 'quest
 let shopId = 'general', tradeMode = 'buy';
 let statusTab = requested === 'companion' ? 'relations' : 'status', bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', kitCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, kitBagItem = null, kitShopItem = null, tool = modelExample ? 'settings' : ['journal','companion','settings'].includes(requested) ? requested : training || marketExample ? 'field' : 'character', mapTrigger = null;
 let editDraft = null, editStart = null;
+let confirmingRewind = null, pendingRewindUndo = null;
 let feedback = '', sceneNote = '';
 let routeMap = null;
 let routePosition = null;
@@ -61,7 +63,7 @@ const records = new Map([[state.id,state]]);
 let registration = {};
 const motion = bindPlayMotion(document,() => state.id);
 let shownTurn, shownPlace, shownTool, notebookMarkup;
-const journalSearch = bindJournalSearch(kit,() => state);
+const journalSearch = bindJournalSearch(kit,() => state,() => null,() => confirmingRewind?.surface === 'journal' ? confirmingRewind : null);
 const toolViews = {
   settings: ['게임 설정', gameSettingsView], character: ['등반자', characterView], companion: ['동반자', companionView], journal: ['등반 일지', journalView],
 };
@@ -148,7 +150,7 @@ function renderScene() {
   controls.push(sceneExitButtons(state,'preview-move'));
   if (!routeMap) controls.push(actionButton('탐색 지도','open-panel','git-branch','tower-btn secondary','data-id="map"'));
   const reading = training ? '' : '<article class="stage-reading"><header class="stage-reading-head"><h2>'+
-    h(sceneReadingTitle(state))+'</h2></header>'+sceneEncounterBars(state)+'<div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover')+'</div></article>'+sceneWriter(state);
+    h(sceneReadingTitle(state))+'</h2></header>'+sceneEncounterBars(state)+'<div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover',{confirmingRewind:confirmingRewind?.surface === 'scene' ? confirmingRewind : null})+'</div></article>'+sceneWriter(state);
   scene.innerHTML = sceneArtwork(state,{controls:false})+
     '<div class="preview-field-controls">'+(training ? '<p>'+h(here.description)+'</p>' : '')+'<nav aria-label="현장 행동">'+controls.join('')+'</nav>'+(training ? cityDiscoveryControls(state,'preview-discover') : '')+
     (sceneNote ? '<p class="preview-scene-note">'+h(sceneNote)+'</p>' : '')+'</div>' + reading +
@@ -190,7 +192,7 @@ function renderKit(force=false,selectedCompanion) {
   kit.setAttribute('aria-label',label);
   if (!force && canEditHere && editDraft && kit.querySelector('#edit-player-form')) return;
   const slots = tool === 'settings' ? [...records.values()].map(({id,player,place,turn,updatedAt})=>({id,name:player.name,place,turn,updatedAt})) : [];
-  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft:canEditHere ? editDraft : null,editOrigin:canEditHere ? editStart : null,preview:true,modelOpen,
+  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:{...journalSearch.options(),confirmingRewind:confirmingRewind?.surface === 'journal' ? confirmingRewind : null},editDraft:canEditHere ? editDraft : null,editOrigin:canEditHere ? editStart : null,preview:true,modelOpen,
     selectedCompanion:selectedCompanion ?? (tool === 'companion' ? selectedCompanionName(kit) : null)});
   if (tool === 'journal' && refreshOpenJournal(kit,body)) return;
   kit.innerHTML = '<header class="drawer-top"><h2>'+h(label)+'</h2></header>' +
@@ -384,9 +386,58 @@ async function onClick(event) {
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-rp-focus','toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','relation-filter','relation-sort','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','kit-shop-item','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer'].includes(act)) return;
+  if (!['toggle-rp-focus','toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','relation-filter','relation-sort','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','kit-shop-item','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer','request-turn-rewind','confirm-turn-rewind','cancel-turn-rewind'].includes(act)) return;
   errorBox.hidden = true;
   try {
+    if (act === 'request-turn-rewind') {
+      const target = resolveTurnRewindTarget(state, button.dataset);
+      if (!target) return;
+      confirmingRewind = {turn: target.turn, id: target.id, surface: button.dataset.surface === 'journal' ? 'journal' : 'scene'};
+      renderScene();
+      renderKit();
+      return;
+    }
+    if (act === 'cancel-turn-rewind') {
+      confirmingRewind = null;
+      renderScene();
+      renderKit();
+      return;
+    }
+    if (act === 'confirm-turn-rewind') {
+      const target = resolveTurnRewindTarget(state, button.dataset);
+      if (!target) { confirmingRewind = null; renderScene(); renderKit(); return; }
+      const snapshot = captureRewindUndoSnapshot(state, target.firstIndex);
+      pendingRewindUndo?.toastHandle?.dismiss({silent: true});
+      const outcome = rewindToBeforeTurn(state, target);
+      confirmingRewind = null;
+      const range = outcome.removedTurns === 1 ? `${outcome.targetTurn}턴` : `${outcome.targetTurn}~${outcome.fromTurn}턴`;
+      const msg = `${range} 로그와 메모리를 정리해 ${outcome.toTurn}턴으로 되돌렸습니다.`;
+      announcement.textContent = msg;
+      renderScene();
+      renderKit();
+      renderNotebook();
+      const token = {snapshot, range, fromTurn: outcome.fromTurn, toastHandle: null};
+      pendingRewindUndo = token;
+      token.toastHandle = showToast('로그 정리', msg, {
+        id: 'turn-rewind-undo',
+        duration: 15000,
+        actionLabel: '돌아가기',
+        countdown: true,
+        onAction() {
+          if (pendingRewindUndo !== token) return;
+          pendingRewindUndo = null;
+          applyRewindUndoSnapshot(state, token.snapshot);
+          renderScene();
+          renderKit();
+          renderNotebook();
+          showToast('복구 완료', `${token.range} 로그와 메모리를 ${token.fromTurn}턴 상태로 되돌렸습니다.`);
+        },
+        onExpire() {
+          if (pendingRewindUndo === token) pendingRewindUndo = null;
+        },
+      });
+      return;
+    }
     if (act==='delete-turn-answer') {
       const target=confirmTurnAnswerDeletion(state,button.dataset);
       if (!target) return;

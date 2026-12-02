@@ -19,7 +19,7 @@ import { companionHealth } from '../game/party-health.js';
 import { floorActions, floorSceneContext } from '../game/floor-world.js';
 import { canEnterFloor, floorByNumber } from '../game/tower-db.js';
 import { magoAtFloor } from '../game/tower-npc.js';
-import { deletedAnswerNote, journalArchive, turnAnswerDeleteButton } from './scene-archive.js';
+import { deletedAnswerNote, journalArchive, turnAnswerDeleteButton, turnRewindControl } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
 import { companionProfilePicker, partyControls, partySizeText } from './party-controls.js';
@@ -114,7 +114,12 @@ function paragraphs(text, {decorateClues = false} = {}) {
   }).join('');
 }
 
-function displayLine(entry, state, {editingLogId = null} = {}) {
+function hasVisiblePlayerLine(group) {
+  return Boolean(group?.entries?.some(entry =>
+    entry.role === 'player' && (entry.answerDeleted || (entry.sceneAction !== 'move' && entry.sceneAction !== 'inspect'))));
+}
+
+function displayLine(entry, state, {editingLogId = null, confirmingRewind = null} = {}) {
   const busy = Boolean(state.pendingReply);
   if (entry.role === 'player') {
     if (!entry.answerDeleted && (entry.sceneAction === 'move' || entry.sceneAction === 'inspect')) return '';
@@ -122,8 +127,9 @@ function displayLine(entry, state, {editingLogId = null} = {}) {
     const speaker = sceneSpeaker(entry, state);
     const editable = isEditableLogEntry(entry);
     const editing = editable && editingLogId === entry.id;
+    const rewind = entry.turn >= 1 ? turnRewindControl(state, entry.turn, {confirmingRewind, surface: 'scene', busy}) : '';
     const body = editing ? logEditForm(entry, {label: speaker, surface: 'scene', busy}) : editableLogParagraphs(entry,{label:speaker,busy});
-    return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${entry.answerDeleted ? deletedAnswerNote : ''}</span></div>${body}</div>`;
+    return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${entry.answerDeleted ? deletedAnswerNote : ''}${rewind}</span></div>${body}</div>`;
   }
   if (entry.role === 'gm') {
     const editable = isEditableLogEntry(entry);
@@ -170,6 +176,8 @@ function sceneGroups(state) {
 }
 
 export function sceneReading(state, options = {}) {
+  const busy = Boolean(state.pendingReply);
+  const {confirmingRewind = null} = options;
   const groups = sceneGroups(state);
   const current = groups.pop();
   const recent = groups.slice(-3);
@@ -177,12 +185,23 @@ export function sceneReading(state, options = {}) {
     ? `앞선 대화 (${recent[0].turn ? 'T-' + String(recent[0].turn).padStart(2, '0') : 'PRL'}~${recent.at(-1).turn ? 'T-' + String(recent.at(-1).turn).padStart(2, '0') : 'PRL'})`
     : '앞선 대화';
   const history = recent.length ? renderDisclosure({className:'stage-history',summary:rangeLabel,
-    bodyHTML:'<div class="stage-history-body">'+recent.map(group =>
-      `<section><h3 class="dossier-mono">[ ${h(group.turn ? 'T-' + String(group.turn).padStart(2, '0') : 'PRL')} // ${h(placeById[group.place].name)} ]</h3>${group.entries.map(entry => displayLine(entry,state,options)).join('')}</section>`
-    ).join('')+'</div>'}) : '';
+    bodyHTML:'<div class="stage-history-body">'+recent.map(group => {
+      const headRewind = group.turn >= 1 && !hasVisiblePlayerLine(group)
+        ? turnRewindControl(state, group.turn, {confirmingRewind, surface:'scene', busy})
+        : '';
+      const heading = `<h3 class="dossier-mono">[ ${h(group.turn ? 'T-' + String(group.turn).padStart(2, '0') : 'PRL')} // ${h(placeById[group.place].name)} ]</h3>`;
+      const headHTML = headRewind ? `<div class="stage-history-turn-head">${heading}${headRewind}</div>` : heading;
+      return `<section>${headHTML}${group.entries.map(entry => displayLine(entry,state,options)).join('')}</section>`;
+    }).join('')+'</div>'}) : '';
   const pending = state.pendingReply;
   const waiting = pending && (pending.scene?.log || state.log).find(entry => entry.id === pending.id && entry.role === 'player');
-  const latest = current ? current.entries.map(entry => displayLine(entry,state,options)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
+  const latestRewind = current && current.turn >= 1 && !hasVisiblePlayerLine(current)
+    ? turnRewindControl(state, current.turn, {confirmingRewind, surface:'scene', busy})
+    : '';
+  const latestBar = latestRewind
+    ? `<div class="stage-turn-bar dossier-mono"><span>T-${String(current.turn).padStart(2, '0')}</span>${latestRewind}</div>`
+    : '';
+  const latest = current ? latestBar + current.entries.map(entry => displayLine(entry,state,options)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
   const deleteButton=current ? turnAnswerDeleteButton(state,current.turn) : '';
   return history + latest + deleteButton + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
 }
@@ -393,7 +412,7 @@ export function sceneArtwork(state,{controls=true}={}) {
   </header>`;
 }
 
-export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', editingLogId = null}) {
+export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', editingLogId = null, confirmingRewind = null}) {
   return `<div class="play-desk is-reading-layout${notebookOpen ? ' notebook-open' : ''}">
     ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem,relationFilter,relationSort})}
     <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
@@ -414,7 +433,7 @@ export function sceneView({state, companion, statusTab = 'status', notebookOpen 
           </div>
         </header>
         ${sceneEncounterBars(state)}
-        <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion,'discover-city',{editingLogId})}</div>
+        <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion,'discover-city',{editingLogId,confirmingRewind})}</div>
       </article>
       <div id="reply-telemetry" class="reply-telemetry" aria-live="polite" hidden></div>
       ${sceneWriter(state)}

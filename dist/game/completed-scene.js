@@ -2,6 +2,7 @@ import {applyTurnReply,buildTurnRequest,hasRecordedTurnAnswer,isRecordedAnswer} 
 import {localDeletedAnswer,localDeletedAnswerIsRecord} from './deleted-answer-local.js';
 import {settleBondEvent} from './bond-events.js';
 import {validateRecord} from './engine.js';
+import {captureTurnDomain,mergeTurnCheckpoint} from './turn-rewind.js';
 
 // These are the authoritative fields that staging and confirming an action can change.
 // The transcript prefix, avatar, and unrelated slot/UI metadata are never stored twice.
@@ -220,7 +221,9 @@ export function replaceCompletedScene(state,target,result) {
     next.completedScene={id,turn:state.turn,generation:crypto.randomUUID(),body:generated.map(line=>line.id)};
   }
   validateRecord(next);
+  const beforeReplace = stage ? captureTurnDomain(state) : null;
   if (stage) Object.assign(state,domain(next));
   state.log=next.log;
   state.completedScene=next.completedScene;
+  if (beforeReplace) mergeTurnCheckpoint(state, beforeReplace);
 }

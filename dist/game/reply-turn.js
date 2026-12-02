@@ -11,6 +11,7 @@ import {advanceWorldClock,formatWorldClock,restPlan,WORLD_MINUTES} from './world
 import {formatMoney} from './currency.js';
 import {applyInnStay,townInn} from './town-inns.js';
 import {captureStagedScene,rememberCompletedScene} from './completed-scene.js';
+import {captureTurnDomain,recordTurnCheckpoint} from './turn-rewind.js';
 import {syncCharacterLevel,upgradeLevelCurve} from './job-system.js';
 import {migrateNpcGrowth} from './npc-growth-migration.js';
 
@@ -21,13 +22,17 @@ export {completedSceneTarget,buildCompletedSceneRequest,replaceCompletedScene} f
 // resolved roll or reward. Their pending model reply only replaces the prose.
 export function beginReplyTurn(state, words, useAI) {
   if (state.pendingReply) throw new Error('이전 행동의 답변을 먼저 마쳐 줘.');
+  const beforeDomain = captureTurnDomain(state);
   act(state, words, state.ui.target);
   state.ui.cursorStart = 0;
   state.ui.cursorEnd = 0;
   state.ui.scrollTop = 0;
   const entry = state.log.findLast(line => line.role === 'player');
   if (useAI) state.pendingReply = {id:entry.id, turn:state.turn};
-  else commitLocalTurnUpdates(state,entry.id);
+  else {
+    commitLocalTurnUpdates(state,entry.id);
+    recordTurnCheckpoint(state, beforeDomain, state.turn);
+  }
 }
 
 export function finishAIReply(state, id, result) {
@@ -118,6 +123,7 @@ export function forkOpeningChoice(state,partyStart) {
   const next = structuredClone(state);
   next.id = crypto.randomUUID();
   delete next.completedScene;
+  delete next.turnCheckpoints;
   next.player.id = crypto.randomUUID();
   next.createdAt = next.updatedAt = new Date().toISOString();
   next.revision = 0;
@@ -188,6 +194,7 @@ function restFromDeclaration(text, place) {
 }
 
 function finishInnRest(state, command, declaration) {
+  const beforeDomain = captureTurnDomain(state);
   const beforeClock = formatWorldClock(state);
   const outcome = applyInnStay(state, {hour: command.hour ?? 8});
   const {inn, price, basePrice, discount, discountBy, focusGranted, wake, plan, hpGain, mpGain, clearedExposure, healedCompanions, summary} = outcome;
@@ -208,6 +215,7 @@ function finishInnRest(state, command, declaration) {
   syncCharacterLevel(state);
   delete state.completedScene;
   state.field.revision++;
+  recordTurnCheckpoint(state, beforeDomain, turn);
   state.ui.scrollTop = 0;
   if (declaration && state.ui.draft.trim() === declaration) {
     state.ui.draft = '';
@@ -216,6 +224,7 @@ function finishInnRest(state, command, declaration) {
 }
 
 function finishRest(state,command,declaration) {
+  const beforeDomain = captureTurnDomain(state);
   const {minutes,label}=restPlan(state,command);
   const camp=command.kind==='camp-wait';
   const turn=state.turn+1, place=state.place, here=placeById[place].name;
@@ -234,6 +243,7 @@ function finishRest(state,command,declaration) {
   syncCharacterLevel(state);
   delete state.completedScene;
   state.field.revision++;
+  recordTurnCheckpoint(state, beforeDomain, turn);
   state.ui.scrollTop=0;
   if (declaration && state.ui.draft.trim()===declaration) {
     state.ui.draft='';
@@ -335,6 +345,7 @@ export function needsSceneModel(state,id) {
 
 export function finishScene(state, id, result) {
   const next = pendingState(state,id);
+  const beforeDomain = next !== state ? captureTurnDomain(state) : null;
   upgradeLevelCurve(next);
   const stage=captureStagedScene(next,id);
   if (result !== undefined) finishAIReply(next,id,result);
@@ -373,6 +384,7 @@ export function finishScene(state, id, result) {
     migrateNpcGrowth(state);
     if (stage) migrateNpcGrowth(stage.before);
   }
+  if (beforeDomain) recordTurnCheckpoint(state, beforeDomain, state.turn);
   // A v21 arrival recovered from the first answer has no staged destination to replay.
   rememberCompletedScene(state,stage?.log[0].place===state.place ? stage : null);
 }

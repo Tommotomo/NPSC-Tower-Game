@@ -6,6 +6,7 @@ import {createAnswerCache} from './game/answer-cache.js';
 import {withRegenerationGuidance} from './game/regeneration-guidance.js';
 import {promptRegeneration,dismissRegenerationDialog} from './ui/regeneration-dialog.js';
 import {deleteTurnAnswer} from './game/turn-answer.js';
+import {applyRewindUndoSnapshot, captureRewindUndoSnapshot, captureTurnDomain, mergeTurnCheckpoint, rewindToBeforeTurn} from './game/turn-rewind.js';
 import {createCharacterStart} from './game/character-start.js';
 import {openGameStore} from './game/game-store.js';
 import {createModelClient} from './game/model-client.js';
@@ -31,7 +32,7 @@ import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {applyStatInvestment,focusInvestedStat} from './ui/stat-allocation.js';
-import {bindJournalSearch,confirmTurnAnswerDeletion,refreshOpenJournal} from './ui/scene-archive.js';
+import {bindJournalSearch,confirmTurnAnswerDeletion,refreshOpenJournal,resolveTurnRewindTarget} from './ui/scene-archive.js';
 import {logParagraphRange} from './ui/log-edit.js';
 import {bindMapPanning, chartedPlace, mapTravelPlan, routeButtonLabel, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
@@ -101,6 +102,8 @@ const fieldTabs = new Set(['quests','shop','bag','craft']);
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, fieldBagItem = null, fieldShopItem = null;
 let fieldShopId = 'general', fieldTradeMode = 'buy';
 let editingLog = null, savingLogEdit = false;
+let confirmingRewind = null, pendingRewindUndo = null;
+const REWIND_UNDO_MS = 15000;
 let store, saving=Promise.resolve(true), draftVersion=0, switching=false, sending=false;
 const draftKey=id=>'npsc:tower:draft:'+id;
 function draftStamp(s) {
@@ -131,6 +134,7 @@ const journalSearch = bindJournalSearch(
   document,
   () => playing() ? state : null,
   () => editingLog?.surface === 'journal' ? editingLog.id : null,
+  () => confirmingRewind?.surface === 'journal' ? confirmingRewind : null,
 );
 const canMove = id => canAct() && id !== state.place && Object.hasOwn(places,id)
   && (isRpFocusMode(state) || travelExits(state).includes(id) || visitedTravelRoute(state,id).length>2)
@@ -223,11 +227,22 @@ function update(change, onError=notice) {
       // first changed index so the store can rewrite the affected pages.
       const {log,...rest} = state;
       const next = {...structuredClone(rest),log:log.slice()};
+      const beforeTurn = next.turn;
+      const beforeLogLen = next.log.length;
+      const beforeDomain = !next.pendingReply && (beforeTurn > 0 || pendingRewindUndo) ? captureTurnDomain(next) : null;
       const outcome = change(next);
+      const domainChanged = Boolean(beforeDomain && JSON.stringify(beforeDomain) !== JSON.stringify(captureTurnDomain(next)));
+      if (beforeDomain && beforeTurn > 0 && !next.pendingReply && next.turn === beforeTurn && !outcome?.skipCheckpointMerge && domainChanged) {
+        mergeTurnCheckpoint(next, beforeDomain);
+      }
       await store.save(next, Number.isInteger(outcome?.changedLogIndex) ? {changedLogIndex:outcome.changedLogIndex} : undefined);
       if (state?.id !== slot) return false;
       if (draftVersion !== version) next.ui.draft = state.ui.draft;
       state = next;
+      if (pendingRewindUndo && !outcome?.preserveRewindUndo &&
+          (next.turn !== beforeTurn || next.log.length !== beforeLogLen || Number.isInteger(outcome?.changedLogIndex) || domainChanged)) {
+        clearPendingRewindUndo();
+      }
       if (draftVersion === version) {
         draftDirty = false;
         try { tabStorage()?.removeItem(draftKey(slot)); } catch {}
@@ -375,7 +390,7 @@ function paintReplyControls() {
     regenerate.setAttribute('aria-busy',String(activeReplyKind === 'regenerate'));
   }
   for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
-  for (const button of document.querySelectorAll('[data-act="delete-turn-answer"]')) {
+  for (const button of document.querySelectorAll('[data-act="delete-turn-answer"],[data-act="request-turn-rewind"],[data-act="confirm-turn-rewind"]')) {
     button.disabled = !canAct() || Boolean(editingLog);
   }
   updateSendButton();
@@ -683,7 +698,8 @@ function campaignEntryButton() {
 
 function showPlay() {
   const editingLogId = editingLog?.surface === 'scene' ? editingLog.id : null;
-  const html = sceneView({state,companion:scenePerson(state),statusTab,notebookOpen,bagCategory,bagItem,relationFilter,relationSort,editingLogId});
+  const sceneRewind = confirmingRewind?.surface === 'scene' ? confirmingRewind : null;
+  const html = sceneView({state,companion:scenePerson(state),statusTab,notebookOpen,bagCategory,bagItem,relationFilter,relationSort,editingLogId,confirmingRewind:sceneRewind});
   const form = $('action-form');
   motion.sync();
   if (!form || shownSlot !== state.id) {
@@ -869,7 +885,11 @@ function renderInfoWindow(id,host,selectedCompanion) {
     state,
     places:PLACES,
     companion:scenePerson(state),
-    search:{...journalSearch.options(), editingLogId: editingLog?.surface === 'journal' ? editingLog.id : null},
+    search:{
+      ...journalSearch.options(),
+      editingLogId: editingLog?.surface === 'journal' ? editingLog.id : null,
+      confirmingRewind: confirmingRewind?.surface === 'journal' ? confirmingRewind : null,
+    },
   };
   let body;
   switch (id) {
@@ -1215,6 +1235,8 @@ async function chooseScene(kind, destination, renderedTurn) {
   }
   rememberDraft($('draft'));
   editingLog = null;
+  confirmingRewind = null;
+  clearPendingRewindUndo();
   const prevPlace = state.place;
   const prevLogLen = state.log.length;
   const beforeEncounters = activeEncounterDetails(state);
@@ -1415,6 +1437,130 @@ async function saveWorldClock(form) {
   }
 }
 
+function clearPendingRewindUndo({dismissToast = true} = {}) {
+  if (!pendingRewindUndo) return;
+  const handle = pendingRewindUndo.toastHandle;
+  pendingRewindUndo = null;
+  if (dismissToast) handle?.dismiss({silent: true});
+}
+
+function requestTurnRewind(button) {
+  if (!canAct() || editingLog) return;
+  const target = resolveTurnRewindTarget(state, button.dataset);
+  if (!target) return;
+  const surface = button.dataset.surface === 'journal' ? 'journal' : 'scene';
+  confirmingRewind = {turn: target.turn, id: target.id, surface};
+  sfx.play('click');
+  show();
+  logEditRoot(surface).querySelector(`[data-act="confirm-turn-rewind"][data-turn="${target.turn}"]`)?.focus({preventScroll: true});
+}
+
+function cancelTurnRewind({refocus = true} = {}) {
+  if (!confirmingRewind) return;
+  const prev = confirmingRewind;
+  confirmingRewind = null;
+  sfx.play('click');
+  show();
+  if (refocus) {
+    logEditRoot(prev.surface).querySelector(`[data-act="request-turn-rewind"][data-turn="${prev.turn}"]`)?.focus({preventScroll: true});
+  }
+}
+
+async function confirmTurnRewind(button) {
+  if (!canAct() || editingLog) return;
+  const target = resolveTurnRewindTarget(state, button.dataset);
+  if (!target) {
+    confirmingRewind = null;
+    show();
+    return;
+  }
+  const slot = state.id;
+  const playerName = state.player?.name || '';
+  const fromJournal = button.dataset.surface === 'journal';
+  const undoSnapshot = captureRewindUndoSnapshot(state, target.firstIndex);
+  const reqHistorySnapshot = requestHistory.snapshot();
+  clearPendingRewindUndo();
+  confirmingRewind = null;
+  sending = true;
+  let saved = false;
+  let outcome = null;
+  try {
+    paintReplyControls();
+    saved = await update(next => {
+      outcome = rewindToBeforeTurn(next, target);
+      return {...outcome, skipCheckpointMerge: true, preserveRewindUndo: true};
+    });
+  } finally {
+    sending = false;
+    paintReplyControls();
+  }
+  if (!saved || state?.id !== slot || !outcome) return;
+  answerCache.clear(slot);
+  requestHistory.pruneFromTurn(outcome.targetTurn, playerName);
+  replyError = '';
+  fieldFeedback = '';
+  show();
+  sfx.play('click');
+  const range = outcome.removedTurns === 1 ? `${outcome.targetTurn}턴` : `${outcome.targetTurn}~${outcome.fromTurn}턴`;
+  const toastMessage = `${range} 로그와 메모리를 정리해 ${outcome.toTurn}턴으로 되돌렸습니다.`;
+  const token = {
+    slot,
+    snapshot: undoSnapshot,
+    reqHistorySnapshot,
+    range,
+    fromTurn: outcome.fromTurn,
+    toastHandle: null,
+  };
+  pendingRewindUndo = token;
+  token.toastHandle = showToast('로그 정리', toastMessage, {
+    id: 'turn-rewind-undo',
+    duration: REWIND_UNDO_MS,
+    actionLabel: '돌아가기',
+    countdown: true,
+    onAction: () => { void undoTurnRewind(); },
+    onExpire: () => {
+      if (pendingRewindUndo === token) pendingRewindUndo = null;
+    },
+  });
+  announce(toastMessage + ' 15초 안에 돌아가기를 눌러 복구할 수 있어.');
+  if (fromJournal) {
+    const journal = $('window-journal');
+    journal?.querySelector('[data-journal-search]')?.focus({preventScroll: true});
+  } else {
+    $('draft')?.focus({preventScroll: true});
+  }
+}
+
+async function undoTurnRewind() {
+  const pending = pendingRewindUndo;
+  if (!pending || !canAct() || state?.id !== pending.slot) return;
+  clearPendingRewindUndo();
+  confirmingRewind = null;
+  editingLog = null;
+  sending = true;
+  let saved = false;
+  try {
+    paintReplyControls();
+    saved = await update(next => ({
+      ...applyRewindUndoSnapshot(next, pending.snapshot),
+      skipCheckpointMerge: true,
+      preserveRewindUndo: true,
+    }));
+  } finally {
+    sending = false;
+    paintReplyControls();
+  }
+  if (!saved || state?.id !== pending.slot) return;
+  requestHistory.restore(pending.reqHistorySnapshot);
+  answerCache.clear(pending.slot);
+  replyError = '';
+  fieldFeedback = '';
+  show();
+  sfx.play('success');
+  showToast('복구 완료', `${pending.range} 로그와 메모리를 ${pending.fromTurn}턴 상태로 되돌렸습니다.`);
+  announce(`${pending.fromTurn}턴 상태로 복구했어.`);
+}
+
 async function removeTurnAnswer(button) {
   if (!canAct() || editingLog) return;
   const slot=state.id;
@@ -1528,6 +1674,7 @@ function setGame(next) {
   regenerationDraft=null;
   editDraft = null; editStart = null; editSurface = null;
   editingLog = null; savingLogEdit = false;
+  confirmingRewind = null; clearPendingRewindUndo();
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}; fieldBagItem = null; fieldShopItem = null;
@@ -2024,6 +2171,9 @@ document.addEventListener('click',async event => {
   }
   if (action === 'edit-log') return startLogEdit(id, button.dataset.surface, Number(button.dataset.paragraphIndex));
   if (action === 'delete-turn-answer') return removeTurnAnswer(button);
+  if (action === 'request-turn-rewind') return requestTurnRewind(button);
+  if (action === 'confirm-turn-rewind') return confirmTurnRewind(button);
+  if (action === 'cancel-turn-rewind') return cancelTurnRewind();
   if (action === 'cancel-log-edit') return cancelLogEdit();
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
   if (action === 'regenerate-scene' || action === 'retry-ai') {
@@ -2074,6 +2224,11 @@ document.addEventListener('change',event => {
 });
 document.addEventListener('keydown',event => {
   if (event.target.closest?.('.campfire-dialog, .inn-dialog, .regeneration-dialog')) return;
+  if (confirmingRewind && event.key === 'Escape' && !event.isComposing) {
+    event.preventDefault();
+    cancelTurnRewind();
+    return;
+  }
   const card = event.target.closest?.('.presence-person[open]');
   if (card && event.key === 'Escape') {
     event.preventDefault();

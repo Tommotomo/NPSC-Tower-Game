@@ -78,5 +78,30 @@ export function createModelRequestHistory({storage = () => globalThis.sessionSto
       },
     };
   }
-  return {begin, list:() => entries.slice()};
+  function pruneFromTurn(turn, playerName = '') {
+    if (!Number.isSafeInteger(turn) || turn < 1) return false;
+    const before = entries.length;
+    entries = entries.filter(row => {
+      if (row.turn === null || row.turn < turn) return true;
+      if (playerName && row.playerName && row.playerName !== playerName) return true;
+      return false;
+    });
+    if (entries.length !== before) {
+      changed();
+      return true;
+    }
+    return false;
+  }
+
+  function snapshot() {
+    return structuredClone(entries);
+  }
+
+  function restore(saved) {
+    if (!Array.isArray(saved)) return;
+    entries = structuredClone(saved).slice(0, limit);
+    changed();
+  }
+
+  return {begin, list:() => entries.slice(), pruneFromTurn, snapshot, restore};
 }

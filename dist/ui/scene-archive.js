@@ -1,5 +1,6 @@
 import {recallScenes} from '../game/scene-memory.js';
 import {turnAnswerTarget} from '../game/turn-answer.js';
+import {turnRewindTarget} from '../game/turn-rewind.js';
 import {escapeHTML as h, actionButton, renderDisclosure} from './shared.js';
 import {editableLogParagraphs, isEditableLogEntry, logEditForm} from './log-edit.js';
 
@@ -27,58 +28,96 @@ export function confirmTurnAnswerDeletion(state,dataset,confirm = message => win
   return confirm(target.turn+'턴의 답변을 삭제할까요?\n장면 서술과 인물 대사가 일지와 이후 대화의 기억에서 지워집니다. 내가 입력한 내용과 확정된 게임 결과는 유지됩니다. 삭제 후에는 복구할 수 없습니다.') ? target : null;
 }
 
-function exchange(scene, query, {byId = null, editingLogId = null, busy = false, deleteButton = ''} = {}) {
+export function resolveTurnRewindTarget(state, dataset) {
+  const target = turnRewindTarget(state, Number(dataset?.turn));
+  if (!target || dataset?.slot !== state?.id || target.id !== dataset?.id || target.token !== dataset?.rewindToken) return null;
+  return target;
+}
+
+export function turnRewindControl(state, turn, {confirmingRewind = null, surface = 'scene', busy = false} = {}) {
+  const target = turnRewindTarget(state, turn);
+  if (!target) return '';
+  const confirming = Boolean(
+    confirmingRewind
+    && confirmingRewind.turn === target.turn
+    && confirmingRewind.id === target.id
+    && confirmingRewind.surface === surface,
+  );
+  const attrs = `data-slot="${h(state.id)}" data-turn="${h(target.turn)}" data-id="${h(target.id)}" data-rewind-token="${h(target.token)}" data-surface="${h(surface)}"`;
+  if (confirming) {
+    const scope = target.removedTurns === 1 ? `${target.turn}턴 삭제` : `${target.turn}~${target.fromTurn}턴 삭제`;
+    const confirmTip = target.removedTurns === 1
+      ? `${target.turn}턴 입력·결과와 메모리를 지우고 ${target.toTurn}턴으로 되돌립니다 (15초간 되돌리기 가능)`
+      : `${target.turn}턴부터 ${target.fromTurn}턴까지(${target.removedTurns}턴) 로그·메모리를 지우고 ${target.toTurn}턴으로 되돌립니다 (15초간 되돌리기 가능)`;
+    return `<span class="turn-rewind-confirm dossier-mono" role="group" aria-label="${h(target.turn)}턴부터 지우기 확인">`
+      + `<span class="turn-rewind-scope">${h(scope)}</span>`
+      + `<button type="button" class="turn-rewind-ok" data-act="confirm-turn-rewind" ${attrs} title="${h(confirmTip)}"${busy ? ' disabled' : ''}>확인</button>`
+      + `<button type="button" class="turn-rewind-cancel" data-act="cancel-turn-rewind" data-turn="${h(target.turn)}" data-id="${h(target.id)}" data-surface="${h(surface)}">취소</button>`
+      + `</span>`;
+  }
+  const tip = target.removedTurns === 1
+    ? `${target.turn}턴 입력 지문과 결과를 지우고 ${target.toTurn}턴으로 되돌리기`
+    : `${target.turn}턴부터 최신 ${target.fromTurn}턴까지(${target.removedTurns}턴) 로그와 메모리를 지우고 ${target.toTurn}턴으로 되돌리기`;
+  return `<button type="button" class="turn-rewind-trigger dossier-mono" data-act="request-turn-rewind" ${attrs} aria-label="${h(target.turn)}턴부터 지우기" title="${h(tip)}"${busy ? ' disabled' : ''}>지우기</button>`;
+}
+
+function exchange(state, scene, query, {byId = null, editingLogId = null, confirmingRewind = null, busy = false, deleteButton = ''} = {}) {
   const term = clean(query);
   const line = (term && scene.entries.find(entry => clean(entry.text).includes(term))) ||
     scene.entries.find(entry => entry.role === 'player') || scene.entries[0];
   const excerpt = (line?.text || '').replace(/\s+/g,' ').trim();
   const title = scene.turn ? scene.turn + '턴' : '프롤로그';
   const people = scene.people?.length ? '<p class="journal-cast" data-side-type="helper">등장인물 · '+scene.people.map(name => h(name)).join(', ')+'</p>' : '';
+  const rewindControl = scene.turn >= 1 ? turnRewindControl(state, scene.turn, {confirmingRewind, surface:'journal', busy}) : '';
+  let placedRewind = false;
   const transcript = scene.entries.map(entry => {
     const raw = byId?.get(entry.id) || entry;
     const heading = h(entry.speaker) + (raw.role === 'player' && raw.answerDeleted ? ' '+deletedAnswerNote : '');
+    const lineRewind = !placedRewind && rewindControl && raw.role === 'player' ? (placedRewind = true, rewindControl) : '';
+    const headHTML = lineRewind ? `<div class="journal-line-head"><strong>${heading}</strong>${lineRewind}</div>` : `<strong>${heading}</strong>`;
     const editable = isEditableLogEntry(raw);
     const editing = editable && editingLogId === entry.id;
     if (editing) {
-      return '<div class="journal-line is-editable is-editing" data-log-id="'+h(entry.id)+'"><strong>'+heading+'</strong>'+
+      return '<div class="journal-line is-editable is-editing" data-log-id="'+h(entry.id)+'">'+headHTML+
         logEditForm(raw,{label:entry.speaker,surface:'journal',busy})+'</div>';
     }
     const body = editable ? editableLogParagraphs(raw,{busy,label:entry.speaker,surface:'journal'}) : '<p>'+h(entry.text)+'</p>';
-    return '<div class="journal-line'+(editable ? ' is-editable' : '')+'" data-log-id="'+h(entry.id)+'"><strong>'+heading+'</strong>'+body+'</div>';
+    return '<div class="journal-line'+(editable ? ' is-editable' : '')+'" data-log-id="'+h(entry.id)+'">'+headHTML+body+'</div>';
   }).join('');
+  const fallbackRewind = rewindControl && !placedRewind ? `<div class="journal-turn-rewind-bar">${rewindControl}</div>` : '';
   return renderDisclosure({className:'journal-exchange',attrs:`data-exchange="${h(scene.turn)}"`,
     summaryHTML:'<strong>'+h(title)+' · '+h(scene.placeName)+'</strong>'+
       (excerpt ? '<span>'+h(excerpt.length > 75 ? excerpt.slice(0,75)+'…' : excerpt)+'</span>' : ''),
-    bodyHTML:'<div class="archive-prose">'+people+transcript+deleteButton+'</div>'});
+    bodyHTML:'<div class="archive-prose">'+fallbackRewind+people+transcript+deleteButton+'</div>'});
 }
 
-function results(state, query, visible, {editingLogId = null} = {}) {
+function results(state, query, visible, {editingLogId = null, confirmingRewind = null} = {}) {
   const scenes = recallScenes(state,query,{match:'literal',includeRecent:!query.trim(),limit:Infinity,snippetLength:Infinity});
   const byId = new Map((state?.log || []).map(entry => [entry.id, entry]));
   const busy = Boolean(state?.pendingReply);
   const count = scenes.length;
   const label = query.trim() ? '검색 결과 ' : '전체 ';
   return '<p class="journal-count" role="status" data-side-type="helper">'+label+count+'장면</p>'+
-    (count ? scenes.slice(0,visible).map(scene => exchange(scene,query,{byId,editingLogId,busy,
+    (count ? scenes.slice(0,visible).map(scene => exchange(state,scene,query,{byId,editingLogId,confirmingRewind,busy,
       deleteButton:turnAnswerDeleteButton(state,scene.turn)})).join('') :
       '<p class="vx-empty">다른 단어나 장소 이름으로 찾아봐.</p>')+
     (visible < count ? actionButton('장면 더 보기','journal-more','','tower-btn secondary') : '');
 }
 
-export function journalArchive(state,{query='',visible=pageSize,editingLogId=null}={}) {
+export function journalArchive(state,{query='',visible=pageSize,editingLogId=null,confirmingRewind=null}={}) {
   return '<section class="scene-archive" aria-label="지난 장면">'+
     '<label class="journal-search"><strong>지난 장면 검색</strong><input type="search" data-journal-search placeholder="대사, 이름, 장소" value="'+h(query)+'"></label>'+
-    '<div data-journal-results>'+results(state,query,visible,{editingLogId})+'</div></section>';
+    '<div data-journal-results>'+results(state,query,visible,{editingLogId,confirmingRewind})+'</div></section>';
 }
 
 // Update only the results while typing so Korean IME composition and focus stay intact.
-export function bindJournalSearch(root,getState,getEditingId = () => null) {
+export function bindJournalSearch(root,getState,getEditingId = () => null,getConfirmingRewind = () => null) {
   let query = '', visible = pageSize;
   const paint = archive => {
     const host = archive.querySelector('[data-journal-results]');
     const state = getState();
     if (!state || !host) return;
-    host.innerHTML = results(state,query,visible,{editingLogId:getEditingId()});
+    host.innerHTML = results(state,query,visible,{editingLogId:getEditingId(),confirmingRewind:getConfirmingRewind()});
   };
   const type = event => {
     const field = event.target;

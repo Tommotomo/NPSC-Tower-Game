@@ -360,6 +360,7 @@ html[data-skin="field"] .vx-journal .scene-archive { margin: 0 0 18px; padding: 
 .journal-exchange summary { padding: 6px 0; cursor: pointer; overflow-wrap: anywhere; }
 .journal-exchange summary > span { display: block; margin-block-start: 3px; }
 .journal-line { margin: 7px 0; }
+.journal-line-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .journal-line p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0; }
 .turn-answer-delete {
   display: grid;
