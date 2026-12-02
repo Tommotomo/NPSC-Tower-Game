@@ -107,8 +107,8 @@ export function gameSettingsView({state,records=[],requestHistory=[],editDraft=n
   if (modelOpen) return modelSettingsPanel(preview);
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
-    return `<section class="vx-sheet vx-character"><h3 class="vx-person-name">등반자 편집</h3>
-      ${playerEditor({player:editDraft,mode:'edit',currentLevel:getJobView(state).level})}${guideLink}</section>`;
+    return `<section class="vx-sheet vx-character">
+      ${playerEditor({player:editDraft,origin:state.player,mode:'edit',currentLevel:getJobView(state).level})}${guideLink}</section>`;
   }
   const selected = settingsTabs.some(([id]) => id === activeTab) ? activeTab : 'general';
   const tabsHtml = renderTabs({id:'settings-drawer', label:'게임 설정 분류', items:settingsTabs, value:selected, action:'settings-tab', className:'settings-tabs'});

@@ -5,7 +5,7 @@ import {CAMPAIGN_OPENING} from '../game/campaign-opening.js';
 import {startPartyControls, readPartyStart} from './party-controls.js';
 import {THRESHOLD_WISDOM_HELP} from '../game/threshold.js';
 import {operatorPortrait} from './tactical-intel.js';
-import {actionButton, escapeHTML as h, icon, renderButton, renderDisclosure} from './shared.js';
+import {actionButton, escapeHTML as h, icon, renderButton, renderDisclosure, renderTabs, setActiveTab} from './shared.js';
 
 const groups = [
   {key:'basic', label:'기본 정보', fields:['name','gender','ability','bio','description','origin']},
@@ -16,11 +16,51 @@ const groups = [
 ];
 const basicFields = new Map(PROFILE_FIELDS.map(field => [field.key,field]));
 const sheetFields = new Map(SHEET_FIELDS.map(field => [field.key,field]));
+const statKeys = new Set(STAT_FIELDS.map(field => field.key));
+const resourceKeys = new Set(RESOURCE_FIELDS.map(field => field.key));
+const diffGroups = [
+  ['basic', ['avatar','name','gender','ability','bio','description','origin']],
+  ['person', ['appearance','personality','speech']],
+  ['story', ['background','relationships','notes']],
+  ['aptitude', ['job','level','rank','title','abilityDetail','limits','skills']],
+  ['stats', [...STAT_FIELDS.map(field => field.key), ...RESOURCE_FIELDS.map(field => field.key)]],
+];
 const judgmentLabels = {ability:'이능 판정',bio:'생체 형질 판정'};
 const labelFor = field => judgmentLabels[field.key] || field.label;
 
 function fieldValue(player,key) {
   return basicFields.has(key) ? player[key] : player.sheet?.[key];
+}
+
+function diffValue(player,key) {
+  if (key === 'avatar') return typeof player?.avatar === 'string' ? player.avatar.trim() : '';
+  if (basicFields.has(key)) return String(player?.[key] ?? '').trim();
+  if (sheetFields.has(key)) return String(player?.sheet?.[key] ?? '').trim();
+  if (statKeys.has(key)) return player?.sheet?.stats?.[key] == null ? '' : String(player.sheet.stats[key]).trim();
+  if (resourceKeys.has(key)) return player?.sheet?.resources?.[key] == null ? '' : String(player.sheet.resources[key]).trim();
+  return '';
+}
+
+function diffSnapshot(player) {
+  const out = {};
+  for (const [, keys] of diffGroups) {
+    for (const key of keys) out[key] = diffValue(player, key);
+  }
+  return out;
+}
+
+function computeEditDiff(originSnap, draft) {
+  const dirtyTabs = new Set();
+  let count = 0;
+  for (const [tabKey, keys] of diffGroups) {
+    for (const key of keys) {
+      if ((originSnap?.[key] ?? '') !== diffValue(draft, key)) {
+        dirtyTabs.add(tabKey);
+        count++;
+      }
+    }
+  }
+  return {dirtyTabs, count};
 }
 
 const resourcePairs = {hp:'maxHp',mp:'maxMp'};
@@ -116,28 +156,65 @@ function avatarField(player) {
   '</section>';
 }
 
-function directEditForm(player, currentLevel) {
-  const sections = groups.map(group => {
-    const body = group.key === 'stats'
-      ? numbers(player.sheet)
-      : '<div class="player-direct-fields">'+(group.key === 'basic' ? avatarField(player) : '')+
-        group.fields.map(key => directField(player, key, currentLevel)).join('')+'</div>';
-    return renderDisclosure({
-      className:'player-answer-group player-direct-group',
-      summary:group.label,
-      open:true,
-      bodyHTML:body,
-    });
-  }).join('');
-  return '<form id="edit-player-form" class="player-editor player-direct-editor" data-player-editor data-edit-mode="direct"'+
-    ' data-preset-id="'+h(player.presetId || '')+'" autocomplete="off">'+
-    '<p class="player-direct-intro" data-side-type="helper">각 항목을 직접 수정한 뒤 저장할 수 있어. 편집은 턴을 쓰지 않아.</p>'+
-    sections+
-    '<p class="builder-feedback" role="status" aria-live="polite" hidden></p>'+
-    '<div class="player-editor-actions">'+
-      actionButton('편집 취소','cancel-player-edit','','tower-btn secondary')+
-      renderButton({type:'submit',className:'tower-btn',label:'변경 사항 저장'})+
-    '</div></form>';
+function directGroupBody(player, key, currentLevel) {
+  const f = fieldKey => directField(player, fieldKey, currentLevel);
+  if (key === 'basic') {
+    return '<div class="player-direct-fields">' +
+      avatarField(player) +
+      '<div class="player-fields-row">' + f('name') + f('gender') + '</div>' +
+      '<div class="player-fields-row">' + f('ability') + f('bio') + '</div>' +
+      f('description') + f('origin') +
+    '</div>';
+  }
+  if (key === 'aptitude') {
+    return '<div class="player-direct-fields">' +
+      '<div class="player-fields-row">' + f('job') + f('title') + '</div>' +
+      '<div class="player-fields-row">' + f('level') + f('rank') + '</div>' +
+      f('abilityDetail') + f('limits') + f('skills') +
+    '</div>';
+  }
+  if (key === 'stats') return numbers(player.sheet);
+  const group = groups.find(item => item.key === key);
+  return '<div class="player-direct-fields">' + group.fields.map(f).join('') + '</div>';
+}
+
+function directEditForm(player, currentLevel, {origin = player, activeTab = 'basic'} = {}) {
+  const current = groups.some(g => g.key === activeTab) ? activeTab : 'basic';
+  const originSnap = diffSnapshot(origin);
+  const {dirtyTabs, count} = computeEditDiff(originSnap, player);
+  const tabsBar = renderTabs({
+    id: 'player-edit',
+    label: '등반자 편집 항목',
+    items: groups.map(group => [group.key, group.label]),
+    value: current,
+    action: 'player-edit-tab',
+    className: 'player-edit-tabs',
+    tabClass: 'player-edit-tab',
+  }).replace(/data-id="([^"]+)"/g, (match, tabKey) =>
+    match + ' data-dirty="' + dirtyTabs.has(tabKey) + '"'
+  );
+  const panels = groups.map(group =>
+    '<div id="player-edit-panel-' + group.key + '" class="player-edit-panel" role="tabpanel" aria-labelledby="player-edit-tab-' +
+    group.key + '" data-edit-panel="' + group.key + '"' + (group.key === current ? '' : ' hidden') + '>' +
+    directGroupBody(player, group.key, currentLevel) + '</div>'
+  ).join('');
+  return '<form id="edit-player-form" class="player-editor player-direct-editor" data-player-editor data-edit-mode="direct"' +
+    ' data-preset-id="' + h(player.presetId || '') + '" data-origin="' + h(JSON.stringify(originSnap)) + '" autocomplete="off">' +
+    '<header class="player-edit-bar">' +
+      '<div class="player-edit-bar-copy">' +
+        '<strong class="player-edit-title">등반자 정보 편집</strong>' +
+        '<span class="player-edit-status dossier-mono' + (count ? ' is-dirty' : '') + '" data-edit-status>' +
+          (count ? count + '건 수정됨' : '턴 미소모') + '</span>' +
+      '</div>' +
+      '<div class="player-edit-bar-actions">' +
+        actionButton('취소', 'cancel-player-edit', '', 'tower-btn secondary player-edit-cancel', 'aria-label="편집 취소"') +
+        renderButton({type:'submit', className:'tower-btn player-edit-submit', label:'변경 사항 저장'}) +
+      '</div>' +
+    '</header>' +
+    tabsBar +
+    '<div class="player-edit-panels">' + panels + '</div>' +
+    '<p class="builder-feedback" role="status" aria-live="polite" hidden></p>' +
+  '</form>';
 }
 
 function ideaField(player, key) {
@@ -173,8 +250,25 @@ function createForm(player) {
     '<div class="player-editor-actions">'+renderButton({type:'submit',className:'tower-btn',label:'종문성에서 시작'})+'</div></form>';
 }
 
-export function playerEditor({player={},mode='create',currentLevel}={}) {
-  return mode === 'create' ? createForm(player) : directEditForm(player,currentLevel);
+export function playerEditor({player={},mode='create',currentLevel,origin,activeTab='basic'}={}) {
+  return mode === 'create' ? createForm(player) : directEditForm(player,currentLevel,{origin:origin || player,activeTab});
+}
+
+export function selectPlayerEditTab(form, key, {focus = false} = {}) {
+  if (!form || !groups.some(group => group.key === key)) return false;
+  setActiveTab(form.querySelector('.player-edit-tabs'), key, {focus});
+  for (const panel of form.querySelectorAll('[data-edit-panel]')) {
+    panel.hidden = panel.dataset.editPanel !== key;
+  }
+  return true;
+}
+
+export function validatePlayerForm(form) {
+  if (!form) return false;
+  const invalid = form.querySelector?.(':invalid');
+  const panel = invalid?.closest?.('[data-edit-panel]');
+  if (panel?.hidden) selectPlayerEditTab(form, panel.dataset.editPanel);
+  return form.reportValidity();
 }
 
 function parseDirectNumber(raw) {
@@ -288,10 +382,26 @@ function reflectCreation(form,draft) {
   }
 }
 
+function syncDirectEditStatus(form, draft) {
+  if (!form.dataset.origin) return;
+  let originSnap;
+  try { originSnap = JSON.parse(form.dataset.origin); } catch { return; }
+  const {dirtyTabs, count} = computeEditDiff(originSnap, draft);
+  const status = form.querySelector('[data-edit-status]');
+  if (status) {
+    status.textContent = count ? count + '건 수정됨' : '턴 미소모';
+    status.classList.toggle('is-dirty', count > 0);
+  }
+  for (const tab of form.querySelectorAll('.player-edit-tab[data-id]')) {
+    tab.dataset.dirty = String(dirtyTabs.has(tab.dataset.id));
+  }
+}
+
 export function bindPlayerEditor(root,{changed}) {
   function update(form) {
     const draft = playerDraft(form);
     if (form.id === 'create-form') reflectCreation(form,draft);
+    else syncDirectEditStatus(form,draft);
     changed(form,draft);
   }
   async function capture(event) {
@@ -339,7 +449,9 @@ export function bindPlayerEditor(root,{changed}) {
     const button = event.target.closest?.('button[data-act]');
     const form = button?.closest('form[data-player-editor]');
     if (!form || button.disabled) return;
-    if (button.dataset.act === 'use-idea') {
+    if (button.dataset.act === 'player-edit-tab') {
+      selectPlayerEditTab(form, button.dataset.id);
+    } else if (button.dataset.act === 'use-idea') {
       const control = form.elements.namedItem(button.dataset.field);
       control.value = button.dataset.value;
       control.focus({preventScroll:true});

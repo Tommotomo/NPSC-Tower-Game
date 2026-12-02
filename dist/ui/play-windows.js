@@ -11,7 +11,7 @@ const defaultSizes = {
   atlas: [560, 580],
 };
 
-export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
+export function createPlayWindows(root, {panels, render, onSound, onClose, storageKey}) {
   const windows = new Map(), layouts = new Map();
   const doc = root.ownerDocument, viewport = doc.defaultView;
   let front = null, z = 0, drag = null, draggedTitle = null;
@@ -162,6 +162,7 @@ export function createPlayWindows(root, {panels, render, onSound, storageKey}) {
     saveLayout(win);
     win.el.remove();
     windows.delete(id);
+    onClose?.(id);
     if (front === win) {
       const next = [...windows.values()].sort((a,b) => Number(b.el.style.zIndex)-Number(a.el.style.zIndex))[0];
       raise(next || null);

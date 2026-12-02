@@ -24,7 +24,7 @@ import {playerEdits} from './game/player-profile.js';
 import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
 import {exitLabel, objective, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
 import {focusPresenceCard, objectiveTargetRoom, renderPresenceIntelPanel, setPresenceConfirmation, showToast} from './ui/tactical-intel.js';
-import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput} from './ui/player-editor.js';
+import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput, validatePlayerForm} from './ui/player-editor.js';
 import {selectStatusTab} from './ui/status-notebook.js';
 import {focusAfterEquipmentAction} from './ui/equipment.js';
 import {applyNotebookJobAction} from './ui/job-notebook.js';
@@ -68,6 +68,11 @@ const infoPanels = {
 const panels = {...infoPanels,map:['탐색 지도','git-branch','PATHWAY'],settings:['게임 설정',GAME_SETTINGS_ICON,'SYSTEM']};
 const playWindows = createPlayWindows(windowLayer,{
   panels:infoPanels, render:renderInfoWindow, onSound:effect => sfx.play(effect),
+  onClose(id) {
+    if (id === 'character' && editSurface === 'character') {
+      editDraft = null; editStart = null; editSurface = null;
+    }
+  },
   storageKey:designPreview ? 'npsc:tower:preview-window-positions' : 'npsc:tower:window-positions',
 });
 const creationKey = 'npsc:tower:character-creation';
@@ -77,7 +82,7 @@ let stanceIdx = 0;
 
 let state, fault = '', creating = false;
 let creationDraft = {};
-let editDraft = null, editStart = null, savingProfile = false;
+let editDraft = null, editStart = null, editSurface = null, savingProfile = false;
 let changingParty = false, campaignPrompt = null;
 let toolBeforeSettings = 'map', modelOpen = false, settingsTab = 'general';
 let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score';
@@ -129,7 +134,7 @@ const canMove = id => canAct() && id !== state.place && Object.hasOwn(places,id)
   && (!Number.isInteger(places[id].towerFloor) || canEnterFloor(state,places[id].towerFloor).ok);
 const panelHost = () => dialog.open ? peek : $('play-tool');
 const requestHistory = createModelRequestHistory({storage:tabStorage, onChange() {
-  if (dialog.open && activePanel === 'settings' && !editDraft && !modelOpen) renderPanel(peek);
+  if (dialog.open && activePanel === 'settings' && !(editDraft && editSurface === 'settings') && !modelOpen) renderPanel(peek);
 }});
 const modelClient = designPreview ? createDemoModelClient() : createModelClient({onChange:paintReplyControls, localFallback:true, history:requestHistory});
 
@@ -326,6 +331,8 @@ const regenerationKey=target=>'regenerate:'+target.token;
 
 function paintReplyControls() {
   if (dialog.open && activePanel === 'settings') renderPanel(peek);
+  const charHost = playWindows.get('character');
+  if (charHost) renderInfoWindow('character', charHost);
   const status = $('reply-controls');
   const picker = content.querySelector('[data-composer-model]');
   if (!state || !status || !picker) {
@@ -841,13 +848,28 @@ function renderInfoWindow(id,host,selectedCompanion) {
     case 'companion':
       body = companionView({...ctx, selectedCompanion:selectedCompanion ?? selectedCompanionName(host)});
       break;
-    case 'character': body = characterView(ctx) + campaignEntryButton(); break;
+    case 'character': {
+      const editingHere = Boolean(editDraft && editSurface === 'character');
+      const live = host.querySelector('#edit-player-form');
+      if (editingHere && live) {
+        const submit = live.querySelector('[type="submit"]');
+        if (submit) submit.disabled = !canEditPlayer();
+        return;
+      }
+      body = characterView({
+        ...ctx,
+        editDraft: editingHere ? editDraft : null,
+        editOrigin: editingHere ? editStart : null,
+        busy: !canEditPlayer(),
+      }) + (editingHere ? '' : campaignEntryButton());
+      break;
+    }
     case 'atlas': body = atlasWindowView(state); break;
     default: return;
   }
   const previous = toolRender.get(host);
   if (previous?.markup === body) return;
-  const page = id === 'field' ? fieldTab : id;
+  const page = id === 'field' ? fieldTab : id === 'character' && editDraft && editSurface === 'character' ? 'character/edit' : id;
   const saved = previous?.page === page ? captureWindowView(host) : null;
   const surface = host.querySelector('.tool-body');
   const refocusProfile = id === 'companion' && host.contains(document.activeElement) &&
@@ -869,20 +891,21 @@ function renderPanel(host = dialog.open ? peek : $('play-tool')) {
     case 'settings': {
       // Preserve text composition, selection and scroll while the notebook refreshes.
       if (modelOpen && host.querySelector('[data-model-settings]')) return;
+      const editingHere = Boolean(editDraft && editSurface === 'settings');
       const live = host.querySelector('#edit-player-form');
-      if (editDraft && live && !modelOpen) {
+      if (editingHere && live && !modelOpen) {
         const submit=live.querySelector('[type="submit"]');
         if (submit) submit.disabled = !canEditPlayer();
         return;
       }
-      body = gameSettingsView({state,records:store?.list() || [],requestHistory:requestHistory.list(),modelOpen,editDraft,activeTab:settingsTab,preview:designPreview,busy:Boolean(switching || activeReplyKind || sending || savingProfile || changingParty)});
+      body = gameSettingsView({state,records:store?.list() || [],requestHistory:requestHistory.list(),modelOpen,editDraft:editingHere ? editDraft : null,activeTab:settingsTab,preview:designPreview,busy:Boolean(switching || activeReplyKind || sending || savingProfile || changingParty)});
       break;
     }
     default: return;
   }
   const [label, , code = 'DOSSIER'] = panels[activePanel];
   const heading = `<header class="drawer-top hatch-strip"><h2 id="panel-title" class="dossier-mono">[ ↘ ${h(code)} // ${h(label)} ]</h2>${drawerCloseButton(label)}</header>`;
-  const page = activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editDraft ? 'edit' : '';
+  const page = activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editDraft && editSurface === 'settings' ? 'edit' : '';
   const view = activePanel + '/' + page;
   const previous = host.firstElementChild && toolRender.get(host);
   const markup = heading + '<div class="tool-body">' + body + '</div>';
@@ -1065,7 +1088,7 @@ function openPanel(id,trigger=null,fromHistory=false) {
 function finishClose() {
   if (!dialog.open) return;
   if (activePanel === 'map') readPan();
-  if (activePanel === 'settings') {editDraft=null; editStart=null;}
+  if (activePanel === 'settings' && editSurface === 'settings') {editDraft=null; editStart=null; editSurface=null;}
   const restore = returnFocus;
   const then = afterClose;
   const previousModel = peek.querySelector('[data-model-settings]');
@@ -1272,13 +1295,15 @@ function clearCreation() {
   try { tabStorage()?.removeItem(creationKey); } catch {}
 }
 
-function focusProfileControl(selector) {
-  panelHost()?.querySelector(selector)?.focus({preventScroll:true});
+function focusProfileControl(selector, surface = editSurface) {
+  const scope = surface === 'character' ? playWindows.get('character') : panelHost();
+  scope?.querySelector(selector)?.focus({preventScroll:true});
 }
 
 async function saveProfile(form) {
-  if (!editDraft || !canEditPlayer() || !form.reportValidity()) return;
+  if (!editDraft || !canEditPlayer() || !validatePlayerForm(form)) return;
   const slot = state.id;
+  const surface = editSurface;
   let edited;
   try { edited = readPlayerForm(form); } catch (error) { notice(error.message); return; }
   const patch = playerEdits(editStart,edited);
@@ -1292,8 +1317,9 @@ async function saveProfile(form) {
     savingProfile = false;
     editDraft = null;
     editStart = null;
+    editSurface = null;
     if (playing()) show(); else renderPanel(peek);
-    focusProfileControl('[data-act="edit-player"]');
+    focusProfileControl('[data-act="edit-player"]', surface);
     sfx.play('success');
     announce('캐릭터 설정을 저장했어.');
     showToast('PROFILE', '등반자 정보를 저장했습니다.');
@@ -1413,7 +1439,7 @@ async function saveLogEdit(form) {
 }
 
 function setGame(next) {
-  editDraft = null; editStart = null;
+  editDraft = null; editStart = null; editSurface = null;
   editingLog = null; savingLogEdit = false;
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
@@ -1613,22 +1639,36 @@ document.addEventListener('click',async event => {
       closePanel(() => {setGame(next); show(); window.scrollTo(0,0); content.focus({preventScroll:true});});
     } catch (error) {notice(error.message);} finally { switching=false; paintReplyControls(); }
   }
-  if (action === 'edit-player' && activePanel === 'settings') {
-    if (!canEditPlayer()) return;
+  if (action === 'player-edit-tab') { sfx.play('click'); return; }
+  if (action === 'edit-player') {
+    const charHost = button.closest('#window-character');
+    const surface = charHost ? 'character' : (activePanel === 'settings' && peek.contains(button) ? 'settings' : null);
+    if (!surface || !canEditPlayer()) return;
     sfx.play('click');
+    const prevSurface = editSurface;
+    editSurface = surface;
     editStart = state.player;
     editDraft = structuredClone(editStart);
-    renderPanel();
-    focusProfileControl('#edit-player-form [name="name"]');
+    if (prevSurface && prevSurface !== surface) {
+      if (prevSurface === 'character' && playWindows.get('character')) renderInfoWindow('character', playWindows.get('character'));
+      else if (prevSurface === 'settings' && dialog.open && activePanel === 'settings') renderPanel(peek);
+    }
+    if (surface === 'character') renderInfoWindow('character', charHost);
+    else renderPanel(peek);
+    focusProfileControl('#edit-player-form [name="name"]', surface);
     return;
   }
-  if (action === 'cancel-player-edit' && activePanel === 'settings') {
-    if (savingProfile) return;
+  if (action === 'cancel-player-edit') {
+    const charHost = button.closest('#window-character');
+    const surface = charHost ? 'character' : (activePanel === 'settings' && peek.contains(button) ? 'settings' : null);
+    if (!surface || savingProfile) return;
     sfx.play('click');
     editDraft = null;
     editStart = null;
-    renderPanel();
-    focusProfileControl('[data-act="edit-player"]');
+    editSurface = null;
+    if (surface === 'character') renderInfoWindow('character', charHost);
+    else renderPanel(peek);
+    focusProfileControl('[data-act="edit-player"]', surface);
     return;
   }
   if (!playing()) return;

@@ -75,6 +75,34 @@ test('in-game direct editor saves every field and user profile image without blo
   // User avatar renders in left HUD and character sheet, and never leaks into AI prompt.
   assert.ok(renderStatusNotebook(restored).includes(tinyPng));
   assert.ok(characterView({state: restored}).includes(tinyPng));
+
+  // Climber info modal exposes direct profile edit trigger and renders 5-section tabbed editor in-place.
+  const viewHtml = characterView({state: restored});
+  assert.match(viewHtml, /climber-edit-btn[^>]*data-act="edit-player"/);
+  assert.match(viewHtml, /climber-heading-edit[^>]*data-act="edit-player"/);
+  assert.match(viewHtml, /climber-settings[^>]*data-act="open-panel"[^>]*data-id="settings"/);
+  assert.doesNotMatch(viewHtml, /id="edit-player-form"/);
+
+  const busyViewHtml = characterView({state: restored, busy: true});
+  assert.match(busyViewHtml, /climber-edit-btn[^>]*disabled/);
+
+  const draft = structuredClone(restored.player);
+  draft.sheet.speech = '짧고 또렷한 말투';
+  draft.sheet.stats.DEX = 17;
+  const editHtml = characterView({state: restored, editDraft: draft, editOrigin: restored.player, editTab: 'person'});
+  assert.match(editHtml, /climber-sheet is-editing/);
+  assert.match(editHtml, /<form id="edit-player-form"[^>]*data-edit-mode="direct"/);
+  assert.match(editHtml, /class="player-edit-bar"/);
+  assert.match(editHtml, /data-edit-status>2건 수정됨</);
+  assert.equal((editHtml.match(/class="player-edit-tab"/g) || []).length, 5);
+  assert.match(editHtml, /data-id="person" data-dirty="true"/);
+  assert.match(editHtml, /data-id="stats" data-dirty="true"/);
+  assert.match(editHtml, /data-id="basic" data-dirty="false"/);
+  assert.match(editHtml, /id="player-edit-panel-person"[^>]*data-edit-panel="person">/);
+  assert.match(editHtml, /id="player-edit-panel-basic"[^>]*data-edit-panel="basic" hidden>/);
+  assert.match(editHtml, /data-act="cancel-player-edit"/);
+  assert.match(editHtml, /type="submit"[^>]*>변경 사항 저장</);
+
   advanceScene(restored, {kind: 'act', text: '주변을 둘러본다.', expectedTurn: restored.turn}, true);
   const req = buildSceneRequest(restored, restored.pendingReply.id);
   assert.ok(!req.prompt.includes('data:image/png'));

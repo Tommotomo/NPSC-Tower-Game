@@ -469,14 +469,20 @@ export function companionView({state, places, selectedCompanion=null}) {
   </section>`;
 }
 
-export function characterView({state}) {
+export function characterView({state, editDraft = null, editOrigin = null, busy = false, editTab = 'basic'}) {
   const player = state.player;
+  const career = getJobView(state);
+  if (editDraft) {
+    return `<section class="vx-sheet vx-character climber-sheet is-editing">
+      ${playerEditor({player:editDraft,origin:editOrigin || player,mode:'edit',currentLevel:career.level,activeTab:editTab})}
+    </section>`;
+  }
   const field = fieldView(state);
   const here = chartedPlace(state,placeById[state.place]);
-  const career = getJobView(state);
   const occupation = career.job || !player.sheet?.job ? career.title : '등반 전 생업 · '+player.sheet.job;
   const {hp,maxHp,mp,maxMp} = playResourceValues(state);
   const {travellers,helpers} = partyRoster(state);
+  const editDisabled = state.pendingReply || busy ? ' disabled title="현재 작업을 마친 뒤 편집할 수 있어."' : '';
   const resources = [
     {id:'hp',label:'체력',current:hp,max:maxHp},
     {id:'mp',label:'마나',current:mp,max:maxMp},
@@ -496,8 +502,12 @@ export function characterView({state}) {
         ${player.sheet?.title ? `<p class="climber-epithet">${h(player.sheet.title)}</p>` : ''}
         <p class="climber-place">${icon('location-filled')}${h(here.name)}</p>
       </div>
-      ${renderButton({action:'open-panel',glyph:GAME_SETTINGS_ICON,className:'climber-settings',
-        attrs:'data-id="settings" aria-label="등반 기록 설정" title="등반 기록 설정"',contentHTML:'<span>등반 기록 설정</span>'})}
+      <div class="climber-head-actions">
+        ${renderButton({action:'edit-player',glyph:'adjustments',className:'climber-edit-btn',
+          attrs:'aria-label="등반자 프로필 편집"' + editDisabled,contentHTML:'<span>프로필 편집</span>'})}
+        ${renderButton({action:'open-panel',glyph:GAME_SETTINGS_ICON,className:'climber-settings',
+          attrs:'data-id="settings" aria-label="등반 기록 설정" title="등반 기록 설정"',contentHTML:'<span class="sr-only">등반 기록 설정</span>'})}
+      </div>
     </header>
     <dl class="climber-readings" aria-label="현재 원정 상태">${readings}</dl>
     <div class="climber-supplies">
@@ -509,7 +519,10 @@ export function characterView({state}) {
       <section class="climber-bag"><h4>${icon('stack')}가방</h4>${bagSummary(field)}</section>
     </div>
     <section class="climber-profile" aria-label="등반자 프로필">
-      <h4 class="climber-heading">${icon('notebook')}등반자 프로필</h4>
+      <div class="climber-heading-row">
+        <h4 class="climber-heading">${icon('notebook')}등반자 프로필</h4>
+        ${actionButton('편집','edit-player','','climber-heading-edit','aria-label="등반자 프로필 편집"' + editDisabled)}
+      </div>
       ${playerAnswers(player,career.level)}
     </section>
     <div class="character-loadout">${equipmentPanel(field.equipment,field.revision,state.pendingReply)}</div>

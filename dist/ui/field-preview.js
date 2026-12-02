@@ -27,7 +27,7 @@ import {formatWorldClock} from '../game/world-clock.js';
 import {themeButton} from './theme.js';
 import {sceneEncounterBars} from './encounter-bar.js';
 import {objectiveTargetRoom, showToast} from './tactical-intel.js';
-import {bindPlayerEditor, onPlayerResourceInput, readPlayerForm} from './player-editor.js';
+import {bindPlayerEditor, onPlayerResourceInput, readPlayerForm, validatePlayerForm} from './player-editor.js';
 
 const scene = document.getElementById('preview-scene');
 bindItemIconFallback(document);
@@ -172,7 +172,8 @@ bindModelPicker(scene,demoModel,async pair=>{
   announcement.textContent = pair ? pair.model+' 모델을 선택했어.' : '기본 서술을 선택했어.';
 });
 function renderKit(force=false,selectedCompanion) {
-  const view = tool + '/' + (tool === 'field' ? tab : tool === 'settings' && editDraft ? 'edit' : '');
+  const canEditHere = tool === 'settings' || tool === 'character';
+  const view = tool + '/' + (tool === 'field' ? tab : canEditHere && editDraft ? 'edit' : '');
   const changedView = shownTool && shownTool !== view;
   shownTool = view;
   motion.sync();
@@ -187,9 +188,9 @@ function renderKit(force=false,selectedCompanion) {
   const [label,render] = toolViews[tool];
   if (tool === 'settings' && modelOpen && kit.querySelector('[data-model-settings]')) return;
   kit.setAttribute('aria-label',label);
-  if (!force && tool === 'settings' && editDraft && kit.querySelector('#edit-player-form')) return;
+  if (!force && canEditHere && editDraft && kit.querySelector('#edit-player-form')) return;
   const slots = tool === 'settings' ? [...records.values()].map(({id,player,place,turn,updatedAt})=>({id,name:player.name,place,turn,updatedAt})) : [];
-  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft,preview:true,modelOpen,
+  const body = render({state,records:slots,places:PLACES,companion:scenePerson(state),search:journalSearch.options(),editDraft:canEditHere ? editDraft : null,editOrigin:canEditHere ? editStart : null,preview:true,modelOpen,
     selectedCompanion:selectedCompanion ?? (tool === 'companion' ? selectedCompanionName(kit) : null)});
   if (tool === 'journal' && refreshOpenJournal(kit,body)) return;
   kit.innerHTML = '<header class="drawer-top"><h2>'+h(label)+'</h2></header>' +
@@ -354,7 +355,7 @@ async function onClick(event) {
     return;
   }
   if (act === 'edit-player' || act === 'cancel-player-edit') {
-    if (tool !== 'settings' || (act === 'edit-player' && state.pendingReply)) return;
+    if ((tool !== 'settings' && tool !== 'character') || (act === 'edit-player' && state.pendingReply)) return;
     editStart = act === 'edit-player' ? state.player : null;
     editDraft = editStart ? structuredClone(editStart) : null;
     errorBox.hidden = true;
@@ -650,7 +651,7 @@ kit.addEventListener('submit',event => {
   const form = event.target;
   if (form.id !== 'edit-player-form') return;
   event.preventDefault();
-  if (!editDraft || state.pendingReply || !form.reportValidity()) return;
+  if (!editDraft || state.pendingReply || !validatePlayerForm(form)) return;
   try {
     updatePlayerProfile(state,playerEdits(editStart,readPlayerForm(form)));
     editDraft = editStart = null;
