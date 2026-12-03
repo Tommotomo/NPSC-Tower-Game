@@ -105,10 +105,25 @@ export function speechRegister(person) {
 
 // Only attributed material enters a model request. Archival material whose
 // speaker is unknown remains solely a reading reference in the atlas.
+// A recorded hometown is where the person was born and raised, not where they work now.
+// Names match data.js PLACES; importing data.js here would close an import cycle.
+export const TOWN_NAMES = Object.freeze({
+  bellgate:'종문성', redforge:'노을쇠', sailport:'돛나루', floodgarden:'물버들뜰',
+  orchardfold:'사과울', fourways:'네갈래', sunveil:'해가림', charwood:'숯메',
+  sumbi:'숨비곶', cloudanchor:'구름닻', scalemere:'비늘못',
+});
+
+export function castHometown(person) {
+  const place = TOWN_NAMES[person?.hometown?.place];
+  return place ? {place, note:person.hometown.note} : null;
+}
+
 export function characterReference(person,state) {
   const {title,background,appearance,behavior,speech,voice,brief} = person.profile;
+  const hometown = castHometown(person);
   return {
     name:person.name, gender:person.gender, title, background, appearance, behavior, speech, brief, progression:castProgression(person,state),
+    ...(hometown ? {hometown} : {}),
     ...(voice ? {voice} : {}),
     ...(brief && brief !== person.summary ? {summary:person.summary} : {}),
     ...(brief && person.details?.length ? {records:person.details} : {}),

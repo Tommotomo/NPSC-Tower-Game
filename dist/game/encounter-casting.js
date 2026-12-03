@@ -1,3 +1,4 @@
+import {castCanon} from './cast-canon-data.js';
 import {castPerson, castProgression, characterSpeechSamples, mentionedPeople} from './cast-library.js';
 import {activeCombatTarget} from './expedition-combat.js';
 import {partyRoster,travelPartner} from './party.js';
@@ -5,20 +6,12 @@ import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolFo
 
 // Streets, docks and workshops provide occasions to cross paths. These are
 // possible visits by people with business here, never a change of residence.
-// Outer towns list only people whose trade, duty or search brings them there:
-// see the reasons beside localObservable below.
+// Town haunts live in each person's cast record (Tower Atlas cast.json `haunts`);
+// outer towns list only people whose trade, duty or search brings them there:
+// see the reasons beside localObservable below. Practice-floor rooms stay here.
+const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere'];
 const routes = {
-  bellgate:['원새벽','단우주','위새봄','편도아','남라온','하늘','사공묵'],
-  redforge:['백해든','남라온','강서하','탁나비','카인','원새벽','단우주','채이레','위재이'],
-  sailport:['차무연','사현서','사현우','도의현','천태율','원새벽','채이레','위재이','연혜성','주연호','하늘'],
-  floodgarden:['미리암','모세','단우주','편도아','남궁헌','사현우','도의현','위새봄','원새벽'],
-  orchardfold:['위새봄','남궁헌','사공묵','모세','하늘','단우주'],
-  fourways:['원새벽','단우주','채이레','위재이','강서하','연혜성','하늘'],
-  sunveil:['천태율','채이레','남궁헌','사현서','사현우','차무연','하늘'],
-  charwood:['미리암','편도아','강서하','남라온','카인','위새봄'],
-  sumbi:['도의현','채이레','천태율','단우주','주연호','하늘'],
-  cloudanchor:['차무연','원새벽','도의현','남라온','위재이','탁나비'],
-  scalemere:['연혜성','남궁헌','위새봄','주연호','편도아','하늘'],
+  ...Object.fromEntries(TOWN_IDS.map(id => [id, castCanon.filter(person => person.haunts?.includes(id)).map(person => person.name)])),
   hall:['남라온','단우주','하늘','원새벽'],
   prep:['남라온','단우주'],
   gate:['남라온','하늘'],
@@ -50,6 +43,7 @@ const observable = {
   모세:'길을 걷는 가족들 곁에서 쉬어 갈 자리를 찾는다.',
   미리암:'흰 찻잔에 물빛을 비춰 본 자리를 기록한다.',
   카인:'광차가 지날 새길과 그 아래에 사는 사람들의 지붕을 대조한다.',
+  태사랑:'국병과 사탕 봉지를 챙겨 들고 합의서에 적을 날짜부터 다시 묻는다.',
 };
 
 // What a visitor is seen doing in an outer town. Each line is the outward
