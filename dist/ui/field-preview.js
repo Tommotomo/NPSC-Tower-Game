@@ -42,7 +42,7 @@ const kit = document.getElementById('preview-kit');
 const notebook = document.getElementById('preview-status');
 const errorBox = document.getElementById('preview-alert');
 const announcement = document.getElementById('announcement');
-const tabs = ['quests','shop','bag','craft'];
+const tabs = ['quests','news','shop','bag','craft'];
 const requested = new URLSearchParams(location.search).get('view');
 const registrationExample = ['registration','character-guide'].includes(requested);
 let setup = registrationExample ? 'registration' : requested === 'campaign-start' ? 'entry' : '';

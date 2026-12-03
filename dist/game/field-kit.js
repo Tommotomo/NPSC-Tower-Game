@@ -9,6 +9,7 @@ import {dungeonGoods,dungeonKnot,dungeonShopView,dungeonSupplyBlock} from './dun
 import {dungeonTravelItemUse,useDungeonTravelSupply} from './dungeon-travel-supplies.js';
 import {dungeonExplorationItemUse,useDungeonExplorationSupply} from './dungeon-exploration-supplies.js';
 import {captureTurnDomain,recordTurnCheckpoint} from './turn-rewind.js';
+import {WORLD_EVENT_ACTIONS,performWorldEventAction,validWorldEvents} from './world-events.js';
 import {
   dungeonOreItems,
   enhanceEquipment,
@@ -562,6 +563,7 @@ export function validField(state) {
       seenI.add(di.id);
     }
   }
+  if (f.worldEvents !== undefined && !validWorldEvents(f.worldEvents)) return false;
   if (!validEnhancements(f.enhancements) || !validMinedFloors(f.minedFloors)) return false;
   if (!validTraining(f.training) || !validElixirs(f.elixirs) || !validFacilities(f.facilities)
       || !validSupplyDay(f.lastSupplyDay) || !validCompanionBonuses(f.companionBonuses)) return false;
@@ -1073,7 +1075,14 @@ function dispatchDungeonCrow(s,cargo) {
     sale:{merchant:'던전 입구',price:total,cargo:delivery.map(({id,quantity,price})=>({id,quantity,price}))}};
 }
 
-export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace,quantity:requestedQty,tierId,person,oreId,cargo}={}) {
+export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace,quantity:requestedQty,tierId,person,oreId,cargo,role}={}) {
+  // 종루 소식판은 전투 중에도 읽고 고를 수 있다. 턴과 게임 시간을 쓰지 않는다.
+  if (WORLD_EVENT_ACTIONS.includes(type)) {
+    const result=performWorldEventAction(s,{type,id,role,expectedRevision});
+    if (result.share) shareNpcExperience(s,{id:result.share.id,xp:result.share.xp,reason:result.text,kind:'quest'});
+    syncCharacterLevel(s);
+    return result.text;
+  }
   if (combatEngaged(s) && !usesLegacyCombatRules(s)) throw Error('교전 중 물품 사용은 전투 행동에서 골라 줘. 보급과 장비 변경은 전투를 마치거나 철수한 뒤 할 수 있어.');
   if (['mago-buy','mago-barter','mago-reserve','mago-collect'].includes(type)) return performMagoTrade(s,{type,id,expectedRevision,tradeDay});
   if (s.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');

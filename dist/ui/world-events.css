@@ -1,0 +1,173 @@
+/* 현장 수첩 · 종루 소식 탭. 의뢰 카드(field-kit.css)의 토큰과 구조를 그대로 쓴다. */
+
+.field-kit .kit-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.field-kit .wev-board { display: flex; flex-direction: column; gap: var(--kit-gap, 10px); }
+.field-kit .kit-quest .wev-head { grid-template-columns: minmax(0, 1fr) auto; }
+.field-kit .kit-quest .wev-head .kit-status { grid-column: auto; justify-self: end; }
+
+.field-kit .wev-card {
+  --wev-cat: var(--ink-secondary, var(--console-secondary));
+  --wev-cat-bd: var(--border-hair, var(--field-line));
+  --wev-cat-bg: var(--bg-elevated, var(--field-faint));
+}
+.field-kit [data-category="politics"] { --wev-cat: var(--kit-gold); --wev-cat-bd: var(--kit-gold-bd); --wev-cat-bg: var(--kit-gold-soft); }
+.field-kit [data-category="economy"] { --wev-cat: var(--kit-ready); --wev-cat-bd: var(--kit-ready-bd); --wev-cat-bg: var(--kit-ready-soft); }
+.field-kit [data-category="history"] { --wev-cat: var(--kit-rp); --wev-cat-bd: var(--kit-rp-bd); --wev-cat-bg: var(--kit-rp-soft); }
+.field-kit [data-category="relief"] { --wev-cat: var(--kit-act-bg); --wev-cat-bd: var(--kit-act-bd); --wev-cat-bg: var(--kit-act-soft); }
+.field-kit [data-category="festival"] { --wev-cat: var(--sub, var(--console-accent-text)); --wev-cat-bd: var(--sub-border, var(--field-line)); --wev-cat-bg: var(--sub-soft, var(--field-faint)); }
+.field-kit [data-category="omen"] { --wev-cat: var(--ink-primary, var(--field-ink)); --wev-cat-bd: var(--border-strong, var(--field-line)); --wev-cat-bg: var(--bg-input, var(--console-well)); }
+
+.field-kit .wev-category,
+.field-kit .wev-flag {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: 1px;
+  padding: 1px 5px;
+  margin-inline-end: 5px;
+  border: 1px solid var(--wev-cat-bd);
+  background: var(--wev-cat-bg);
+  color: var(--wev-cat);
+  font: 800 10px/1.4 var(--field-type);
+  white-space: nowrap;
+}
+.field-kit .wev-flag {
+  border-color: var(--border-hair, var(--field-line));
+  background: transparent;
+  color: var(--ink-secondary, var(--console-secondary));
+  font-weight: 700;
+}
+.field-kit .wev-flag.is-watch { border-color: var(--kit-gold-bd); color: var(--kit-gold); }
+.field-kit .wev-flag.is-far { border-style: dashed; }
+
+.field-kit .wev-omen,
+.field-kit .wev-people,
+.field-kit .wev-role-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0;
+  font: 500 11px/1.5 var(--field-type);
+  color: var(--ink-secondary, var(--console-secondary));
+}
+.field-kit .wev-omen b,
+.field-kit .wev-people b,
+.field-kit .wev-role-line b,
+.field-kit .wev-roles > b {
+  flex: none;
+  font: 750 10.5px/1.4 var(--field-type);
+  color: var(--ink-muted, var(--field-muted));
+}
+.field-kit .wev-omen span { font-style: italic; }
+.field-kit .wev-role-line span { color: var(--ink-primary, var(--field-ink)); font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+.field-kit .wev-role-line small { margin-inline-start: auto; white-space: nowrap; font-size: 10.5px; }
+
+.field-kit .wev-roles { display: grid; gap: 5px; }
+.field-kit .wev-role {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-hair, var(--field-line));
+  border-inline-start: 3px solid var(--wev-cat-bd);
+  border-radius: 0;
+  background: var(--bg-elevated, var(--field-faint));
+  color: var(--ink-primary, var(--field-ink));
+  text-align: start;
+  font: 500 11px/1.45 var(--field-type);
+  cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease;
+}
+.field-kit .wev-role strong { font: 800 11.5px/1.4 var(--field-type); white-space: nowrap; }
+.field-kit .wev-role small { color: var(--ink-secondary, var(--console-secondary)); overflow-wrap: anywhere; }
+.field-kit .wev-role:hover:not(:disabled) { border-color: var(--kit-act-bd); background: var(--kit-act-soft); }
+.field-kit .wev-role:focus-visible { outline: 2px solid var(--kit-act-bg); outline-offset: 1px; }
+.field-kit .wev-role:disabled { cursor: not-allowed; opacity: .55; }
+
+.field-kit .wev-card .kit-checklist li.is-current { color: var(--ink-primary, var(--field-ink)); font-weight: 700; }
+.field-kit .wev-card .kit-checklist li > span { min-width: 1em; text-align: center; font-variant-numeric: tabular-nums; }
+.field-kit .wev-pending { opacity: .85; }
+
+.field-kit .wev-chronicle {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.field-kit .wev-chronicle li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 2px;
+  border-top: 1px solid var(--border-hair, var(--field-line));
+  border-inline-start: 3px solid var(--wev-cat-bd, transparent);
+  padding-inline-start: 7px;
+}
+.field-kit .wev-chronicle li[data-watched="true"] { background: var(--kit-gold-soft); }
+.field-kit .wev-chronicle-date { font-size: 10.5px; color: var(--ink-muted, var(--field-muted)); padding-top: 1px; }
+.field-kit .wev-chronicle strong { display: block; font: 800 11.5px/1.4 var(--field-type); color: var(--ink-primary, var(--field-ink)); }
+.field-kit .wev-chronicle small { display: block; font: 600 10px/1.4 var(--field-type); color: var(--ink-muted, var(--field-muted)); }
+.field-kit .wev-chronicle p { margin: 3px 0 0; font: 450 11px/1.55 var(--field-type); color: var(--ink-secondary, var(--console-secondary)); }
+
+.field-kit .wev-hidden { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.field-kit .wev-hidden li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 600 11px/1.45 var(--field-type); }
+.field-kit .wev-hidden small { color: var(--ink-muted, var(--field-muted)); font-weight: 500; }
+
+.field-kit .wev-settings { display: grid; gap: 10px; padding-top: 4px; }
+.field-kit .wev-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hair, var(--field-line));
+}
+.field-kit .wev-setting.is-stack { flex-direction: column; align-items: stretch; }
+.field-kit .wev-setting strong { display: block; font: 800 11.5px/1.4 var(--field-type); color: var(--ink-primary, var(--field-ink)); }
+.field-kit .wev-setting small { display: block; font: 500 10.5px/1.5 var(--field-type); color: var(--ink-secondary, var(--console-secondary)); }
+.field-kit .wev-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.field-kit .wev-chip,
+.field-kit .wev-switch {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-hair, var(--field-line));
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-secondary, var(--console-secondary));
+  font: 750 11px/1.3 var(--field-type);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.field-kit .wev-chip[aria-pressed="true"],
+.field-kit .wev-switch[aria-pressed="true"] {
+  border-color: var(--kit-act-bd);
+  background: var(--kit-act-soft);
+  color: var(--ink-primary, var(--field-ink));
+}
+.field-kit .wev-chip:disabled[aria-pressed="true"] { cursor: default; opacity: 1; }
+.field-kit .wev-chip:focus-visible,
+.field-kit .wev-switch:focus-visible { outline: 2px solid var(--kit-act-bg); outline-offset: 1px; }
+.field-kit .wev-switch { flex: none; min-width: 58px; }
+
+@media (max-width: 520px) {
+  .field-kit .wev-role { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .field-kit .wev-role-line { flex-wrap: wrap; }
+  .field-kit .wev-role-line small { margin-inline-start: 0; }
+}
+
+.field-kit .wev-follows {
+  display: flex; align-items: baseline; gap: 7px; margin: 0; padding: 5px 8px;
+  border-inline-start: 3px solid var(--kit-gold-bd); background: var(--kit-gold-soft);
+  font: 500 11px/1.5 var(--field-type); color: var(--ink-secondary, var(--console-secondary));
+}
+.field-kit .wev-follows b { flex: none; font: 750 10.5px/1.4 var(--field-type); color: var(--kit-gold); }
+.field-kit .wev-actions > b { color: var(--ink-primary, var(--field-ink)); }
+.field-kit .wev-check { font: 650 10.5px/1.4 var(--field-type); color: var(--kit-ready); }
+.field-kit .wev-check[data-passed="false"] { color: var(--kit-gold); }
+.field-kit .wev-settle-btn { justify-self: start; }
+.field-kit .wev-involvement { color: var(--ink-primary, var(--field-ink)) !important; font-weight: 600 !important; }
+.field-kit .wev-chronicle li[data-completed="true"] .wev-chronicle-date { color: var(--kit-ready); }

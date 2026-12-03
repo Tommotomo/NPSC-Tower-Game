@@ -1,6 +1,7 @@
 import {uncertaintyFor} from './rp-evidence.js';
 import {addDynamicQuest, cancelActiveQuest, fieldView, removeDynamicQuest} from './field-kit.js';
 import {travellingParty} from './party.js';
+import {applyWorldEventModelStep,isWorldEventId} from './world-events.js';
 
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
 const uncertain=uncertaintyFor('quest');
@@ -198,6 +199,15 @@ export function applyQuestProgress(state, {declaration = '', gm = '', dialogue =
     for (const update of questUpdates.slice(0, 16)) {
       if (!update || typeof update !== 'object') continue;
       const action = typeof update.action === 'string' ? update.action.trim().toLowerCase() : '';
+
+      // 종루 소식 사건의 수락·결말은 소식판에서만 정한다. 모델은 근거와 함께 이번 단계를 마쳤다고만 알린다.
+      if (isWorldEventId(update.questId)) {
+        if ((action === 'step' || action === 'complete' || update.completed === true) && !rejected && hasValidEvidence(gm, gmLines, update.evidence)) {
+          const step = applyWorldEventModelStep(state, {questId: update.questId, step: update.step, replyId: id, source});
+          if (step) recorded.push(step);
+        }
+        continue;
+      }
 
       if (action === 'offer' || action === 'add' || action === 'accept') {
         if (!hasValidEvidence(gm, gmOfferLines, update.evidence)) continue;

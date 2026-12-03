@@ -285,6 +285,10 @@ function computeCharacterAffinities(state) {
         if (line.cityEvent && Array.isArray(line.people) && !line.recoveryAction) {
           for (const name of line.people) awardOnce(person(name),'event:'+line.cityEvent,2,day);
         }
+        // 종루 소식 결말을 함께 맺은 동행은 함께 겪은 현장 사건으로 센다.
+        if (line.worldEvent?.resolved && Array.isArray(line.worldEvent.party)) {
+          for (const name of line.worldEvent.party) awardOnce(person(name),'world-event:'+line.worldEvent.id,2,day);
+        }
         if (line.giftAction?.person) {
           const g = line.giftAction;
           const record = person(g.person);

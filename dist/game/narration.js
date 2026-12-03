@@ -32,6 +32,7 @@ import {floorSceneContext} from './floor-world.js';
 import {environmentalCombatModifiers} from './expedition-combat.js';
 import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
 import {learnedScheduleIntel} from './event-schedules.js';
+import {worldEventsPrompt} from './world-events.js';
 import {floorRouteContext} from './floor-routes.js';
 import {travelExits} from './travel-exits.js';
 import {permitsMagoPresence} from './tower-npc.js';
@@ -397,6 +398,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     ...(weather ? {weather: {id: weather.id, label: weather.label, indoor: weather.indoor}} : {}),
     ...(combatEnv?.notes?.length ? {combatEnvironment: combatEnv.notes} : {}),
     ...(learnedScheduleIntel(state).length ? {learnedRouteReports:learnedScheduleIntel(state)} : {}),
+    ...(!sheetInquiry ? worldEventsPrompt(state) : {}),
     ...(floorRouteContext(state) ? {floorRoute:floorRouteContext(state)} : {}),
     ...(combatEngaged(state) && !usesLegacyCombatRules(state) ? {combatEngaged:true} : {}),
     journey: journeyContext(state,current),

@@ -9,9 +9,14 @@ export const JOB_STAGE_LEVELS = [1,15,30,50,75,100,150,MAX_LEVEL];
 // Permanent receipts survive revisions, interrupted scenes and pre-career saves.
 // Reopening a notebook or replaying a resolved encounter never awards XP again.
 export function earnedXp(state) {
-  const events = new Set(), firstVisits = new Set(), findings = new Set();
+  const events = new Set(), firstVisits = new Set(), findings = new Set(), worldStages = new Set(), worldEnds = new Set();
   for (const line of state.log || []) {
     if (line?.role !== 'system') continue;
+    // 종루 소식 단계 영수증. 같은 사건의 같은 단계와 결말은 한 번만 센다.
+    if (line.worldEvent?.action === 'stage' && typeof line.worldEvent.id === 'string') {
+      worldStages.add(line.worldEvent.id+':'+line.worldEvent.stage);
+      if (line.worldEvent.resolved) worldEnds.add(line.worldEvent.id);
+    }
     if (line.cityEvent && !line.fieldUtility && !/^tower\d+-(?:trace|response|register)$/.test(line.cityEvent)) events.add(line.cityEvent);
     if (Array.isArray(line.firstVisits)) for (const place of line.firstVisits) firstVisits.add(place);
     if (line.rpDiscovery?.key) findings.add(line.place+':'+line.rpDiscovery.key);
@@ -21,7 +26,8 @@ export function earnedXp(state) {
   return 100 * ((tower.clearedFloors?.length || 0) + (field.trips || 0) + Number(state.completed === true)
       + Object.values(field.quests || {}).filter(q=>q === 'claimed').length)
     + 25 * ((tower.observedFloors?.length || 0) + (field.discoveries?.length || 0))
-    + 60 * events.size + FIRST_VISIT_XP * firstVisits.size + RP_DISCOVERY_XP * findings.size;
+    + 60 * events.size + FIRST_VISIT_XP * firstVisits.size + RP_DISCOVERY_XP * findings.size
+    + 25 * worldStages.size + 100 * worldEnds.size;
 }
 
 export function sheetLevel(sheet) {
