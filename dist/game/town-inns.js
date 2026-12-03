@@ -85,6 +85,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '돌담에 기대 지은 둥근 방. 침상에 허리끈 고리가 달려 있고, 바람 부는 밤에는 방 전체가 아주 조금씩 흔들린다.',
     prose: '바람막이 둥지에 동화를 내고 침상 고리에 허리끈을 건 채 누웠다. 방이 바람결에 아주 조금씩 흔들리는 것을 느끼며 잠든 뒤, 다음 날 {wake}에 판자 틈으로 지나가는 구름 그림자에 눈을 떴다.',
   }),
+  scalemere: Object.freeze({
+    id: 'inn.scalemere',
+    place: 'scalemere',
+    name: '객관 손님채',
+    price: 8,
+    flavor: '객관 안뜰의 손님채. 창호지에 빗소리가 먼저 닿고, 아침마다 차 한 주전자와 그날 비 예보를 적은 쪽지가 문 앞에 놓인다.',
+    prose: '객관 손님채에 동화를 내고 신을 벗은 뒤 창호지 곁에 누웠다. 처마 끝 비늘이 낮게 우는 소리를 들으며 잠든 뒤, 다음 날 {wake}에 문 앞에 놓인 차 주전자와 비 예보 쪽지를 받아 들었다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',

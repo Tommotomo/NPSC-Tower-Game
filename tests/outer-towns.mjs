@@ -28,6 +28,9 @@ const TOWNS = [
   {id:'cloudanchor',name:'구름닻',innPrice:7,specialties:['item.town.trade-cloudwater','item.town.trade-windfeather'],
     chain:[['cloudanchor','waist-knot'],['cloudanchor','dry-nets'],['cloudanchor','gear-beat']],
     loreQuestion:'여기선 남의 허리끈에 매듭을 지어 준다면서요?',loreTitle:'매듭 이름'},
+  {id:'scalemere',name:'비늘못',innPrice:8,specialties:['item.town.trade-misttea','item.town.trade-pineink'],
+    chain:[['scalemere','guest-ledger'],['scalemere','silent-scale'],['scalemere','petition-brush']],
+    loreQuestion:'처마 끝 비늘이 비가 오기 전에 운다면서요?',loreTitle:'비늘 풍경'},
 ];
 // END TOWNS
 

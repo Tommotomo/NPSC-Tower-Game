@@ -490,7 +490,7 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
 }
 
 // 도시 사이 한 구간은 기본 30분이다. 탑 바깥 들녘처럼 걸어서 오래 걸리는 구간만 따로 적는다.
-const LONG_LEGS = new Map([['cloudanchor|sailport', 120], ['cloudanchor|sunveil', 180], ['fourways|sumbi', 300], ['charwood|fourways', 240], ['fourways|sunveil', 360], ['fourways|orchardfold', 120], ['bellgate|orchardfold', 90]]);
+const LONG_LEGS = new Map([['charwood|scalemere', 300], ['scalemere|sumbi', 360], ['cloudanchor|sailport', 120], ['cloudanchor|sunveil', 180], ['fourways|sumbi', 300], ['charwood|fourways', 240], ['fourways|sunveil', 360], ['fourways|orchardfold', 120], ['bellgate|orchardfold', 90]]);
 function legMinutes(a,b) {
   return LONG_LEGS.get([a,b].sort().join('|')) ?? WORLD_MINUTES.travel;
 }

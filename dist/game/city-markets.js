@@ -187,6 +187,24 @@ export const cityMarkets = {
       description:'구름이 지나가는 날인데 그물코가 해졌다. 같은 날 섬 밑 돌톱니의 기름도 떨어졌다. 짐 고리 주인이 둘 다 맡아 달라고 한다.',
       objective:'구름닻에서 구름그물 실타래와 톱니 기름병을 각각 사용한 뒤 잔교 짐 고리에 알린다.'},
   },
+  scalemere: {
+    merchant:'객관 툇마루 찻상',
+    items:[
+      {key:'tea-basket',name:'첫물 찻잎 바구니',price:3,category:'도구',subcategory:'운반·수납',
+        description:'비 온 다음 날 새벽 안개 차밭에서 첫물 찻잎을 따 담는 대바구니. 잎이 쇠기 전에 차농을 거든다.',
+        finding:'안개 속에서 바구니가 가득 찼다. 차농이 잎 하나를 비벼 냄새를 맡더니, 하루만 늦었어도 국거리가 됐을 거라며 웃는다.'},
+      {key:'petition-paper',name:'청원 두루마리 종이',price:4,category:'재료',subcategory:'공예·수리',
+        description:'기우당 서기들이 비 청원을 이어 적는 길고 질긴 종이. 그믐밤 못에 띄워도 쉽게 풀어지지 않는다.',
+        finding:'새 종이를 받아 든 서기가 묵은 두루마리 끝에 조심스럽게 이어 붙인다. 이어 붙인 자리에 날짜를 적고 붓을 내려놓는다.'},
+    ],
+    visit:{id:'guest-name',name:'명부에 남길 한 줄',coins:8,
+      description:'비늘못에 온 외지인은 먼저 객관 명부에 이름과 지나온 길을 적는다. 객관지기가 명부를 적고 나면 비늘기와 골목의 조용한 비늘도 들어 봐 달라고 한다.',
+      objective:'비늘못 객관 명부에 이름과 이야기 한 줄을 남기고, 비늘기와 골목의 소리 없는 비늘을 살핀 뒤 툇마루 찻상에 보고한다.',
+      steps:[['객관 명부에 이름과 지나온 길 적기','guest-ledger'],['비늘기와 골목의 소리 없는 비늘 살피기','silent-scale']]},
+    supply:{id:'rain-day',name:'비의 날 채비',coins:9,
+      description:'달력에 적힌 비의 날이 다가온다. 차농들은 첫물 찻잎을 딸 바구니가 모자라고, 기우당은 다음 철 청원을 이어 적을 종이가 떨어졌다.',
+      objective:'비늘못에서 첫물 찻잎 바구니와 청원 두루마리 종이를 각각 사용한 뒤 툇마루 찻상에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -308,6 +326,10 @@ const tradeCloudWater = localItem('trade-cloudwater','구름물 병',6,'식료�
   '구름그물로 받은 물을 병에 담았다. 돛나루 식당 몇 곳은 이 물로만 국을 끓인다.',{originPlace:'cloudanchor'});
 const tradeWindFeather = localItem('trade-windfeather','바람새 깃털',9,'기념품','선물·기념품',
   '뜬섬 사이를 나는 바람새가 떨군 긴 깃털. 끝이 늘 바람 부는 쪽으로 기운다고 한다.',{originPlace:'cloudanchor'});
+const tradeMistTea = localItem('trade-misttea','안개 첫물차',9,'식료품','차·음료',
+  '비 온 다음 날 새벽에만 딴 첫물 찻잎을 덖었다. 세 번째 잔까지 맛이 흐려지지 않는다.',{originPlace:'scalemere'});
+const tradePineInk = localItem('trade-pineink','비늘못 송연먹',8,'기념품','선물·기념품',
+  '소나무 그을음과 아교로 굳힌 먹. 비 오는 날 갈면 번지지 않는다고 고을 사람들은 말한다.',{originPlace:'scalemere'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -598,6 +620,30 @@ const townStores = {
       catalogOffer('item.gift.silk-scarf'),
     ]),
   ],
+  scalemere:[
+    general('운하 잡화 가게',
+      [health,mana,chamomileTea,herbBundle,pureWater,windBalm,sugarDrop],
+      [potion('rain-dew','빗방울 포션',6,'mp',9),bandage,warmStew,scentPouch]),
+    equipment('비단 장인 공방',[
+      weapon('지팡이',7),
+      armor('rain-cape','짚 도롱이',5,'볏짚을 엮어 어깨에 두르는 비옷. 비의 날 차밭에 나가는 차농들이 입는다.'),
+      armor('silk-robe','비단 겉옷',10,'비 오는 날 감은 실로 짠 비단 겉옷. 젖어도 몸에 감기지 않는다.'),
+      charm('scale-chime','작은 비늘 풍경',7,'못가로 떠밀려 온 비늘 부스러기를 본떠 깎았다. 비가 가까우면 낮게 운다고 한다.'),
+      charm('third-cup','세 번째 잔 노리개',5,'작은 찻잔 모양 노리개. 세 번째 잔을 남기면 이야기가 남았다는 뜻이다.'),
+    ]),
+    special('용못 기우당 공양방',[
+      catalogOffer('item.gift.black-tea'),
+      catalogOffer('item.gift.porcelain-cup'),
+      catalogOffer('item.gift.silk-scarf'),
+      catalogOffer('item.gift.camellia-letter'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.INT'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.star-pen'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -670,11 +716,12 @@ export const townLocalExtras = {
   charwood: {merchant: cityMarkets.charwood.merchant, offers: [tradeCharcoal, tradeMossMushroom]},
   sumbi: {merchant: cityMarkets.sumbi.merchant, offers: [tradePearl, tradeDriedKelp]},
   cloudanchor: {merchant: cityMarkets.cloudanchor.merchant, offers: [tradeCloudWater, tradeWindFeather]},
+  scalemere: {merchant: cityMarkets.scalemere.merchant, offers: [tradeMistTea, tradePineInk]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);
