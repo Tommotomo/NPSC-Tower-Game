@@ -49,3 +49,4 @@ html[data-skin="field"] .campaign-start .vx-form-heading p {
 .preview-layout:has(:is(#campaign-start-form,#create-form)) { display: block; }
 .preview-layout:has(:is(#campaign-start-form,#create-form)) .preview-scene { background: transparent; border: 0; }
 .preview-layout :is(.preview-status,.preview-kit)[hidden] { display: none; }
+.affiliation-hint { margin: 0; font: 550 var(--ui-type-meta)/1.45 var(--field-type); color: var(--field-muted); }

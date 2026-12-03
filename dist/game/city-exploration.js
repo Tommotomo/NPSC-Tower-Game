@@ -22,6 +22,8 @@ import {npcGrowthProfile} from './npc-growth-data.js';
 import {syncCharacterLevel} from './job-system.js';
 import {advanceWorldClock,isNightHour,travelMinutes,WORLD_MINUTES,worldTime} from './world-clock.js';
 import {applyColdExposure} from './town-climate.js';
+import {characterAffinities} from './affinity.js';
+import {CANAAN_TOKEN,canaanInvitationReady,canaanPost,canaanUnlocked,openCanaanWay} from './canaan.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -364,6 +366,131 @@ const encounters = {
     dialogue:[{speaker:'회복자 촌장',text:'바깥 사람 목소리로 들으니 덜 억울하게 들리네요. 그거면 됐어요.'}],
     receipt:'열꽃성 회복자 촌회에 앉아 성을 다시 열자는 편지를 소리 내어 읽어 주었다. 촌장이 편지를 봉해 눈마루 참사회로 보냈다.',
   },
+  // 가나안 초대(경로 B): 모세·미리암·카인의 호감이 모두 60을 넘으면 눈마루나 숯메에서 열린다.
+  'canaan-invitation':{
+    invitation:'성문 밖 천막촌 계단에 흰 옷의 모세가 앉아 있다. 곁에 선 카인이 손바닥만 한 나뭇조각을 만지작거리다가 눈이 마주치자 턱으로 납골당 쪽을 가리킨다.',
+    place:'snowcrest', label:'천막촌 계단에서 모세와 카인의 초대를 받는다', people:['모세','카인'],
+    available(state){ return canaanInvitationReady(state); },
+    applyField(state){ openCanaanWay(state); },
+    prose:'모세는 일어나지 않고 옆자리 눈을 손으로 쓸어 준다. 앉자 그가 천막촌 아이들 이야기를 한참 한다. 누가 처음으로 제 이름을 눈에 썼는지, 누가 아직 상자를 접지 못했는지. 종이 울리자 모세가 먼저 입을 다문다.\n\n종이 그친 뒤 카인이 나뭇조각을 내민다. 문 크기 나무자를 손바닥만 하게 줄여 깎은 것이다. 납골당 가장 깊은 자리 앞에서 왼쪽 벽을 두드리면 나무문이 있고, 숯메 쪽 산 밑에는 자기가 낸 새길이 있다고 한다. 모세가 덧붙인다. 들어오는 건 언제든 좋지만, 들어온 뒤에 보는 것은 천천히 보라고.',
+    dialogue:[{speaker:'카인',text:'길표야. 문지기한테 보이면 돼. 잃어버리면 다시 깎아 줄게, 한 번만.'},{speaker:'모세',text:'우리 집에 오는 길을 아는 사람이 하나 늘었네요. 반가워요.'}],
+    receipt:'눈마루 천막촌 계단에서 모세와 카인에게 가나안의 초대를 받았다. 가나안 길표를 받고 약속굴로 가는 길(납골당 뒤 갱도 문 · 숯메 쪽 새길)을 알게 됐다.',
+  },
+  'canaan-invitation-road':{
+    invitation:'숯메 숯가마 뒤 산 밑에서 카인이 버팀목 하나를 어깨에 지고 나온다. 곁에서 미리암이 독초 바구니를 들고 기다린다. 카인이 버팀목을 내려놓고 손짓한다.',
+    place:'charwood', label:'산 밑 새길 입구에서 카인과 미리암의 초대를 받는다', people:['카인','미리암'], resultEvent:'canaan-invitation',
+    available(state){ return canaanInvitationReady(state); },
+    applyField(state){ openCanaanWay(state); },
+    prose:'카인이 산 밑 바위틈을 가린 거적을 걷는다. 안으로 버팀목이 줄지어 선 갱도가 이어진다. 버팀목마다 날짜가 새겨져 있고, 가장 바깥 것은 어제 날짜다. 카인은 이 길이 눈마루 뒤까지 간다고, 순례길보다 두 시간 빠르다고 한다.\n\n미리암이 바구니에서 마른 잎 하나를 꺼내 보인다. 벌레 먹은 잎인데 버리지 않고 말렸다. 온실에 오면 이런 걸 잔뜩 보여 주겠다고 한다. 카인이 손바닥만 한 나뭇조각을 건넨다. 문 크기 나무자를 작게 깎은 길표다.',
+    dialogue:[{speaker:'미리암',text:'벌레가 먼저 먹은 잎도 수확이에요. 그렇게 세면 우리 온실은 늘 풍년이거든요.'},{speaker:'카인',text:'버팀목 날짜가 오늘 거면 안심하고 걸어. 어제 거면 좀 빨리 걷고.'}],
+    receipt:'숯메 산 밑 새길 입구에서 카인과 미리암에게 가나안의 초대를 받았다. 가나안 길표를 받고 약속굴로 가는 길을 알게 됐다.',
+  },
+  'cold-draft-wall':{
+    invitation:'성녀 자리 앞을 돌아 나오는데 왼쪽 얼음벽 아래에서 찬바람이 샌다. 납골당지기가 등잔을 다른 쪽으로 돌린다.',
+    place:'snowcrest', label:'납골당 깊은 곳 왼쪽 벽에서 새는 찬바람을 살핀다', needs:['saint-record'], people:['얼음 납골당지기'],
+    available(state){ return !canaanUnlocked(state); },
+    prose:'얼음벽에 손을 대 보면 한 군데만 유난히 차갑지 않다. 그 아래 눈에는 좁은 수레바퀴 자국이 두 줄 나 있다가 벽 앞에서 끊긴다. 벽을 두드려 보려 하자 납골당지기가 등잔을 들어 길을 막는다.\n\n바람 소리라고, 오래된 굴이라 숨을 쉰다고 한다. 납골당지기의 목소리는 평소보다 조금 빠르다. 종탑에서 종이 울리자 그는 손바닥을 펴 보이고, 그대로 입구 쪽으로 걸어 나간다. 벽 너머에서 아이 웃음 같은 소리가 한 번 났다가 종소리에 묻힌다.',
+    dialogue:[{speaker:'얼음 납골당지기',text:'오래된 굴은 숨을 쉬오. 그뿐이오.'}],
+    receipt:'눈마루 얼음 납골당 깊은 곳 왼쪽 벽에서 찬바람이 새고, 눈 위 수레바퀴 자국이 벽 앞에서 끊긴 것을 보았다. 납골당지기는 바람 소리라고 했다.',
+  },
+  'knight-sees-token':{
+    invitation:'기사단 옛 막사 앞에서 사공묵이 눈을 치우다 삽을 멈춘다. 등반자의 짐 끈에 매달린 손바닥만 한 나뭇조각, 문 크기 나무자 모양의 길표에 눈이 가 있다.',
+    place:'snowcrest', label:'사공묵 앞에서 가나안 길표를 감추지 않는다', people:['사공묵'],
+    available(state){ return canaanUnlocked(state) && (state.items?.[CANAAN_TOKEN] || 0) > 0; },
+    affinityShift:[{person:'사공묵',points:-30}],
+    prose:'사공묵은 삽을 눈에 꽂고 천천히 다가온다. 길표를 손에 쥐지는 않고, 눈으로만 모서리를 훑는다. 나무자의 눈금 간격까지 다 아는 사람의 눈이다.\n\n그는 오래 말이 없다. 종이 울리고 그칠 때까지 기다렸다가 낮게 묻는다. 그 사람 곁에 서 있느냐고. 대답을 듣기 전에 그는 고개를 돌려 다시 삽을 잡는다. 삽날이 눈을 긁는 소리가 아까보다 거칠다. 막사 문 앞까지 다 치울 때까지 그는 한 번도 돌아보지 않는다.',
+    dialogue:[{speaker:'사공묵',text:'그 나무자, 어디서 받았는지는 묻지 않겠소. 다만 다음엔 내 등 뒤에 서지 마시오.'}],
+    receipt:'눈마루 기사단 옛 막사 앞에서 사공묵이 가나안 길표를 알아보았다. 사공묵이 등반자를 경계하기 시작했다(호감 -30).',
+  },
+  // 약속굴 안: 공동체 → 명부 → 묵인 → 남긴 말 장부 → 끝을 본 사람 순으로 숨은 설정이 열린다.
+  'executive-council':{
+    invitation:'집회 동굴 바위 계단에 세 간부가 모여 있다. 모세가 가운데 앉고, 미리암은 찻잔을 데우고, 카인은 갱도 지도를 무릎에 펼쳤다. 자리 하나가 비어 있다.',
+    place:'promisehold', label:'집회 동굴 바위 계단의 간부 회합에 앉는다', people:['모세','미리암','카인'],
+    available(state){ return Boolean(canaanPost(state)); },
+    prose:'빈자리에 앉자 미리암이 찻잔을 건넨다. 회합은 짧다. 모세는 눈마루 천막촌에 새로 온 가족 셋의 이름을 말하고, 카인은 새길 버팀목이 몇 개 모자라는지 말하고, 미리암은 온실에서 벌레 먹은 잎까지 센 수확을 말한다. 누구도 목소리를 높이지 않는다.\n\n회합이 끝날 무렵 세 사람이 차례로 하나씩 부탁한다. 모세는 숯메에 남겠다는 집이 하나 있으니 언젠가 함께 가 달라고 한다. 카인은 새길 끝 버팀목을 봐 달라고, 미리암은 명부실에 들를 때 온실 장부도 같이 봐 달라고 한다. 종이 갱도 천장을 타고 내려오자 셋은 동시에 찻잔을 내려놓는다. 여기서는 쉬는 시간이다.',
+    dialogue:[{speaker:'모세',text:'우리 자리가 하나 늘었어요. 이 굴에서는 그게 제일 좋은 소식이에요.'},{speaker:'카인',text:'버팀목 날짜, 오늘 것인지 꼭 봐.'},{speaker:'미리암',text:'오빠는 늘 이름부터 세요. 저는 잎부터 세고요.'}],
+    receipt:'약속굴 집회 동굴에서 간부 회합에 앉았다. 모세는 남겠다는 집을, 카인은 새길 버팀목을, 미리암은 온실 장부를 부탁했다.',
+  },
+  'measure-door':{
+    invitation:'갱도 문 앞에 이삿짐 상자가 줄지어 섰다. 문지기가 문 크기만 한 나무자를 상자에 대 보고, 이삿짐 목수가 모서리를 깎을지 고민한다.',
+    place:'promisehold', label:'갱도 문에서 나무자로 이삿짐 상자를 잰다', people:['갱도 문지기','이삿짐 목수'],
+    prose:'나무자를 상자 모서리에 댄다. 눈금 하나만큼 넘친다. 목수가 대패를 들려다 멈추고, 상자 주인 아이가 안에 든 것을 하나씩 꺼내 보인다. 나무 말 한 마리, 접힌 이불, 할머니 것이었다는 찻잔. 찻잔을 이불 사이로 옮기자 상자가 눈금 안에 들어온다.\n\n문지기가 그제야 열쇠를 건넨다. 구해 둔 집 문에 들것이 들어가는지 재 보기 전에는 열쇠를 주지 않는 것이 가나안의 법이라고 한다. 벽 한쪽에는 새 집에 닿았는데도 접히지 않은 빈 상자들이 다시 돌아와 쌓여 있다. 문지기는 그 상자들에 대해서는 말하지 않는다.',
+    dialogue:[{speaker:'갱도 문지기',text:'문이 안 맞으면 집이 아니오. 상자부터 재야지.'},{speaker:'이삿짐 목수',text:'깎는 건 쉬워요. 뭘 빼야 하는지가 어렵지.'}],
+    receipt:'약속굴 갱도 문에서 나무자로 이삿짐 상자를 쟀다. 찻잔 자리를 옮겨 상자가 문 눈금 안에 들어왔고, 문지기가 열쇠를 건넸다.',
+  },
+  'ledger-copy':{
+    invitation:'명부실 등잔 아래 명부지기가 두꺼운 명부를 새 장부로 옮겨 적고 있다. 눈이 침침하다며 붓을 내민다.',
+    place:'promisehold', label:'명부지기 대신 이주 가족 이름을 새 장부로 옮겨 적는다', needs:['measure-door'], people:['명부지기'],
+    prose:'이름을 한 줄씩 옮긴다. 대부분은 삐뚤빼뚤하다. 가족이 제 손으로 쓴 이름이다. 아이 이름 옆에는 손바닥 자국이 찍힌 것도 있다. 그런데 몇 장에 한 번씩, 같은 사람의 고른 글씨로 적힌 이름이 끼어 있다. 이주를 망설였다고 적힌 집들이다.\n\n고른 글씨의 이름을 옮겨 적을 때마다 명부지기의 붓이 잠깐 멈춘다. 누구 글씨냐고 물으면 그는 대답 대신 등잔 심지를 돋운다. 한참 뒤에야 짧게 말한다. 가나안에서는 그 차이를 입에 올리지 않는다고.',
+    dialogue:[{speaker:'명부지기',text:'이름은 이름이오. 누가 썼든 그 집은 지금 위층에 살아요.'}],
+    receipt:'약속굴 명부실에서 이주 가족 이름을 새 장부로 옮겨 적었다. 가족이 쓴 이름 사이에 모세의 고른 글씨로 대신 적힌 이름들이 섞여 있었다.',
+  },
+  'abbess-soup':{
+    invitation:'밤이 깊었다. 갱도 문 쪽에서 누군가 나무문을 두 번 두드린다. 문지기가 문을 열지 않고 귀만 댄다.',
+    place:'promisehold', label:'밤에 갱도 문 앞에 놓인 국 솥의 주인을 기다린다', needs:['ledger-copy'], night:true,
+    nightBlocked:'갱도 문을 두드리는 손님은 밤(19:00~05:00)에만 온다.', people:['순례자 회랑의 원장 수녀','갱도 문지기'],
+    prose:'문지기가 한참 뒤에 문을 연다. 문 앞 얼음 바닥에 뚜껑 덮인 국 솥 하나가 놓여 있다. 천막촌에서 나르던 그 솥이다. 납골당 쪽 어둠 속으로 흰 수도복 자락이 멀어지는 것이 보인다.\n\n쫓아가자 원장 수녀가 걸음을 멈춘다. 놀라지도 않는다. 수도회가 품지 못하는 가족들이 있고, 그 가족들을 이 굴 사람들이 위로 옮겨 준다고 한다. 그래서 국 솥을 하나 더 끓인다고. 납골당지기도 갱도 소리를 다 안다고, 다만 모른 척하는 것도 수도회의 일이라고 한다. 수녀는 국이 식기 전에 들어가라며 손바닥을 펴 보인다.',
+    dialogue:[{speaker:'순례자 회랑의 원장 수녀',text:'무엇을 두고 왔느냐고 물으면, 저 사람들은 대답을 못 해요. 아무것도 못 두고 왔거든요.'},{speaker:'갱도 문지기',text:'수녀님 국은 소금이 덜 들어가. 그래도 제일 먼저 비지.'}],
+    receipt:'약속굴 갱도 문 앞에 밤마다 국 솥을 두고 가는 사람이 눈마루 원장 수녀임을 알았다. 수도회는 가나안을 알고 눈감아 주고 있다.',
+  },
+  'spoken-ledger':{
+    invitation:'모세가 집회 동굴 강단에 오르는 밤이다. 노래 소리가 갱도를 울리는 동안 명부실은 비어 있고, 안쪽 궤짝 자물쇠에 열쇠가 꽂힌 채다.',
+    place:'promisehold', label:'모세가 집회에 나간 밤 명부실 안쪽 궤짝을 연다', needs:['abbess-soup'], night:true,
+    nightBlocked:'모세는 밤(19:00~05:00)에 집회 동굴 강단에 오른다. 그때가 아니면 명부실이 비지 않는다.', people:[],
+    prose:'궤짝 안에는 명부보다 얇은 장부 한 권뿐이다. 표지에는 「남긴 말」이라고만 적혀 있다. 모세의 고른 글씨로 이름과 날짜, 그리고 그 사람의 마음에 남긴 말이 한 줄씩 적혔다.\n\n미리암의 이름 옆에는 "나를 오빠라 부른다"는 말이 있다. 그 아래에 숯메 당집의 금줄 이야기가 지워져 있다. 사공묵의 이름 옆에는 눈마루 기사 한 사람의 이름과 "갱도 소리를 들었다"는 말, 그리고 사공묵에게 남긴 짧은 한 줄이 있다. 돛나루의 노파, 빈 국병, 남겠다던 집들. 장부 어디에도 등반자의 이름은 없다. 집회 노래가 그치기 전에 궤짝을 닫는다. 나오는 길, 강단 쪽 노래가 한 박자 늦게 이어진다.',
+    dialogue:[],
+    receipt:'약속굴 명부실 안쪽 궤짝에서 모세의 「남긴 말 장부」를 읽었다. 미리암의 덮인 기억과 사공묵의 옛 연인에 관한 기록이 있었고, 등반자의 이름은 없었다.',
+  },
+  'ice-room':{
+    invitation:'갱도 가장 깊은 곳, 늘 잠겨 있던 얼음 끝방 문이 조금 열려 있다. 안에서 등잔 하나가 흔들린다. 모세가 혼자 얼음벽 앞에 서 있다.',
+    place:'promisehold', label:'밤에 얼음 끝방에서 모세를 마주한다', needs:['spoken-ledger'], night:true,
+    nightBlocked:'모세는 밤(19:00~05:00)에만 혼자 얼음 끝방에 들어간다.', people:['모세'],
+    prose:'모세는 돌아보지 않고 말한다. 장부를 읽은 것을 안다고. 남의 마음에 남긴 말은 다시 읽을 수 있으니까. 얼음벽 너머가 푸르게 어둡다. 납골당 가장 깊은 자리, 성녀가 잠든 자리와 맞닿은 벽이다.\n\n십여 년 전, 그는 이 벽 너머에 잠든 사람의 머릿속을 끝까지 읽었다고 한다. 그 안에서 세상의 끝 몇 장면을 보았다. 아래에서부터 물이 차고, 바깥 땅이 눈에 덮이고, 남는 것은 탑 위쪽뿐인 장면. 언제인지는 모른다. 그래서 서두르고, 서두르느라 목소리를 오래 쓴다고. 사흘 동안 아무 말도 못 했던 날이 있었다고 덧붙인다. 그는 그 말이 사실인지 믿으라고 하지 않는다. 다만 등잔을 끄기 전에 묻는다. 끝을 안다면 남겠다는 집을 어떻게 하겠느냐고.',
+    dialogue:[{speaker:'모세',text:'말하면 아무도 안 믿거나, 다 무너져요. 그래서 바람만 남겼어요. 올라가고 싶다는 바람.'},{speaker:'모세',text:'틀렸으면 좋겠어요. 정말로.'}],
+    receipt:'약속굴 얼음 끝방에서 모세가 얼음 속에 잠든 성녀의 머릿속을 읽고 세계의 끝 몇 장면을 보았다고 털어놓았다. 끝이 정말 오는지는 아무도 모른다.',
+  },
+  'stay-house-pen':{
+    invitation:'숯메 당집 아래 작은 집 앞에 접힌 이삿짐 상자가 세워져 있다. 이주를 약속했던 가족이 남겠다고 한다. 모세가 문 앞에서 기다리다 등반자를 보고 반긴다. 같이 들어가자고 한다.',
+    place:'charwood', label:'남겠다는 집에서 펜을 두고 한 걸음 물러난다', needs:['measure-door'], excludes:['stay-house-voice'], people:['모세'],
+    available(state){ return canaanUnlocked(state); },
+    affinityShift:[{person:'모세',points:0}],
+    prose:'집 안에서 가족과 마주 앉는다. 아버지는 숯가마를, 어머니는 당집 금줄을, 아이는 마당의 개를 이야기한다. 모세가 입을 열려 할 때 명부를 탁자에 내려놓고 펜을 그 위에 둔 채 한 걸음 물러난다. 정하는 것은 이 집 사람들이라고.\n\n한참 뒤 아버지가 펜을 들어 명부의 제 이름 줄에 선을 긋는다. 그리고 그 아래에 삐뚤빼뚤하게 다시 쓴다. 남는다는 뜻으로 쓴 제 손의 이름이다. 모세는 그 줄을 오래 내려다보다가 고개를 끄덕인다. 문을 나서며 그는 접힌 상자를 다시 펴 두지 않는다.',
+    dialogue:[{speaker:'모세',text:'제 손으로 쓴 이름이네요. 그것도 이름이죠.'}],
+    receipt:'숯메 남겠다는 집에서 펜을 두고 물러났다. 가족은 남기로 했고, 명부에는 제 손으로 쓴 이름이 남았다.',
+  },
+  'stay-house-voice':{
+    invitation:'숯메 당집 아래 작은 집 앞에 접힌 이삿짐 상자가 세워져 있다. 이주를 약속했던 가족이 남겠다고 한다. 모세가 문 앞에서 기다리다 등반자를 보고 반긴다. 같이 들어가자고 한다.',
+    place:'charwood', label:'남겠다는 집에서 모세가 더 오래 이야기하게 둔다', needs:['measure-door'], excludes:['stay-house-pen'], people:['모세'],
+    available(state){ return canaanUnlocked(state); },
+    affinityShift:[{person:'모세',points:5}],
+    prose:'모세가 가족과 이야기한다. 숯가마 연기가 해마다 낮게 깔린다는 이야기, 위층 빈집 창으로 드는 햇빛 이야기, 아이가 처음 보는 높이의 이야기. 목소리는 낮고 느리다. 듣고 있으면 그 집이 벌써 눈에 보이는 것 같다.\n\n해가 기울 무렵 어머니가 접힌 상자를 다시 편다. 아이가 개를 데려가도 되느냐고 묻고, 모세가 물론이라고 한다. 명부의 그 집 줄에는 모세의 고른 글씨로 이름이 적힌다. 나오는 길, 아버지가 문간에서 잠깐 숯가마 쪽을 돌아본다. 무엇을 보았는지는 말하지 않는다.',
+    dialogue:[{speaker:'모세',text:'고마워요. 오래 걸려도 같이 있어 줘서.'}],
+    receipt:'숯메 남겠다는 집에서 모세가 더 오래 이야기하게 두었다. 가족은 따라나서기로 했고, 명부에는 모세의 글씨로 그 이름이 적혔다(모세 호감 +5).',
+  },
+  'kain-kitchen':{
+    invitation:'숯메 산 밑 새길 위 작은 집에서 아이가 체를 들고 나온다. 부엌 천장에서 떨어진 돌가루를 체에 쳐 왔다며 카인에게 내민다.',
+    place:'charwood', label:'새길 위 부엌의 돌가루를 카인과 함께 본다', needs:['abbess-soup'], people:['카인'],
+    available(state){ return canaanUnlocked(state); },
+    prose:'체 위에 고운 돌가루가 한 줌 남아 있다. 카인은 그것을 손끝으로 비벼 보고 얼굴이 굳는다. 바로 아래가 새길이다. 버팀목 날짜를 너무 오래 미뤘다고, 오늘 안에 세 개를 더 박겠다고 한다.\n\n아이가 돌아간 뒤 카인은 버팀목에 기대 한참 말이 없다. 그러다 처음으로, 왜 남의 부엌 밑으로 길을 서두르는지 말한다. 늦으면 안 된다고. 무엇이 늦는지는 자기도 모른다고. 모세가 그랬다고, 끝이 온다고. 카인은 그 말 말고는 들은 것이 없다.',
+    dialogue:[{speaker:'카인',text:'늦으면 안 돼. 모세가 그랬어. 그 말 하나로 나는 여기까지 팠어.'}],
+    receipt:'숯메 새길 위 부엌의 돌가루를 카인과 보았다. 카인은 "끝이 온다"는 모세의 말 하나 때문에 길을 서두른다고 털어놓았다.',
+  },
+  'teacup-tell':{
+    invitation:'눈 아래 온실에서 미리암이 찻잔 둘을 데운다. 함께 온 편도아가 온실 입구에서 걸음을 멈춘다. 미리암은 편도아를 처음 보는 손님처럼 맞는다.',
+    place:'promisehold', label:'온실에서 미리암에게 편도아가 누구인지 말한다', needs:['spoken-ledger'], excludes:['teacup-silent'], people:['미리암','편도아'],
+    available(state){ return (characterAffinities(state).get('편도아')?.score ?? 0) >= 30; },
+    prose:'미리암이 두 번째 찻잔을 편도아에게 내민다. 손님에게 주는 잔이다. 찻잔이 오가는 사이 숯메 당집 이야기를 꺼낸다. 금줄, 산군님 발자국, 그리고 함께 자란 자매.\n\n미리암은 끝까지 듣고 웃는다. 좋은 이야기라고, 그런 언니가 있었으면 좋았겠다고. 그러다 찻잔을 내려놓는 손이 잠깐 떨린다. 이끼못 독초를 고르던 손이 금줄 매듭을 짓는 모양으로 한 번 움직였다가 멈춘다. 편도아는 아무 말 없이 그 손을 본다. 기억은 돌아오지 않는다. 미리암이 셋째 찻잔을 꺼내다 말고, 왜 꺼내려 했는지 모르겠다며 웃는다.',
+    dialogue:[{speaker:'미리암',text:'이상하네요. 처음 뵙는데, 찻잔을 하나 더 꺼내고 싶어졌어요.'},{speaker:'편도아',text:'…괜찮아. 차가 맛있어.'}],
+    receipt:'약속굴 온실에서 미리암에게 편도아가 언니라고 말했다. 미리암은 기억하지 못했지만 손이 금줄 매듭 모양으로 한 번 움직였다.',
+  },
+  'teacup-silent':{
+    invitation:'눈 아래 온실에서 미리암이 찻잔 둘을 데운다. 함께 온 편도아가 온실 입구에서 걸음을 멈춘다. 미리암은 편도아를 처음 보는 손님처럼 맞는다.',
+    place:'promisehold', label:'온실에서 미리암과 편도아가 손님과 주인으로 차를 마시게 둔다', needs:['spoken-ledger'], excludes:['teacup-tell'], people:['미리암','편도아'],
+    available(state){ return (characterAffinities(state).get('편도아')?.score ?? 0) >= 30; },
+    prose:'아무 말도 하지 않는다. 미리암이 두 번째 찻잔을 편도아에게 내밀고, 온실 수확을 센다. 벌레 먹은 잎까지 센다. 편도아가 그 셈법을 듣고 작게 웃는다. 어릴 때 당집에서 누군가 꼭 그렇게 셌다고.\n\n찻잔이 식을 때까지 두 사람은 독초 이야기만 한다. 돌아 나오는 길, 편도아는 갱도 버팀목에 손을 짚고 한참 서 있다. 그리고 다음에도 데려와 달라고 한다. 손님으로라도 괜찮다고.',
+    dialogue:[{speaker:'편도아',text:'손님이라도 괜찮아. 차를 두 번 마실 수 있잖아.'}],
+    receipt:'약속굴 온실에서 미리암과 편도아가 손님과 주인으로 차를 마시게 두었다. 편도아는 다음에도 오고 싶다고 했다.',
+  },
 };
 
 function discoveredEvents(state) {
@@ -380,7 +507,9 @@ function options(state) {
   const seen = discoveredEvents(state);
   const night = state.clock ? isNightHour(worldTime(state).hour) : true;
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
-    && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)))
+    && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key))
+    // 조건부 사건(가나안 초대, 간부 회합 등)은 조건을 채우기 전에는 보이지 않는다.
+    && (!entry.available || entry.available(state)))
     // 밤에만 열리는 사건은 낮에는 막힌 채 보인다.
     .map(([id,entry]) => entry.night && !night ? [id,{...entry,blocked:entry.nightBlocked || '밤(19:00~05:00)에만 할 수 있어.'}]
       // 물건이 있어야 할 수 있는 사건(예: 약초 마스크를 쓰고 검역 관문 통과)은 없으면 막힌 채 보인다.
@@ -538,6 +667,7 @@ export function cityObjective(state) {
     case 'snowcrest': return discoveredEvents(state).has('saint-record') ? '성녀의 기록을 읽은 얼음 납골당' : '성당 앞마당과 흰 종의 집';
     case 'glowmarsh': return discoveredEvents(state).has('fever-trial') ? '열꽃병 장부를 펼친 해독사의 섬' : '밤의 반딧불 길과 말뚝 장터';
     case 'feverbloom': return discoveredEvents(state).has('inner-well') ? '두 증거를 본 안뜰 우물' : discoveredEvents(state).has('quarantine-gate') ? '붉은 덩굴 거리의 문 목록' : '검역 관문';
+    case 'promisehold': return discoveredEvents(state).has('ledger-copy') ? '명부실 안쪽 궤짝과 얼음 끝방' : '갱도 문과 집회 동굴';
     default: return '';
   }
 }
@@ -630,6 +760,7 @@ function settleCityEncounter(state,id,encounter) {
     ...spoken.map(({speaker,text}) => ({...base,id:crypto.randomUUID(),role:'companion',speaker,text})),
     {...base,id:crypto.randomUUID(),role:'system',text:receipt,cityEvent:encounter.resultEvent || id,people,
       npcParticipants:participants,
+      ...(encounter.affinityShift ? {affinityShift:encounter.affinityShift} : {}),
       ...(encounter.combatHit ? {combatHit:encounter.combatHit} : {}),
       ...(encounter.enemyStrike ? {enemyStrike:encounter.enemyStrike} : {}),
       ...(encounter.combatTactic ? {combatTactic:encounter.combatTactic} : {}),

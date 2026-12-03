@@ -18,6 +18,7 @@ import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-d
 import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} from './tower-npc.js';
 import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
+import {canaanBarred,canaanBarredMessage,hiddenPlace,startCanaanExecutive,visibleExits} from './canaan.js';
 import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
 import {advanceWorldClock,initialWorldClock,pathDelayMinutes,recordedTurnMinutes,restoreWorldClock,sameClockBasis,travelMinutes,validWorldClock,validNpcActivityClock,WORLD_MINUTES,worldTime} from './world-clock.js';
@@ -115,6 +116,7 @@ export function createGame(profile = {}, {firstMeeting=null,travelTogether=false
     changeParty(state,'join',name);
     state.log.at(-1).openingChoice=true;
   }
+  startCanaanExecutive(state,addLine);
   return state;
 }
 
@@ -322,14 +324,14 @@ function restoreState(state) {
   restoreLocalPresence(state);
   // Reconcile historical level and point receipts without changing saved vitals.
   syncCharacterLevel(state,{announce:false,grantVitals:false,settleActivities:false});
-  for (const place of placeById[state.place].exits) {
+  for (const place of visibleExits(state)) {
     if (!state.discovered.includes(place)) state.discovered.push(place);
   }
   const pendingScene = state.pendingReply?.scene;
   // Honor rewards already staged under the old curve. finishScene upgrades
   // their snapshot before applying any newly confirmed rewards.
   if (pendingScene) {
-    pendingScene.discovered = [...new Set([...pendingScene.discovered, ...state.discovered, ...placeById[pendingScene.place].exits])];
+    pendingScene.discovered = [...new Set([...pendingScene.discovered, ...state.discovered, ...visibleExits(state,pendingScene.place)])];
     // Pending turns hold a partial journal and may predate career tracking.
     // Carry the committed baseline forward, then count the staged receipts once.
     pendingScene.career ??= structuredClone(state.career);
@@ -505,7 +507,7 @@ export function setLocation(state, placeId, {arriving=false,via=null}={}) {
   const npc = floorNpc(state,floor,arriving);
   if (npc?.met) includeScenePeople(state,[npc.name]);
   state.collaborators = [];
-  state.discovered = [...new Set([...state.discovered, placeId, ...placeById[placeId].exits])];
+  state.discovered = [...new Set([...state.discovered, placeId, ...visibleExits(state,placeId)])];
   if (via && !state.visited.includes(via)) state.visited.push(via);
   if (!state.visited.includes(placeId)) state.visited.push(placeId);
   discoverSchedules(state);
@@ -525,6 +527,7 @@ export function moveTo(state, placeId) {
   const visitedRoute=!via && !exits.includes(placeId) && hasPlace(placeId) ? visitedTravelRoute(state,placeId) : [];
   const rpFast = isRpFocusMode(state) && hasPlace(placeId) && placeId !== state.place
     && (placeById[placeId].towerFloor == null || canEnterFloor(state, placeById[placeId].towerFloor).ok);
+  if (hiddenPlace(state,placeId)) throw new Error(canaanBarred(state) ? canaanBarredMessage() : '지도에서 발견한 곳을 골라 줘.');
   if (!hasPlace(placeId) || (!via && !exits.includes(placeId) && !visitedRoute.length && !rpFast)) {
     throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }

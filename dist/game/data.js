@@ -127,7 +127,7 @@ export const PLACES = [
     description:'모래 언덕 위로 계단 진 돌산이 앉아 있다. 그 그림자가 닿는 곳에만 천막이 줄지어 섰고, 해가 기울자 천막들이 한 칸씩 그림자를 따라 자리를 옮긴다.',
   },
   {
-    id:'charwood', name:'숯메', region:'산군숲 · 숯가마 마을', exits:['fourways','scalemere','snowcrest'],
+    id:'charwood', name:'숯메', region:'산군숲 · 숯가마 마을', exits:['fourways','scalemere','snowcrest','promisehold'],
     label:'CHARWOOD',
     description:'숲 가장자리 비탈에 흙가마 여럿이 엎드려 연기를 뿜는다. 마을 뒤 나무마다 색 끈이 매여 있고, 그 너머 깊은 숲에서는 바람이 없는데도 잎이 한 방향으로 눕는다.',
   },
@@ -152,7 +152,7 @@ export const PLACES = [
     description:'모래 비탈 아래로 집 열한 채가 흩어져 있다. 선착장은 하나뿐이고 간판 단 집은 없다. 물결마다 볕이 잘게 부서져 눈이 부시다.',
   },
   {
-    id:'snowcrest', name:'눈마루', region:'흰등성이 설산 · 대성당 고을', exits:['charwood','feverbloom'],
+    id:'snowcrest', name:'눈마루', region:'흰등성이 설산 · 대성당 고을', exits:['charwood','feverbloom','promisehold'],
     label:'SNOWCREST',
     description:'눈 덮인 산마루에 흰 대성당과 종탑이 선다. 푸른 그림자 속 계단마다 새벽에 치운 눈이 양쪽으로 쌓였고, 어디선가 삽 소리만 들린다.',
   },
@@ -165,6 +165,11 @@ export const PLACES = [
     id:'feverbloom', name:'열꽃성', region:'닫힌 동쪽 대로 · 닫힌 교역 도시', exits:['fourways','snowcrest','glowmarsh'],
     label:'FEVERBLOOM',
     description:'붉은 꽃덩굴이 높은 성벽을 뒤덮었다. 굳게 닫힌 성문 앞에 수도회의 흰 천막과 소독 연기가 오르고, 성 안쪽에서는 아무 소리도 나지 않는다.',
+  },
+  {
+    id:'promisehold', name:'약속굴', region:'흰등성이 설산 · 납골당 뒤 옛 은광', exits:['snowcrest','charwood'],
+    label:'PROMISEHOLD',
+    description:'얼음 납골당 뒤 나무문을 지나면 옛 은광이 넓게 열린다. 접지 않은 이삿짐 상자가 벽을 따라 쌓였고, 갱도 천장 얼음창으로 푸른 빛이 내려온다.',
   },
 ];
 

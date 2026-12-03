@@ -293,8 +293,20 @@ function computeCharacterAffinities(state) {
       if (line.role==='companion') person(sceneSpeaker(line,state));
       if (!recoveryTurn && line.role==='system') {
         if (Array.isArray(line.ascentParty)) line.ascentParty.forEach(person);
+        // 장면이 직접 정한 호감 변화(가나안 간부 시작, 사공묵이 길표를 본 일 등). 한 줄에 한 번만 센다.
+        const shifts = [].concat(line.affinityShift || []).filter(shift => shift?.person && Number.isInteger(shift.points));
         if (line.cityEvent && Array.isArray(line.people) && !line.recoveryAction) {
-          for (const name of line.people) awardOnce(person(name),'event:'+line.cityEvent,2,day);
+          for (const name of line.people) {
+            if (!shifts.some(shift => shift.person === name)) awardOnce(person(name),'event:'+line.cityEvent,2,day);
+          }
+        }
+        for (const shift of shifts) {
+          const record = person(shift.person);
+          const key = 'shift:'+line.id+':'+shift.person;
+          if (record && !record.seen.has(key)) {
+            record.seen.add(key);
+            addScore(record,shift.points);
+          }
         }
         // 종루 소식 결말을 함께 맺은 동행은 함께 겪은 현장 사건으로 센다.
         if (line.worldEvent?.resolved && Array.isArray(line.worldEvent.party)) {

@@ -433,6 +433,17 @@ for script, town, neighbours in OUTER_TOWNS:
     assert value("SELECT count(*) FROM training_discovery WHERE place_id=? AND save_id NOT IN (SELECT save_id FROM training_progress WHERE place_id IN (%s))" % ','.join('?'*len(neighbours)),(town,*neighbours)) == 0
     db.execute("UPDATE training_progress SET place_id=?,turn=turn+1 WHERE save_id=? AND place_id=?",(town,at_bellgate,neighbours[0]))
     db.execute("UPDATE training_progress SET place_id=?,turn=turn+1 WHERE save_id=? AND place_id=?",(neighbours[0],at_bellgate,town))
+# 약속굴은 숨은 장소다. 설명 행(world_*)과 기존 기록의 발견 행 없이 장소·길·상점·의뢰만 연다.
+visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))
+discoveries = value("SELECT count(*) FROM training_discovery")
+db.executescript((MODEL/'25_promisehold.sql').read_text(encoding='utf-8'))
+assert list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal')) == visits
+assert value("SELECT label FROM training_place WHERE id='promisehold'") == '약속굴'
+assert value("SELECT count(*) FROM world_town WHERE id='promisehold'") == 0
+assert sorted(r[0] for r in db.execute("SELECT destination FROM training_exit WHERE origin='promisehold'")) == ['charwood','snowcrest']
+assert value("SELECT count(*) FROM field_shop_stock WHERE place_id='promisehold'") == 2
+assert value("SELECT count(*) FROM field_quest_definition WHERE place_id='promisehold'") == 2
+assert value("SELECT count(*) FROM training_discovery") == discoveries
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 assert value('PRAGMA integrity_check')=='ok'
 print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards, cascade, 200-floor tower DB, outer-world regions, and the 사과울 route.')

@@ -2,12 +2,14 @@ import { actionButton, escapeHTML as escape, icon, renderButton, renderTabs } fr
 import {PLACES, placeById} from '../game/data.js';
 import {canEnterFloor, floorByNumber, isFloorRecorded} from '../game/tower-db.js';
 import {travelExits,visitedTravelRoute} from '../game/travel-exits.js';
+import {hiddenPlace,visibleExits} from '../game/canaan.js';
 
 const signposts = new Set(['hall','bellgate','tower0','forestEntrance']);
 const rpFocusPlaces = new Set(['bellgate','redforge','sailport','floodgarden','orchardfold','tower0','forestEntrance']);
 
 export function mapPlaces(state, current = state?.place || 'bellgate') {
-  const known = new Set([current,...placeById[current].exits,...(state?.discovered || []),...(state?.visited || [])]);
+  const known = new Set([current,...visibleExits(state,current),...(state?.discovered || []),...(state?.visited || [])]);
+  for (const id of [...known]) if (id !== current && hiddenPlace(state,id) && !state?.visited?.includes(id)) known.delete(id);
   const fastSet = state?.ui?.rpFocus === true ? rpFocusPlaces : null;
   return PLACES.filter(place=>known.has(place.id) || signposts.has(place.id) || fastSet?.has(place.id)).map(place=>
     known.has(place.id) || fastSet?.has(place.id) ? chartedPlace(state,place) : {...place,signposted:true});
@@ -42,6 +44,7 @@ export const outerPoints = Object.freeze({
   snowcrest: [500, 740],
   glowmarsh: [380, 700],
   feverbloom: [450, 830],
+  promisehold: [560, 780],
 });
 const towerPoints = {
   prep: [148, 344],

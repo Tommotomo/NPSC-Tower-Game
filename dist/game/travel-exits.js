@@ -1,5 +1,6 @@
 import {placeById} from './data.js';
 import {canEnterFloor} from './tower-db.js';
+import {visibleExits} from './canaan.js';
 
 function returnGate(line) {
   return line.role==='system' && (line.relicGateName || line.npcService?.kind==='route-home');
@@ -7,7 +8,7 @@ function returnGate(line) {
 
 export function travelExits(state,from=state.place,returnGates=null) {
   const place=placeById[from];
-  if (!place?.towerFloor || place.exits.includes('tower0')) return place?.exits || [];
+  if (!place?.towerFloor || place.exits.includes('tower0')) return visibleExits(state,from);
   const unlocked=returnGates ? returnGates.has(from) : state.log?.some(line=>line.place===from && returnGate(line));
   return unlocked ? [...place.exits,'tower0'] : place.exits;
 }

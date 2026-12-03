@@ -12,6 +12,8 @@ import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolFo
 const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest','glowmarsh','feverbloom'];
 const routes = {
   ...Object.fromEntries(TOWN_IDS.map(id => [id, castCanon.filter(person => person.haunts?.includes(id)).map(person => person.name)])),
+  // 약속굴은 열린 등반자만 들어오는 숨은 장소다. 출몰 인물은 Atlas 명부에 싣지 않고 여기에만 둔다.
+  promisehold:['모세','미리암','카인'],
   hall:['남라온','단우주','하늘','원새벽'],
   prep:['남라온','단우주'],
   gate:['남라온','하늘'],
@@ -131,6 +133,11 @@ const localObservable = {
     채이레:'고물상 좌판 앞에서 덩굴 속에서 나온 쇠붙이를 손대지 않은 채 하나씩 유품과 고물로 가른다.',
     남궁헌:'검역 관문 탁자에서 봉쇄 당시의 약속 문서를 펴고, 꽃이 지면 문을 연다는 줄을 오래 들여다본다.',
     카인:'성벽 바깥 덩굴을 걷어 돌의 결을 살피다가, 검역 수사가 다가오자 지도를 접는다.',
+  },
+  promisehold:{
+    모세:'집회 동굴 바위 계단에 앉아 이삿짐 상자를 고르는 가족과 눈높이를 맞추고 이야기한다. 종이 내려오자 가장 먼저 손을 무릎에 내려놓는다.',
+    미리암:'갱도 얼음창 아래 온실 이랑에서 독초 잎을 따 바구니에 담고, 벌레 먹은 잎까지 손가락으로 세어 장부에 적는다.',
+    카인:'새길 작업장에서 갱도 지도와 그 위에 사는 집들의 지붕 그림을 겹쳐 놓고 버팀목 날짜를 하나씩 맞춰 본다.',
   },
 };
 

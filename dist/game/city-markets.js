@@ -277,6 +277,24 @@ export const cityMarkets = {
       description:'관문 마스크가 떨어졌고, 붉은 덩굴 거리의 목록 몇 장이 비에 바랬다. 검역 수사와 유품 정리인이 함께 부탁한다.',
       objective:'열꽃성에서 약초 마스크와 유품 목록 용지를 각각 사용한 뒤 관문 장부 탁자에 알린다.'},
   },
+  promisehold: {
+    merchant:'가나안 배급소 창구',
+    items:[
+      {key:'mine-prop',name:'갱도 버팀목',price:3,category:'도구',subcategory:'공예·수리',
+        description:'새길 갱도에 세우는 짧은 참나무 버팀목. 카인의 조가 한쪽 끝에 날짜를 새겨 둔다.',
+        finding:'버팀목을 갱도 벽에 대고 쐐기를 박자 천장에서 흘러내리던 돌가루가 멎는다. 지나던 광부가 버팀목 끝의 날짜를 보고, 오늘 것이라며 고개를 끄덕인다.'},
+      {key:'moving-cord',name:'이삿짐 끈',price:2,category:'도구',subcategory:'운반·수납',
+        description:'이삿짐 상자를 묶는 납작한 삼끈. 매듭마다 가족 이름 첫 글자를 물들인 실이 끼워져 있다.',
+        finding:'끈으로 상자를 묶고 이름 실을 끼우자, 상자 주인 아이가 제 이름 글자를 손가락으로 짚어 본다. 그러고는 끈을 한 번 더 당겨 매듭을 확인한다.'},
+    ],
+    visit:{id:'door-rule',name:'문 크기 나무자',coins:8,
+      description:'갱도 문지기가 처음 온 손에게 일을 둘 맡긴다. 이삿짐이 새 집 문에 들어가는지 나무자로 재는 일과, 명부실에서 이름을 옮겨 적는 일이다.',
+      objective:'약속굴 갱도 문에서 나무자로 이삿짐을 재고, 명부실에서 이주 가족 이름을 옮겨 적은 뒤 배급소 창구에 알린다.',
+      steps:[['나무자로 이삿짐 재기','measure-door'],['명부실에서 이름 옮겨 적기','ledger-copy']]},
+    supply:{id:'ration-run',name:'새길 끝 배급',coins:9,
+      description:'숯메 쪽 새길 끝에 버팀목이 모자라고, 떠날 가족의 상자는 아직 묶이지 않았다. 배급소가 둘 다 맡아 달라고 한다.',
+      objective:'약속굴에서 갱도 버팀목과 이삿짐 끈을 각각 사용한 뒤 배급소 창구에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -418,6 +436,12 @@ const tradeRedBloom = localItem('trade-redbloom','말린 붉은 덩굴꽃',7,'�
   '열꽃성 성벽 덩굴꽃을 말렸다. 반딧늪 해독사는 양에 따라 약으로도 독으로도 부른다.',{originPlace:'feverbloom'});
 const tradeWallGlass = localItem('trade-wallglass','성벽 유리 조각',8,'기념품','선물·기념품',
   '덩굴 속에서 찾은 옛 창유리. 고물상이 유품이 아니라는 확인을 받은 것만 판다.',{originPlace:'feverbloom'});
+const tradeUndersnowHerb = localItem('trade-undersnowherb','눈 아래 독초 묶음',8,'기념품','선물·기념품',
+  '약속굴 얼음창 아래에서 자란 독초를 말려 묶은 것. 미리암의 온실에서 나오며, 벌레 먹은 잎까지 함께 묶여 있다.',{originPlace:'promisehold'});
+const tradeSilverChip = localItem('trade-silverchip','은광 부스러기',6,'기념품','선물·기념품',
+  '수도회가 버린 옛 은광 벽에서 떨어진 은 부스러기. 가나안 아이들이 이삿짐 상자에 하나씩 넣어 다닌다.',{originPlace:'promisehold'});
+const canaanWaymark = localItem('canaan-waymark','가나안 길표',0,'도구','열쇠·해제',
+  '문 크기 나무자 모양으로 깎은 손바닥만 한 나뭇조각. 숯메 쪽 새길 입구와 납골당 뒤 갱도 문에서 이것을 보이면 들여보내 준다.');
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -808,6 +832,21 @@ const townStores = {
       catalogOffer('item.gift.porcelain-cup'),
     ]),
   ],
+  promisehold:[
+    general('가나안 배급소',
+      [health,mana,warmStew,barleyRation,bandage,pureWater,hempCord],
+      [offer('item.town.antidote-brew',5),herbBundle,smokedJerky]),
+    special('이삿짐 창고',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.star-lantern'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.STR'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.porcelain-cup'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -885,11 +924,12 @@ export const townLocalExtras = {
   snowcrest: {merchant: cityMarkets.snowcrest.merchant, offers: [tradeWaxCandle, tradeWoolShawl]},
   glowmarsh: {merchant: cityMarkets.glowmarsh.merchant, offers: [tradeGlowMoss, tradeLotusRoot]},
   feverbloom: {merchant: cityMarkets.feverbloom.merchant, offers: [tradeRedBloom, tradeWallGlass]},
+  promisehold: {merchant: cityMarkets.promisehold.merchant, offers: [tradeUndersnowHerb, tradeSilverChip]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['feverbloom', 'glowmarsh', 'snowcrest', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['feverbloom', 'glowmarsh', 'snowcrest', 'promisehold', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

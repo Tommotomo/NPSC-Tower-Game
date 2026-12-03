@@ -1,5 +1,5 @@
-import {selectValue} from './select-field.js';
-import {PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS, readAvatar} from '../game/player-profile.js';
+import {selectField, selectValue} from './select-field.js';
+import {CANAAN_POSTS, PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS, readAvatar} from '../game/player-profile.js';
 import {openingHook} from '../game/opening-hooks.js';
 import {CAMPAIGN_OPENING} from '../game/campaign-opening.js';
 import {startPartyControls, readPartyStart} from './party-controls.js';
@@ -325,6 +325,16 @@ function openingPreview(player) {
     '<p data-opening-choice'+(hook ? '' : ' hidden')+'>'+h(hook?.choices[0])+'</p></aside>';
 }
 
+// 시작 소속. 가나안 간부를 고르면 약속굴과 두 갈래 길을 처음부터 알고, 세 간부와 동료 사이로 시작한다.
+function affiliationField(player) {
+  const value = player.affiliation ? (typeof player.affiliation === 'string' ? player.affiliation : player.affiliation.group+':'+player.affiliation.post) : '';
+  const options = [{value:'',label:'소속 없음'},{label:'가나안 간부',options:Object.entries(CANAAN_POSTS).map(([post,{name,superior}]) =>
+    ({value:'canaan:'+post,label:name+' · 윗사람 '+superior}))}];
+  return '<fieldset class="party-picker affiliation-picker"><legend>시작 소속</legend>'+
+    '<div class="vx-entry-field player-question"><span>소속</span>'+selectField({name:'affiliation',label:'시작 소속',options,value})+'</div>'+
+    '<p class="affiliation-hint">가나안 간부는 눈마루 뒤 아지트와 그리로 가는 길을 알고, 모세·미리암·카인과 동료 사이(직속 윗사람과는 조금 더 가까이)로 시작해.</p></fieldset>';
+}
+
 function createForm(player) {
   const fields = keys => keys.map(key=>directField(player,key)).join('');
   const section = (summary,content) => renderDisclosure({summary,className:'player-answer-group',
@@ -337,7 +347,7 @@ function createForm(player) {
       section('인물 소개와 인연',fields(['description','appearance','personality','speech','background','relationships','notes'])+avatarField(player))+
       section('이능과 생체 형질',fields(['ability','abilityDetail','bio']))+
       section('레벨과 능력치',fields(['level','rank','title'])+numbers(player.sheet))+
-    '</div>'+startPartyControls(player)+
+    '</div>'+startPartyControls(player)+affiliationField(player)+
     '<p class="builder-feedback" role="status" aria-live="polite" hidden></p>'+
     '<div class="player-editor-actions">'+renderButton({type:'submit',className:'tower-btn',label:'종문성에서 시작'})+'</div></form>';
 }
@@ -383,6 +393,8 @@ function playerDraft(form) {
     Object.assign(next,readPartyStart(form));
     next.partyChoice = selectValue(form.querySelector('[name="partyChoice"]'));
     next.partyCustom = read('partyCustom');
+    const affiliation = form.querySelector('[name="affiliation"]');
+    next.affiliation = affiliation ? selectValue(affiliation) || null : null;
   }
   return next;
 }

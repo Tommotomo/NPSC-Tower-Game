@@ -45,6 +45,7 @@ import { recallScenes, sceneSpeaker } from './scene-memory.js';
 import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './player-profile.js';
 import { cityLoreForScene, cityName } from './city-lore.js';
 import { localSceneRule } from './town-climate.js';
+import { canaanSceneRule } from './canaan.js';
 import {buildSceneInstructions} from './scene-instructions.js';
 import {readSceneObject} from './scene-response.js';
 import {validateStructuredScene} from './scene-schema.js';
@@ -438,6 +439,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     recalledScenes,
     cityLore: arrival ? cityLore.filter(section=>section.cityId===here.id) : cityLore,
     ...(!sheetInquiry && localSceneRule(state) ? {localRule:localSceneRule(state)} : {}),
+    ...(!sheetInquiry && canaanSceneRule(state) ? {secretRule:canaanSceneRule(state)} : {}),
     localEncounters:recentCityEncounters(state,current.player.turn,here.id,{
       campaignStart:current.player.sceneAction==='start-campaign',recalledTurns:new Set(recalledScenes.map(record=>record.turn)),present:roster.present,
     }),

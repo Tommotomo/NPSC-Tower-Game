@@ -105,6 +105,20 @@ function updatedSheet(original,patch) {
   return next;
 }
 
+// 시작 소속. 가나안 간부는 직책 셋 가운데 하나를 고르고, 약속굴을 처음부터 안다.
+export const CANAAN_POSTS = Object.freeze({
+  procession:Object.freeze({name:'행렬지기',superior:'모세'}),
+  greenhouse:Object.freeze({name:'온실 장부지기',superior:'미리암'}),
+  newroad:Object.freeze({name:'새길 조장',superior:'카인'}),
+});
+
+export function readAffiliation(value) {
+  if (value == null || value === '') return null;
+  const [group,post] = typeof value === 'string' ? value.split(':') : [value?.group,value?.post];
+  if (group !== 'canaan' || !Object.hasOwn(CANAAN_POSTS,post)) throw Error('시작 소속을 다시 골라 줘.');
+  return {group,post};
+}
+
 export function createPlayerProfile(input,id) {
   if (!isRecord(input)) throw Error('등반자의 설정을 확인해 줘.');
   const preset=PRESETS.find(item=>item.id===input.presetId);
@@ -121,6 +135,8 @@ export function createPlayerProfile(input,id) {
   const initial=updatedSheet(emptyPlayerSheet(),preset?.sheet ?? {});
   player.sheet=updatedSheet(initial,input.sheet ?? {});
   player.traits=traitProfile(player.bio);
+  const affiliation=readAffiliation(input.affiliation);
+  if (affiliation) player.affiliation=affiliation;
   return player;
 }
 
@@ -156,6 +172,9 @@ export function validPlayerProfile(player,turn) {
   if (!PROFILE_FIELDS.every(({key,options})=>typeof player[key]==='string' && (!options || player[key]==='' || options.includes(player[key])))
       || !(player.presetId===null || typeof player.presetId==='string')) return false;
   if (Object.hasOwn(player,'avatar') && !validAvatar(player.avatar)) return false;
+  if (Object.hasOwn(player,'affiliation')) {
+    try { if (!readAffiliation(player.affiliation)) return false; } catch { return false; }
+  }
   const {sheet,aliases}=player;
   return isRecord(sheet) && SHEET_FIELDS.every(({key,maxLength})=>typeof sheet[key]==='string' && sheet[key].length<=maxLength)
     && validNumbers(sheet.stats,STAT_FIELDS) && validNumbers(sheet.resources,RESOURCE_FIELDS) && boundedResources(sheet.resources)

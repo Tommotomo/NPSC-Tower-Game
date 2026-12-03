@@ -86,6 +86,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (scene.journey?.selectedMove || turn.action==='move' || /입탑|연습층|문지방.{0,5}통과/u.test(words)) rules.push('종문성은 탑 바깥, 노을쇠는 하층이다. 중앙 홀 연습은 선택 사항이다. journey의 실제 이동과 이전 방문을 확인해 초행과 귀환을 구분한다.');
   if (turn.action==='start-campaign' || scene.journey?.opening?.title) rules.push(chosenOpening ? '이번에 고른 첫 만남과 동행 여부는 party와 sceneNotes대로다. 예전 연습 상대는 다시 선택됐을 때만 등장한다. 동기·배경에 맞는 구체적 사건을 제시한다.' : '기록된 첫 장면과 기존 인연을 이어 간다. 도입의 제안만으로 PC가 동의하거나 출발한 것은 아니다.');
   if (scene.localRule) rules.push('localRule은 이 마을만의 날씨·관습 규칙이다. 그대로 따른다: '+scene.localRule);
+  if (scene.secretRule) rules.push('secretRule은 등반자의 소속과 가나안의 숨은 설정을 어디까지 드러낼지 정한다. 적힌 범위를 넘는 비밀은 쓰거나 암시하지 않는다: '+scene.secretRule);
   if (scene.cityLore?.length) rules.push('cityLore의 도시 관례·전설과 이 세이브에서 확인된 사건을 구분한다. 실제 현장이나 그 인물이 겪은 일로 옮기지 않는다.');
   if (floor?.boss || floor?.sideEncounter) rules.push('floor.boss는 본길, sideEncounter는 선택할 수 있는 별개 흔적이다. signs에서는 보이는 증거만, sighted에서는 확인된 정체·행동만 묘사하고 처치나 보상을 앞당기지 않는다.');
   if (floor?.boss?.intent || floor?.boss?.pressure) rules.push('floor.boss.intent의 예고와 pressure의 거리를 자세나 발놀림으로 보여 준다. 다음 공방은 등반자의 다음 선언에서 정산한다.');
