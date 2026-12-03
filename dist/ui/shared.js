@@ -6,21 +6,27 @@ export function escapeHTML(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
 }
 
+// Both labels stay in place so changing the visual theme never rerenders game state.
+export function themeLabel(original, rpg, {svg = false} = {}) {
+  const tag = svg ? 'tspan' : 'span';
+  return `<${tag} data-theme-copy="original">${escapeHTML(original)}</${tag}><${tag} data-theme-copy="rpg">${escapeHTML(rpg)}</${tag}>`;
+}
+
 export function icon(name) {
   const svg = Object.hasOwn(sceneIcons, name) ? sceneIcons[name] : '';
   return `<span class="icon scene-icon" aria-hidden="true">${svg}</span>`;
 }
 
 // attrs and HTML slots contain markup assembled by renderers. Plain labels are escaped.
-export function renderButton({label='', action='', glyph='', className='', type='button', attrs='', contentHTML}) {
+export function renderButton({label='', action='', glyph='', className='', type='button', attrs='', contentHTML, rpgLabel}) {
   const classes = className ? ` class="${escapeHTML(className)}"` : '';
   const command = action ? ` data-act="${escapeHTML(action)}"` : '';
-  const content = (glyph ? icon(glyph) : '') + (contentHTML ?? escapeHTML(label));
+  const content = (glyph ? icon(glyph) : '') + (contentHTML ?? (rpgLabel === undefined ? escapeHTML(label) : themeLabel(label, rpgLabel)));
   return `<button type="${escapeHTML(type)}"${classes}${command}${attrs ? ' '+attrs : ''}>${content}</button>`;
 }
 
-export function actionButton(label, action, glyph, className = '', attrs = '') {
-  return renderButton({label,action,glyph,className,attrs});
+export function actionButton(label, action, glyph, className = '', attrs = '', rpgLabel) {
+  return renderButton({label,action,glyph,className,attrs,rpgLabel});
 }
 
 export function drawerCloseButton(title,action='close-panel') {

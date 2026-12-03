@@ -1,4 +1,4 @@
-import { icon, escapeHTML, actionButton, actionLink, renderButton, renderDisclosure } from './shared.js';
+import { icon, escapeHTML, actionButton, actionLink, renderButton, renderDisclosure, themeLabel } from './shared.js';
 import { placeById } from '../game/data.js';
 import {travelExits} from '../game/travel-exits.js';
 import { sceneAction } from '../game/reply-turn.js';
@@ -220,7 +220,7 @@ export function sceneWriter(state, pickerHTML='') {
   const options = getComposerChoices(state).map((text,index) => renderButton({
     action:'choose', className:'tower-btn secondary scene-choice choice-plate',
     attrs:`data-id="${index}" data-turn="${state.turn}"${pending}`,
-    contentHTML:`<span class="choice-marker">${index === 0 ? 'A.' : 'B.'}</span><span class="choice-body"><span class="choice-meta dossier-mono"><span class="choice-cat">${choiceCategory(text)}</span><span class="choice-key">KEY [${index + 1}]</span></span><span class="choice-text">${h(text)}</span></span>`,
+    contentHTML:`<span class="choice-marker">${index === 0 ? 'A.' : 'B.'}</span><span class="choice-body"><span class="choice-meta dossier-mono"><span class="choice-cat">${themeLabel(choiceCategory(text), choiceCategory(text).split(' · ')[0])}</span><span class="choice-key">KEY [${index + 1}]</span></span><span class="choice-text">${h(text)}</span></span>`,
   })).join('');
   return `<form id="action-form" class="scene-writer" data-turn="${state.turn}" aria-label="장면 이어 쓰기">
     ${options ? `<div class="scene-choices" data-composer-choices role="group" aria-label="다음 행동 선택지">${options}</div>` : '<template data-composer-choices></template>'}
@@ -232,7 +232,7 @@ export function sceneWriter(state, pickerHTML='') {
         ${renderButton({action:'regenerate-scene',glyph:'refresh',className:'scene-regenerate',
           attrs:'id="regenerate-scene" aria-label="장면 다시 받기" title="다시 받을 장면이 없습니다." disabled'})}
         ${renderButton({type:'submit',className:'vx-send dossier-mono',
-          contentHTML:'<span>SEND</span><span aria-hidden="true">↗</span>',
+          contentHTML:`<span>${themeLabel('SEND', '보내기')}</span><span aria-hidden="true">↗</span>`,
           attrs:'id="scene-send" aria-label="장면에 보내기"'+(pending || (!state.ui.draft.trim() ? ' disabled' : ''))})}
       </div>
     </div>
@@ -343,7 +343,7 @@ export function sceneExitButtons(state,action='move') {
       action,
       className:'tower-btn secondary linked-chip'+(entry ? ' tower-entry' : '')+(isTarget ? ' is-target' : ''),
       attrs:`data-id="${h(to)}" data-turn="${state.turn}" aria-label="${h(locked ? label+' · '+locked : accessible)}"${locked ? ' title="'+h(locked)+'"' : ''}${state.pendingReply || locked ? ' disabled' : ''}`,
-      contentHTML:`<span class="dossier-mono linked-arrow" aria-hidden="true">${floor < here.towerFloor ? '↘' : '↗'}</span><span>${h(label)}${locked ? ' · 잠김' : ''}</span>${isTarget ? '<span class="dossier-mono linked-target-tag">[TARGET]</span>' : ''}`,
+      contentHTML:`<span class="dossier-mono linked-arrow" aria-hidden="true">${floor < here.towerFloor ? '↘' : '↗'}</span><span>${h(label)}${locked ? ' · 잠김' : ''}</span>${isTarget ? `<span class="dossier-mono linked-target-tag">${themeLabel('[TARGET]', '[목적지]')}</span>` : ''}`,
     });
   }).join('');
 }
@@ -353,7 +353,7 @@ function turnCaption(state) {
 }
 
 function sceneRouteNav(state) {
-  return `<nav class="vx-scene-exits" aria-label="인접 장소로 이동"><span class="dossier-mono linked-k">LINKED //</span><div class="linked-list">${sceneExitButtons(state)}</div></nav>`;
+  return `<nav class="vx-scene-exits" aria-label="인접 장소로 이동"><span class="dossier-mono linked-k">${themeLabel('LINKED //', '이어진 길')}</span><div class="linked-list">${sceneExitButtons(state)}</div></nav>`;
 }
 
 function sceneLinkedActions(state) {
@@ -403,7 +403,7 @@ export function sceneArtwork(state,{controls=true}={}) {
       </div>
       <div class="scene-banner-bottom">
         <div class="vx-scene-caption">
-          <span class="dossier-mono sector-kicker">[ ↘ CURRENT SECTOR ]</span>
+          <span class="dossier-mono sector-kicker">${themeLabel('[ ↘ CURRENT SECTOR ]', '여정이 머무는 곳')}</span>
           <${heading} data-type-text="scene:name" data-type-value="${h(here.name)}">${h(here.name)}</${heading}>
         </div>
         <p class="scene-banner-desc">${h(here.description)}</p>
@@ -423,11 +423,11 @@ export function sceneView({state, companion, statusTab = 'status', notebookOpen 
       </div>
       <article class="stage-reading" aria-labelledby="stage-reading-title">
         <header class="stage-reading-head hatch-strip">
-          <h2 id="stage-reading-title" class="dossier-mono">[ ↘ NARRATIVE // ${h(sceneReadingTitle(state))} ]</h2>
+          <h2 id="stage-reading-title" class="dossier-mono">${themeLabel('[ ↘ NARRATIVE // ', '')}${h(sceneReadingTitle(state))}${themeLabel(' ]', '')}</h2>
           <div class="stage-reading-tools">
             <span id="stage-receiving-badge" class="stage-receiving-badge dossier-mono" hidden><i class="stage-receiving-dot" aria-hidden="true"></i><span data-receiving-label>RECEIVING</span></span>
             <div class="stage-font-picker" title="현재 장면 글자 크기">
-              <span class="dossier-mono stage-font-k">FONT</span>
+              <span class="dossier-mono stage-font-k">${themeLabel('FONT', '글자')}</span>
               ${sceneFontSelectHTML(undefined, {compact: true})}
             </div>
           </div>

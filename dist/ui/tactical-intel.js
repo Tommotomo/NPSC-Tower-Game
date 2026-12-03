@@ -10,7 +10,7 @@ import {npcProgress} from '../game/npc-progression.js';
 import {statusData} from './status-data.js';
 import {affinityReading} from './affinity.js';
 import {castCurrentJobLabel, castPerson} from '../game/cast-library.js';
-import {actionButton, escapeHTML as h} from './shared.js';
+import {actionButton, escapeHTML as h, themeLabel} from './shared.js';
 
 const presenceLabels = {party:'파티원', npc:'현장 NPC', extra:'엑스트라'};
 const presenceOrder = {party:0, npc:1, extra:2};
@@ -418,8 +418,8 @@ export function renderPresenceIntelPanel(state) {
   const activeCount = nearby.length;
 
   const badgeHTML = activeCount > 0
-    ? `<span class="dossier-mono presence-count is-active">● ${activeCount} ACTIVE</span>`
-    : `<span class="dossier-mono presence-count">○ 0 ACTIVE</span>`;
+    ? `<span class="dossier-mono presence-count is-active">● ${activeCount}${themeLabel(' ACTIVE', '명')}</span>`
+    : `<span class="dossier-mono presence-count">○ 0${themeLabel(' ACTIVE', '명')}</span>`;
 
   let peopleHTML;
   if (!activeCount) {
@@ -484,7 +484,7 @@ export function renderPresenceIntelPanel(state) {
   const cluesHTML = `
     <div class="intel-clues">
       <div class="intel-clues-head dossier-mono">
-        <span>FIELD CLUES</span>
+        <span>${themeLabel('FIELD CLUES', '주변의 단서')}</span>
         <span class="intel-clues-count">${unlockedCount} / ${clues.length}</span>
       </div>
       <div class="intel-clues-list">
@@ -492,7 +492,7 @@ export function renderPresenceIntelPanel(state) {
           <button type="button" class="intel-clue-btn${c.unlocked ? ' is-open' : ''}" data-act="inspect-clue" data-clue-id="${h(c.id)}" data-clue-code="${h(c.code)}" data-clue-title="${h(c.unlocked ? c.title : '미발견 단서')}" data-clue-desc="${h(c.unlocked ? c.desc : c.hint)}">
             <span class="intel-clue-row">
               <span class="intel-clue-name"><span class="dossier-mono intel-clue-code">${h(c.code)}</span>${h(c.unlocked ? c.title : '미발견 단서')}</span>
-              <span class="dossier-mono intel-clue-state">${c.unlocked ? 'OPEN' : 'LOCK'}</span>
+              <span class="dossier-mono intel-clue-state">${c.unlocked ? themeLabel('OPEN', '발견') : themeLabel('LOCK', '미발견')}</span>
             </span>
             ${c.unlocked ? `<span class="intel-clue-desc">${h(c.desc)}</span>` : ''}
           </button>
@@ -504,10 +504,10 @@ export function renderPresenceIntelPanel(state) {
   return `
     <section class="dossier-panel presence-panel" aria-label="현장 대면 및 단서">
       <div class="dossier-panel-head hatch-strip">
-        <span class="dossier-stamp">[ ↘ PRESENCE // INTEL ]</span>
+        <span class="dossier-stamp">${themeLabel('[ ↘ PRESENCE // INTEL ]', '곁에 있는 이들')}</span>
         <div class="presence-head-actions">
           ${badgeHTML}
-          ${actionButton('MANAGE ›', 'open-panel', '', 'presence-manage-btn dossier-mono', 'data-id="companion" aria-label="동반자 및 만남 관리 열기"')}
+          ${actionButton('MANAGE ›', 'open-panel', '', 'presence-manage-btn dossier-mono', 'data-id="companion" aria-label="동반자 및 만남 관리 열기"', '인연 ›')}
         </div>
       </div>
       <div class="presence-body">

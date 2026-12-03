@@ -1,6 +1,9 @@
 @import url('./scene/design-tokens.css');
 @import url('./scene/design-system.css');
 
+/* Shared renderers also appear in guides that do not load the optional RPG skin. */
+[data-theme-copy="rpg"] { display:none; }
+
 /* The original design-system stylesheet defines the icon sizing within .app.
    A dialog can also be mounted beside the shell. */
 :where(.scene-icon) {

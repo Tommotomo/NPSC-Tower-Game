@@ -242,6 +242,8 @@ html[data-skin="field"] .top-actions .settings-toggle {
 .sfx-preview-btn { min-height: 28px !important; padding: 3px 10px !important; font-size: 12px !important; flex: none; }
 
 .display-setting-group { display: grid; gap: 6px; min-width: 0; }
+.visual-theme-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.game-settings .visual-theme-btn { justify-content: center; min-height: 40px; }
 .display-setting-label { font-size: .82rem; font-weight: 650; color: var(--console-secondary); }
 .layout-width-grid {
   display: grid;

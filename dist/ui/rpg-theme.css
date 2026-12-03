@@ -1,0 +1,481 @@
+/* Optional RPG skin. Existing game layout and original theme remain in their source styles. */
+[data-theme-copy="rpg"] { display:none !important; }
+html[data-visual-theme="rpg"] [data-theme-copy="original"] { display:none !important; }
+html[data-visual-theme="rpg"] [data-theme-copy="rpg"] { display:inline !important; }
+
+html[data-skin="field"][data-visual-theme="rpg"] {
+  --bg-canvas:#645040;
+  --bg-header:transparent;
+  --bg-panel:#f1e5cd;
+  --bg-elevated:#e5d4b4;
+  --bg-input:#f7eedb;
+  --border-hair:#c4ad83;
+  --border-strong:#9a7d48;
+  --ink-primary:#3b2f22;
+  --ink-secondary:#5e4b33;
+  --ink-muted:#6c593d;
+  --point:#9d1b1b;
+  --point-text:var(--point);
+  --point-soft:color-mix(in srgb,var(--point) 12%,transparent);
+  --point-border:var(--point);
+  --sub:#d18f00;
+  --sub-soft:color-mix(in srgb,var(--sub) 12%,transparent);
+  --sub-border:var(--sub);
+  --sub-ink:#201810;
+  /* Gold fills and borders retain the selected hue; gold text uses a legible shade on parchment. */
+  --sub-text:color-mix(in srgb,var(--sub) 56%,#201810);
+  --map-bg:#dfcda8;
+  --fantasy-gold:#97713a;
+  --fantasy-gold-soft:#d8be89;
+  --fantasy-hp:var(--point);
+  --fantasy-mp:var(--sub);
+  --fantasy-paper-shade:#a7854f14;
+  --console-alert:var(--point-soft);
+  --console-alert-ink:var(--point);
+  --console-on-accent:#fff7e7;
+  --console-accent-text:var(--point-text);
+  --console-selected:var(--point-soft);
+  --field-accent:var(--point);
+  --stat-value:var(--ink-primary);
+  --stat-label:var(--ink-muted);
+  --stat-missing:var(--ink-muted);
+  --ui-scroll-thumb:#9a7d4866;
+  --dot-color:transparent;
+  --hatch-color:transparent;
+  --map-grid:transparent;
+  --play-dots:none;
+  --fantasy-serif:"Paperlogy";
+  --kr-font:"Paperlogy";
+  --dossier-font:"Paperlogy";
+  --dossier-mono:"Paperlogy";
+  --ui-font:"Paperlogy";
+  --wa-font-family-body:"Paperlogy";
+  --wa-font-family-heading:"Paperlogy";
+  --wa-font-family-code:"Paperlogy";
+  --field-type:"Paperlogy";
+  --field-mono:"Paperlogy";
+  --field-pixel:"Paperlogy";
+  --tower-sans:"Paperlogy";
+  --tower-serif:"Paperlogy";
+  --vx-serif:"Paperlogy";
+  --scene-font:"Paperlogy";
+  --sidebar-face:"Paperlogy";
+  --preview-font-stack:"Paperlogy";
+  color-scheme:light;
+}
+html[data-skin="field"][data-visual-theme="rpg"] body,
+html[data-skin="field"][data-visual-theme="rpg"] .app.tower-app {
+  background-color:var(--bg-canvas);
+  background-image:none;
+  background-size:auto;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.dossier-panel,.status-notebook.play-rail) {
+  border-color:var(--border-strong);
+  border-radius:3px;
+  box-shadow:inset 0 0 0 3px var(--bg-panel),inset 0 0 0 4px var(--fantasy-gold-soft),0 2px 6px #00000024;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.hatch-strip,.sb-cover,.sb-page,.scene-writer,.play-stage,.presence-intel,.pathway-panel) {
+  background-image:linear-gradient(90deg,var(--fantasy-paper-shade),transparent 28%,transparent 72%,var(--fantasy-paper-shade));
+}
+html[data-skin="field"][data-visual-theme="rpg"] .hatch-strip {
+  background-color:var(--bg-elevated);
+  box-shadow:inset 0 1px #ffffff16,inset 0 -1px var(--fantasy-gold-soft);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-panel::before,
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-panel::after {
+  border-color:var(--fantasy-gold);
+  background:var(--fantasy-gold-soft);
+  transform:rotate(45deg);
+  box-shadow:0 0 0 2px var(--bg-canvas);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .scene-reticle-frame {
+  opacity:0;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .vx-scene-art {
+  border-color:var(--fantasy-gold);
+  box-shadow:inset 0 0 0 3px #c6a77570;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.scene-banner-scrim) {
+  background:linear-gradient(90deg,#20180eaa,#2d231240 70%),linear-gradient(0deg,#22170eaa,transparent 80%);
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.scene-floor-pill,.scene-banner-telemetry) {
+  color:#f5e9ca;
+  background-color:#332618ab;
+  border-color:#d0ad72a0;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.vx-scene-caption h1,.scene-banner-desc,.sector-kicker) {
+  color:#fff1d3;
+  text-shadow:0 1px 3px #20150f;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.sb-id-head>h2,.vx-scene-caption h1,.stage-reading-head h2,.dossier-stamp,.pathway-panel .dossier-panel-head,.presence-name,.sb-radar-head,.sb-profile-link) {
+  font-family:var(--fantasy-serif);
+  font-style:normal;
+  letter-spacing:0;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.mastmark .wordmark,.mastmark .brand-title) {
+  font-family:var(--fantasy-serif);
+  font-style:normal;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-brand-sub {
+  letter-spacing:.1em;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.topbar,.topinner) {
+  background-color:var(--bg-header);
+  border-color:var(--fantasy-gold);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-vital[data-resource="hp"] {--sb-signal:var(--fantasy-hp)}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-vital[data-resource="mp"] {--sb-signal:var(--fantasy-mp)}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-mini-ecg {
+  visibility:hidden;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.seg-grid,.sb-seg-fill::after,.presence-hp-track::after) {
+  opacity:0;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .status-notebook .sb-vital[data-resource] .sb-seg-fill {
+  background:linear-gradient(0deg,var(--sb-signal),color-mix(in srgb,var(--sb-signal) 65%,#ead7ac));
+  animation:none;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.sb-vital-channel,.sb-exp-track) {
+  border-color:var(--border-hair);
+  border-radius:3px;
+  background:var(--bg-elevated);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-exp-fill {
+  background:var(--fantasy-gold);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-radar-card {
+  border-color:var(--border-hair);
+  background:var(--bg-input);
+  box-shadow:inset 0 0 22px var(--fantasy-paper-shade);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-radar-svg>line:nth-child(-n+2) {opacity:0}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-radar-svg>polygon {
+  stroke:var(--fantasy-gold);
+  fill:color-mix(in srgb,var(--fantasy-gold) 7%,transparent);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-radar-svg>polygon:nth-of-type(2) {fill:none;stroke-dasharray:none;opacity:.45}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-radar-svg>[data-radar-poly] {
+  fill:var(--sub-soft);
+  stroke:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-radar-svg>[data-radar-vertex] {
+  fill:var(--fantasy-gold);
+  stroke:var(--bg-panel);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .sb-radar-svg>text {fill:var(--ink-secondary)}
+html[data-skin="field"][data-visual-theme="rpg"] .tower-app :is(button,input,select,textarea,.tower-btn,.topbutton,.vx-compose-box,.floor-map__row,.split-tag) {
+  border-radius:3px;
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.scene-choice,.scene-choice-btn,.vx-choice) {
+  border-color:var(--border-strong);
+  background:var(--bg-input);
+  color:var(--ink-primary);
+  box-shadow:inset 0 0 0 2px var(--bg-panel);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .tower-app .sb-tabs>button[role="tab"][aria-selected="true"] {
+  background:var(--point-soft);
+  color:var(--point-text);
+  border-color:var(--fantasy-gold);
+  box-shadow:inset 0 2px var(--fantasy-gold);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map {
+  --map-ink:var(--ink-primary);
+  --map-muted:var(--ink-secondary);
+  --map-gold:var(--point);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__viewport {
+  background:radial-gradient(ellipse at center,transparent 50%,var(--fantasy-paper-shade)),var(--map-bg);
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.floor-map__node-plate,.floor-map__caption) {
+  color:var(--ink-primary);
+  background:var(--bg-input);
+  border-color:var(--fantasy-gold);
+  box-shadow:0 1px 3px #00000026;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__route {stroke:var(--fantasy-gold)}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__route.is-picked {stroke:var(--point)}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__pin[data-state="here"] :is(.floor-map__node-plate,.floor-map__caption) {
+  background:var(--point);
+  color:var(--console-on-accent);
+  border-color:var(--point-border);
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.floor-map__bottom,.sb-bottom,.presence-summary,.intel-clues-head) {
+  background-color:var(--bg-elevated);
+  border-color:var(--border-hair);
+  color:var(--ink-secondary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .presence-avatar {
+  border-color:var(--fantasy-gold);
+  box-shadow:0 0 0 2px var(--bg-panel),0 0 0 3px var(--border-hair);
+  border-radius:3px;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .presence-hp-fill {background:var(--fantasy-hp)}
+html[data-skin="field"][data-visual-theme="rpg"] .presence-exp-fill {background:var(--fantasy-gold)}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.dossier-panel-head,.stage-reading-head,.sb-radar-head) {
+  color:var(--ink-secondary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] [data-scan]::after {animation:none;opacity:0}
+html[data-skin="field"][data-visual-theme="rpg"] .tower-app :is(.top-objective-bar,.sb-growth-cell,.scene-choices .choice-plate.scene-choice,.intel-clue-btn) {
+  background:var(--bg-input);
+  color:var(--ink-primary);
+  border-color:var(--border-hair);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .tower-app .intel-clue-btn.is-open {
+  background:var(--bg-elevated);
+  border-color:var(--sub-border);
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.floor-map__key,.floor-map__zoom,.floor-map__zoom button,.floor-map__status) {
+  color:var(--ink-secondary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__routes text {
+  fill:var(--ink-secondary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__pin .floor-map__node-plate {
+  background:var(--bg-input);
+  border-color:var(--fantasy-gold);
+  color:var(--ink-primary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__pin .floor-map__caption {
+  background:transparent;
+  box-shadow:none;
+  color:inherit;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__pin[data-state="here"] .floor-map__node-plate {
+  background:var(--point);
+  color:var(--console-on-accent);
+  border-color:var(--point-border);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__node-notch {opacity:0}
+html[data-skin="field"][data-visual-theme="rpg"] .beacon-diamond {border-color:var(--fantasy-gold);animation:none;opacity:.35}
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-emblem {filter:sepia(.85) saturate(.6)}
+html[data-skin="field"][data-visual-theme="rpg"] .key-dot.is-target {background:var(--fantasy-gold)}
+html[data-skin="field"][data-visual-theme="rpg"] .key-dot.is-visited {background:var(--sub)}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__target-bang {background:var(--fantasy-gold);color:var(--bg-input)}
+
+/* Explicit descendants also cover number labels, SVG text and native controls. */
+html[data-skin="field"][data-visual-theme="rpg"],
+html[data-skin="field"][data-visual-theme="rpg"] *,
+html[data-skin="field"][data-visual-theme="rpg"] *::before,
+html[data-skin="field"][data-visual-theme="rpg"] *::after {
+  font-family:"Paperlogy" !important;
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .top-objective-bar,
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .top-objective-bar:hover {
+  background:var(--point);
+  border-color:var(--point);
+  color:var(--console-on-accent);
+  box-shadow:inset 0 1px #ffffff18;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .top-objective-bar :is(.top-obj-k,.top-obj-text,.top-obj-icon,.top-obj-shortcut,span,svg) {
+  color:var(--console-on-accent);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .top-obj-diamond {
+  border-color:var(--console-on-accent);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .status-notebook>.sb-book>.dossier-panel-head {
+  background:var(--point);
+  border-color:var(--point);
+  box-shadow:inset 0 1px #ffffff18,inset 0 -1px #3c0d192b;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .status-notebook>.sb-book>.dossier-panel-head .dossier-stamp {
+  color:var(--console-on-accent);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .status-notebook.play-rail {
+  border-top-color:var(--point);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .status-notebook .sb-tabs>button[role="tab"][aria-selected="true"],
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__tabs>button[role="tab"][aria-selected="true"] {
+  background:var(--sub);
+  color:var(--sub-ink);
+  border-color:var(--sub);
+  box-shadow:inset 0 1px #ffffff16;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__pin[data-state="here"] .floor-map__node-plate {
+  background:var(--point);
+  color:var(--console-on-accent);
+  border-color:var(--point);
+  box-shadow:0 0 0 2px var(--map-bg),0 0 0 3px var(--point-border);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__route.is-picked {
+  stroke:var(--point);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .floor-map__pin[aria-pressed="true"]:not([data-state="here"]) .floor-map__node-plate {
+  border-color:var(--point);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .scene-choices .choice-plate.scene-choice {
+  border-left-color:var(--point);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .scene-choices .choice-marker {
+  background:var(--point);
+  color:var(--console-on-accent);
+  border-color:var(--point);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .scene-choices .choice-plate.scene-choice:is(:hover,:focus-visible) {
+  background:var(--point-soft);
+  border-color:var(--point);
+  box-shadow:inset 0 0 0 1px var(--point-border);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .scene-writer .vx-send:enabled {
+  background:var(--point);
+  color:var(--console-on-accent);
+  opacity:1;
+  box-shadow:inset 0 1px #ffffff21;
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .scene-writer .vx-send:enabled:hover {
+  background:color-mix(in srgb,var(--point) 82%,#000);
+  color:var(--console-on-accent);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .scene-writer .vx-send:disabled {
+  background:var(--bg-elevated);
+  color:var(--ink-muted);
+  opacity:.55;
+  box-shadow:none;
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .scene-writer .vx-compose-box:focus-within {
+  border-color:var(--point);
+  box-shadow:inset 0 0 0 1px var(--point-soft);
+}
+html[data-skin="field"][data-visual-theme="rpg"] :is(.sb-id-head>h2,.stage-reading-head h2,.presence-name) {
+  color:var(--point-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .vx-scene-exits .tower-btn:has(.linked-target-tag) {
+  background:var(--point-soft);
+  border-color:var(--point-border);
+  color:var(--point-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .vx-scene-exits .tower-btn:has(.linked-target-tag) .linked-target-tag {
+  color:var(--point-text);
+}
+/* One secondary hue for ability/readiness/selected-state information. */
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-stat-v.is-high,
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-radar-sum,
+html[data-skin="field"][data-visual-theme="rpg"] #game .status-notebook .sb-vital[data-resource="mp"] .sb-vital-right b {
+  color:var(--sub-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-growth-cell:has(.sb-stat-v.is-high) {
+  background:var(--sub-soft);
+  border-color:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-radar-svg>[data-radar-poly] {
+  fill:var(--sub-soft);
+  stroke:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-radar-svg>[data-radar-vertex] {
+  fill:var(--sub);
+  stroke:var(--bg-input);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .status-notebook .sb-vital[data-resource="mp"] .sb-seg-fill {
+  background:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .status-notebook .sb-vital[data-resource="hp"] .sb-seg-fill {
+  background:var(--point);
+}
+/* Scenic labels stay neutral for contrast over artwork, not legacy slate blue. */
+html[data-skin="field"][data-visual-theme="rpg"] #game .vx-scene-caption .sector-kicker {
+  color:var(--console-on-accent) !important;
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game :is(.presence-count.is-active,.intel-clue-code,.stage-companion-entry>strong) {
+  color:var(--sub-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .presence-count.is-active::before,
+html[data-skin="field"][data-visual-theme="rpg"] #game .key-dot.is-visited {
+  background:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-meters {
+  --sb-mp:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-growth .sb-stat-invest:enabled,
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-growth-head strong.has-points {
+  background:var(--sub-soft);
+  border-color:var(--sub);
+  color:var(--sub-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .sb-growth .sb-stat-invest:enabled:hover {
+  background:var(--sub);
+  color:var(--sub-ink);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .scene-banner-desc {
+  border-left-color:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .scene-quick-btn[aria-pressed="true"] {
+  background:var(--sub-soft);
+  border-color:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game :is(.quick-diamond.is-sub,.sb-rel-bar-fill.is-high) {
+  background:var(--sub);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game :is(.sb-rel-score.is-high,.presence-heal-label,.inn-recovery-list strong.is-gain) {
+  color:var(--sub-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .scene-world-weather .scene-icon {
+  color:var(--console-on-accent);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .scene-banner-telemetry,
+html[data-skin="field"][data-visual-theme="rpg"] #game .scene-banner-telemetry * {
+  color:var(--console-on-accent);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game [data-radar-animating] {
+  filter:none;
+}
+
+/* Header shares the exterior canvas, with light controls against the brown. */
+html[data-skin="field"][data-visual-theme="rpg"] :is(.topbar,.topinner) {
+  background:transparent;
+  box-shadow:none;
+}
+html[data-skin="field"][data-visual-theme="rpg"] .topbar {
+  --ink-primary:#fff7e7;
+  --ink-secondary:#eadbc0;
+  --ink-muted:#eadbc0;
+  --border-hair:#eadbc04d;
+  --border-strong:#eadbc080;
+  --bg-input:transparent;
+  --bg-elevated:#ffffff12;
+  border-color:var(--border-hair);
+  color:var(--ink-primary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .topbar :is(.topbutton,.topbutton.secondary,.settings-toggle) {
+  background:transparent;
+  color:var(--ink-primary);
+  border-color:var(--border-hair);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .topbar .topbutton:hover {background:#ffffff12}
+html[data-skin="field"][data-visual-theme="rpg"] .topbar :is(.brand-title,.wordmark,.brand-subtitle,.dossier-brand-sub,.brand-slash,.top-action-k) {color:var(--ink-primary)}
+html[data-skin="field"][data-visual-theme="rpg"] .topbar .theme-toggle:disabled {opacity:.45;cursor:default}
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-toast {background:var(--bg-input);color:var(--ink-primary);border-color:var(--sub);border-left-color:var(--point)}
+html[data-skin="field"][data-visual-theme="rpg"] .skip-link:focus {background:var(--bg-input);color:var(--ink-primary)}
+
+/* Shared controls must not reintroduce the original coral hover or slate icons. */
+html[data-skin="field"][data-visual-theme="rpg"] #game .tower-btn:not(.secondary):enabled:hover {
+  background:color-mix(in srgb,var(--point) 82%,#000);
+  border-color:var(--point);
+  color:var(--console-on-accent);
+  filter:none;
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .tower-btn.secondary:enabled:hover {
+  background:var(--point-soft);
+  border-color:var(--point);
+  color:var(--point-text);
+  filter:none;
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .topbar .scene-icon {color:inherit}
+html[data-skin="field"][data-visual-theme="rpg"] #game :is(.linked-chip.tower-entry,.linked-action-btn.inn-open .scene-icon,.intel-clues-count,.clue-token,.presence-manage-inline) {
+  color:var(--sub-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game .field-kit {
+  --kit-act-bg:var(--point);
+  --kit-act-bd:var(--point);
+  --kit-act-fg:var(--console-on-accent);
+  --kit-act-soft:var(--point-soft);
+  --kit-act-hover:color-mix(in srgb,var(--point) 82%,#000);
+  --kit-ready:var(--sub-text);
+  --kit-ready-soft:var(--sub-soft);
+  --kit-ready-bd:var(--sub-border);
+  --kit-rp:var(--sub-text);
+  --kit-rp-soft:var(--sub-soft);
+  --kit-rp-bd:var(--sub-border);
+  --kit-gold:var(--sub-text);
+  --kit-gold-soft:var(--sub-soft);
+  --kit-gold-bd:var(--sub-border);
+}
+

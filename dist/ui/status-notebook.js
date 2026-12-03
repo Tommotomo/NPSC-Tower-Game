@@ -1,4 +1,4 @@
-import {actionButton, escapeHTML as h, renderDisclosure, renderTabs, setActiveTab} from './shared.js';
+import {actionButton, escapeHTML as h, renderDisclosure, renderTabs, setActiveTab, themeLabel} from './shared.js';
 import {statusData} from './status-data.js';
 import {partySizeText} from './party-controls.js';
 import {sourceSceneLink} from './scene-archive.js';
@@ -135,7 +135,7 @@ function renderStatRadar(attributes) {
       const ty = hasAny ? (p.y - 2.5).toFixed(1) : (cy - 2.5).toFixed(1);
       return `<rect data-radar-vertex="${i}" data-radar-target-x="${tx}" data-radar-target-y="${ty}" x="${tx}" y="${ty}" width="5" height="5" fill="var(--bg-panel)" stroke="${Number.isFinite(p.val) ? 'var(--point)' : 'var(--border-strong)'}" stroke-width="1.4"${hasAny ? '' : ' opacity="0"'}/>`;
     }).join('')}
-    ${hasAny ? '' : `<text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink-muted)" letter-spacing="0.08em">UNRECORDED</text>`}
+    ${hasAny ? '' : `<text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink-muted)" letter-spacing="0.08em">${themeLabel('UNRECORDED', '미기록', {svg:true})}</text>`}
     ${pts.map(p => `<text x="${p.lx.toFixed(1)}" y="${(p.ly + 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink-secondary)">${h(p.code)}</text>`).join('')}
   </svg>`;
 }
@@ -157,7 +157,7 @@ function cover(state, model) {
 
   return `
     <div class="dossier-panel-head hatch-strip">
-      <span class="dossier-stamp">[ ↘ OPERATOR // 01 ]</span>
+      <span class="dossier-stamp">${themeLabel('[ ↘ OPERATOR // 01 ]', '등반자의 기록')}</span>
       <span class="dossier-stamp is-point" data-type-text="op:rank" data-type-value="${h(rank)}">${h(rank)}</span>
     </div>
     <header class="sb-cover">
@@ -169,7 +169,7 @@ function cover(state, model) {
         <div class="sb-unit-info">
           <div class="sb-id-head">
             <h2 ${emphasis} data-type-text="op:name" data-type-value="${h(identity.name)}">${h(identity.name)}</h2>
-            ${actionButton('INFO ›', 'open-panel', '', 'sb-profile-link dossier-mono', 'data-id="character" aria-label="등반자 상세 보기"')}
+            ${actionButton('INFO ›', 'open-panel', '', 'sb-profile-link dossier-mono', 'data-id="character" aria-label="등반자 상세 보기"', '상세 ›')}
           </div>
           <div class="sb-trait-tags">
             <span class="split-tag" data-type-text="op:gender" data-type-value="${h(genderText)}" data-type-selector=".split-tag-v"><span class="split-tag-k">성별</span><span class="split-tag-v">${h(genderText)}</span></span>
@@ -309,20 +309,20 @@ function relationRowHTML(entry, state) {
 function statusSheet(state, model, {relationFilter = 'all', relationSort = 'score'} = {}) {
   const numericVals = model.attributes.map(([, , v]) => v).filter(Number.isFinite);
   const statSumVal = numericVals.length ? numericVals.reduce((a, b) => a + b, 0) : null;
-  const statSumHTML = statSumVal !== null ? `SUM // ${gameNumber('stat:sum', statSumVal)}` : 'UNRECORDED';
+  const statSumHTML = statSumVal !== null ? `${themeLabel('SUM // ', '합계 ')}${gameNumber('stat:sum', statSumVal)}` : themeLabel('UNRECORDED', '미기록');
 
   const perkBuffs = model.affinityPerks?.activeSummaryLines || [];
   const conditions = [
-    ...model.effects.map((eff, i) => `<span class="split-tag sub"><span class="split-tag-k">BUFF</span><span class="split-tag-v" data-type-text="buff:${i}" data-type-value="${h(eff)}">${h(eff)}</span></span>`),
-    ...perkBuffs.map((line, i) => `<span class="split-tag sub is-perk"><span class="split-tag-k">BOND</span><span class="split-tag-v" data-type-text="bond-buff:${i}" data-type-value="${h(line)}">${h(line)}</span></span>`),
-    `<span class="split-tag"><span class="split-tag-k">ENV</span><span class="split-tag-v" data-type-text="env:condition" data-type-value="${h(model.place.environment)}">${h(model.place.environment)}</span></span>`,
+    ...model.effects.map((eff, i) => `<span class="split-tag sub"><span class="split-tag-k">${themeLabel('BUFF', '효과')}</span><span class="split-tag-v" data-type-text="buff:${i}" data-type-value="${h(eff)}">${h(eff)}</span></span>`),
+    ...perkBuffs.map((line, i) => `<span class="split-tag sub is-perk"><span class="split-tag-k">${themeLabel('BOND', '인연')}</span><span class="split-tag-v" data-type-text="bond-buff:${i}" data-type-value="${h(line)}">${h(line)}</span></span>`),
+    `<span class="split-tag"><span class="split-tag-k">${themeLabel('ENV', '환경')}</span><span class="split-tag-v" data-type-text="env:condition" data-type-value="${h(model.place.environment)}">${h(model.place.environment)}</span></span>`,
   ].join('');
 
   const secondary = model.identity.fields.filter(([id]) => id !== 'bio' && id !== 'ability' && id !== 'rank').map(([, label, text]) => [label, text]);
   const identityDetail = renderDisclosure({
     className: 'sb-detail',
     attrs: 'data-notebook-detail="dossier-identity"',
-    summaryHTML: `<strong ${emphasis}>등반자 기록</strong><span class="dossier-mono" ${helper}>PROFILE</span>`,
+    summaryHTML: `<strong ${emphasis}>등반자 기록</strong><span class="dossier-mono" ${helper}>${themeLabel('PROFILE', '신상')}</span>`,
     bodyHTML: facts(secondary) + (model.identity.description ? `<p class="sb-profile-text">${h(model.identity.description)}</p>` : ''),
   });
 
@@ -386,14 +386,14 @@ function statusSheet(state, model, {relationFilter = 'all', relationSort = 'scor
   return `
     <div class="sb-radar-card">
       <div class="sb-radar-head dossier-mono">
-        <span>STAT MATRIX</span>
+        <span>${themeLabel('STAT MATRIX', '능력의 문장')}</span>
         <span class="sb-radar-sum">${statSumHTML}</span>
       </div>
       ${renderStatRadar(model.attributes)}
       ${statAllocation(state,model.attributes)}
     </div>
     <div class="sb-cond-block">
-      <div class="sb-block-label dossier-mono">ACTIVE CONDITIONS</div>
+      <div class="sb-block-label dossier-mono">${themeLabel('ACTIVE CONDITIONS', '현재의 상태')}</div>
       <div class="sb-cond-tags">${conditions}</div>
     </div>
     <div class="sb-collapsible-stack">
@@ -528,7 +528,7 @@ function questSheet(state, model) {
       + actionButton('등반 일지 열기 ›', 'open-panel', '', 'sb-shortcut dossier-mono', 'data-id="journal"'),
   });
 
-  return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">FIELD COMMISSIONS</div>${activeQuestCards}${completedSection}${logBlock}`;
+  return `${primaryCard}${threatCard}<div class="sb-block-label dossier-mono">${themeLabel('FIELD COMMISSIONS', '길드의 의뢰')}</div>${activeQuestCards}${completedSection}${logBlock}`;
 }
 
 function bagSlot(item, bagById, selectedItemId, equippedIds, hasInjured = false) {
@@ -667,7 +667,7 @@ function currencyBar(model) {
 
   return `<footer class="sb-currency-bar">
     <div class="sb-coins dossier-mono">${coinsHTML}</div>
-    ${actionButton('SHOP ↗', 'open-panel', '', 'sb-shop-btn dossier-mono', 'data-id="field" data-field-tab="shop"')}
+    ${actionButton('SHOP ↗', 'open-panel', '', 'sb-shop-btn dossier-mono', 'data-id="field" data-field-tab="shop"', '상점 ↗')}
   </footer>`;
 }
 

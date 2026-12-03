@@ -7,6 +7,7 @@ import {modelSettingsPanel} from './model-settings.js';
 import {requestHistorySection} from './request-history.js';
 import {sfx} from './sfx.js';
 import {displayPrefs, LAYOUT_WIDTHS, sceneFontSelectHTML} from './display-prefs.js';
+import {visualThemePrefs, VISUAL_THEMES} from './visual-theme.js';
 
 export const GAME_SETTINGS_ICON = 'settings';
 const savedAt = new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short'});
@@ -99,14 +100,22 @@ function worldClockSettings(state, {busy,preview}) {
   </section>`;
 }
 
-function displaySettingsSection(display) {
+function displaySettingsSection(display, visualTheme) {
   const activeWidth = display?.layoutWidth || 'full';
   const buttons = LAYOUT_WIDTHS.map(option => {
     const selected = option.id === activeWidth;
     return `<button type="button" class="tower-btn ${selected ? '' : 'secondary'} layout-width-btn" data-act="set-layout-width" data-id="${h(option.id)}" aria-pressed="${selected}"><strong>${h(option.label)}</strong><small class="dossier-mono">${h(option.caption)}</small></button>`;
   }).join('');
+  const themeButtons = VISUAL_THEMES.map(option => {
+    const selected = option.id === visualTheme;
+    return `<button type="button" class="tower-btn ${selected ? '' : 'secondary'} visual-theme-btn" data-act="set-visual-theme" data-id="${h(option.id)}" aria-pressed="${selected}">${h(option.label)}</button>`;
+  }).join('');
   return `<section class="display-settings-section"><h3>화면 · 읽기 설정</h3>
-    <p>헤더와 본문 그리드의 최대 가로 너비와 현재 장면 본문 글자 크기를 조절할 수 있어.</p>
+    <p>테마, 화면 너비와 현재 장면 본문 글자 크기를 조절할 수 있어.</p>
+    <div class="display-setting-group">
+      <span class="display-setting-label">테마</span>
+      <div class="visual-theme-grid" role="group" aria-label="화면 테마">${themeButtons}</div>
+    </div>
     <div class="display-setting-group">
       <span class="display-setting-label">레이아웃 너비</span>
       <div class="layout-width-grid" role="group" aria-label="레이아웃 가로 너비">${buttons}</div>
@@ -124,7 +133,7 @@ const settingsTabs = [
   ['saves', '기록 관리'],
 ];
 
-export function gameSettingsView({state,records=[],requestHistory=[],editDraft=null,preview=false,busy=false,modelOpen=false,activeTab='general',sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get()}) {
+export function gameSettingsView({state,records=[],requestHistory=[],editDraft=null,preview=false,busy=false,modelOpen=false,activeTab='general',sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get(),visualTheme=visualThemePrefs.get()}) {
   if (modelOpen) return modelSettingsPanel(preview);
   const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
   if (editDraft && state) {
@@ -145,7 +154,7 @@ export function gameSettingsView({state,records=[],requestHistory=[],editDraft=n
     ${tabsHtml}
     <div role="tabpanel" class="settings-panel" id="settings-drawer-panel-general" aria-labelledby="settings-drawer-tab-general" data-settings-panel="general"${selected === 'general' ? '' : ' hidden'}>
       ${worldClockSettings(state,{busy,preview})}
-      <div class="settings-card">${displaySettingsSection(displaySettings)}</div>
+      <div class="settings-card">${displaySettingsSection(displaySettings,visualTheme)}</div>
       <div class="settings-card">${sfxSettingsSection(sfxSettings)}</div>
       ${guideLink}
     </div>

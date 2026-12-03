@@ -39,12 +39,13 @@ import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, rep
 import {themeButton} from './ui/theme.js';
 import {combatSfxForJob, combatSfxForTurn, looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
 import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
+import {visualThemePrefs, VISUAL_THEME_EVENT} from './ui/visual-theme.js';
 import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './ui/field-kit.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {rememberRequestHistory} from './ui/request-history.js';
 import {bindPlayMotion} from './ui/play-motion.js';
 import {patchNode} from './ui/hud-patch.js';
-import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown} from './ui/shared.js';
+import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown, themeLabel} from './ui/shared.js';
 import {focusControl} from './ui/select-field.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
 
@@ -203,6 +204,17 @@ function toggleSfx(trigger) {
 
 function syncDisplayPrefsUI() {
   const {layoutWidth, sceneFontSize} = displayPrefs.get();
+  const visualTheme = visualThemePrefs.get();
+  for (const btnNode of document.querySelectorAll('[data-act="set-visual-theme"]')) {
+    const selected = btnNode.dataset.id === visualTheme;
+    btnNode.setAttribute('aria-pressed', String(selected));
+    btnNode.classList.toggle('secondary', !selected);
+  }
+  const brightnessToggle = $('theme-toggle');
+  if (brightnessToggle) {
+    brightnessToggle.disabled = visualTheme === 'rpg';
+    brightnessToggle.title = visualTheme === 'rpg' ? '오리지널 테마에서 밝기를 전환할 수 있어요' : '다크 도시에 / 아이스 슬레이트 테마 전환';
+  }
   for (const btnNode of document.querySelectorAll('[data-act="set-layout-width"]')) {
     const selected = btnNode.dataset.id === layoutWidth;
     btnNode.setAttribute('aria-pressed', String(selected));
@@ -285,7 +297,7 @@ function updateSendButton() {
   send.classList.toggle('is-waiting', waiting);
   const nextHtml = waiting
     ? '<span class="send-spinner" aria-hidden="true"></span><span>WAIT</span>'
-    : '<span>SEND</span><span aria-hidden="true">↗</span>';
+    : `${themeLabel('SEND','보내기')}<span aria-hidden="true">↗</span>`;
   if (send.dataset.waitState !== String(waiting)) {
     send.innerHTML = nextHtml;
     send.dataset.waitState = String(waiting);
@@ -608,7 +620,7 @@ function header() {
     targetBar = `
       <button type="button" class="top-objective-bar" data-act="focus-objective" title="지도에서 목표 지점 포커스">
         <span class="diamond top-obj-diamond" aria-hidden="true"></span>
-        <span class="dossier-mono top-obj-k">TARGET</span>
+        <span class="dossier-mono top-obj-k">${themeLabel('TARGET','목적지')}</span>
         <span class="top-obj-v" id="top-objective" data-type-text="hud:objective" data-type-value="${h(activeObjective)}">${h(activeObjective)}</span>
         <span class="dossier-mono top-obj-link">[MAP ↗]</span>
       </button>`;
@@ -654,7 +666,7 @@ function header() {
             <span class="wordmark dossier-mono">NPSC</span>
             <span class="brand-title">// 탑 등반</span>
           </div>
-          <div class="dossier-brand-sub dossier-mono">TACTICAL DOSSIER HUD</div>
+          <div class="dossier-brand-sub dossier-mono">${themeLabel('TACTICAL DOSSIER HUD','탑을 오르는 이들의 기록')}</div>
         </div>
       </div>
     </div>
@@ -680,7 +692,7 @@ function header() {
   } else {
     topbar.innerHTML = barMarkup;
   }
-  syncHeaderHeight();
+  syncDisplayPrefsUI();
 }
 
 function syncHeaderHeight() {
@@ -844,7 +856,7 @@ function mapContent() {
     : '';
   const move = playing()
     ? here
-      ? '<span class="dest-current-pill dossier-mono">CURRENT</span>'
+      ? `<span class="dest-current-pill dossier-mono">${themeLabel('CURRENT','현재 위치')}</span>`
       : nextStep ? '<div class="dest-actions">' + btn(adjacent ? '여기로 이동 ↗' : nextLabel,'move','','tower-btn dest-move-btn dossier-mono',
         `data-id="${h(nextStep)}" data-turn="${state.turn}" aria-label="${h(nextLabel)}"${canMove(nextStep) ? '' : ' disabled'}`) + '</div>' : ''
     : '';
@@ -1804,6 +1816,12 @@ document.addEventListener('click',async event => {
     showToast('LAYOUT', `화면 너비: ${info.label} (${info.caption})`);
     return;
   }
+  if (action === 'set-visual-theme') {
+    const selected = visualThemePrefs.set(id);
+    sfx.play('click');
+    announce(`화면 테마: ${selected === 'rpg' ? 'RPG' : '오리지널'}`);
+    return;
+  }
   if (action === 'dismiss') {sfx.play('click'); button.closest('[role="alert"]').hidden = true; return;}
   if (action === 'open-panel') {
     if (switching && !playing()) return;
@@ -2198,12 +2216,14 @@ document.addEventListener('keydown',event => {
 },true);
 document.addEventListener('click',event => {
   if (!event.target.closest?.('[data-act="theme-toggle"]')) return;
+  if (visualThemePrefs.get() === 'rpg') return;
   sfx.play('click');
   queueMicrotask(() => {
     const isDay = document.documentElement.dataset.theme === 'day';
     showToast('THEME', isDay ? '아이스 슬레이트(SLATE) 도시에 모드' : '옵시디언 다크(NIGHT) 도시에 모드');
   });
 });
+document.addEventListener(VISUAL_THEME_EVENT, syncDisplayPrefsUI);
 document.addEventListener('input',event => {
   if (event.target.id === 'draft') { rememberDraft(event.target); updateSendButton(); }
   if (event.target.matches?.('[data-sfx-volume]')) {
