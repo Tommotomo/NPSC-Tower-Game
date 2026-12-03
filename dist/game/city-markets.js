@@ -205,6 +205,24 @@ export const cityMarkets = {
       description:'달력에 적힌 비의 날이 다가온다. 차농들은 첫물 찻잎을 딸 바구니가 모자라고, 기우당은 다음 철 청원을 이어 적을 종이가 떨어졌다.',
       objective:'비늘못에서 첫물 찻잎 바구니와 청원 두루마리 종이를 각각 사용한 뒤 툇마루 찻상에 알린다.'},
   },
+  glimmercove: {
+    merchant:'잔교 끝 편지 바구니 평상',
+    items:[
+      {key:'lamp-oil',name:'창가 등불 기름',price:2,category:'재료',subcategory:'연료·화공',
+        description:'손님이 묵는 집 창가 등잔에 채우는 기름. 등대 없는 마을에서 불빛 하나가 바다에 나간 배의 길잡이가 된다.',
+        finding:'창가 등잔에 기름을 채우고 불을 붙이자 곶을 마주 본 창들 사이에 불빛이 하나 늘었다. 멀리 바다에서 돌아오던 배 한 척이 뱃머리를 조금 돌린다.'},
+      {key:'fishing-line',name:'낚싯줄 한 타래',price:3,category:'도구',subcategory:'현장 도구',
+        description:'잔교 끝에서 드리우는 가는 낚싯줄. 윤슬개에서는 물고기보다 저녁 시간을 낚는다고들 한다.',
+        finding:'잔교 끝에 앉아 낚싯줄을 드리우자 바구니지기가 옆에 와 앉는다. 한참 뒤 작은 물고기 한 마리가 걸리고, 바구니지기는 그걸로 오늘 저녁 국이 되겠다며 웃는다.'},
+    ],
+    visit:{id:'window-lamps',name:'첫 밤의 창가 등불',coins:6,
+      description:'윤슬개에 처음 묵는 손님은 창가에 제 등을 하나 둔다. 민박 할머니가 등 켜는 법을 알려 주고, 목수의 배 띄우는 일도 거들어 달라고 한다.',
+      objective:'윤슬개 곶 아래 집에서 창가 등을 켜고, 선착장에서 목수의 배를 함께 띄운 뒤 잔교 끝 평상에 알린다.',
+      steps:[['곶 아래 집 창가에 등 켜기','window-lamp'],['선착장에서 고친 배 띄우기','boat-launch']]},
+    supply:{id:'tide-market',name:'물때 장 저녁 국거리',coins:7,
+      description:'오늘 저녁은 민박 손님까지 국을 나눠 먹는 날이다. 창가 등 기름이 떨어졌고, 국거리 물고기도 한 마리 모자란다.',
+      objective:'윤슬개에서 창가 등불 기름과 낚싯줄을 각각 사용한 뒤 잔교 끝 평상에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -330,6 +348,10 @@ const tradeMistTea = localItem('trade-misttea','안개 첫물차',9,'식료품',
   '비 온 다음 날 새벽에만 딴 첫물 찻잎을 덖었다. 세 번째 잔까지 맛이 흐려지지 않는다.',{originPlace:'scalemere'});
 const tradePineInk = localItem('trade-pineink','비늘못 송연먹',8,'기념품','선물·기념품',
   '소나무 그을음과 아교로 굳힌 먹. 비 오는 날 갈면 번지지 않는다고 고을 사람들은 말한다.',{originPlace:'scalemere'});
+const tradeGlimmerSalt = localItem('trade-glimmersalt','윤슬 소금',6,'재료','식재료·곡물',
+  '해변 가마에서 바닷물을 졸여 구운 소금. 알갱이가 잘아서 볕에 비추면 반짝인다.',{originPlace:'glimmercove'});
+const tradeSeaGlass = localItem('trade-seaglass','바다 유리 조각',8,'기념품','선물·기념품',
+  '파도에 오래 닳아 모서리가 둥글어진 유리 조각. 해가림 유리 가마에서 다시 녹여 병을 분다.',{originPlace:'glimmercove'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -343,8 +365,8 @@ const chalk = offer('item.tower.chalk',2);
 const float = offer('item.workshop.loot.Z02.2',6);
 const waterRope = offer('item.workshop.loot.Z02.1',6);
 
-function general(name,regular,rotation) {
-  return {id:'general',name,regular,rotation};
+function general(name,regular,rotation,options={}) {
+  return {id:'general',name,regular,rotation,...options};
 }
 
 function equipment(name,regular) {
@@ -644,6 +666,11 @@ const townStores = {
       catalogOffer('item.gift.star-pen'),
     ]),
   ],
+  glimmercove:[
+    general('아침 물때 장',
+      [warmStew,barleyRation,chamomileTea,pureWater,sugarDrop],
+      [smokedJerky,herbBundle,windBalm],{hours:[5,11]}),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -717,11 +744,12 @@ export const townLocalExtras = {
   sumbi: {merchant: cityMarkets.sumbi.merchant, offers: [tradePearl, tradeDriedKelp]},
   cloudanchor: {merchant: cityMarkets.cloudanchor.merchant, offers: [tradeCloudWater, tradeWindFeather]},
   scalemere: {merchant: cityMarkets.scalemere.merchant, offers: [tradeMistTea, tradePineInk]},
+  glimmercove: {merchant: cityMarkets.glimmercove.merchant, offers: [tradeGlimmerSalt, tradeSeaGlass]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);
@@ -746,8 +774,8 @@ export function townShopPrice(id) {
 export function townShops(state) {
   if (!hasTownShops(state.place)) return [];
   const day = adventureDay(state.clock);
-  return townStores[state.place].map(({id,name,regular,rotation})=>({
-    id,name,items:[
+  return townStores[state.place].map(({id,name,regular,rotation,hours})=>({
+    id,name,...(hours ? {hours} : {}),items:[
       ...regular.map(item=>({...item,daily:false})),
       ...(id==='equipment' ? dailyEquipmentStock(state,day,regular) : [rotation[day % rotation.length]])
         .map(item=>({...item,daily:true})),

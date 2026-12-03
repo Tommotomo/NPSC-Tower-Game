@@ -180,6 +180,7 @@ export const castCanon = [
       "sailport",
       "floodgarden",
       "sunveil",
+      "glimmercove",
       "tower",
       "tower-upper"
     ],
@@ -258,6 +259,7 @@ export const castCanon = [
       "floodgarden",
       "fourways",
       "cloudanchor",
+      "glimmercove",
       "practice",
       "tower",
       "tower-upper"
@@ -950,6 +952,7 @@ export const castCanon = [
       "floodgarden",
       "sumbi",
       "cloudanchor",
+      "glimmercove",
       "tower",
       "tower-upper"
     ],
@@ -1353,6 +1356,7 @@ export const castCanon = [
       "sailport",
       "fourways",
       "scalemere",
+      "glimmercove",
       "tower"
     ],
     "summary": "분쟁을 중재하는 독심술사. 상대가 속으로 삼킨 생각까지 읽지만, 나긋하고 나른한 목소리로 차를 권하며 입을 열 때를 기다린다.",

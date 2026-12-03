@@ -122,7 +122,7 @@ export const PLACES = [
     description:'돌길 네 갈래가 만나는 자리에 늙은 느릅나무가 서 있다. 가지마다 색이 다른 천 조각과 끈에 묶인 편지 꾸러미가 매달려 바람에 돈다.',
   },
   {
-    id:'sunveil', name:'해가림', region:'볕모래 사막 · 앉은탑 그늘', exits:['fourways','cloudanchor'],
+    id:'sunveil', name:'해가림', region:'볕모래 사막 · 앉은탑 그늘', exits:['fourways','cloudanchor','glimmercove'],
     label:'SUNVEIL',
     description:'모래 언덕 위로 계단 진 돌산이 앉아 있다. 그 그림자가 닿는 곳에만 천막이 줄지어 섰고, 해가 기울자 천막들이 한 칸씩 그림자를 따라 자리를 옮긴다.',
   },
@@ -132,7 +132,7 @@ export const PLACES = [
     description:'숲 가장자리 비탈에 흙가마 여럿이 엎드려 연기를 뿜는다. 마을 뒤 나무마다 색 끈이 매여 있고, 그 너머 깊은 숲에서는 바람이 없는데도 잎이 한 방향으로 눕는다.',
   },
   {
-    id:'sumbi', name:'숨비곶', region:'숨비 바다 · 잠긴 유적 위', exits:['fourways','scalemere'],
+    id:'sumbi', name:'숨비곶', region:'숨비 바다 · 잠긴 유적 위', exits:['fourways','scalemere','glimmercove'],
     label:'SUMBI CAPE',
     description:'곶 끝에서 바다 쪽으로 기둥집이 줄지어 섰다. 물 아래로 푸른 돌지붕들이 비친다. 물 위로 떠오르는 사람마다 짧고 높은 휘파람을 길게 내쉰다.',
   },
@@ -145,6 +145,11 @@ export const PLACES = [
     id:'scalemere', name:'비늘못', region:'청린국 · 용못 아래 고을', exits:['charwood','sumbi'],
     label:'SCALEMERE',
     description:'안개 낀 차밭 계단 위로 기와지붕들이 층층이 앉았다. 처마마다 푸른 비늘 한 장씩이 매달려 있고, 산마루 너머 큰 못에서 피어오른 구름이 고을 위에 낮게 머문다.',
+  },
+  {
+    id:'glimmercove', name:'윤슬개', region:'잔잔만 · 작은 어촌', exits:['sumbi','sunveil'],
+    label:'GLIMMER COVE',
+    description:'모래 비탈 아래로 집 열한 채가 흩어져 있다. 선착장은 하나뿐이고 간판 단 집은 없다. 물결마다 볕이 잘게 부서져 눈이 부시다.',
   },
 ];
 

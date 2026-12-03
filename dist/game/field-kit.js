@@ -63,7 +63,7 @@ import {
   validBoardQuest,
   visibleBoardQuests,
 } from './board-quests.js';
-import {advanceWorldClock,adventureDay} from './world-clock.js';
+import {advanceWorldClock,adventureDay,worldTime} from './world-clock.js';
 import {hasBorrowedBottle} from './city-exploration.js';
 import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
 import {JOB_WEAPONS,getJobView,syncCharacterLevel} from './job-system.js';
@@ -816,14 +816,16 @@ function computeFieldView(s) {
         blocked: pending || buyBlock(s, item, records, pricing.price),
       };
     });
-  const stores=catalogs.map(({id,name,items:stock})=>({
-    id,name,offers:stock.map(row=>{
+  const hour=worldTime(s).hour;
+  const stores=catalogs.map(({id,name,items:stock,hours})=>({
+    id,name,...(hours ? {hours,open:hour>=hours[0] && hour<hours[1]} : {}),offers:stock.map(row=>{
       const item=byId.get(row.id) || towerItemsById.get(row.id);
       const owned=s.items[item.id] || 0;
       const pricing = applyShopBuyDiscount(row.price, perks);
       const facOwned = Boolean(item.facilityId && s.field?.facilities?.includes(item.facilityId));
       const facInBag = Boolean(item.facilityId && owned > 0);
       const blocked=pending
+        || (hours && !(hour>=hours[0] && hour<hours[1]) ? `${name}은 ${String(hours[0]).padStart(2,'0')}:00~${String(hours[1]).padStart(2,'0')}:00에만 열려.` : '')
         || (facOwned ? '이미 개설한 길드 시설이야.' : '')
         || (facInBag ? '이미 가방에 증서가 있어. 가방에서 사용해 개설해 줘.' : '')
         || (s.field.coins<pricing.price ? '보유금이 부족해.'

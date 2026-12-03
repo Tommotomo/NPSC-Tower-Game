@@ -31,6 +31,9 @@ const TOWNS = [
   {id:'scalemere',name:'비늘못',innPrice:8,specialties:['item.town.trade-misttea','item.town.trade-pineink'],
     chain:[['scalemere','guest-ledger'],['scalemere','silent-scale'],['scalemere','petition-brush']],
     loreQuestion:'처마 끝 비늘이 비가 오기 전에 운다면서요?',loreTitle:'비늘 풍경'},
+  {id:'glimmercove',name:'윤슬개',innPrice:2,shops:2,specialties:['item.town.trade-glimmersalt','item.town.trade-seaglass'],
+    chain:[['glimmercove','window-lamp'],['glimmercove','boat-launch'],['glimmercove','glimmer-watch']],
+    loreQuestion:'여기는 등대가 없어서 창가에 등을 켠다면서요?',loreTitle:'창가 등불'},
 ];
 // END TOWNS
 
@@ -72,7 +75,7 @@ for (const town of TOWNS) {
     s.field.coins=500;
     assert.equal(innStayPreview(s,8).blocked,'');
     const shops=fieldView(s).townShops;
-    assert.equal(shops.length,4);
+    assert.equal(shops.length,town.shops ?? 4);
     assert.ok(shops.every(shop=>shop.offers.length>=2));
     for (const id of town.specialties) {
       assert.equal(townSpecialtySellPrice(id,town.id),null);

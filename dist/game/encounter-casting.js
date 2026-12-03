@@ -9,7 +9,7 @@ import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolFo
 // Town haunts live in each person's cast record (Tower Atlas cast.json `haunts`);
 // outer towns list only people whose trade, duty or search brings them there:
 // see the reasons beside localObservable below. Practice-floor rooms stay here.
-const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere'];
+const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove'];
 const routes = {
   ...Object.fromEntries(TOWN_IDS.map(id => [id, castCanon.filter(person => person.haunts?.includes(id)).map(person => person.name)])),
   hall:['남라온','단우주','하늘','원새벽'],
@@ -106,6 +106,12 @@ const localObservable = {
     주연호:'객관 명부에 남은 외지인의 이야기 한 줄을 제 장부에 베껴 적는다.',
     편도아:'비단 장인 공방에서 비 오는 날 감은 실의 결을 손끝으로 견준다.',
     하늘:'용못 위 안개가 오르는 쪽을 보며 비늘 풍경이 우는 때를 헤아린다.',
+  },
+  glimmercove:{
+    원새벽:'잔교 끝 편지 바구니 곁에 우편 가방을 베고 누워 졸다가, 배가 안 오는 날이라는 말에 다시 눈을 감는다.',
+    도의현:'난간도 절벽도 없는 모래밭에 앉아 발목까지 오는 물을 한참 내려다본다. 오늘은 아무것도 건지지 않는다.',
+    연혜성:'넓적 바위에 퍼즐 조각을 늘어놓고 맞추다가 윤슬 보는 시간이 오자 조각을 그대로 두고 바다를 본다.',
+    사현우:'설계도 대신 빵 봉지를 꺼내 들고 잔교에 앉아 바닷새에게 한 조각씩 던져 준다.',
   },
 };
 

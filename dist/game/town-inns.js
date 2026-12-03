@@ -1,7 +1,7 @@
 import {formatMoney} from './currency.js';
 import {changePlayResource,playResource} from './play-resources.js';
 import {healAllCompanions,injuredCompanions} from './party-health.js';
-import {restPlan,WAKE_HOURS} from './world-clock.js';
+import {adventureDay,restPlan,WAKE_HOURS} from './world-clock.js';
 import {applyInnDiscount,partyAffinityPerks} from './affinity-perks.js';
 
 export const TOWN_INNS = Object.freeze({
@@ -93,6 +93,25 @@ export const TOWN_INNS = Object.freeze({
     flavor: '객관 안뜰의 손님채. 창호지에 빗소리가 먼저 닿고, 아침마다 차 한 주전자와 그날 비 예보를 적은 쪽지가 문 앞에 놓인다.',
     prose: '객관 손님채에 동화를 내고 신을 벗은 뒤 창호지 곁에 누웠다. 처마 끝 비늘이 낮게 우는 소리를 들으며 잠든 뒤, 다음 날 {wake}에 문 앞에 놓인 차 주전자와 비 예보 쪽지를 받아 들었다.',
   }),
+  glimmercove: Object.freeze({
+    id: 'inn.glimmercove',
+    place: 'glimmercove',
+    name: '윤슬개 민박',
+    price: 2,
+    slowStay: true,
+    flavor: '여관이 없어 그날 손이 비는 집이 손님을 재운다. 숙박비 대신 저녁 일손 하나를 보태는 손님이 많다.',
+    prose: '그날 손이 빈 집에 동화를 내고 저녁 일손을 보탠 뒤 창가에 등을 하나 켰다. 파도 소리를 들으며 잠든 뒤, 다음 날 {wake}에 부엌에서 나는 생선 굽는 냄새에 일어났다.',
+    hosts: Object.freeze([
+      Object.freeze({name: '할머니네 민박', flavor: '마을에서 손님을 가장 오래 재워 온 집. 이틀째 아침상에는 반찬이 하나 더 오른다.',
+        prose: '할머니네 작은 방에 동화를 내고 그물 한 폭을 같이 기운 뒤 창가에 등을 켰다. 할머니가 기름을 한 번 더 채우는 소리를 들으며 잠든 뒤, 다음 날 {wake}에 따뜻한 생선죽 냄새에 일어났다.'}),
+      Object.freeze({name: '목수네 다락', flavor: '배 고치는 목수의 집 다락. 대팻밥 냄새가 나고, 창 너머로 뭍에 올린 배가 보인다.',
+        prose: '목수네 다락에 동화를 내고 대팻밥을 쓸어 낸 뒤 창가에 등을 켰다. 아래층에서 나무 다듬는 소리가 그치자 잠들었고, 다음 날 {wake}에 망치 소리 대신 갈매기 소리에 일어났다.'}),
+      Object.freeze({name: '소금 굽는 집 별채', flavor: '해변 가마 옆 별채. 벽이 따뜻하고, 방 안까지 짭조름한 냄새가 난다.',
+        prose: '소금 굽는 집 별채에 동화를 내고 가마 불 지키는 일을 잠깐 거든 뒤 창가에 등을 켰다. 따뜻한 벽에 기대 잠든 뒤, 다음 날 {wake}에 가마에 새 장작 넣는 소리에 일어났다.'}),
+      Object.freeze({name: '바구니지기네 툇마루방', flavor: '잔교가 바로 보이는 방. 편지 바구니지기가 오늘 배가 오는지부터 알려 준다.',
+        prose: '바구니지기네 툇마루방에 동화를 내고 편지 몇 장을 집집이 나르는 일을 거든 뒤 창가에 등을 켰다. 잔교에 부딪는 물소리를 들으며 잠든 뒤, 다음 날 {wake}에 "오늘은 배 와요" 하는 소리에 일어났다.'}),
+    ]),
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',
@@ -107,12 +126,33 @@ export function townInn(placeId) {
   return Object.hasOwn(TOWN_INNS, placeId) ? TOWN_INNS[placeId] : null;
 }
 
+// 여관이 없는 마을은 날마다 다른 집이 손님을 재운다(민박). 이름·소개·서술이 그날의 집으로 바뀐다.
+export function innForToday(state) {
+  const inn = townInn(state?.place);
+  if (!inn?.hosts?.length) return inn;
+  const host = inn.hosts[adventureDay(state.clock) % inn.hosts.length];
+  return {...inn, ...host};
+}
+
+// 느린 하루: 이 마을을 떠나지 않은 채 두 번째 밤을 묵으면 다음 판정에 집중이 붙는다.
+// 기록에서 다시 계산하므로 되돌리기·재생성에도 같은 결과가 나온다.
+export function slowStayNight(state) {
+  const inn = townInn(state?.place);
+  if (!inn?.slowStay) return false;
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const line = state.log[i];
+    if (line.place && line.place !== state.place) return false;
+    if (line.role === 'system' && line.fieldAction === 'inn-rest' && line.place === state.place) return true;
+  }
+  return false;
+}
+
 export function hasTownInn(placeId) {
   return Object.hasOwn(TOWN_INNS, placeId);
 }
 
 export function innStayPreview(state, hour = 8) {
-  const inn = townInn(state?.place);
+  const inn = innForToday(state);
   if (!inn) return null;
   const wakeHour = WAKE_HOURS.includes(hour) ? hour : 8;
   const wake = String(wakeHour).padStart(2, '0') + ':00';
@@ -130,7 +170,8 @@ export function innStayPreview(state, hour = 8) {
   const hasVipPass = Boolean(state.field?.facilities?.includes('vip-inn'));
   const innPerks = hasVipPass ? {...perks, innFree: true, innMorningFocus: true, innBy: perks.innBy || {name: '길드 VIP 패스', stage: '시설'}} : perks;
   const pricing = applyInnDiscount(inn.price, innPerks);
-  const focusBonus = Boolean(innPerks.innMorningFocus);
+  const slowDay = slowStayNight(state);
+  const focusBonus = Boolean(innPerks.innMorningFocus) || slowDay;
   const coins = state.field?.coins ?? 0;
   const affordable = coins >= pricing.price;
   const blocked = state.pendingReply
@@ -147,7 +188,8 @@ export function innStayPreview(state, hour = 8) {
     discount: pricing.discount,
     discountBy: pricing.by,
     focusBonus,
-    focusBy: focusBonus ? innPerks.innBy : null,
+    slowDay,
+    focusBy: innPerks.innMorningFocus ? innPerks.innBy : slowDay ? {name: '느린 하루', stage: '마을'} : null,
     hour: wakeHour,
     wake,
     plan,
@@ -163,7 +205,7 @@ export function innStayPreview(state, hour = 8) {
 }
 
 export function applyInnStay(state, {hour = 8} = {}) {
-  const inn = townInn(state?.place);
+  const inn = innForToday(state);
   if (!inn) throw Error('마을 여관이 있는 곳에서만 숙박할 수 있어.');
   if (state.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (!WAKE_HOURS.includes(hour)) throw Error('다음 날 일어날 시각은 04:00, 06:00, 08:00 중에서 선택해 줘.');
@@ -194,9 +236,10 @@ export function applyInnStay(state, {hour = 8} = {}) {
     if (trail.wind > 0) { trail.wind = 0; clearedExposure.push('바람 피로'); }
   }
 
+  const slowDay = slowStayNight(state);
   const healedCompanions = healAllCompanions(state);
   let focusGranted = false;
-  if (innPerks.innMorningFocus && state.field) {
+  if ((innPerks.innMorningFocus || slowDay) && state.field) {
     focusGranted = !state.field.focused;
     state.field.focused = true;
   }
@@ -211,6 +254,7 @@ export function applyInnStay(state, {hour = 8} = {}) {
     const byName = innPerks.innBy?.name ? `${innPerks.innBy.name} ${innPerks.innBy.stage || '동료'}` : '동행';
     notes.push(focusGranted ? `${byName} 기상 보너스 · 다음 판정 집중(+1)` : `${byName} 기상 · 집중 유지`);
   }
+  if (slowDay && !innPerks.innMorningFocus) notes.push(focusGranted ? '느린 하루 · 떠나지 않고 맞은 두 번째 아침 · 다음 판정 집중(+1)' : '느린 하루 · 집중 유지');
   if (!notes.length) notes.push('컨디션 양호 · 완전 휴식');
 
   return {
@@ -220,7 +264,8 @@ export function applyInnStay(state, {hour = 8} = {}) {
     discount: pricing.discount,
     discountBy: pricing.by,
     focusGranted,
-    focusBonus: Boolean(innPerks.innMorningFocus),
+    focusBonus: Boolean(innPerks.innMorningFocus) || slowDay,
+    slowDay,
     hour,
     wake,
     plan,

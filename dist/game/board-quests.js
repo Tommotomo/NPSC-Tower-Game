@@ -20,7 +20,8 @@ const STAT_LABEL = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
 const TOWN_PLACES = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 // 바깥 마을도 게시판 의뢰를 내지만, 기존 도시의 배달 행선지 추첨에는 넣지 않는다.
 // 이미 받은 일일 의뢰의 내용이 마을 추가로 바뀌지 않게 하기 위해서다.
-const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere'];
+const BARTER_TOWNS = new Set(['glimmercove']);
+const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove'];
 
 const whole = n => Number.isSafeInteger(n) && n >= 0;
 const cleanText = (v, max) => typeof v === 'string'
@@ -96,6 +97,7 @@ const ISSUERS = {
   sumbi: ['상군 잠녀', '공기주머니 가죽장이', '줄 지키는 당번', '그물 깁는 노인'],
   cloudanchor: ['줄지기', '구름그물 어부', '톱니지기', '날개천 전령'],
   scalemere: ['객관지기', '기우당 서기', '차농', '먹장이'],
+  glimmercove: ['민박 할머니', '배 고치는 목수', '소금 굽는 집 딸', '편지 바구니지기'],
   tower0: ['문턱도시 원정 서기', '마른 우물 보급관', '등반 길드 안내원', '층계 점검관'],
   forestEntrance: ['경계 문틀 파수꾼', '숲 초입 정찰병'],
   tower: ['원정대 선행 정찰병', '층계 측량 서기', '길드 현장 연락원'],
@@ -225,6 +227,16 @@ const DAILY_SUPPLY_POOLS = {
     {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 8, rewardItemId: 'item.town.chamomile-tea',
       name: '차밭 바구니 끈', desc: '비의 날을 앞두고 차밭 바구니 끈이 해졌다. 질긴 삼줄 한 타래를 납품해 달라.'},
   ],
+  glimmercove: [
+    {reqItemId: 'item.town.trade-driedkelp', reqItemName: '숨비 말린 해초', reqQty: 1, coins: 0, rewardItemId: 'item.town.trade-glimmersalt',
+      name: '할머니의 국거리 바꾸기', desc: '배가 늦어 국거리 해초가 떨어졌다. 말린 해초 한 다발을 주면 윤슬 소금 한 자루로 바꿔 준다.'},
+    {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 0, rewardItemId: 'item.town.warm-stew',
+      name: '목수의 계류줄 바꾸기', desc: '배를 잔교에 묶는 줄이 삭았다. 삼줄 한 타래를 주면 목수네 저녁 국을 한 병 담아 준다.'},
+    {reqItemId: 'item.town.trade-dates', reqItemName: '그늘 대추야자', reqQty: 1, coins: 0, rewardItemId: 'item.town.trade-seaglass',
+      name: '소금 집 딸의 대추야자', desc: '모래길로 오는 사람이 끊겨 대추야자 맛을 본 지 오래다. 한 자루 가져오면 해변에서 고른 바다 유리 조각을 준다.'},
+    {reqItemId: 'item.town.beeswax', reqItemName: '밀랍 덩어리', reqQty: 1, coins: 0, rewardItemId: 'item.town.sugar-drop',
+      name: '바구니 틈 메우기', desc: '편지 바구니 바닥에 물이 샌다. 밀랍 한 덩이를 주면 바구니지기가 아껴 둔 설탕 사탕을 나눠 준다.'},
+  ],
   tower0: [
     {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 10, rewardItemId: 'item.town.health',
       name: '초행 등반가 장비 보수용 원석', desc: '탑 1~10층에서 캔 구리 원석을 길드 보급대에 납품하면 즉시 정산해 준다.'},
@@ -328,6 +340,14 @@ const TOWN_WORK_POOLS = {
     {name: '찻잎 덖기 돕기', stat: 'DEX', coins: 10, rewardItemId: 'item.town.trade-misttea',
       desc: '첫물 찻잎이 한꺼번에 들어왔다. 노인 곁에서 솥 안 찻잎을 타지 않게 덖어 달라.'},
   ],
+  glimmercove: [
+    {name: '그물 같이 깁기', stat: 'DEX', coins: 0, rewardItemId: 'item.town.trade-glimmersalt',
+      desc: '할머니 곁에 앉아 해진 그물을 같이 기워 달라. 다 깁고 나면 소금 한 자루를 싸 준다.'},
+    {name: '소금 가마 불 지키기', stat: 'VIT', coins: 0, rewardItemId: 'item.town.warm-stew',
+      desc: '소금 굽는 집 딸이 해변 아이들과 조개를 주우러 간 사이 가마 불을 지켜 달라. 저녁 국 한 병이 삯이다.'},
+    {name: '편지 집집이 나르기', stat: 'WIS', coins: 0, rewardItemId: 'item.town.chamomile-tea',
+      desc: '배가 싣고 온 편지를 집집이 나눠 달라. 누구네 편지인지 바구니지기가 일러 준다.'},
+  ],
   tower0: [
     {name: '마른 우물 광장 게시판 정리', stat: 'INT', coins: 9, rewardItemId: 'item.town.flare',
       desc: '오래된 층계 경보와 최신 귀환 보고서를 추려 등반 게시판에 다시 정리해 달라.'},
@@ -415,7 +435,8 @@ export function dailyBoardQuestsForPlace(state, place = state.place) {
 
   // Daily #2: Town courier OR local work / expedition survey
   if (BOARD_TOWNS.includes(place)) {
-    const useCourier = (hashSeed(seed, 23) % 2) === 0;
+    // 윤슬개처럼 게시판이 없는 마을은 급행 인계를 내지 않는다. 주민 부탁은 물건으로 갚는다.
+    const useCourier = !BARTER_TOWNS.has(place) && (hashSeed(seed, 23) % 2) === 0;
     if (useCourier) {
       const target = otherTown(place, seed, 29);
       const targetName = placeById[target].name;
