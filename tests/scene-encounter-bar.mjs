@@ -61,7 +61,7 @@ test('the tactical pad follows the latest narrative and dispatches only actions 
 // transcript can still mention foes after they leave.
 function bar(state) {
   const html=sceneView({state,companion:null});
-  const start=html.indexOf('class="stage-reading-head');
+  const start=html.indexOf('<article class="stage-reading"');
   const end=html.indexOf('id="scene-reading-scroll"',start);
   assert.ok(start>=0 && end>start);
   return html.slice(start,end).match(/<section class="stage-encounters"[^>]*>[\s\S]*?<\/section>/u)?.[0] || '';

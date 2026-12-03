@@ -40,6 +40,7 @@ import { sceneEncounterBars } from './encounter-bar.js';
 import { expeditionActionPad } from './expedition-action-pad.js';
 import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-edit.js';
 import { npcGrowthPanel } from './npc-growth.js';
+import {renderCombatActionParagraph, combatNarrationText, renderSystemReceipt} from './combat-log.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -139,7 +140,7 @@ function displayLine(entry, state, {editingLogId = null, confirmingRewind = null
     const editable = isEditableLogEntry(entry);
     const editing = editable && editingLogId === entry.id;
     const rewind = entry.turn >= 1 ? turnRewindControl(state, entry.turn, {confirmingRewind, surface: 'scene', busy}) : '';
-    const body = editing ? logEditForm(entry, {label: speaker, surface: 'scene', busy}) : editableLogParagraphs(entry,{label:speaker,busy});
+    const body = editing ? logEditForm(entry, {label: speaker, surface: 'scene', busy}) : editableLogParagraphs(entry,{label:speaker,busy},{renderParagraph:renderCombatActionParagraph});
     return `<div class="stage-player-line${editable ? ' is-editable' : ''}${editing ? ' is-editing' : ''}" data-log-id="${h(entry.id)}"><div class="stage-player-head dossier-mono"><strong>${h(speaker)}</strong><span class="stage-player-meta"><span>${turnTag}</span>${entry.answerDeleted ? deletedAnswerNote : ''}${rewind}</span></div>${body}</div>`;
   }
   if (entry.role === 'gm') {
@@ -148,7 +149,7 @@ function displayLine(entry, state, {editingLogId = null, confirmingRewind = null
     if (editing) {
       return `<div class="stage-gm-entry is-editable is-editing" data-log-id="${h(entry.id)}"><div class="stage-gm-block">${logEditForm(entry, {label: '장면 서술', surface: 'scene', busy})}</div></div>`;
     }
-    const body = editableLogParagraphs(entry,{busy,label:'장면 서술'},{decorate:highlightClues,clues:CLUE_HIGHLIGHTS});
+    const body = editableLogParagraphs(entry,{busy,label:'장면 서술'},{decorate:highlightClues,clues:CLUE_HIGHLIGHTS,transform:body=>combatNarrationText(body,entry,state.log)});
     return `<div class="stage-gm-entry${editable ? ' is-editable' : ''}" data-log-id="${h(entry.id)}"><div class="stage-gm-block">${body}</div></div>`;
   }
   if (entry.role === 'companion') {
@@ -166,6 +167,10 @@ function displayLine(entry, state, {editingLogId = null, confirmingRewind = null
     return `<p class="scene-result"><span class="scene-result-badge dossier-mono">인연 의뢰</span><span>${h(entry.text)}</span> ${openQuest}</p>`;
   }
   const badge = entry.role === 'roll' ? 'CHECK' : 'SYSTEM';
+  if (entry.role === 'system') {
+    const receipt = renderSystemReceipt(entry);
+    if (receipt) return receipt;
+  }
   return `<p class="scene-result"${entry.itemId ? ` data-item-id="${h(entry.itemId)}"` : ''}><span class="scene-result-badge dossier-mono">${badge}</span><span>${h(entry.text)}</span></p>`;
 }
 
@@ -212,9 +217,10 @@ export function sceneReading(state, options = {}) {
   const latestBar = latestRewind
     ? `<div class="stage-turn-bar dossier-mono"><span>T-${String(current.turn).padStart(2, '0')}</span>${latestRewind}</div>`
     : '';
-  const latest = current ? latestBar + current.entries.map(entry => displayLine(entry,state,options)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
+  const latest = current ? (options.toolbarHTML ? '' : latestBar) + current.entries.map(entry => displayLine(entry,state,options)).join('') : `<div class="stage-gm-block">${paragraphs(placeById[state.place].description, {decorateClues:true})}</div>`;
   const deleteButton=current ? turnAnswerDeleteButton(state,current.turn) : '';
-  return history + latest + deleteButton + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
+  const toolbar = options.toolbarHTML ? `<div class="stage-reading-toolbar">${history}<div class="stage-reading-control-group">${latestBar}${options.toolbarHTML}</div></div>` : history;
+  return toolbar + latest + deleteButton + (waiting ? `<div class="stage-pending" data-pending-declaration><div class="stage-player-head dossier-mono"><strong>${h(sceneSpeaker(waiting,state))}</strong><span>PENDING</span></div>${paragraphs(waiting.text)}</div>` : '');
 }
 
 function choiceCategory(text) {
@@ -290,9 +296,9 @@ export function shortcutHelpPopover({open = false} = {}) {
   </div>`;
 }
 
-export function sceneWriter(state, pickerHTML='', {stanceIdx = 0} = {}) {
+export function sceneWriter(state, pickerHTML='') {
   const pending = state.pendingReply ? ' disabled' : '';
-  const stance = COMPOSER_STANCES[((stanceIdx % COMPOSER_STANCES.length) + COMPOSER_STANCES.length) % COMPOSER_STANCES.length];
+  const stance = COMPOSER_STANCES[0];
   const options = getComposerChoices(state).map((text,index) => renderButton({
     action:'choose', className:'tower-btn secondary scene-choice choice-plate',
     attrs:`data-id="${index}" data-turn="${state.turn}"${pending}`,
@@ -301,7 +307,6 @@ export function sceneWriter(state, pickerHTML='', {stanceIdx = 0} = {}) {
   return `<form id="action-form" class="scene-writer" data-turn="${state.turn}" aria-label="장면 이어 쓰기">
     ${options ? `<div class="scene-choices" data-composer-choices role="group" aria-label="다음 행동 선택지">${options}</div>` : '<template data-composer-choices></template>'}
     <div class="vx-compose-box">
-      <button type="button" id="stance-btn" class="stance-btn dossier-mono" data-act="cycle-stance" data-stance="${h(stance.id)}" aria-label="${h(stance.title)}" title="${h(stance.title)}">${h(stance.label)}</button>
       <label class="sr-only" for="draft">말이나 행동 직접 입력</label>
       <textarea class="composer-input" id="draft" name="draft" rows="2" maxlength="2000" placeholder="${h(stance.placeholder)}">${h(state.ui.draft)}</textarea>
       <div class="composer-actions"><div class="composer-model" data-composer-model>${pickerHTML}</div>
@@ -458,7 +463,7 @@ function sceneLinkedActions(state) {
     attrs:`data-turn="${state.turn}" aria-haspopup="dialog" title="모닥불에서 시간 보내기 · 다음 날까지 쉬기"${disabled}`,
     contentHTML:`${icon('flame')}<span>모닥불</span>`,
   });
-  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${dungeonShopButton(state)}${townInnButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
+  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townInnButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
 }
 
 export function sceneArtwork(state,{controls=true}={}) {
@@ -468,7 +473,7 @@ export function sceneArtwork(state,{controls=true}={}) {
   const clockText = formatWorldClock(state);
   const weekday = worldWeekday(state);
   const weather = worldWeather(state);
-  return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
+  return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner scene-integrated-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
     ${here.art ? `<img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">` : ''}
     <div class="scene-banner-scrim" aria-hidden="true"></div>
     <div class="scene-reticle-frame" aria-hidden="true"></div>
@@ -488,37 +493,32 @@ export function sceneArtwork(state,{controls=true}={}) {
       </div>
       <div class="scene-banner-bottom">
         <div class="vx-scene-caption">
-          <span class="dossier-mono sector-kicker">${themeLabel('[ ↘ CURRENT SECTOR ]', '여정이 머무는 곳')}</span>
+          <span class="dossier-mono sector-kicker">[ ↘ CURRENT SECTOR ]</span>
           <${heading} data-type-text="scene:name" data-type-value="${h(here.name)}">${h(here.name)}</${heading}>
         </div>
         <p class="scene-banner-desc">${h(here.description)}</p>
       </div>
+      ${controls ? `<div class="scene-banner-navigation">${sceneRouteNav(state)}${sceneLinkedActions(state)}</div>` : ''}
     </div>
   </header>`;
+}
+
+export function sceneReadingTools() {
+  return `<div class="stage-reading-tools">
+    <span id="stage-receiving-badge" class="stage-receiving-badge dossier-mono" hidden><i class="stage-receiving-dot" aria-hidden="true"></i><span data-receiving-label>RECEIVING</span></span>
+    <div class="stage-font-picker" title="현재 장면 글자 크기"><span class="sr-only">현재 장면 글자 크기</span>${sceneFontSelectHTML(undefined, {compact: true})}</div>
+  </div>`;
 }
 
 export function sceneView({state, companion, statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score', editingLogId = null, confirmingRewind = null}) {
   return `<div class="play-desk is-reading-layout${notebookOpen ? ' notebook-open' : ''}">
     ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem,relationFilter,relationSort})}
-    <section class="play-stage vx-scene dossier-panel" aria-label="현재 탐사 장면">
+    <section class="play-stage vx-scene dossier-panel scene-refined" aria-label="현재 탐사 장면">
       ${sceneArtwork(state)}
-      <div class="vx-scene-meta">
-        ${sceneRouteNav(state)}
-        ${sceneLinkedActions(state)}
-      </div>
       <article class="stage-reading" aria-labelledby="stage-reading-title">
-        <header class="stage-reading-head hatch-strip">
-          <h2 id="stage-reading-title" class="dossier-mono">${themeLabel('[ ↘ NARRATIVE // ', '')}${h(sceneReadingTitle(state))}${themeLabel(' ]', '')}</h2>
-          <div class="stage-reading-tools">
-            <span id="stage-receiving-badge" class="stage-receiving-badge dossier-mono" hidden><i class="stage-receiving-dot" aria-hidden="true"></i><span data-receiving-label>RECEIVING</span></span>
-            <div class="stage-font-picker" title="현재 장면 글자 크기">
-              <span class="dossier-mono stage-font-k">${themeLabel('FONT', '글자')}</span>
-              ${sceneFontSelectHTML(undefined, {compact: true})}
-            </div>
-          </div>
-        </header>
+        <h2 id="stage-reading-title" class="sr-only">${h(sceneReadingTitle(state))}</h2>
         ${sceneEncounterBars(state)}
-        <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion,'discover-city',{editingLogId,confirmingRewind})}</div>
+        <div id="scene-reading-scroll" class="stage-prose" data-logscroll tabindex="0" aria-label="장면 서술과 대화">${sceneStoryBody(state,companion,'discover-city',{editingLogId,confirmingRewind,toolbarHTML:sceneReadingTools()})}</div>
       </article>
       <div id="reply-telemetry" class="reply-telemetry" aria-live="polite" hidden></div>
       ${sceneWriter(state)}

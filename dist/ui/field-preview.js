@@ -18,9 +18,10 @@ import {applyNotebookJobAction} from './job-notebook.js';
 import {combatEngaged,combatLoadout,setCombatLoadout,setCombatDirectiveDraft,usesLegacyCombatRules} from '../game/combat-rules.js';
 import {applyStatInvestment,focusInvestedStat} from './stat-allocation.js';
 import {gameSettingsView} from './game-settings.js';
+import {displayPrefs} from './display-prefs.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './model-settings.js';
 import {createView, characterView, companionView, journalView, stayButton, townShopButton, dungeonShopButton, cityDiscoveryControls,
-  sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
+  sceneStoryBody, sceneReadingTitle, sceneReadingTools, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, confirmTurnAnswerDeletion, refreshOpenJournal, resolveTurnRewindTarget} from './scene-archive.js';
 import {bindMapPanning, chartedPlace, mapPlaces, mapTravelPlan, routeButtonLabel, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './map.js';
@@ -151,8 +152,9 @@ function renderScene() {
   if (inspect) controls.push(actionButton(inspect.label,'preview-inspect','search','tower-btn'));
   controls.push(sceneExitButtons(state,'preview-move'));
   if (!routeMap) controls.push(actionButton('탐색 지도','open-panel','git-branch','tower-btn secondary','data-id="map"'));
-  const reading = training ? '' : '<article class="stage-reading"><header class="stage-reading-head"><h2>'+
-    h(sceneReadingTitle(state))+'</h2></header>'+sceneEncounterBars(state)+'<div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover',{confirmingRewind:confirmingRewind?.surface === 'scene' ? confirmingRewind : null})+'</div></article>'+sceneWriter(state);
+  const reading = training ? '' : '<article class="stage-reading"><h2 class="sr-only">'+
+    h(sceneReadingTitle(state))+'</h2>'+sceneEncounterBars(state)+'<div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover',{confirmingRewind:confirmingRewind?.surface === 'scene' ? confirmingRewind : null,toolbarHTML:sceneReadingTools()})+'</div></article>'+sceneWriter(state);
+  scene.classList.add('scene-refined');
   scene.innerHTML = sceneArtwork(state,{controls:false})+
     '<div class="preview-field-controls">'+(training ? '<p>'+h(here.description)+'</p>' : '')+'<nav aria-label="현장 행동">'+controls.join('')+'</nav>'+(training ? cityDiscoveryControls(state,'preview-discover') : '')+
     (sceneNote ? '<p class="preview-scene-note">'+h(sceneNote)+'</p>' : '')+'</div>' + reading +
@@ -368,12 +370,6 @@ async function onClick(event) {
     errorBox.hidden = true;
     renderKit(true);
     kit.querySelector(editDraft ? '[name="name"]' : '[data-act="edit-player"]')?.focus();
-    return;
-  }
-  if (act === 'cycle-stance') {
-    const stances = ['대화', '관찰', '행동'];
-    const next = stances[(stances.indexOf(button.textContent.trim()) + 1) % stances.length];
-    button.textContent = next;
     return;
   }
   if (act === 'inspect-clue') {
@@ -664,6 +660,11 @@ bindPlayerEditor(document,{
 });
 
 document.getElementById('theme-control').innerHTML = themeButton();
+scene.addEventListener('change',event => {
+  if (event.target.matches?.('[data-scene-font-size]')) {
+    displayPrefs.setSceneFontSize(event.target.value);
+  }
+});
 scene.addEventListener('input',event => {
   if (event.target.id !== 'draft') return;
   state.ui.draft = event.target.value;

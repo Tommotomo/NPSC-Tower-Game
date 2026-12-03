@@ -23,8 +23,13 @@ export function logParagraphRange(text,index) {
 const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', {granularity:'grapheme'}) : null;
 
 // Keep the final character, its closing punctuation, and its pencil on one line.
-export function editableLogParagraphs(entry, options, {decorate = html => html, clues = []} = {}) {
-  return logParagraphs(entry.text).map(({body},index) => {
+export function editableLogParagraphs(entry, options, {decorate = html => html, clues = [], transform = body => body, renderParagraph} = {}) {
+  return logParagraphs(entry.text).map(({body: originalBody},index) => {
+    const body = String(transform(originalBody,index) ?? originalBody);
+    const editHTML = isEditableLogEntry(entry) ? logEditTrigger(entry,options,index) : '';
+    const rendered = renderParagraph?.({body,index,entry,editHTML});
+    if (rendered != null) return rendered;
+    if (!body) return editHTML ? '<p class="log-editable-paragraph">'+editHTML+'</p>' : '';
     if (!isEditableLogEntry(entry)) return '<p>'+decorate(h(body))+'</p>';
     const punctuation = body.match(/\p{P}+$/u);
     const last = punctuation?.index || body.length;
@@ -36,7 +41,7 @@ export function editableLogParagraphs(entry, options, {decorate = html => html, 
       if (start >= 0 && start < cut && cut < start + phrase.length) cut = start;
     }
     const text = h(body.slice(0,cut))+'<span class="log-edit-tail">'+h(body.slice(cut));
-    return '<p class="log-editable-paragraph">'+decorate(text)+logEditTrigger(entry,options,index)+'</span></p>';
+    return '<p class="log-editable-paragraph">'+decorate(text)+editHTML+'</span></p>';
   }).join('');
 }
 

@@ -28,7 +28,7 @@ import {PLACES, createGame, editLogEntry, isEditableLogEntry, isRpFocusMode, upd
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
 import {applyStartPartyPick, campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
-import {COMPOSER_STANCES, exitLabel, formatStanceDeclaration, objective, sceneView, shortcutHelpPopover, createView, characterView, journalView, companionView} from './ui/views.js';
+import {exitLabel, objective, sceneView, shortcutHelpPopover, createView, characterView, journalView, companionView} from './ui/views.js';
 import {focusPresenceCard, objectiveTargetRoom, renderPresenceIntelPanel, setPresenceConfirmation, showToast} from './ui/tactical-intel.js';
 import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput, validatePlayerForm} from './ui/player-editor.js';
 import {selectStatusTab} from './ui/status-notebook.js';
@@ -85,7 +85,6 @@ const playWindows = createPlayWindows(windowLayer,{
 });
 const creationKey = 'npsc:tower:character-creation';
 const preview = {mapPick:'bellgate', mapView:'map', peekZoom:1};
-let stanceIdx = 0;
 let shortcutHelpOpen = false;
 
 function setShortcutHelp(open, {focusTrigger = false} = {}) {
@@ -101,19 +100,6 @@ function setShortcutHelp(open, {focusTrigger = false} = {}) {
   if (pop) pop.hidden = !next;
   if (trigger) trigger.setAttribute('aria-expanded', String(next));
   if (!next && focusTrigger) trigger?.focus({preventScroll: true});
-}
-
-function syncStanceControl() {
-  const stance = COMPOSER_STANCES[stanceIdx % COMPOSER_STANCES.length];
-  const stanceBtn = $('stance-btn');
-  if (stanceBtn) {
-    stanceBtn.textContent = stance.label;
-    stanceBtn.dataset.stance = stance.id;
-    stanceBtn.title = stance.title;
-    stanceBtn.setAttribute('aria-label', stance.title);
-  }
-  const draft = $('draft');
-  if (draft) draft.placeholder = stance.placeholder;
 }
 
 let state, fault = '', creating = false;
@@ -153,7 +139,7 @@ function cacheDraft() {
 
 const playing = () => Boolean(state && !creating && !campaignPrompt && !fault);
 const motion = bindPlayMotion(document, () => playing() ? state.id : null);
-const sceneSections = ['.play-rail','.vx-scene-art','.vx-scene-meta','.stage-reading','[data-composer-choices]'];
+const sceneSections = ['.play-rail','.vx-scene-art','.stage-reading','[data-composer-choices]'];
 const sourceMarkup = new WeakMap();
 const toolRender = new WeakMap();
 const mapViewports = new WeakMap();
@@ -839,7 +825,7 @@ function showPlay() {
   const rail = $('play-status-rail');
   const openDetails = new Set([...rail.querySelectorAll('details[open][data-notebook-detail]')].map(node => node.dataset.notebookDetail));
   const focusedRailTab = document.activeElement?.closest('#play-status-rail [role="tab"]');
-  const livePatchSections = new Set(['.play-rail', '.vx-scene-art', '.vx-scene-meta']);
+  const livePatchSections = new Set(['.play-rail', '.vx-scene-art']);
   for (const selector of sceneSections) {
     const current = content.querySelector(selector);
     const replacement = next.querySelector(selector);
@@ -904,7 +890,6 @@ function renderGame() {
     return;
   }
   showPlay();
-  syncStanceControl();
   if (sidebarMode()) renderRightHud();
   else $('play-tool')?.replaceChildren();
   if (dialog.open) renderPanel(peek);
@@ -2314,12 +2299,6 @@ document.addEventListener('click',async event => {
     }
     return;
   }
-  if (action === 'cycle-stance') {
-    sfx.play('click');
-    stanceIdx = (stanceIdx + 1) % COMPOSER_STANCES.length;
-    syncStanceControl();
-    return;
-  }
   if (action === 'inspect-clue') {
     sfx.play('ping');
     const code = button.dataset.clueCode || 'INTEL';
@@ -2668,7 +2647,7 @@ document.addEventListener('submit',async event => {
     event.preventDefault();
     if (!playing() || dialog.open) return;
     const field = $('draft');
-    const submitted = formatStanceDeclaration(stanceIdx, field.value);
+    const submitted = field.value.trim();
     if (!submitted) return;
     chooseScene('act', submitted, Number(event.target.dataset.turn));
     field.focus({preventScroll:true});

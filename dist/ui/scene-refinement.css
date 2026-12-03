@@ -1,0 +1,768 @@
+/* The scene keeps its dossier vocabulary while reducing internal panels. */
+@font-face {
+  font-family: "Paperlogy Scene Black";
+  src: url("../assets/fonts/comparison/Paperlogy-9Black.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+
+html[data-skin="field"] .scene-refined {
+  --scene-side: 20px;
+  --scene-refined-font: "Montserrat", "Paperlogy", sans-serif;
+  --dossier-font: var(--scene-refined-font);
+  --scene-font: var(--scene-refined-font);
+  --ui-font: var(--scene-refined-font);
+  --wa-font-family-body: var(--scene-refined-font);
+  --wa-font-family-heading: var(--scene-refined-font);
+  --wa-font-family-code: var(--scene-refined-font);
+  font-family: var(--scene-refined-font);
+}
+
+/* Keep the existing scene query name as well as this refinement's queries. */
+html[data-skin="field"] #game.tower-app .play-desk.is-reading-layout .play-stage.scene-refined {
+  container: scene-stage refined-scene / inline-size;
+}
+
+/* RPG has a global !important font rule; this scene retains the chosen pair. */
+html[data-skin="field"][data-visual-theme="rpg"] .scene-refined,
+html[data-skin="field"][data-visual-theme="rpg"] .scene-refined *,
+html[data-skin="field"][data-visual-theme="rpg"] .scene-refined *::before,
+html[data-skin="field"][data-visual-theme="rpg"] .scene-refined *::after {
+  font-family: var(--scene-refined-font) !important;
+}
+
+html[data-skin="field"] .scene-refined :is(.scene-banner-inner, .stage-prose, .stage-encounters, .scene-writer),
+html[data-skin="field"] .scene-refined :is(button, textarea, select, h1, h2, h3, p, dt, dd, span, strong, small, summary, label, blockquote, cite) {
+  font-family: var(--scene-refined-font);
+}
+
+/* One illustrated banner contains the place, connected routes and actions. */
+html[data-skin="field"] .scene-refined .scene-integrated-banner.is-compact-banner {
+  min-height: 0;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-inner {
+  min-height: 0;
+  padding: 14px var(--scene-side) 11px;
+  gap: 14px;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-scrim {
+  background: linear-gradient(90deg, rgba(12, 18, 24, .91), rgba(12, 18, 24, .42)),
+    linear-gradient(0deg, rgba(12, 18, 24, .94), transparent 95%);
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-top {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-telemetry {
+  margin-inline-start: auto;
+  font-size: 11px;
+  gap: 5px;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner :is(.vx-turn-count, .scene-world-clock, .scene-world-weekday, .scene-world-weather) {
+  font-size: 11px;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-bottom {
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .vx-scene-caption {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .vx-scene-caption :is(h1, h2) {
+  margin: 3px 0 0;
+  font-family: "Montserrat", "Paperlogy Scene Black", "Paperlogy", sans-serif !important;
+  font-size: 24px;
+  font-weight: 900;
+  font-synthesis: none;
+  line-height: 1.3;
+  letter-spacing: -.035em;
+  color: #fff;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-desc {
+  flex: 1 1 230px;
+  width: auto;
+  min-width: 0;
+  margin: 0 0 2px;
+  padding: 0;
+  border: 0;
+  color: #d4e1e8;
+  font-size: 11px;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin-top: -2px;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .vx-scene-exits {
+  position: static;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .linked-k {
+  flex: none;
+  color: #aab9c4;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .linked-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation :is(.linked-chip, .linked-action-btn) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  gap: 5px;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 5px 9px;
+  border: 1px solid rgba(129, 146, 163, .55);
+  border-radius: 0;
+  background: rgba(21, 28, 36, .8);
+  box-shadow: none;
+  color: #e1e8ee;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: start;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation :is(.linked-chip, .linked-action-btn) > span:not(.linked-arrow, .linked-target-tag) {
+  min-width: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation :is(.scene-icon, .linked-arrow) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  line-height: 1;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .linked-chip:disabled {
+  color: #afbdc9;
+  opacity: .85;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .linked-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .linked-action-btn.rp-focus-toggle[aria-pressed="true"] {
+  border-color: rgba(209, 116, 91, .65);
+  background: rgba(116, 47, 34, .22);
+  color: #ff9d82;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .linked-action-btn.is-primary {
+  border-color: rgba(140, 194, 221, .6);
+  background: rgba(63, 101, 121, .2);
+  color: #b6daed;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation :is(.linked-chip, .linked-action-btn):enabled:hover {
+  background: rgba(255, 255, 255, .09);
+  color: #fff;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation :is(.linked-chip, .linked-action-btn):focus-visible {
+  outline: 2px solid #8cc2dd;
+  outline-offset: 3px;
+}
+
+/* Preserve the boss sigil, name, tier, HP badge and segmented health rail. */
+html[data-skin="field"] .scene-refined .encounter-bar {
+  padding-inline: calc(var(--scene-side) - 4px) var(--scene-side);
+}
+
+html[data-skin="field"] .scene-refined .encounter-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+html[data-skin="field"] .scene-refined :is(.encounter-obs, .encounter-clue) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+html[data-skin="field"] .scene-refined .encounter-clue {
+  gap: 6px;
+}
+
+html[data-skin="field"] .scene-refined .encounter-clue .scene-icon {
+  margin-top: 3px;
+}
+
+/* History and reading controls share one quiet line above the prose. */
+html[data-skin="field"] .play-desk.is-reading-layout .scene-refined .stage-prose {
+  padding: 0 var(--scene-side) 14px;
+  font-family: var(--scene-refined-font);
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  padding-block: 7px;
+  margin-bottom: 2px;
+  min-width: 0;
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-toolbar .stage-history {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-toolbar .stage-history > summary {
+  min-height: 32px;
+  padding: 6px 0;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  line-height: 20px;
+  word-break: keep-all;
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-toolbar .stage-history[open] {
+  display: contents;
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-toolbar .stage-history[open] > summary {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-toolbar .stage-history-body {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  max-height: none;
+  padding: 10px 0 0;
+  margin: 0 0 8px;
+  overflow: visible;
+  border-block: 1px solid var(--border-hair);
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-control-group {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-control-group .stage-turn-bar {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html[data-skin="field"] .scene-refined .stage-reading-tools {
+  min-height: 32px;
+  gap: 6px;
+}
+
+/* Player intent: skill first, then compact comparable facts and effects. */
+html[data-skin="field"] .scene-refined .stage-player-line {
+  padding: 8px 11px;
+  border-width: 0 0 0 3px;
+  margin-bottom: 14px;
+}
+
+html[data-skin="field"] .scene-refined .scene-combat-action {
+  min-width: 0;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-title strong {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-kind {
+  color: var(--point-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-stats {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 17px;
+  margin: 5px 0 0;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-stats > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-stats dt {
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-stats dd {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-skin="field"] .scene-refined .combat-action-stats .is-expected dd,
+html[data-skin="field"] .scene-refined .combat-receipt-primary .is-incoming strong {
+  color: var(--point-text);
+}
+
+html[data-skin="field"] .scene-refined .combat-action-stats small {
+  margin-inline-start: 4px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+html[data-skin="field"] .scene-refined .scene-combat-action p.combat-action-effects,
+html[data-skin="field"] .scene-refined .scene-combat-action p.combat-action-extra {
+  margin: 4px 0 0;
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] .scene-refined .scene-combat-action p.combat-action-extra {
+  color: var(--ink-secondary);
+}
+
+html[data-skin="field"] .scene-refined .scene-combat-action p.combat-action-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+/* A settlement is a short receipt. Narration remains in the normal prose. */
+html[data-skin="field"] .scene-refined .stage-prose .scene-result.scene-combat-receipt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+html[data-skin="field"] .scene-refined :is(.scene-combat-receipt, .scene-reward-receipt) .scene-result-badge {
+  align-self: start;
+  width: max-content;
+  margin-top: 2px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+html[data-skin="field"] .scene-refined .combat-receipt-body {
+  min-width: 0;
+}
+
+html[data-skin="field"] .scene-refined .combat-receipt-primary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1px 16px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+html[data-skin="field"] .scene-refined .combat-receipt-primary > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] .scene-refined .combat-receipt-primary strong {
+  margin-inline-start: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-skin="field"] .scene-refined .combat-receipt-primary small {
+  margin-inline-start: 4px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+html[data-skin="field"] .scene-refined .stage-prose p.combat-receipt-detail {
+  margin: 1px 0 0 !important;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* XP, payment, loot and growth use labelled rows within the same receipt. */
+html[data-skin="field"] .scene-refined .stage-prose .scene-result.scene-reward-receipt {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+html[data-skin="field"] .scene-refined .combat-receipt-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html[data-skin="field"] .scene-refined .combat-receipt-head > strong {
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+html[data-skin="field"] .scene-refined .scene-reward-receipt > .combat-receipt-body {
+  padding-bottom: 8px;
+}
+
+html[data-skin="field"] .scene-refined .stage-prose p.combat-receipt-action {
+  margin: 0 0 2px !important;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-rows {
+  margin: 0;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--sub-border);
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row:last-child {
+  padding-bottom: 0;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row dt {
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row dd > p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row dd > p + p {
+  margin-top: 2px !important;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row :is(strong, b) {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-skin="field"] .scene-refined .system-reward-row :is(small, .system-reward-secondary) {
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* Fixed-height writing surface with the original orange SEND block. */
+html[data-skin="field"] .play-stage.scene-refined .scene-writer {
+  padding: 0 var(--scene-side) var(--scene-side);
+  border: 0;
+  background: var(--bg-panel);
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .vx-compose-box {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 0;
+  min-height: 58px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: var(--bg-input);
+  box-shadow: none;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .vx-compose-box:focus-within {
+  border-color: var(--border-strong);
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer textarea.composer-input {
+  box-sizing: border-box;
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 56px;
+  min-height: 56px;
+  max-height: 56px;
+  margin: 0;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 0;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  font: 500 13px/1.5 var(--scene-refined-font);
+  resize: none;
+  overflow-y: auto;
+  caret-color: var(--point);
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .composer-actions {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: flex-end;
+  flex: none;
+  gap: 4px;
+  width: auto;
+  margin: 0;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .composer-model {
+  flex: 0 1 7.4rem;
+  min-width: 0;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .vx-send {
+  flex: 0 0 86px;
+  width: 86px;
+  min-width: 86px;
+  height: 56px;
+  min-height: 56px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #e9573a;
+  color: #fff;
+  font-family: "Montserrat", "Paperlogy", sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .045em;
+  gap: 5px;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .vx-send:enabled:hover {
+  background: #f36546;
+  color: #fff;
+}
+
+html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .vx-send:disabled {
+  background: #e9573a;
+  color: #fff;
+  opacity: .65;
+}
+
+@container refined-scene (max-width: 560px) {
+  html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-desc {
+    flex: none;
+    width: 100%;
+  }
+
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation {
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation .vx-scene-exits {
+    flex-basis: 100%;
+    gap: 6px;
+  }
+
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .vx-compose-box {
+    flex-wrap: wrap;
+  }
+
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-writer textarea.composer-input {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .composer-actions {
+    width: 100%;
+  }
+
+  html[data-skin="field"] .scene-refined .stage-reading-control-group .stage-turn-bar > span {
+    display: none;
+  }
+}
+
+@container refined-scene (max-width: 400px) {
+  html[data-skin="field"] .scene-refined .scene-integrated-banner .scene-banner-telemetry {
+    margin-inline-start: 0;
+    justify-content: flex-start;
+  }
+
+  html[data-skin="field"] .scene-refined .stage-prose .scene-result.scene-combat-receipt {
+    column-gap: 7px;
+    padding-inline: 9px;
+  }
+
+  html[data-skin="field"] .scene-refined .combat-receipt-primary {
+    column-gap: 10px;
+  }
+
+  html[data-skin="field"] .scene-refined .system-reward-row {
+    grid-template-columns: 47px minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+@media (pointer: coarse) {
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-banner-navigation :is(.linked-chip, .linked-action-btn) {
+    min-height: 44px;
+  }
+
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-writer .scene-regenerate {
+    width: 44px;
+    height: 44px;
+  }
+
+  html[data-skin="field"] #game.tower-app .scene-refined .scene-writer textarea.composer-input {
+    padding-block: 4px;
+    font-size: 16px;
+  }
+}

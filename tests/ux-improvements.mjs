@@ -231,8 +231,8 @@ test('UX #3: bulk shop buy, specialty bulk daily cap, bulk craft, blacksmith rep
   assert.equal(statGrowthView(resMax.state).available, 0);
 });
 
-// --- UX #4: Working stance button, header shortcut popover, clear rewind vs answer-delete labels ---
-test('UX #4: stance formatting, header shortcut help popover (without crowding scene writer), and safe rewind labels', () => {
+// --- UX #4: Free text composer, header shortcuts, clear rewind vs answer-delete labels ---
+test('UX #4: legacy stance formatting, free text composer, header shortcuts, and safe rewind labels', () => {
   assert.equal(COMPOSER_STANCES.length, 4);
   assert.equal(formatStanceDeclaration('free', '문을 두드린다.'), '문을 두드린다.');
   assert.equal(formatStanceDeclaration('talk', '안녕, 길 좀 물을게.'), '“안녕, 길 좀 물을게.”라고 말한다.');
@@ -242,7 +242,8 @@ test('UX #4: stance formatting, header shortcut help popover (without crowding s
 
   const state = createGame({name: '단비'});
   const writerHtml = sceneWriter(state);
-  assert.match(writerHtml, /id="stance-btn"/);
+  assert.doesNotMatch(writerHtml, /id="stance-btn"|data-act="cycle-stance"/);
+  assert.match(writerHtml, /placeholder="지금 할 말이나 시도할 행동을 적어 줘\."/);
   assert.doesNotMatch(writerHtml, /composer-shortcut-hint/);
 
   assert.ok(KEYBOARD_SHORTCUTS.length >= 2);
