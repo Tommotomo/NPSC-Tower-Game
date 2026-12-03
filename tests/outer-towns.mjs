@@ -16,6 +16,9 @@ const TOWNS = [
   {id:'fourways',name:'네갈래',innPrice:4,specialties:['item.town.trade-spice','item.town.trade-wayboard'],
     chain:[['fourways','elm-branch'],['fourways','sea-merchant']],
     loreQuestion:'느릅나무에 매단 편지는 누가 가져가요?',loreTitle:'가는 길 편지 나무'},
+  {id:'sunveil',name:'해가림',innPrice:6,specialties:['item.town.trade-glassflask','item.town.trade-dates'],
+    chain:[['sunveil','shade-ledger'],['sunveil','qanat-listen'],['sunveil','seated-tower']],
+    loreQuestion:'여기 장터 자리는 어떻게 정해요? 그늘 따라 움직이던데.',loreTitle:'그림자 자리'},
 ];
 // END TOWNS
 

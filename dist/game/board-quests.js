@@ -20,7 +20,7 @@ const STAT_LABEL = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
 const TOWN_PLACES = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 // 바깥 마을도 게시판 의뢰를 내지만, 기존 도시의 배달 행선지 추첨에는 넣지 않는다.
 // 이미 받은 일일 의뢰의 내용이 마을 추가로 바뀌지 않게 하기 위해서다.
-const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways'];
+const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil'];
 
 const whole = n => Number.isSafeInteger(n) && n >= 0;
 const cleanText = (v, max) => typeof v === 'string'
@@ -91,6 +91,7 @@ const ISSUERS = {
   floodgarden: ['물버들뜰 뱃사공', '수몰 정원 약초상', '돌담 수위 관리인', '뱃전 장터 주인'],
   orchardfold: ['압착기 당번', '사과울 양봉가', '허수아비 수선공', '과수원 밤지기'],
   fourways: ['역참지기', '수레목수', '길드 출장소 서기', '대상 낙타몰이'],
+  sunveil: ['그늘셈꾼', '굴꾼', '계단지기', '유리장이'],
   tower0: ['문턱도시 원정 서기', '마른 우물 보급관', '등반 길드 안내원', '층계 점검관'],
   forestEntrance: ['경계 문틀 파수꾼', '숲 초입 정찰병'],
   tower: ['원정대 선행 정찰병', '층계 측량 서기', '길드 현장 연락원'],
@@ -170,6 +171,16 @@ const DAILY_SUPPLY_POOLS = {
     {reqItemId: 'item.town.barley-ration', reqItemName: '겨울보리 건빵', reqQty: 1, coins: 9, rewardItemId: 'item.town.wind-balm',
       name: '새벽 출발 대상 도시락', desc: '새벽에 떠나는 대상이 먹을 건빵이 모자란다. 겨울보리 건빵 한 봉을 납품해 달라.'},
   ],
+  sunveil: [
+    {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 9, rewardItemId: 'item.town.trade-dates',
+      name: '물길굴 내림 밧줄 보충', desc: '굴꾼이 오늘 밤 내려갈 밧줄이 닳았다. 질긴 삼줄을 가져다주면 대추야자를 내준다.'},
+    {reqItemId: 'item.ore.iron', reqItemName: '청철 원석', reqQty: 1, coins: 16, rewardItemId: 'item.town.trade-glassflask',
+      name: '밤가마 집게용 철 납품', desc: '노을쇠 집게가 늦어져 가마 하나가 반만 돈다. 청철 원석이 있으면 임시 집게를 벼린다.'},
+    {reqItemId: 'item.town.trade-waxcloth', reqItemName: '벌통 언덕 밀랍 천', reqQty: 1, coins: 13, rewardItemId: 'item.town.pure-water',
+      name: '유리병 포장용 밀랍 천', desc: '대상로로 보낼 유리병을 쌀 밀랍 천이 모자란다. 사과울 밀랍 천을 구한다.'},
+    {reqItemId: 'item.field.winter-flour', reqItemName: '겨울밀가루', reqQty: 1, coins: 10, rewardItemId: 'item.town.trade-dates',
+      name: '계단 집 겨울밀 납품', desc: '사막에서 나지 않는 밀가루가 떨어졌다. 맷돌골 겨울밀가루 한 봉을 구한다.'},
+  ],
   tower0: [
     {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 10, rewardItemId: 'item.town.health',
       name: '초행 등반가 장비 보수용 원석', desc: '탑 1~10층에서 캔 구리 원석을 길드 보급대에 납품하면 즉시 정산해 준다.'},
@@ -232,6 +243,14 @@ const TOWN_WORK_POOLS = {
       desc: '낙타와 노새가 한 칸을 두고 다툰다. 짐승들 성질을 보고 칸을 다시 나눠 달라.'},
     {name: '부서진 바퀴 테 들어 올리기', stat: 'STR', coins: 10, rewardItemId: 'item.town.repair-kit',
       desc: '무거운 쇠테를 받침대에 올려야 수레목수가 손을 댈 수 있다. 같이 들어 달라.'},
+  ],
+  sunveil: [
+    {name: '물길굴 무너진 흙 퍼 올리기', stat: 'STR', coins: 11, rewardItemId: 'item.town.trade-dates',
+      desc: '밤사이 물길굴 한 구간에 흙이 무너졌다. 굴꾼과 함께 흙 바구니를 퍼 올려 달라.'},
+    {name: '그림자 끝 재기', stat: 'WIS', coins: 10, rewardItemId: 'item.town.pure-water',
+      desc: '오늘 그늘이 어디까지 오는지 막대로 재서 그늘셈꾼에게 알려 달라.'},
+    {name: '식은 유리병 포장', stat: 'DEX', coins: 10, rewardItemId: 'item.town.trade-glassflask',
+      desc: '밤새 식힌 유리병을 깨지지 않게 짚에 싸서 대상 상자에 담아 달라.'},
   ],
   tower0: [
     {name: '마른 우물 광장 게시판 정리', stat: 'INT', coins: 9, rewardItemId: 'item.town.flare',

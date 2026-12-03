@@ -115,6 +115,24 @@ export const cityMarkets = {
       description:'밤사이 도착한 수레들이 마당에 뒤섞였다. 역참지기가 새벽 출발 전에 수레 행선지를 표시하고, 젖은 편지를 다시 싸 달라고 부탁한다.',
       objective:'네갈래에서 행선지 팻말과 편지 방수 싸개를 각각 사용한 뒤 역참 매대에 알린다.'},
   },
+  sunveil: {
+    merchant:'그늘시장 계단 매대',
+    items:[
+      {key:'shadow-stone',name:'그림자 표지돌',price:2,category:'재료',subcategory:'점토·석재',
+        description:'그늘시장에서 앉은탑 그림자 끝에 표지돌을 줄지어 놓아, 다음 시각의 좌판이 어디까지 들어올지 먼저 알린다.',
+        finding:'표지돌이 놓이자 그늘셈꾼이 막대를 거두었다. 다음 자리 상인은 돌줄을 보고 짐을 미리 반 칸 옮겨 두었다.'},
+      {key:'water-skin',name:'물길굴 물통',price:3,category:'도구',subcategory:'계측·측량',
+        description:'물길굴 구멍에 물통을 내려 구간마다 길어 올리는 물의 양을 재고, 물소리가 줄어든 곳을 찾는다.',
+        finding:'넷째 구멍에서 올라온 물통만 반이 비었다. 굴꾼이 그 구멍 테두리에 흰 천을 묶어 오늘 밤 내려갈 자리를 표시했다.'},
+    ],
+    visit:{id:'shade-seats',name:'그늘이 없는 날',coins:7,
+      description:'모래바람에 해가 가려 그늘 경계가 사라졌다. 그늘셈꾼이 자리 다툼을 가를 옛 장부를 함께 읽어 주고, 물길굴 굴꾼에게도 오늘 물 사정을 물어 달라고 한다.',
+      objective:'해가림 그늘시장에서 그늘셈꾼과 옛 장부를 읽고, 물길굴 입구에서 굴꾼의 물소리를 들은 뒤 보고한다.',
+      steps:[['그늘셈꾼과 옛 장부 읽기','shade-ledger'],['물길굴 입구에서 물소리 듣기','qanat-listen']]},
+    supply:{id:'qanat-flow',name:'줄어든 물소리',coins:8,
+      description:'오늘 장터의 그늘 순서를 미리 알리고, 물소리가 줄어든 물길굴 구간도 찾아야 한다. 계단 매대 주인이 두 가지를 한꺼번에 부탁한다.',
+      objective:'해가림에서 그림자 표지돌과 물길굴 물통을 각각 사용한 뒤 계단 매대에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -220,6 +238,10 @@ const tradeSpice = localItem('trade-spice','네 갈래 향신료 묶음',7,'재�
   '사막 소금, 숲 버섯 가루, 바다 해초, 동쪽 찻잎을 한 봉에 섞었다. 어느 마을 부엌에서든 반긴다.',{originPlace:'fourways'});
 const tradeWayboard = localItem('trade-wayboard','역참 이정표 판화',6,'기념품','선물·기념품',
   '느릅나무 갈림목의 네 방향을 새긴 작은 나무 판화. 먼 길 떠나는 사람에게 주는 선물(+3)이다.',{originPlace:'fourways',giftBonus:3});
+const tradeGlassFlask = localItem('trade-glassflask','해가림 무늬 유리병',8,'기념품','선물·기념품',
+  '밤가마에서 분 물병. 목에 집안 무늬가 감겨 있다. 다른 마을에서 귀하게 사고, 선물(+3)로도 좋다.',{originPlace:'sunveil',giftBonus:3});
+const tradeDates = localItem('trade-dates','그늘 대추야자',6,'식료품','보존식·간식',
+  '앉은탑 그늘에서 말린 대추야자. HP 5 회복. 먼 마을로 가져가면 좋은 값을 받는다.',{originPlace:'sunveil',effect:{resource:'hp',amount:5},giftBonus:2});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -414,6 +436,30 @@ const townStores = {
       catalogOffer('item.gift.old-record'),
     ]),
   ],
+  sunveil:[
+    general('그늘시장 물장수 잡화점',
+      [health,mana,pureWater,windBalm,herbBundle,repairKit,honeyFruit],
+      [potion('oasis','물길 포션',5,'mp',8),bandage,smokedJerky,signalFlare]),
+    equipment('밤가마 거리 무구점',[
+      weapon('세이버',8),
+      armor('veil-robe','흰 겹옷',7,'한낮 볕을 되비치는 흰 겹옷. 얼굴을 가리는 천이 어깨에 붙어 있다.'),
+      armor('sand-boots','모래 덧신',6,'뜨거운 모래에 발이 빠지지 않게 바닥을 넓게 댄 가죽 덧신.'),
+      charm('glass-bead','유리장이 무늬 구슬',5,'밤가마에서 깨진 병을 다시 녹여 만든 구슬. 집안 무늬가 한 줄 들어 있다.'),
+      charm('shade-token','그늘 한 시각 패',10,'그늘셈꾼이 그늘 한 시각을 빌려줄 때 내주는 돌패. 해가림 사람은 다들 알아본다.'),
+    ]),
+    special('앉은탑 계단 장부방',[
+      catalogOffer('item.gift.star-pen'),
+      catalogOffer('item.gift.amethyst-shard'),
+      catalogOffer('item.gift.porcelain-cup'),
+      catalogOffer('item.gift.star-lantern'),
+      catalogOffer('item.gift.silk-scarf'),
+      catalogOffer('item.elixir.astral'),
+    ],[
+      catalogOffer('item.manual.INT'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.glow-vase'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -482,11 +528,12 @@ export const townLocalExtras = {
   floodgarden: {merchant: cityMarkets.floodgarden.merchant, offers: [tradeLotus, tradeGlass]},
   orchardfold: {merchant: cityMarkets.orchardfold.merchant, offers: [tradeCider, tradeWaxCloth]},
   fourways: {merchant: cityMarkets.fourways.merchant, offers: [tradeSpice, tradeWayboard]},
+  sunveil: {merchant: cityMarkets.sunveil.merchant, offers: [tradeGlassFlask, tradeDates]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['fourways',  'orchardfold',  'bellgate',  'redforge',  'sailport',  'floodgarden',  'tower0'];
+const ROUTE_ORDER = ['sunveil',  'fourways',  'orchardfold',  'bellgate',  'redforge',  'sailport',  'floodgarden',  'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

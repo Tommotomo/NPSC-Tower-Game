@@ -53,6 +53,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '마구간 위에 붙은 긴 객실. 침상마다 머리맡에 행선지 팻말을 거는 못이 있고, 밤새 짐승들이 여물 씹는 소리가 올라온다.',
     prose: '느릅나무 역참에 동화를 내고 침상 머리맡에 행선지 팻말을 걸었다. 마구간의 낮은 숨소리를 들으며 잠든 뒤, 다음 날 {wake}에 첫 수레가 바퀴를 굴리는 소리에 일어났다.',
   }),
+  sunveil: Object.freeze({
+    id: 'inn.sunveil',
+    place: 'sunveil',
+    name: '물길굴 서늘방',
+    price: 6,
+    flavor: '땅 밑 물길 곁에 판 돌방. 한낮에도 서늘하고, 벽 너머로 물 흐르는 소리가 밤새 들린다.',
+    prose: '물길굴 서늘방에 동화를 내고 돌방 하나를 얻었다. 벽 너머 물소리를 들으며 한낮의 열기를 식히고 깊이 잔 뒤, 다음 날 {wake}에 서늘한 공기 속에서 눈을 떴다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',
