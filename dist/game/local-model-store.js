@@ -71,23 +71,16 @@ function emptyStore() {
   return {keys: {}, provider: '', model: '', registeredModels: [], roleplayInstructions: ''};
 }
 
-function readStorage(storage,sessionKeys) {
+function readStorage(storage) {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    if (!raw) return {...emptyStore(),keys:{...sessionKeys}};
+    if (!raw) return emptyStore();
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return {...emptyStore(),keys:{...sessionKeys}};
-    // Upgrade older installations once: retain the key in this page's memory,
-    // but immediately remove credentials from persistent browser storage.
-    if (Object.hasOwn(parsed,'keys')) {
-      const migrated = {};
-      for (const id of Object.keys(PROVIDERS)) {
-        if (typeof parsed.keys?.[id] === 'string' && parsed.keys[id].trim()) migrated[id] = parsed.keys[id].trim();
-      }
-      const {keys:oldKeys,...preferences}=parsed;
-      try {storage.setItem(STORAGE_KEY,JSON.stringify(preferences));}
-      catch {throw Object.assign(Error('이전 API 키의 영구 저장을 지우지 못했어. 브라우저 저장 권한을 확인해 줘.'),{code:'key_migration_failed'});}
-      Object.assign(sessionKeys,migrated);
+    if (!parsed || typeof parsed !== 'object') return emptyStore();
+    const keys = {};
+    for (const id of Object.keys(PROVIDERS)) {
+      try { keys[id] = cleanKey(parsed.keys?.[id]); }
+      catch { /* Ignore missing or invalid stored credentials. */ }
     }
     const registeredModels = Array.isArray(parsed.registeredModels)
       ? parsed.registeredModels.filter(item => item && validModel(item.provider, item.model))
@@ -96,17 +89,15 @@ function readStorage(storage,sessionKeys) {
     const provider = validProvider(parsed.provider) ? parsed.provider : '';
     const model = provider && validModel(provider, parsed.model) ? parsed.model : '';
     const roleplayInstructions = typeof parsed.roleplayInstructions === 'string' ? parsed.roleplayInstructions : '';
-    return {keys:{...sessionKeys}, provider, model, registeredModels, roleplayInstructions};
-  } catch (error) {
-    if (error?.code==='key_migration_failed') throw error;
-    return {...emptyStore(),keys:{...sessionKeys}};
+    return {keys, provider, model, registeredModels, roleplayInstructions};
+  } catch {
+    return emptyStore();
   }
 }
 
 function writeStorage(storage, data) {
   try {
-    const {keys,...preferences}=data;
-    storage?.setItem(STORAGE_KEY, JSON.stringify(preferences));
+    storage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
     throw new Error('브라우저 저장소에 모델 설정을 저장하지 못했어.');
   }
@@ -164,10 +155,7 @@ export function createLocalModelClient({
   onChange = () => {},
 } = {}) {
   const generations = new Map();
-  const sessionKeys = {};
-  const read = () => readStorage(storage,sessionKeys);
-  // Scrub legacy plaintext keys as soon as the client is created.
-  read();
+  const read = () => readStorage(storage);
 
   function snapshot(data) {
     const configuredProviders = Object.keys(PROVIDERS).filter(id => Boolean(data.keys[id]));
@@ -182,7 +170,7 @@ export function createLocalModelClient({
       registeredModels,
       roleplayInstructions: data.roleplayInstructions,
       localMode: true,
-      keyPersistence: 'memory',
+      keyPersistence: 'localStorage',
     };
     onChange({
       phase: activeValid ? 'ready' : 'needs-settings',
@@ -200,8 +188,6 @@ export function createLocalModelClient({
     const data = read();
     fn(data);
     writeStorage(storage, data);
-    for (const id of Object.keys(sessionKeys)) delete sessionKeys[id];
-    Object.assign(sessionKeys,data.keys);
     return snapshot(data);
   }
 

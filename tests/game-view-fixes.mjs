@@ -301,7 +301,7 @@ test('roleplaying quest completion marks active quests ready and exposes complet
   assert.equal(fieldView(dialogueConfirm).quests.find(q => q.id === 'oven-shift').status, 'ready');
 });
 
-test('static hosting 404 falls back to browser-local model settings, unlocks inputs, and calls provider directly', async () => {
+test('static hosting 404 falls back to browser-local settings and restores provider access after reload', async () => {
   const storage = installStorage();
   const upstreamCalls = [];
   const client = createModelClient({
@@ -353,23 +353,36 @@ test('static hosting 404 falls back to browser-local model settings, unlocks inp
   assert.equal(genCall.headers.Authorization, 'Bearer sk-test-local-key');
   assert.ok(genCall.body.messages[0].content.includes('간결한 문체로 서술해 줘.'));
 
-  // Preferences persist, while a fresh page must receive its API key again.
+  // A fresh page can use the saved key and selected model without re-entry.
   assert.ok(storage.size > 0);
-  assert.ok(![...storage.values()].some(value=>String(value).includes('sk-test-local-key')));
+  let restoredRequests = 0;
   const reloaded = createModelClient({
     localFallback: true,
     storage: globalThis.localStorage,
-    fetch: async () => new Response('Not Found', {status: 404}),
+    fetch: async (url, options = {}) => {
+      if (String(url).startsWith('/api/game-model/')) return new Response('Not Found', {status: 404});
+      assert.equal(url, 'https://api.openai.com/v1/chat/completions');
+      assert.equal(options.headers.Authorization, 'Bearer sk-test-local-key');
+      const body = JSON.parse(options.body);
+      assert.equal(body.model, 'gpt-4o-mini');
+      assert.ok(body.messages[0].content.includes('간결한 문체로 서술해 줘.'));
+      restoredRequests++;
+      return Response.json({
+        choices: [{message: {content: '{"gm":"문을 열고 나아간다.","dialogue":[]}'}, finish_reason: 'stop'}],
+      });
+    },
   });
   const saved = await reloaded.getSettings();
-  assert.equal(saved.model, '');
+  assert.equal(saved.provider, 'openai');
+  assert.equal(saved.model, 'gpt-4o-mini');
   assert.deepEqual(saved.registeredModels,[{provider:'openai',model:'gpt-4o-mini'}]);
-  assert.deepEqual(saved.configuredProviders,[]);
+  assert.deepEqual(saved.configuredProviders,['openai']);
   assert.equal(saved.roleplayInstructions, '간결한 문체로 서술해 줘.');
-  assert.equal(reloaded.status.phase, 'needs-settings');
-  const unlocked=await reloaded.saveKey('openai','sk-test-local-key');
-  assert.equal(unlocked.model,'gpt-4o-mini');
   assert.equal(reloaded.status.phase,'ready');
+  assert.ok(!JSON.stringify([saved, reloaded.status]).includes('sk-test-local-key'));
+  const continued = await reloaded.generate({system:'게임 규칙',prompt:'문을 연다.'});
+  assert.match(continued.text, /문을 열고 나아간다/);
+  assert.equal(restoredRequests, 1);
 });
 
 test('accepted quests can be cancelled from both field kit and HUD, resetting RP progress cleanly', () => {
