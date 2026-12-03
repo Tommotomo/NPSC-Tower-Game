@@ -516,6 +516,8 @@ export function recordedTurnMinutes(from,lines) {
   if (rpClock) return rpClock.rpClockMinutes;
   if (['camp-wait','rest-until-morning','inn-rest'].includes(action?.sceneAction) &&
       Number.isSafeInteger(action.restMinutes) && action.restMinutes>0) return action.restMinutes;
+  if (action?.sceneAction==='move' && ['item.dungeon.recall','item.dungeon.knot'].includes(action.dungeonTravel)) return WORLD_MINUTES.action;
+  if (lines.some(line=>line.role==='system' && line.fieldAction==='use' && line.fieldId==='item.dungeon.campcloth')) return WORLD_MINUTES.investigation;
   const to = action?.place ?? lines[0]?.place;
   if (from && to && from!==to) return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute);
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;

@@ -1,5 +1,6 @@
 import {placeById} from './data.js';
-import {floorEncounters} from './floor-world.js';
+import {floorEncounter,floorEncounters} from './floor-world.js';
+import {toolboxInvestigation} from './dungeon-investigation.js';
 import {changePlayResource,playResourceValues} from './play-resources.js';
 import {activeCombatTarget} from './expedition-combat.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
@@ -324,6 +325,18 @@ function relocateOnRetreat(state, destination) {
 export function stageCityEncounter(state,id) {
   const encounter = options(state).find(([key]) => key === id)?.[1];
   if (!encounter) throw Error('현재 장소와 기록에서 선택할 수 없는 만남이야.');
+  settleCityEncounter(state,id,encounter);
+}
+
+export function stageToolboxInvestigation(state) {
+  const encounter=toolboxInvestigation(floorEncounter(state));
+  if (!encounter || !(state.items[encounter.surveySupply]>0)) throw Error('도구갑과 아직 조사하지 않은 현장 흔적이 필요해.');
+  settleCityEncounter(state,encounter.id,encounter);
+  state.items[encounter.surveySupply]--;
+  return encounter.receipt;
+}
+
+function settleCityEncounter(state,id,encounter) {
   if (encounter.blocked) throw Error(encounter.blocked);
   const beforePlace = state.place;
   const beforeDeparture = encounter.retreatTo ? localPeopleAtDeparture(state) : null;

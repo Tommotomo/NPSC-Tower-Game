@@ -22,8 +22,17 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
   const offered=field.quests.filter(q=>q.status==='offered');
   const townShops=field.townShops || [];
   const repairServices=townShops.filter(shop=>shop.service==='repair');
-  const trade=!privateLookup && field.atShop && (shopping.test(words) || words.includes(field.merchant) || mentions(words,field.shop)
+  const shelf=field.dungeonShop;
+  const compact=words.replace(/\s/gu,'');
+  const namedSupply=shelf?.offers.some(item=>compact.includes(item.name.replace(/\s/gu,'')));
+  const shelfInquiry=!privateLookup && shelf && (namedSupply || /상시\s*상점/u.test(words) ||
+    shopping.test(words) && !/마고|짐수레|방랑\s*상인|물물교환/u.test(words));
+  const shelfContext=shelfInquiry ? {name:shelf.name,items:shelf.offers.map(item=>({
+    name:item.name,price:item.price,description:item.description,...(item.blocked ? {blocked:item.blocked} : {}),
+  }))} : null;
+  const localTrade=!privateLookup && field.atShop && (shopping.test(words) || words.includes(field.merchant) || mentions(words,field.shop)
     || townShops.some(shop=>words.includes(shop.name) || mentions(words,shop.offers)));
+  const trade=localTrade || shelfInquiry;
   const sellPrices=trade ? new Map((field.sellOffers || []).map(item=>[item.id,item])) : new Map();
   const board=!privateLookup && (questBoard.test(words) || mentions(words,offered));
   const bag=!privateLookup && (inventory.test(words) || trade);
@@ -49,7 +58,7 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
         issuedAt:placeById[q.origin]?.name,returnTo:q.location};
     }),
     offers:board ? offered.map(q=>({id:q.id,name:q.name,objective:q.objective,reward:q.rewardLabel})) : [],
-    shop:!privateLookup && field.atShop ? {merchant:field.merchant,...(trade ? {
+    shop:!privateLookup && field.atShop ? {merchant:field.merchant,...(localTrade ? {
       items:field.shop.map(item=>({name:item.name,price:item.price,category:item.category,subcategory:item.subcategory,
         ...(item.blocked ? {blocked:item.blocked} : {}),
         ...(field.mago ? {stock:item.stock,barterCost:item.id===field.mago.requested.id ? null : item.barterCost} : {})})),
@@ -64,7 +73,8 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
         repairs:shop.offers.map(item=>({name:item.name,wear:item.wear,condition:item.condition,repairCost:item.repairCost,
           ...(item.blocked ? {blocked:item.blocked} : {})})),
       }))} : {}),
-    } : {})} : null,
+    } : {}),...(shelfContext ? {stores:[shelfContext]} : {})}
+      : shelfContext ? {merchant:shelfContext.name,items:shelfContext.items} : null,
   };
 }
 

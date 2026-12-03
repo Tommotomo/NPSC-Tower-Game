@@ -14,6 +14,7 @@ import { chartedPlace } from './map.js';
 import { renderStatusNotebook } from './status-notebook.js';
 import { cityActions, cityObjective } from '../game/city-exploration.js';
 import { hasTownShops } from '../game/city-markets.js';
+import {atDungeonShop} from '../game/dungeon-shop.js';
 import { innStayPreview, townInn } from '../game/town-inns.js';
 import { companionHealth } from '../game/party-health.js';
 import { floorActions, floorSceneContext } from '../game/floor-world.js';
@@ -334,6 +335,13 @@ export function townShopButton(state) {
     : '';
 }
 
+export function dungeonShopButton(state) {
+  return atDungeonShop(state)
+    ? actionButton('던전 상시상점','open-panel','coins','tower-btn secondary linked-action-btn',
+      'data-id="field" data-field-tab="shop" data-shop-id="dungeon"')
+    : '';
+}
+
 export function townInnButton(state) {
   const info = innStayPreview(state);
   if (!info) return '';
@@ -362,7 +370,7 @@ function sceneDiscoveries(state, action) {
     const meeting = discoveries.find(({id}) => id.endsWith('-meet-mago'));
     const disabled = state.pendingReply ? ' disabled' : '';
     const control = mago.met
-      ? actionButton('마고와 거래','open-panel','stack','tower-btn secondary','data-id="field" data-field-tab="shop" data-mago-shop'+disabled)
+      ? actionButton('마고와 거래','open-panel','stack','tower-btn secondary','data-id="field" data-field-tab="shop" data-shop-id="mago" data-mago-shop'+disabled)
       : meeting ? actionButton('짐수레에 다가가기',action,'','tower-btn secondary',
         'data-id="'+h(meeting.id)+'" data-turn="'+h(state.turn)+'"'+disabled) : '';
     cart = '<aside class="mago-stop" aria-label="'+title+'"><div><strong>'+title+'</strong><p>원정로 옆 안전한 쉼터</p></div>'+control+'</aside>';
@@ -447,7 +455,7 @@ function sceneLinkedActions(state) {
     attrs:`data-turn="${state.turn}" aria-haspopup="dialog" title="모닥불에서 시간 보내기 · 다음 날까지 쉬기"${disabled}`,
     contentHTML:`${icon('flame')}<span>모닥불</span>`,
   });
-  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townInnButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
+  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${dungeonShopButton(state)}${townInnButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
 }
 
 export function sceneArtwork(state,{controls=true}={}) {

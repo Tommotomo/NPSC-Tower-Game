@@ -229,10 +229,7 @@ export function enhanceEquipment(state, item, tierId) {
   };
 }
 
-export function floorOreVein(state) {
-  const floor = placeById[state.place]?.towerFloor;
-  if (!Number.isInteger(floor) || floor < 1) return null;
-  const day = adventureDay(state.clock) + 1;
+function floorDeposits(floor, day, perks) {
   const primary = floor >= 41 ? dungeonOreItems[3]
     : floor >= 21 ? dungeonOreItems[2]
     : floor >= 11 ? dungeonOreItems[1]
@@ -241,14 +238,38 @@ export function floorOreVein(state) {
     : floor >= 21 ? dungeonOreItems[1]
     : floor >= 6 ? dungeonOreItems[1]
     : null;
-  const alreadyMined = (state.field?.minedFloors?.[String(floor)] || 0) >= day;
+  const affinitySecondaryGuaranteed = Boolean(secondary && perks.miningSecondaryGuaranteed);
+  const secondaryGuaranteed = Boolean(secondary && (affinitySecondaryGuaranteed || ((floor + day) % 2 === 0)));
+  return {primary,secondary,affinitySecondaryGuaranteed,secondaryGuaranteed};
+}
+
+function alreadyMinedToday(state,floor,day) {
+  return (state.field?.minedFloors?.[String(floor)] || 0) >= day;
+}
+
+export function nearestAvailableOre(state,oreId) {
+  const current=placeById[state.place]?.towerFloor ?? 0;
+  const day=adventureDay(state.clock)+1;
+  const perks=partyAffinityPerks(state);
+  const floors=state.tower.exploredFloors.filter(floor=>floor>0 && !alreadyMinedToday(state,floor,day))
+    .sort((a,b)=>Math.abs(a-current)-Math.abs(b-current) || a-b);
+  return floors.find(floor=>{
+    const {primary,secondary,secondaryGuaranteed}=floorDeposits(floor,day,perks);
+    return primary.id===oreId || (secondaryGuaranteed && secondary.id===oreId);
+  }) ?? null;
+}
+
+export function floorOreVein(state) {
+  const floor = placeById[state.place]?.towerFloor;
+  if (!Number.isInteger(floor) || floor < 1) return null;
+  const day = adventureDay(state.clock) + 1;
+  const alreadyMined = alreadyMinedToday(state,floor,day);
   const hasHammer = (state.items?.['item.field.hammer'] || 0) > 0;
   const luckBase = (state.player?.sheet?.stats?.LUK || 0) + (state.career?.statGrowth?.allocated?.LUK || 0) + equipmentStatBonus(state, 'LUK');
   const bonusYield = hasHammer || luckBase >= 14 ? 1 : 0;
   const perks = partyAffinityPerks(state);
+  const {primary,secondary,affinitySecondaryGuaranteed,secondaryGuaranteed}=floorDeposits(floor,day,perks);
   const affinityPrimaryBonus = perks.miningPrimaryBonus || 0;
-  const affinitySecondaryGuaranteed = Boolean(secondary && perks.miningSecondaryGuaranteed);
-  const secondaryGuaranteed = Boolean(secondary && (affinitySecondaryGuaranteed || ((floor + day) % 2 === 0)));
   const bonusReasons = [
     hasHammer ? '세공 망치 +1' : luckBase >= 14 ? '행운 보너스 +1' : '',
     affinityPrimaryBonus > 0 && perks.miningBy ? `${perks.miningBy.name}(${perks.miningBy.stage}) +${affinityPrimaryBonus}` : '',

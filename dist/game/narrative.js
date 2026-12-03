@@ -1,5 +1,6 @@
 import {discoveryInquiry} from './discovery-atlas.js';
 import {fieldView} from './field-kit.js';
+import {atDungeonShop,dungeonGoods} from './dungeon-shop.js';
 import {floorSceneContext} from './floor-world.js';
 import {floorNpcScene,magoScene} from './tower-npc.js';
 import {campaignOpeningReply} from './campaign-opening.js';
@@ -407,15 +408,25 @@ function fieldInquiry(state,words) {
       (quotes.length ? quotes.map(item=>item.name+' · '+item.condition+' · 수리비 '+formatMoney(item.repairCost)+(item.blocked ? ' ('+item.blocked+')' : '')).join(', ')+'. ' : '현재 마모된 장비는 없다. ')+
       '상점의 대장간에서 수리하기를 누르면 장착 여부와 관계없이 수리할 수 있다.';
   }
-  if (resale || equipmentShop || /잡화점|특산품점/u.test(words) ||
+  const compact=words.replace(/\s/gu,'');
+  const dungeonItem=atDungeonShop(state) && dungeonGoods.find(item=>compact.includes(item.name.replace(/\s/gu,'')));
+  if (resale || dungeonItem || equipmentShop || /잡화점|특산품점|상시\s*상점/u.test(words) ||
       /상점|대장간|판매\s*목록|상인.{0,10}(?:팔|파는|물건)/u.test(words) && /팔|파는|파나요|매물|물건|품목|상품|목록|가격|얼마|뭐|무엇|어디|있어/u.test(words)) {
     const field=fieldView(state);
     if (resale) {
+      if (field.dungeonShop && !field.atShop) return '던전 상시상점의 짐꾼 까마귀 호출표로 팔 물건을 세 종류까지 골라 입구 매입가로 정산할 수 있다.';
       if (!field.atShop) return '소지품은 마을 상점, 준비실 보급 상인 또는 마고의 짐수레에서 되팔 수 있다.';
       const named=field.sellOffers.filter(item=>words.includes(item.name));
       const quotes=named.length ? named : field.sellOffers.filter(item=>!item.blocked);
       return '이곳의 상점에서는 가방 속 물건을 되팔 수 있다. '+
         (quotes.length ? quotes.map(item=>item.name+' · '+(item.blocked || formatMoney(item.price))).join(', ')+'.' : '지금 가방에는 팔 수 있는 물건이 없다.');
+    }
+    if (field.dungeonShop) {
+      const shelf=field.dungeonShop;
+      const selected=dungeonItem ? shelf.offers.filter(item=>item.id===dungeonItem.id) : shelf.offers;
+      const goods=selected.map(item=>item.name+' '+formatMoney(item.price)+(dungeonItem ? ' · '+item.description : ''));
+      const cart=field.mago && !dungeonItem && !/상시\s*상점/u.test(words) ? '\n마고의 짐수레에서도 오늘의 물건을 사고 교환할 수 있다.' : '';
+      return shelf.name+' · '+goods.join(', ')+cart;
     }
     if (!field.atShop) return placeById[state.place].name+'에는 판매대가 없다.'+
       (placeById[state.place].towerFloor == null ? ' 연습 보급품은 준비실에서 살 수 있다.' : '');

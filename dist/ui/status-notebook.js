@@ -14,6 +14,7 @@ import {renderJobNotebook} from './job-notebook.js';
 import {statAllocation} from './stat-allocation.js';
 import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
 import {bagCompanionHealControl, bagGiftControl, bagResaleControl} from './field-kit.js';
+import {supplyChoiceControls} from './dungeon-supply-controls.js';
 
 const tabs = [
   ['status', '능력'],
@@ -554,7 +555,7 @@ function bagDetailDock(item, kit, bagById) {
   const live = bagById.get(item.id);
   const hasUseAction = Boolean(live?.action === 'use');
   const blocked = hasUseAction && Boolean(live?.blocked);
-  const actionHTML = hasUseAction
+  const actionHTML = hasUseAction && !live.supplyChoice
     ? `<button type="button" class="sb-use-btn dossier-mono" data-act="field-action" data-command="use" data-id="${h(item.id)}" data-revision="${h(kit.revision)}"${blocked ? ` disabled title="${h(live.blocked)}"` : ''}>${h(live.actionLabel || (blocked ? '사용 불가' : 'USE · 사용'))}</button>`
     : '';
   const footNote = blocked ? live.blocked : item.usageLabel;
@@ -582,7 +583,7 @@ function bagDetailDock(item, kit, bagById) {
     <p class="sb-dock-desc">${h(item.description)}</p>
     ${sourceSceneLink('처음 얻은 곳',item.sourceTurn,item.sourcePlaceName)}
     ${hasUseAction ? `<footer class="sb-dock-foot"><span class="sb-dock-meta" ${helper} title="${h(footNote)}">${h(footNote)}</span>${actionHTML}</footer>` : ''}
-    ${bagCompanionHealControl(live,kit)}${bagEquipmentControl(live,kit)}${bagGiftControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
+    ${supplyChoiceControls(live,kit)}${bagCompanionHealControl(live,kit)}${bagEquipmentControl(live,kit)}${bagGiftControl(live,kit)}${bagResaleControl(live,kit)}${itemChoiceControls(live,kit.revision)}
   </section>`;
 }
 

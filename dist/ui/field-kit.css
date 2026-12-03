@@ -1339,6 +1339,15 @@ html[data-theme="day"] .kit-gift-kind { color: #a63452; }
 .item-cat-main { padding: 2px 6px; font-weight: 700; color: var(--field-ink); background: var(--field-faint); white-space: nowrap; }
 .item-cat-sub { padding: 2px 6px; font-weight: 500; color: var(--console-secondary); background: var(--console-well); border-inline-start: 1px solid var(--field-line); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.supply-choice { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 8px; color: var(--ink-primary, var(--field-ink)); border: 1px solid var(--field-line); }
+.supply-choice legend, .supply-choice output { font-weight: 650; }
+.supply-cargo-list { max-height: 13rem; overflow: auto; }
+.supply-cargo-row, .supply-choice[data-supply-choice="ore"] label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.supply-cargo-row small { display: block; color: var(--ink-secondary, var(--console-secondary)); }
+.supply-cargo-row input { width: 5em; }
+.supply-choice :is(input,select) { min-height: 32px; color: inherit; background: var(--bg-input, var(--console-well)); border: 1px solid var(--field-line); font: inherit; }
+.supply-choice input:disabled { opacity: .5; }
+
 /* Responsive container queries */
 @container (max-width: 450px) {
   .field-kit .kit-page { padding: 10px; }

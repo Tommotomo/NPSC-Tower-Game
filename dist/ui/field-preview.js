@@ -12,12 +12,13 @@ import {campaignStartView, focusPartyMember, readPartyAction, readPartyStart, se
 import {playerEdits} from '../game/player-profile.js';
 import {fieldView, performFieldAction} from '../game/field-kit.js';
 import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './field-kit.js';
+import {updateCargoSelection} from './dungeon-supply-controls.js';
 import {renderStatusNotebook, selectStatusTab} from './status-notebook.js';
 import {applyNotebookJobAction} from './job-notebook.js';
 import {applyStatInvestment,focusInvestedStat} from './stat-allocation.js';
 import {gameSettingsView} from './game-settings.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './model-settings.js';
-import {createView, characterView, companionView, journalView, stayButton, townShopButton, cityDiscoveryControls,
+import {createView, characterView, companionView, journalView, stayButton, townShopButton, dungeonShopButton, cityDiscoveryControls,
   sceneStoryBody, sceneReadingTitle, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, confirmTurnAnswerDeletion, refreshOpenJournal, resolveTurnRewindTarget} from './scene-archive.js';
@@ -140,7 +141,7 @@ function renderScene() {
   }
   const here = chartedPlace(state,placeById[state.place]);
   const inspect = sceneAction(state);
-  const controls = [townShopButton(state),stayButton(state)];
+  const controls = [townShopButton(state),dungeonShopButton(state),stayButton(state)];
   const places = routeMap ? mapPlaces(state) : [];
   const plan = routeMap ? mapTravelPlan(state,places,routeMap.selected) : null;
   const route = routeMap ? renderMap({places,current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,zoom:state.ui.peekZoom,state,...routeMap}) : '';
@@ -553,6 +554,9 @@ async function onClick(event) {
       }
       tool = id;
       if (id === 'field' && tabs.includes(button.dataset.fieldTab)) tab = button.dataset.fieldTab;
+      if (id === 'field' && button.dataset.shopId) {
+        shopId = button.dataset.shopId; tradeMode = 'buy'; kitShopItem = null; kitCategories.shop = 'all';
+      }
       const questId = id === 'field' && button.dataset.questId;
       if (questId) { tab = 'quests'; kitCategories.quests = 'all'; }
       if (id === 'field' && button.dataset.fieldTab === 'bag') kitBagItem = bagItem;
@@ -576,7 +580,7 @@ async function onClick(event) {
       renderKit();
     } else if (act === 'field-action') {
       const source = notebook.contains(button) ? notebook : kit;
-      feedback = performFieldAction(state,fieldCommand(button.dataset));
+      feedback = performFieldAction(state,fieldCommand(button.dataset,button));
       if ((command === 'use' || command === 'town-sell' || command === 'sell') && !fieldView(state).bag.some(item => item.id === id)) {
         if (bagItem === id) bagItem = null;
         if (kitBagItem === id) kitBagItem = null;
@@ -637,6 +641,7 @@ async function onClick(event) {
 }
 
 document.addEventListener('input',syncPartyPicker);
+document.addEventListener('input',updateCargoSelection);
 document.addEventListener('change',syncPartyPicker);
 document.addEventListener('input',onPlayerResourceInput);
 bindPlayerEditor(document,{

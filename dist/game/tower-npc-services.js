@@ -48,6 +48,14 @@ export function enterFieldFloor(s,floor) {
   const t=s.tower?.npcTrail;
   if (t?.lining && floorInfo.get(floor)?.zoneId !== t.lining.zoneId) t.lining=null;
   if (s.tower.activeFloor!==floor) {
+    const cover=s.tower.waxCover;
+    if (cover) {
+      // One charge per entered dungeon floor, including intermediate steps of a mapped route.
+      // The last charge protects its destination until the party leaves that floor.
+      if (floor>0 && cover.movesLeft>0) s.tower.waxCover={movesLeft:cover.movesLeft-1,floor};
+      else if (cover.movesLeft===0) delete s.tower.waxCover;
+      else s.tower.waxCover={movesLeft:cover.movesLeft,floor:null};
+    }
     // Dungeon exposure persists across tower floors and clears only upon returning to a safe hub (0F/town).
     if (t && !(floor>=1)) clearExposure(t);
     if (floor===163) ledger(s).stickyFloor=floor;
@@ -99,7 +107,7 @@ export function recordNpcFloorPassage(s,floor) {
   t.environmentFloor=exposure.environmentFloor;
   t.hazardFloor=exposure.hazardFloor ?? t.hazardFloor;
   t.fatigue=Math.min(5,(t.fatigue || 0)+exposure.fatigue);
-  t.wet=Math.min(4,(t.wet || 0)+exposure.wet);
+  if (s.tower.waxCover?.floor!==floor) t.wet=Math.min(4,(t.wet || 0)+exposure.wet);
   t.wind=Math.min(4,(t.wind || 0)+exposure.wind);
   for(const id of new Set(Object.values(s.field.equipped || {}).filter(Boolean))) {
     if (t.brace === id) t.brace=null;

@@ -9,6 +9,7 @@ import {gameNumber} from './play-motion.js';
 import {renderMoney} from './money.js';
 import {bagEquipmentControl, itemChoiceControls} from './equipment.js';
 import {blacksmithPane} from './blacksmith.js';
+import {supplyChoiceControls, supplySelection} from './dungeon-supply-controls.js';
 
 const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방'], ['craft','제작·강화']];
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
@@ -49,12 +50,13 @@ export function fieldKitLauncher(state) {
     contentHTML:pixel(kitArt('book'),'kit-launch-art',32,16)+'<span><strong>현장 수첩</strong><small>'+visibleSummary+'</small></span>'});
 }
 
-export function fieldCommand({command:type,id,revision,tradeDay,shopPlace,shopId,quantity,tierId,person}) {
+export function fieldCommand({command:type,id,revision,tradeDay,shopPlace,shopId,quantity,tierId,person}, button) {
   return {
     type, id, expectedRevision: Number(revision), tradeDay, shopPlace, shopId,
     ...(quantity != null && quantity !== '' ? {quantity: Number(quantity)} : {}),
     ...(tierId ? {tierId} : {}),
     ...(person ? {person} : {}),
+    ...supplySelection(button),
   };
 }
 
@@ -70,7 +72,8 @@ function kitBar(state, model, tab, shop) {
   let title, sub;
   if (tab === 'shop') {
     title = shop?.name || model.merchant;
-    sub = shop?.service === 'repair' ? h(currentPlace) + ' · 무기·방어구·장신구 수리' : shop ? h(currentPlace) + ' · 등반 ' + h(model.tradeDay) + '일차' :
+    sub = shop?.id === 'dungeon' ? h(currentPlace) + ' · 상시 판매' :
+      shop?.service === 'repair' ? h(currentPlace) + ' · 무기·방어구·장신구 수리' : shop ? h(currentPlace) + ' · 등반 ' + h(model.tradeDay) + '일차' :
       (model.atShop ? '거래 가능 · ' : '거래 장소 · ') + h(placeById[model.shopPlace].name);
   } else if (tab === 'bag') {
     title = '등반자의 가방';
@@ -86,7 +89,7 @@ function kitBar(state, model, tab, shop) {
     const active = model.quests.filter(entry => entry.status === 'active').length;
     sub = h(currentPlace) + ' · 진행 중 ' + gameNumber('quest:active',active) + '건';
   }
-  return `<header class="kit-bar" data-section="${tab}"${tab === 'shop' && model.mago ? ' data-mago-cart' : ''}>
+  return `<header class="kit-bar" data-section="${tab}"${tab === 'shop' && model.mago && shop?.id !== 'dungeon' ? ' data-mago-cart' : ''}>
     <div class="kit-bar-copy"><h3>${h(title)}</h3><span class="kit-bar-sub dossier-mono">${sub}</span></div>
     <div class="kit-bar-wallet" aria-label="보유금">${renderMoney(model.coins,{all:true,balance:true})}</div>
   </header>`;
@@ -295,7 +298,7 @@ function shopBuyInspector(model, item, {tradeAttrs = '', actionLabel = null} = {
   if (!item) return '<aside class="kit-shop-inspector is-empty"><p class="kit-empty">선택할 상품이 없어.</p></aside>';
   const label = actionLabel || commandNames[item.action] || '1개 구매';
   const button = operation({...item, actionLabel: label}, model.revision, item.name + ' · ' + label, tradeAttrs);
-  const maxBuy = item.action === 'town-buy' ? Math.max(0, Number(item.maxBuyable) || 0) : 0;
+  const maxBuy = Math.max(0, Number(item.maxBuyable) || 0);
   const bulkQty = maxBuy >= 5 ? 5 : maxBuy >= 2 ? maxBuy : 0;
   const bulkBtn = bulkQty >= 2 && !item.blocked
     ? actionButton(
@@ -303,7 +306,7 @@ function shopBuyInspector(model, item, {tradeAttrs = '', actionLabel = null} = {
       'field-action',
       '',
       'tower-btn secondary kit-action kit-buy-bulk',
-      `data-command="town-buy" data-id="${h(item.id)}" data-revision="${h(model.revision)}" data-quantity="${h(bulkQty)}"${tradeAttrs} aria-label="${h(`${item.name} ${bulkQty}개 일괄 구매`)}"`,
+      `data-command="${h(item.action)}" data-id="${h(item.id)}" data-revision="${h(model.revision)}" data-quantity="${h(bulkQty)}"${tradeAttrs} aria-label="${h(`${item.name} ${bulkQty}개 일괄 구매`)}"`,
     )
     : '';
   const canShowReason = item.blocked && (Boolean(tradeAttrs) || model.atShop);
@@ -564,18 +567,22 @@ function townGoods(model, shop, mode, selectedCategory, selectedShopItem = null,
   if (selling) {
     return toolbar + sellGoodsPane(model, {shop, selectedCategory, selectedShopItem, search, sort});
   }
+  return toolbar + shopShelf(model, shop, selectedShopItem, search, sort,
+    ` data-shop-id="${h(shop.id)}" data-shop-place="${h(model.shopPlace)}" data-trade-day="${h(model.tradeDay)}"`);
+}
+
+function shopShelf(model, shop, selectedShopItem, search, sort, tradeAttrs) {
   const entries = shop.offers;
   if (!entries.length) {
-    return toolbar + '<p class="kit-empty">오늘은 입고된 물건이 없어.</p>';
+    return '<p class="kit-empty">오늘은 입고된 물건이 없어.</p>';
   }
   const visible = filterAndSortItems(entries, {search, sort, isShop: true});
   const searchBar = itemSearchToolbar({search, sort, isShop: true});
-  const tradeAttrs = ` data-shop-id="${h(shop.id)}" data-shop-place="${h(model.shopPlace)}" data-trade-day="${h(model.tradeDay)}"`;
   const active = (selectedShopItem && visible.find(item => item.id === selectedShopItem)) || visible[0] || null;
   const tiles = visible.length
     ? visible.map(item => shopTile(item, active?.id)).join('')
     : '<p class="kit-empty">검색 조건과 일치하는 상품이 없어.</p>';
-  return toolbar + searchBar + `<div class="kit-shop-split"><div class="kit-shop-shelf" role="group" aria-label="${h(shop.name)} 상품 목록">${tiles}</div>${shopBuyInspector(model, active, {tradeAttrs})}</div>`;
+  return searchBar + `<div class="kit-shop-split"><div class="kit-shop-shelf" role="group" aria-label="${h(shop.name)} 상품 목록">${tiles}</div>${shopBuyInspector(model, active, {tradeAttrs})}</div>`;
 }
 
 function bagSlot(item, selectedItemId, equippedIds, hasInjured = false) {
@@ -600,7 +607,7 @@ function bagSlot(item, selectedItemId, equippedIds, hasInjured = false) {
 function bagDetailDock(model, item) {
   if (!item) return '';
   const hasUseAction = item.action === 'use';
-  const button = hasUseAction
+  const button = hasUseAction && !item.supplyChoice
     ? operation(item, model.revision, item.name + ' · ' + (item.actionLabel || commandNames[item.action]))
     : '';
   const statusText = hasUseAction ? (item.blocked || item.usageLabel) : '';
@@ -617,6 +624,7 @@ function bagDetailDock(model, item) {
   const useRow = hasUseAction ? `<div class="kit-settle"><span class="kit-dock-status${item.blocked ? ' is-blocked' : ''}">${h(statusText)}</span>${button}</div>` : '';
   const actionsHTML = [
     useRow,
+    supplyChoiceControls(item,model),
     bagCompanionHealControl(item,model),
     bagEquipmentControl(item,model),
     bagGiftControl(item,model),
@@ -905,16 +913,22 @@ export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field
   const current = tabs.some(([key]) => key === tab) ? tab : 'quests';
   const model = fieldView(state);
   const shop = current === 'shop' && (model.townShops?.find(store => store.id === shopId) || model.townShops?.[0]);
+  const dungeonShop = current === 'shop' && model.dungeonShop;
+  const showDungeonShop = dungeonShop && (shopId === 'dungeon' || (!model.mago && !shop));
+  const switchShop = dungeonShop && model.mago ? `<div class="kit-stores" role="group" aria-label="던전 상점 선택">
+    ${[['dungeon',dungeonShop.name],['mago',model.mago.name]].map(([key,name]) => renderButton({action:'kit-shop',className:'kit-store',
+      attrs:`data-id="${key}" aria-pressed="${(key === 'dungeon') === Boolean(showDungeonShop)}"`,label:name})).join('')}</div>` : '';
   model.busy = Boolean(state.pendingReply);
   const nav = kitTabsNav(id, current, model);
   const viewOpts = {search, usableOnly, sort};
   const pane = current === 'quests' ? questList(model,state.place,category)
     : current === 'craft' ? craftAndEnhancePane(model,category)
+    : showDungeonShop ? shopShelf(model,dungeonShop,selectedShopItem,search,sort,` data-shop-place="${h(dungeonShop.place)}"`)
     : current === 'shop' && model.mago ? magoStock(model, tradeMode, category, selectedShopItem)
     : shop ? townGoods(model,shop,tradeMode,category,selectedShopItem,viewOpts)
     : itemsPane(model,current,category,current === 'bag' ? selectedItem : null, tradeMode, current === 'shop' ? selectedShopItem : null, viewOpts);
-  const content = kitBar(state,model,current,shop) + (feedback ? '<p class="kit-feedback" role="status">' + h(feedback) + '</p>' : '') +
-    pane + (current === 'shop' ? magoHistory(model.magoHistory) : '');
+  const content = kitBar(state,model,current,showDungeonShop ? dungeonShop : shop) + (feedback ? '<p class="kit-feedback" role="status">' + h(feedback) + '</p>' : '') +
+    switchShop + pane + (current === 'shop' && !showDungeonShop ? magoHistory(model.magoHistory) : '');
   return '<div class="field-kit">' + nav + tabs.map(([key]) => '<div id="' + h(id) + '-panel-' + key +
     '" role="tabpanel" aria-labelledby="' + h(id) + '-tab-' + key + '"' +
     (key === current ? ' class="kit-page">' + content : ' hidden>') + '</div>').join('') + '</div>';

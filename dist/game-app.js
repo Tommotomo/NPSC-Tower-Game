@@ -43,6 +43,7 @@ import {combatSfxForJob, combatSfxForTurn, looksLikeDiceDeclaration, sfx, sfxHea
 import {displayPrefs, layoutWidthInfo} from './ui/display-prefs.js';
 import {visualThemePrefs, VISUAL_THEME_EVENT} from './ui/visual-theme.js';
 import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './ui/field-kit.js';
+import {updateCargoSelection} from './ui/dungeon-supply-controls.js';
 import {gameSettingsView, GAME_SETTINGS_ICON} from './ui/game-settings.js';
 import {rememberRequestHistory} from './ui/request-history.js';
 import {bindPlayMotion} from './ui/play-motion.js';
@@ -1152,10 +1153,10 @@ function selectFieldShopItem(id,host) {
 
 async function transactField(button) {
   if (!canAct()) return;
-  const command = fieldCommand(button.dataset);
+  const command = fieldCommand(button.dataset,button);
   const {type,id} = command;
   const magoTrade = type.startsWith('mago-');
-  const townTrade = type === 'town-buy' || type === 'town-sell';
+  const townTrade = type === 'town-buy' || type === 'town-sell' || type === 'dungeon-buy';
   const resaleTrade = type === 'sell' || type === 'town-sell';
   const host = button.closest('.play-window');
   const beforeLevel = getJobView(state).level;
@@ -1188,7 +1189,7 @@ async function transactField(button) {
   fieldFeedback = receipt;
   show();
   const actionLabel = {equip:'장비 장착',unequip:'장비 해제','repair-gear':'장비 수리','repair-all-gear':'장비 일괄 수리','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴','claim-supply':'길드 일일 보급',gift:'선물','heal-companion':'동료 치료','deliver-quest':'의뢰 납품 · 완료','work-quest':'의뢰 수행 · 완료','bond-task':'인연 의뢰 · 완료'}[type];
-  showToast(actionLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
+  showToast(actionLabel || (type === 'dungeon-buy' ? '던전 물품 구매' : magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (!retainFocus) return;
   if (host) {
     if (!host.isConnected || host.dataset.folded === 'true' || dialog.open) return;
@@ -1872,6 +1873,7 @@ document.addEventListener('toggle',event => {
   if (card.matches?.('.presence-person') && !card.open) setPresenceConfirmation(card,null);
 },true);
 document.addEventListener('input',syncPartyPicker);
+document.addEventListener('input',updateCargoSelection);
 document.addEventListener('change',syncPartyPicker);
 document.addEventListener('input',onPlayerResourceInput);
 bindPlayerEditor(document,{
@@ -1997,6 +1999,9 @@ document.addEventListener('click',async event => {
     if (id === 'field') {
       if (!playWindows.get(id) || button.dataset.fieldTab) fieldFeedback = '';
       if (fieldTabs.has(button.dataset.fieldTab)) fieldTab = button.dataset.fieldTab;
+      if (button.dataset.shopId) {
+        fieldShopId = button.dataset.shopId; fieldTradeMode = 'buy'; fieldShopItem = null; fieldCategories.shop = 'all'; fieldSearch.shop = '';
+      }
       if (button.dataset.fieldTab === 'bag') fieldBagItem = bagItem;
     }
     return openPanel(id,button);

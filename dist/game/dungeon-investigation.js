@@ -32,6 +32,17 @@ const supplies = {
   candle:{name:'밀랍 양초', description:'양초를 낮게 들어 흔들리는 빛과 고정된 그림자를 가른다.', consumed:true},
 };
 
+export function toolboxInvestigation(trace) {
+  const site=sites.get(trace?.observeFloor);
+  if (!site) return null;
+  const tool=supplies[site[1]];
+  return {...trace,id:trace.id+'-toolbox',resultEvent:trace.id,
+    label:'조사공의 접이식 도구갑을 열어 조사한다 ('+tool.name+' · '+WORLD_MINUTES.investigation+'분)',
+    prose:tool.description+' '+trace.prose,
+    receipt:trace.receipt+' · 조사공의 접이식 도구갑 1개 사용 ('+tool.name+').',
+    surveySupply:'item.dungeon.toolbox'};
+}
+
 function hasLead(state) {
   return state.log.some(line=>line.role==='system' && line.place===state.place && line.cityEvent===state.place+'-survey-lead');
 }

@@ -216,6 +216,13 @@ export function validTower(state) {
   if (!Array.isArray(t.clearedFloors) || !t.clearedFloors.every(wholeFloor)) return false;
   if (new Set(t.clearedFloors).size !== t.clearedFloors.length) return false;
   const exploredSet = new Set(t.exploredFloors);
+  if (t.stakeFloor !== undefined && !(t.stakeFloor > 0 && exploredSet.has(t.stakeFloor))) return false;
+  if (t.waxCover !== undefined) {
+    const cover=t.waxCover;
+    if (!cover || !Number.isInteger(cover.movesLeft) || cover.movesLeft<0 || cover.movesLeft>3 ||
+        !(cover.floor===null || (cover.floor>0 && cover.floor===t.activeFloor)) ||
+        (cover.movesLeft===0 && cover.floor===null)) return false;
+  }
   if (!validNpcPlacements(t.npcPlacements,exploredSet)) return false;
   if (!validRegionalNpcStops(t.regionalNpcStops,exploredSet)) return false;
   if (!validNpcTrail(t.npcTrail)) return false;

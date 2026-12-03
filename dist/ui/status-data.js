@@ -49,6 +49,7 @@ function notebookLog(state) {
       id:line.id, turn:line.turn, place:placeById[line.place].name,
       role:line.role, label:line.rpChange || (line.partyAction && ['ai','local'].includes(line.source)) ? '역할극 기록' : names[line.role] || sceneSpeaker(line,state),
       text:line.text, fieldAction:line.fieldAction ?? null,
+      ...(line.fieldId ? {fieldId:line.fieldId} : {}),
       ...(line.questSettled ? {questSettled:true} : {}),
       ...(line.partyAction ? {partyAction:line.partyAction,person:line.person,partySource:line.source} : {}),
       ...(line.cityEvent ? {cityPeople:line.people || []} : {}),
@@ -274,7 +275,8 @@ function computeStatusData(state) {
     })),
     currency:{
       label:field.currency, amount:field.coins,
-      transactions:log.filter(entry => ['buy','sell','claim','town-buy','town-sell','enhance','inn-rest','rp-spend','rp-gain'].includes(entry.fieldAction) || isQuestSettlementReceipt(entry)),
+      transactions:log.filter(entry => ['buy','sell','claim','town-buy','town-sell','dungeon-buy','enhance','inn-rest','rp-spend','rp-gain'].includes(entry.fieldAction)
+        || (entry.fieldAction === 'use' && entry.fieldId === 'item.dungeon.crow') || isQuestSettlementReceipt(entry)),
     },
     effects:field.effects,
     affinityPerks:field.affinityPerks,

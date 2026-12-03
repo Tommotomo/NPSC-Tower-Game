@@ -515,6 +515,26 @@ export function moveTo(state, placeId) {
   addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : ''), {departurePeople,npcParticipants:[...travellingParty(state)],...(directFast
     ? {rpFastTravel:true} : visitedRoute.length
     ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {})});
+  finishArrival(state,firstVisits,arrival);
+}
+
+// Supply travel skips the intervening floors. The field action owns the inventory,
+// revision and turn checkpoint, while arrival uses the same world and map updates as walking.
+export function movePartyBySupply(state,destination,itemId,actionText) {
+  const from=placeById[state.place];
+  const departurePeople=localPeopleAtDeparture(state);
+  const arrival=arrivalNarration({...state,encounter:null},destination);
+  const firstVisits=state.visited.includes(destination) ? [] : [destination];
+  setLocation(state,destination,{arriving:true});
+  state.turn++;
+  advanceWorldClock(state,WORLD_MINUTES.action);
+  delete state.completedScene;
+  addLine(state,'player',actionText,{sceneAction:'move',target:destination,travelChecked:true,dungeonTravel:itemId});
+  addLine(state,'system',from.name+' → '+placeById[destination].name,{departurePeople,npcParticipants:[...travellingParty(state)]});
+  finishArrival(state,firstVisits,arrival);
+}
+
+function finishArrival(state,firstVisits,arrival) {
   if (firstVisits.length) {
     recordFirstVisits(state,firstVisits);
     syncCharacterLevel(state);
