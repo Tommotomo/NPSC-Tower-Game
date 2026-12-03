@@ -1,4 +1,5 @@
 import {placeById, PRACTICE} from './data.js';
+import {derivedView} from './derived-cache.js';
 import {changePlayResource} from './play-resources.js';
 import {formatMoney} from './currency.js';
 import {cityMarkets,isSpecialtyItem,townLocalExtras,townShops,townShopItems,townShopPrice,townSpecialtySellPrice} from './city-markets.js';
@@ -695,6 +696,10 @@ function questView(s,q,records) {
 }
 
 export function fieldView(s) {
+  return derivedView(s, 'field', computeFieldView);
+}
+
+function computeFieldView(s) {
   const records=cityRecords(s);
   const {mago,magoHistory} = magoMarket(s,records.magoJournal);
   const market=cityMarkets[s.place];

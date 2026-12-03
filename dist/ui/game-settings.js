@@ -76,8 +76,14 @@ function recordList(records, busy) {
     const updated = Number.isFinite(timestamp) ? ' · ' + savedAt.format(timestamp) + ' 저장' : '';
     return '<li>' + actionButton(record.name, 'slot', 'book', 'tower-btn secondary',
       `data-id="${h(record.id)}" aria-label="${h(record.name + ' · ' + location + updated + ' 이어 하기')}"${busy ? ' disabled' : ''}`) +
-      `<small>${h(location + updated)}</small></li>`;
+      `<small>${h(location + updated)}</small><div class="settings-actions">${saveActions(record,busy)}</div></li>`;
   }).join('') + '</ul>';
+}
+
+function saveActions(record,busy) {
+  const attrs=`data-id="${h(record.id)}"${busy ? ' disabled' : ''}`;
+  return actionButton('JSON 백업','save-export','download','tower-btn secondary',attrs)+
+    actionButton('슬롯 삭제','save-delete','trash','tower-btn secondary settings-delete-slot',attrs);
 }
 
 function worldClockSettings(state, {busy,preview}) {
@@ -147,7 +153,7 @@ export function gameSettingsView({state,records=[],requestHistory=[],editDraft=n
     const disabled = state.pendingReply || busy ? ' disabled title="현재 작업을 마친 뒤 편집할 수 있어."' : '';
     current = `<section class="settings-card"><h3>현재 등반 기록</h3>
       <p class="settings-current"><strong>${h(state.player.name)}</strong><span>${h(slotLocation(state))}</span></p>
-      <div class="settings-actions">${actionButton('프로필 편집','edit-player','adjustments','tower-btn secondary',disabled)}</div>
+      <div class="settings-actions">${actionButton('프로필 편집','edit-player','adjustments','tower-btn secondary',disabled)}${saveActions(state,busy || preview)}</div>
     </section>`;
   }
   return `<div class="vx-sheet game-settings">
@@ -167,6 +173,12 @@ export function gameSettingsView({state,records=[],requestHistory=[],editDraft=n
     </div>
     <div role="tabpanel" class="settings-panel" id="settings-drawer-panel-saves" aria-labelledby="settings-drawer-tab-saves" data-settings-panel="saves"${selected === 'saves' ? '' : ' hidden'}>
       ${current}
+      <section class="settings-card"><h3>백업과 기기 이전</h3>
+        <p>JSON 백업에는 전체 모험과 기록이 담겨. API 키는 포함되지 않아. 가져온 백업은 별도 슬롯으로 복원돼.</p>
+        <div class="settings-actions">${actionButton('JSON 백업 가져오기','save-import','upload','tower-btn secondary',busy || preview ? ' disabled' : '')}</div>
+        <input type="file" accept=".json,application/json" data-save-import hidden aria-label="모험 JSON 백업 선택">
+        <output data-save-feedback aria-live="polite"></output>
+      </section>
       <section class="settings-card"><h3>새 등반 기록</h3>
         ${state ? '<p>새 기록은 별도 슬롯에 저장돼. 지금 기록은 언제든 이어 할 수 있어.</p>' : ''}
         <div class="settings-actions">
@@ -174,7 +186,7 @@ export function gameSettingsView({state,records=[],requestHistory=[],editDraft=n
           ${state ? actionButton('현재 등반자로 새로 시작','restart-profile','book','tower-btn secondary',busy ? ' disabled' : '') : ''}
         </div>
       </section>
-      <section class="settings-card"><h3>저장한 기록 이어 하기</h3>${recordList(records.filter(record => record.id !== state?.id),busy)}</section>
+      <section class="settings-card"><h3>저장한 기록 이어 하기</h3>${recordList(records.filter(record => record.id !== state?.id),busy || preview)}</section>
     </div>
   </div>`;
 }

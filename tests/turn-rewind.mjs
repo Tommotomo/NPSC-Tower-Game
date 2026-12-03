@@ -14,6 +14,7 @@ import {
   captureRewindUndoSnapshot,
   captureTurnDomain,
   mergeTurnCheckpoint,
+  recordTurnCheckpoint,
   rewindToBeforeTurn,
   turnRewindTarget,
 } from '../dist/game/turn-rewind.js';
@@ -131,37 +132,47 @@ test('15-second undo snapshot and model request history pruning cleanly restore 
   validateRecord(state);
 });
 
-test('legacy saves without turnCheckpoints rewind cleanly across travel, renames, party changes, and turn 0', () => {
-  let state = slot();
+test('legacy saves without checkpoints reject rewind without changing resources or history', () => {
+  const state = slot();
   playAI(state, '라온아, 출발하자.', '종문성의 종이 울린다.', '준비됐어요.');
-  advanceScene(state, {kind: 'move', place: 'tower0', expectedTurn: state.turn}, false);
-  updatePlayerProfile(state, {name: '새여울'});
-  changeParty(state, 'join', '원새벽');
-  playAI(state, '광장을 둘러본다.', '문턱도시 광장이 시끌벅적하다.', '사람이 많네요.');
-
-  // Strip turnCheckpoints to simulate an existing save created before this feature
+  const target = turnRewindTarget(state, 1);
   delete state.turnCheckpoints;
-  const target = turnRewindTarget(state, 2);
-  const outcome = rewindToBeforeTurn(state, target);
-  assert.equal(outcome.exact, false);
-  assert.equal(state.turn, 1);
-  assert.equal(state.place, 'bellgate');
-  assert.equal(state.tower.activeFloor, null);
-  assert.ok(!state.visited.includes('tower0'));
-  assert.ok(!state.tower.exploredFloors.includes(0));
-  assert.equal(state.player.name, '여울');
-  assert.deepEqual(state.player.aliases, []);
-  assert.ok(!partyRoster(state).travellers.includes('원새벽'));
-  validateRecord(state);
+  const before = structuredClone(state);
+  assert.equal(turnRewindTarget(state, 1), null);
+  assert.throws(() => rewindToBeforeTurn(state, target), /정확한 상태 복원 기록/);
+  assert.deepEqual(state, before);
+});
 
-  // Rewind Turn 1 -> Turn 0 (prologue)
-  const toPrologue = turnRewindTarget(state, 1);
-  rewindToBeforeTurn(state, toPrologue);
-  assert.equal(state.turn, 0);
-  assert.ok(state.log.every(line => line.turn === 0));
-  validateRecord(state);
-  state = restoreRecord(JSON.parse(JSON.stringify(state)));
-  assert.equal(state.turn, 0);
+test('more than 200 checkpoints retain exact resources across rewind', () => {
+  const state = slot();
+  const original = captureTurnDomain(state);
+  for (let turn = 1; turn <= 205; turn++) {
+    const before = captureTurnDomain(state);
+    state.turn = turn;
+    state.log.push({id: crypto.randomUUID(),role:'player',text:'기다린다.',place:state.place,turn});
+    state.field.coins += turn;
+    state.items['item.potion.01'] = turn;
+    recordTurnCheckpoint(state,before);
+  }
+  assert.equal(state.turnCheckpoints.length, 205);
+  const restored = restoreRecord(JSON.parse(JSON.stringify(state)));
+  const target = turnRewindTarget(restored, 1);
+  assert.ok(target);
+  assert.equal(rewindToBeforeTurn(restored,target).exact, true);
+  assert.deepEqual(captureTurnDomain(restored), original);
+  validateRecord(restored);
+});
+
+test('a missing intermediate checkpoint prevents even partial rewind mutations', () => {
+  const state = slot();
+  for (let n=0;n<3;n++) playAI(state, '기다린다.', '바람이 분다.');
+  const oldTarget = turnRewindTarget(state,1);
+  state.turnCheckpoints = state.turnCheckpoints.filter(cp => cp.turn !== 2);
+  const before = structuredClone(state);
+  assert.equal(turnRewindTarget(state,1),null);
+  assert.ok(turnRewindTarget(state,3));
+  assert.throws(() => rewindToBeforeTurn(state,oldTarget), /정확한 상태 복원 기록/);
+  assert.deepEqual(state,before);
 });
 
 test('sceneReading and journalArchive render inline 지우기 > 확인/취소 controls and reject stale confirmations', () => {

@@ -353,17 +353,23 @@ test('static hosting 404 falls back to browser-local model settings, unlocks inp
   assert.equal(genCall.headers.Authorization, 'Bearer sk-test-local-key');
   assert.ok(genCall.body.messages[0].content.includes('간결한 문체로 서술해 줘.'));
 
-  // Persists across a fresh client instance using the same browser storage.
+  // Preferences persist, while a fresh page must receive its API key again.
   assert.ok(storage.size > 0);
+  assert.ok(![...storage.values()].some(value=>String(value).includes('sk-test-local-key')));
   const reloaded = createModelClient({
     localFallback: true,
     storage: globalThis.localStorage,
     fetch: async () => new Response('Not Found', {status: 404}),
   });
   const saved = await reloaded.getSettings();
-  assert.equal(saved.model, 'gpt-4o-mini');
+  assert.equal(saved.model, '');
+  assert.deepEqual(saved.registeredModels,[{provider:'openai',model:'gpt-4o-mini'}]);
+  assert.deepEqual(saved.configuredProviders,[]);
   assert.equal(saved.roleplayInstructions, '간결한 문체로 서술해 줘.');
-  assert.equal(reloaded.status.phase, 'ready');
+  assert.equal(reloaded.status.phase, 'needs-settings');
+  const unlocked=await reloaded.saveKey('openai','sk-test-local-key');
+  assert.equal(unlocked.model,'gpt-4o-mini');
+  assert.equal(reloaded.status.phase,'ready');
 });
 
 test('accepted quests can be cancelled from both field kit and HUD, resetting RP progress cleanly', () => {

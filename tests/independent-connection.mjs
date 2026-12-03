@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import worker from '../server/index.js';
+import {AUTH_SECRET,signedRequest} from './support/signed-request.mjs';
 import {createModelClient} from '../dist/game/model-client.js';
 import {createModelRequestHistory} from '../dist/game/model-request-history.js';
 import {createGame,restoreRecord} from '../dist/game/engine.js';
@@ -22,7 +23,7 @@ function createBrowserClient(user,env,requests,history) {
     headers.set('origin',origin);
     const request = new Request(url,{...options,headers});
     requests.push({path:url.pathname,method:request.method});
-    const response = await worker.fetch(request,env,{});
+    const response = await worker.fetch(await signedRequest(request,user),{...env,TOWER_AUTH_SECRET:AUTH_SECRET},{});
     assert.doesNotMatch(await response.clone().text(),new RegExp(key));
     return response;
   }});

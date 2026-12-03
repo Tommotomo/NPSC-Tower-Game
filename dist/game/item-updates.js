@@ -1,3 +1,4 @@
+import {uncertaintyFor} from './rp-evidence.js';
 import {fieldView, findFixedItem, grantDynamicItem, takeDynamicItem} from './field-kit.js';
 import {isExpeditionGrant} from './expedition.js';
 import {isMagoBellAtCart} from './mago-trade.js';
@@ -6,7 +7,7 @@ import {hasTownShops} from './city-markets.js';
 import {parseKoreanNumber} from './rp-currency.js';
 
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
-const commonUncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|풍문|전해\s*들|상상|꿈속|회상|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:하|오|가|주|보|되|찾으|끝나)면|(?:겠|지도\s*모르|듯\s*싶|예정|계획)|(?:인가|일까|할까|될까|있을까|어떨까)/u;
+const commonUncertain=uncertaintyFor('item');
 const addRefusal = /(?:받지|얻지|줍지|챙기지|건네지|주지|사지)\s*(?:않|못)|않았|못했|거절|사양|무산|취소|내려놓았|돌려주었|잃어|분실|부서졌|깨졌|없었다/u;
 const removeRefusal = /(?:주지|건네지|잃지|쓰지|버리지|반납하지|돌려주지|팔지|넘기지|바꾸지)\s*(?:않|못)|고스란히\s*남아|그대로\s*남아/u;
 const declReject = /거절|사양|안\s*받아|받지\s*않|돌려보냈|되물렸|무산|취소/u;
@@ -112,7 +113,7 @@ function recordAdd(state, granted, turn, id, source, recorded, touched) {
   recorded.push(entry);
 }
 
-export function applyItemUpdates(state, {declaration = '', gm = '', itemUpdates = [], coinChanges = null, aftermath = [], freeAction = true, turn = state.turn, id, source = 'local'} = {}) {
+export function applyItemUpdates(state, {declaration = '', gm = '', itemUpdates = [], coinChanges = null, aftermath = [], freeAction = true, turn = state.turn, id, source = 'local',structured=false} = {}) {
   if (!id || turn !== state.turn || state.log.some(entry => entry.rpItemOf === id)) return [];
   if (typeof gm !== 'string' || !gm.trim()) return [];
 
@@ -161,7 +162,7 @@ export function applyItemUpdates(state, {declaration = '', gm = '', itemUpdates 
 
   // 2. Deterministic handover/sale/use detection for ALL already-owned bag items
   // (both fixed shop/catalog items and dynamic RP items) on free RP turns when AI omitted itemUpdates.
-  if (freeAction && !hasCityEvent) {
+  if (!structured && freeAction && !hasCityEvent) {
     const ownedBag = fieldView(state).bag.map(item => ({id: item.id, name: item.name, quantity: item.quantity, consumable: Boolean(item.consumable)}));
     const declRemoveLines = declaration && !declReject.test(gm.replace(quoted, ' ')) && !removeRefusal.test(gm.replace(quoted, ' '))
       ? validSentences(declaration, removeRefusal, false)
@@ -218,7 +219,7 @@ export function applyItemUpdates(state, {declaration = '', gm = '', itemUpdates 
 
   // 4. Deterministic fallback for shop catalog purchases when coins were genuinely deducted
   // in RP prose and the model omitted itemUpdates.
-  if (paidCoins > 0) {
+  if (!structured && paidCoins > 0) {
     const view = fieldView(state);
     const catalog = [
       ...(view.shop || []),

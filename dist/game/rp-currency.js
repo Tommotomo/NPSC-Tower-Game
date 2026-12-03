@@ -1,3 +1,4 @@
+import {uncertaintyFor,confirmedEvidence} from './rp-evidence.js';
 import {denominations, formatMoney} from './currency.js';
 
 const UNIT_VALUES = new Map([
@@ -11,7 +12,7 @@ const UNIT_VALUES = new Map([
 
 const MAX_SINGLE_GAIN = 10_000_000;
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
-const uncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|어제|내일|소문|풍문|전해\s*들|상상|꿈속|회상|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:하|오|가|주|보|되|찾으|끝나|쓰|내|사|팔)면|(?:겠|지도\s*모르|듯\s*싶|예정|계획|작정)|(?:고|길)\s*싶|수\s*(?:있|없)|(?:인가|일까|할까|될까|있을까|어떨까)|척(?:한다|했다)|라고\s*(?:말|묻)|했(?:다고|는지)/u;
+const uncertain=uncertaintyFor('currency');
 const refusal = /(?:내|주|건네|지불하|치르|결제하|받|얻|챙기|사|구매하|구입하|팔|판매하|잃|쓰|사용하|소모하|소비하)지\s*(?:않|못)|(?:않았|못했|거절|사양|무산|취소|되물렸|거부|반려)|(?:돈|보유금|소지금|동화|은화|금화|잔액)(?:이|가)?\s*(?:부족|모자라|없어|없다)|그대로\s*남아|고스란히\s*남아|주머니에\s*(?:도로|다시)\s*넣/u;
 const waiver = /공짜|무료|서비스|외상|안\s*받아|받지\s*않|사양하|(?:그대로|도로|다시)\s*돌려주|되돌려\s*주|거절하|값은\s*(?:됐|괜찮|안\s*받)/u;
 const currencyMention = /보석|금화|은화|동화|동전|돈|화폐|재화|값|대금|품삯|거스름돈|잔돈|팁|비용|요금|지불|결제|계산|사례금|보수|매입|판매|구매|구입|되팔|흥정|배삯|숙박비|밥값|술값|통행료/u;
@@ -187,7 +188,7 @@ function extractProseCurrency(state, text, implicit) {
 }
 
 function evidenceMatches(gm, evidence) {
-  if (typeof evidence !== 'string') return false;
+  if (!confirmedEvidence(gm,evidence,'currency')) return false;
   const trimmed = evidence.trim();
   if (trimmed.length < 3 || trimmed.length > 600 || !gm.includes(trimmed)) return false;
   const narrative = trimmed.replace(quoted, ' ').trim();
@@ -214,7 +215,7 @@ function parseStructuredAmount(update) {
   return 0;
 }
 
-export function applyRpCurrency(state, {declaration = '', gm = '', coinUpdates = [], aftermath = [], turn = state.turn, id, source = 'local'} = {}) {
+export function applyRpCurrency(state, {declaration = '', gm = '', coinUpdates = [], aftermath = [], turn = state.turn, id, source = 'local',structured=false} = {}) {
   if (!id || turn !== state.turn || !state.field || state.log.some(entry => entry.rpCurrencyOf === id)) {
     return {spent: 0, gained: 0, changes: []};
   }
@@ -248,7 +249,7 @@ export function applyRpCurrency(state, {declaration = '', gm = '', coinUpdates =
 
   // 2. Deterministic prose extraction from GM narration (both spend & gain)
   // and player declaration (spend only when GM neither restated nor refused/waived it).
-  const narrated = extractProseCurrency(state, gm, false);
+  const narrated = structured ? [] : extractProseCurrency(state, gm, false);
   for (const ev of narrated) {
     if (coveredActions.has(ev.action)) continue;
     pending.push({action: ev.action, amount: ev.amount, reason: ''});
@@ -256,7 +257,7 @@ export function applyRpCurrency(state, {declaration = '', gm = '', coinUpdates =
   const gmHasSpend = coveredActions.has('spend') || narrated.some(ev => ev.action === 'spend');
   const gmNarrative = typeof gm === 'string' ? gm.replace(quoted, ' ') : '';
   const gmRefusedOrWaived = refusal.test(gmNarrative) || waiver.test(gmNarrative);
-  if (!gmHasSpend && !gmRefusedOrWaived && declaration) {
+  if (!structured && !gmHasSpend && !gmRefusedOrWaived && declaration) {
     const declared = extractProseCurrency(state, declaration, true);
     for (const ev of declared) {
       if (ev.action === 'spend') pending.push({action: 'spend', amount: ev.amount, reason: ''});

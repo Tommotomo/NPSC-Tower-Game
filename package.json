@@ -8,6 +8,8 @@
     "dev": "node scripts/preview.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.27.3",
+    "fake-indexeddb": "6.2.8",
     "wrangler": "4.92.0"
   },
   "overrides": {

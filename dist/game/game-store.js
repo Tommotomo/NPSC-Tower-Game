@@ -1,8 +1,10 @@
-import {loadGame, listGames, selectGame, saveGame, readLegacyGame, restoreRecord, validateRecord} from './engine.js';
-import {restoreSavedAffinity} from './saved-affinity.js';
+import {loadGame, listGames, selectGame, saveGame, readLegacyGame, restoreRecord, validateRecord, validateUI} from './engine.js';
+import {exportGameBackup, importGameBackup} from './save-backup.js';
 
 const DB='npsc:tower:chronicle';
 const USED='npsc:tower:chronicle:used';
+const LEGACY_ACTIVE='npsc:tower:training:active';
+const LEGACY_PREFIX='npsc:tower:training:save:';
 const PAGE_SIZE=48;
 const conflict=()=>Error('다른 탭에서 모험을 저장했어. 새로고침하면 최신 기록에서 이어져.');
 const damaged=()=>Error('이 등반 기록의 원문을 읽을 수 없어. 저장된 기록은 보관돼 있어.');
@@ -14,9 +16,28 @@ const request=req=>new Promise((resolve,reject)=>{
   req.onerror=()=>reject(req.error);
 });
 function ioError(error) {
-  if (error?.name==='QuotaExceededError') return Error('기기 저장 공간이 가득 찼어. 이전 기록은 보존됐어. 공간을 확보한 뒤 이 작업을 다시 해 줘.');
+  if (error?.name==='QuotaExceededError' || error?.cause?.name==='QuotaExceededError') return Object.assign(Error('기기 저장 공간이 가득 찼어. 이전 기록은 보존됐어. 기록 관리에서 JSON 백업을 내려받고 불필요한 슬롯을 삭제해 줘.'),{code:'storage_quota',cause:error});
   if (error instanceof DOMException) return Error('기기 저장소를 열거나 기록하지 못했어. 브라우저의 저장 권한을 확인한 뒤 다시 시도해 줘.');
   return error;
+}
+function saveError(error,state) {
+  const failure=ioError(error);
+  if (failure.code==='storage_quota') failure.recoveryBackup=exportGameBackup(state);
+  return failure;
+}
+function deleteLegacy(id,expectedRevision) {
+  const storage=globalThis.localStorage;
+  if (!storage) return;
+  const raw=storage.getItem(LEGACY_PREFIX+id);
+  if (raw===null) return;
+  if (expectedRevision!==undefined && readLegacyGame(id).revision!==expectedRevision) throw conflict();
+  const wasActive=storage.getItem(LEGACY_ACTIVE)===id;
+  if (wasActive) storage.removeItem(LEGACY_ACTIVE);
+  try {storage.removeItem(LEGACY_PREFIX+id);}
+  catch (error) {
+    if (wasActive) try {storage.setItem(LEGACY_ACTIVE,id);} catch { /* The slot still exists in the list. */ }
+    throw error;
+  }
 }
 async function transaction(db,stores,mode,work) {
   const tx=db.transaction(stores,mode);
@@ -94,9 +115,12 @@ async function withReplyLock(slot,run,fallback) {
 function makeStore(db) {
   const summaries=new Map();
   async function refresh() {
-    const records=await transaction(db,['slots'],'readonly',tx=>request(tx.objectStore('slots').getAll()));
+    const [records,prefs]=await transaction(db,['slots','prefs'],'readonly',tx=>Promise.all([
+      request(tx.objectStore('slots').getAll()),request(tx.objectStore('prefs').getAllKeys()),
+    ]));
+    const excluded=new Set([...records.map(record=>record.id),...prefs.filter(key=>typeof key==='string' && key.startsWith('deleted:')).map(key=>key.slice(8))]);
     summaries.clear();
-    for (const entry of legacyList(new Set(records.map(record=>record.id)))) summaries.set(entry.id,entry);
+    for (const entry of legacyList(excluded)) summaries.set(entry.id,entry);
     for (const record of records) summaries.set(record.id,record.summary);
     return [...summaries.values()].sort(order);
   }
@@ -106,10 +130,12 @@ function makeStore(db) {
   async function openSlot(id,makeActive) {
     let state=await readRecord(db,id);
     if (!state) {
+      if (await transaction(db,['prefs'],'readonly',tx=>request(tx.objectStore('prefs').get('deleted:'+id)))) throw Error('삭제한 등반 기록이야.');
       const legacy=readLegacyGame(id);
       // Leave the old JSON intact. Competing first imports re-check inside a
       // readwrite transaction and can never overwrite a more recent revision.
       await transaction(db,['slots','pages','prefs'],'readwrite',async tx=>{
+        if (await request(tx.objectStore('prefs').get('deleted:'+id))) throw Error('삭제한 등반 기록이야.');
         if (!await request(tx.objectStore('slots').get(id))) writePages(tx,legacy,null,legacy.revision,legacy.updatedAt);
         const prefs=tx.objectStore('prefs');
         if (makeActive && (makeActive!=='if-empty' || !await request(prefs.get('active')))) prefs.put(id,'active');
@@ -117,15 +143,30 @@ function makeStore(db) {
       state=await readRecord(db,id);
       markArchive();
     } else if (makeActive) {
-      await transaction(db,['prefs'],'readwrite',async tx=>{
+      await transaction(db,['slots','prefs'],'readwrite',async tx=>{
         const prefs=tx.objectStore('prefs');
+        if (!await request(tx.objectStore('slots').get(id)) || await request(prefs.get('deleted:'+id))) throw conflict();
         if (makeActive!=='if-empty' || !await request(prefs.get('active'))) prefs.put(id,'active');
       });
     }
     summaries.set(id,summary(state));
     return state;
   }
-  return {
+  async function removeSlot(id,expectedRevision) {
+    await transaction(db,['slots','pages','prefs'],'readwrite',async tx=>{
+      const slots=tx.objectStore('slots'),prefs=tx.objectStore('prefs');
+      const old=await request(slots.get(id));
+      if (old && expectedRevision!==undefined && old.state.revision!==expectedRevision) throw conflict();
+      if (!old && expectedRevision!==undefined && readLegacyGame(id).revision!==expectedRevision) throw conflict();
+      if ((await request(prefs.get('reply:'+id)))?.until>Date.now()) throw busyReply();
+      slots.delete(id);tx.objectStore('pages').delete(pageRange(id));
+      if (await request(prefs.get('active'))===id) prefs.delete('active');
+      prefs.delete('reply:'+id);
+      // A surviving legacy mirror must never resurrect the deleted slot.
+      prefs.put(true,'deleted:'+id);
+    });
+  }
+  const store={
     list:()=>[...summaries.values()].sort(order),refresh,
     async load() {
       const current=await transaction(db,['prefs'],'readonly',tx=>request(tx.objectStore('prefs').get('active')));
@@ -135,11 +176,28 @@ function makeStore(db) {
         if (!String(error.message).includes('기기 저장소를 열 수 없어')) throw error;
       }
       if (!legacy) return null;
+      if (await transaction(db,['prefs'],'readonly',tx=>request(tx.objectStore('prefs').get('deleted:'+legacy.id)))) return null;
       const imported=await openSlot(legacy.id,'if-empty');
       const active=await transaction(db,['prefs'],'readonly',tx=>request(tx.objectStore('prefs').get('active')));
       return active===imported.id ? imported : openSlot(active,false);
     },
     select:id=>openSlot(id,true),
+    async exportSlot(id,{state}={}) {
+      if (state && state.id!==id) throw conflict();
+      if (await transaction(db,['prefs'],'readonly',tx=>request(tx.objectStore('prefs').get('deleted:'+id)))) throw Error('삭제한 등반 기록이야.');
+      return exportGameBackup(state || await readRecord(db,id) || readLegacyGame(id));
+    },
+    async importSlot(text) {
+      const state=importGameBackup(text);
+      await store.save(state);
+      return state;
+    },
+    async deleteSlot(id,{expectedRevision}={}) {
+      const remove=()=>removeSlot(id,expectedRevision);
+      await withReplyLock(id,remove,remove);
+      try {deleteLegacy(id);} catch { /* The durable tombstone prevents reimport. */ }
+      summaries.delete(id);
+    },
     async reply(slot,id,work,completedRevision) {
       const leaseKey='reply:'+slot, token=crypto.randomUUID();
       const check=record=>checkReplyTarget(record?.state,id,completedRevision);
@@ -167,25 +225,32 @@ function makeStore(db) {
     async save(state,{changedLogIndex}={}) {
       validateRecord(state);
       const updatedAt=new Date().toISOString(), revision=state.revision+1;
-      await transaction(db,['slots','pages','prefs'],'readwrite',async tx=>{
+      try {await transaction(db,['slots','pages','prefs'],'readwrite',async tx=>{
         const old=await request(tx.objectStore('slots').get(state.id));
+        if (await request(tx.objectStore('prefs').get('deleted:'+state.id))) throw conflict();
         if (old ? old.state.revision!==state.revision : state.revision!==0) throw conflict();
         writePages(tx,state,old,revision,updatedAt,changedLogIndex);
         if (!old) tx.objectStore('prefs').put(state.id,'active');
-      });
+      });} catch (error) {throw saveError(error,state);}
       state.revision=revision;
       state.updatedAt=updatedAt;
       summaries.set(state.id,summary(state)); markArchive();
     },
+    async saveUI(state,ui) {
+      validateUI(ui);
+      const updatedAt=new Date().toISOString(),revision=state.revision+1;
+      try {await transaction(db,['slots'],'readwrite',async tx=>{
+        const slots=tx.objectStore('slots'),old=await request(slots.get(state.id));
+        if (!old || old.state.revision!==state.revision) throw conflict();
+        if (old.state.pendingReply && (ui.rpFocus!==old.state.ui.rpFocus || ui.replyMode!==old.state.ui.replyMode)) throw busyReply();
+        slots.put({...old,state:{...old.state,ui,revision,updatedAt},summary:{...old.summary,updatedAt}});
+      });} catch (error) {throw saveError(error,{...state,ui});}
+      state.ui=ui;state.revision=revision;state.updatedAt=updatedAt;
+      summaries.set(state.id,summary(state));
+    },
     close:()=>db.close(),
   };
-}
-
-function repairOnOpen(store,reread) {
-  return {...store,
-    load:async()=>restoreSavedAffinity(await store.load(),store.save,reread),
-    select:async id=>restoreSavedAffinity(await store.select(id),store.save,reread),
-  };
+  return store;
 }
 
 export async function openGameStore() {
@@ -204,19 +269,38 @@ export async function openGameStore() {
     db.onversionchange=()=>db.close();
     const store=makeStore(db);
     await store.refresh();
-    return repairOnOpen(store,id=>readRecord(db,id));
+    return store;
   } catch (error) {
     if (opened) throw ioError(error);
     let used=false;
     try {used=globalThis.localStorage?.getItem(USED)==='1';} catch { /* Existing storage reports access errors on use. */ }
     if (used) throw Error('등반 기록 보관소를 열 수 없어. 브라우저 저장 권한을 확인한 뒤 다시 시도해 줘.');
     if (error?.name==='VersionError') throw Error('더 새 버전에서 저장한 등반 기록이야. 페이지를 업데이트해 줘.');
-    const save=state=>globalThis.navigator?.locks
-      ? navigator.locks.request('npsc:tower:legacy:'+state.id,()=>saveGame(state)) : saveGame(state);
+    const save=async state=>{
+      try {return await (globalThis.navigator?.locks
+        ? navigator.locks.request('npsc:tower:legacy:'+state.id,()=>saveGame(state)) : saveGame(state));}
+      catch (error) {throw saveError(error,state);}
+    };
     const reply=(slot,id,work,completedRevision)=>{
       const checked=()=>{checkReplyTarget(readLegacyGame(slot),id,completedRevision);return work();};
       return withReplyLock(slot,checked,checked);
     };
-    return repairOnOpen({load:loadGame,save,list:listGames,select:selectGame,refresh:listGames,reply,close(){}},readLegacyGame);
+    return {load:loadGame,save,list:listGames,select:selectGame,refresh:listGames,reply,close(){},
+      exportSlot:async(id,{state}={})=>{
+        if (state && state.id!==id) throw conflict();
+        return exportGameBackup(state || readLegacyGame(id));
+      },
+      importSlot:async text=>{const state=importGameBackup(text);await save(state);return state;},
+      deleteSlot:async(id,{expectedRevision}={})=>{
+        const remove=()=>deleteLegacy(id,expectedRevision);
+        return withReplyLock(id,remove,remove);
+      },
+      saveUI:async(state,ui)=>{
+        validateUI(ui);
+        const old=readLegacyGame(state.id);
+        if (old.pendingReply && (ui.rpFocus!==old.ui.rpFocus || ui.replyMode!==old.ui.replyMode)) throw busyReply();
+        const next={...state,ui};await save(next);Object.assign(state,{ui,revision:next.revision,updatedAt:next.updatedAt});
+      },
+    };
   }
 }

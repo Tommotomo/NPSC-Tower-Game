@@ -1,0 +1,25 @@
+# 모델 응답과 서버 인증
+
+## 배포 설정
+
+서버 API는 `oai-authenticated-user-id`만으로 계정을 신뢰하지 않는다. 인증을 완료한 신뢰할 수 있는 앞단 프록시가 다음 헤더를 생성해야 한다. 외부 요청의 같은 이름 헤더는 프록시에서 먼저 제거한다.
+
+- `oai-authenticated-user-id`: 인증된 계정 ID
+- `x-tower-auth-timestamp`: 현재 Unix 초
+- `x-tower-auth-signature`: 아래 메시지의 HMAC-SHA-256, 소문자 16진수
+
+서명 메시지는 `[timestamp, userId, method, origin, pathname + search].join('\n')`이다. `origin`은 워커에서 확인하는 게임 주소와 같아야 한다. 워커와 프록시에 별도의 `TOWER_AUTH_SECRET`(최소 32바이트를 Base64로 인코딩)을 비밀값으로 설정한다. 서명은 90초 이내만 유효하다. 설정 누락·위조·만료는 401로 거부하며 저장소와 공급자에 접근하지 않는다. 서명 코드는 `server/model-auth.js`의 `signedIdentityHeaders`를 참고한다. 비밀값을 브라우저나 정적 자산에 넣지 않는다.
+
+배포 전에 D1 마이그레이션 `0003_model_request_limits.sql`을 적용한다. 계정별 생성 요청은 분당 6회, 설정·목록 요청은 분당 60회다. D1의 원자적 카운터로 여러 워커 인스턴스와 동시 요청도 같은 한도를 공유한다. 선택적으로 Workers Rate Limiting 바인딩 `MODEL_GENERATION_RATE_LIMIT`, `MODEL_SETTINGS_RATE_LIMIT`을 더할 수 있다. 한도 초과 시 429와 `Retry-After: 60`을 반환한다. 카운터 조회 실패도 요청을 차단한다.
+
+로컬 프리뷰는 외부 인증을 흉내 내는 전용 래퍼에서만 서명을 발급한다. 기본 프리뷰 주소는 127.0.0.1이다. 이 래퍼를 공개 서버에 배포하지 않는다. GitHub Pages의 브라우저 직접 API 연결은 이 서버 인증 설정과 무관하다.
+
+## 구조화 장면
+
+서버와 브라우저 직접 연결이 `dist/game/scene-schema.js`의 동일한 스키마를 사용한다. OpenAI/OpenRouter는 strict `response_format.json_schema`, Anthropic은 `output_config.format`, Gemini는 `responseMimeType`과 `responseJsonSchema`로 제약한다. OpenRouter는 해당 매개변수를 지원하는 경로를 요구한다. 지원하지 않는 모델을 무료 텍스트 형식으로 자동 재호출하지 않는다. 캐릭터 생성 가이드의 별도 형식은 유지하고 첫 장면에는 제목을 포함한 전용 스키마를 적용한다.
+
+`version: 1` 장면은 클라이언트에서도 타입·허용 키를 검증한다. 시트 수치, 재화, 아이템, 의뢰, 발견은 명시된 변경 배열만 적용한다. 빈 배열이면 산문에서 추가 변경을 추출하지 않는다. 시트 수치와 이동은 명시 값으로 처리하고 자원 범위·보유량·동의·장소 개방 조건을 다시 검사한다. 아이템·의뢰·등장 인물의 도메인별 근거 검증은 유지한다. 예전 버전 없는 응답은 호환 파서를 사용한다. 불확실 문장의 공통 판정과 도메인별 예외는 `rp-evidence.js` 한 곳에서 관리한다.
+
+JSON 앞뒤의 설명이나 코드 펜스는 완전한 객체가 하나일 때만 제거한다. 잘린 응답, 여러 JSON 객체, 스키마 위반은 턴에 적용하지 않는다.
+
+API 문서: [OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs), [Anthropic](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [Gemini](https://ai.google.dev/gemini-api/docs/structured-output), [OpenRouter](https://openrouter.ai/docs/guides/features/structured-outputs).

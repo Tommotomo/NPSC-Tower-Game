@@ -1,3 +1,4 @@
+import {uncertaintyFor,confirmedEvidence} from './rp-evidence.js';
 import {editedPlayerProfile, PROFILE_FIELDS, RESOURCE_FIELDS, restorePlayerProfile, SHEET_FIELDS, STAT_FIELDS} from './player-profile.js';
 import {changePlayResource,playResource,playResourceValues} from './play-resources.js';
 import {partyRoster,resolveSpeakerAlias} from './party.js';
@@ -27,7 +28,7 @@ for (const [label,field] of Object.entries({
 const escapePattern = value => value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const fieldPattern = [...aliases.keys()].sort((a,b)=>b.length-a.length).map(escapePattern).join('|');
 const fieldAtStart = new RegExp('^('+fieldPattern+')(?:은|는|이|가|을|를)?\\s*(?:[:：=]\\s*)?(.*)$','iu');
-const uncertain = /[?？]|(?:다면|라면|이면|으면|일까|될까|올랐을까|듯(?:하|했)|것\s*같|수도\s*있|아마|만약|상상|바라|바랐|희망|예정|계획|가정|시도|가능성|예측|모르겠|확실하지|아니|않았|못했|였다고|됐다고|되었다고|라고\s*(?:들|말)|이었다면|예전|과거|어릴\s*때|한때|지난(?:번|날|주)|기억(?:이|하|에)|꿈속|꿈에서|고\s*싶|였으면|길\s*원하|해\s*보|였던|였었|이었다고|우기|주장|아닐|만\s*같|상태를\s*점검|해석)/u;
+const uncertain=uncertaintyFor('profile');
 const quote = /“[^”]*”|‘[^’]*’|「[^」]*」|『[^』]*』|"[^"]*"/gu;
 const proseEnd = /[.!。！]+$/u;
 const personName = '[\\p{L}\\p{N}·ㆍ -]{1,48}?';
@@ -220,7 +221,7 @@ function offeredRelationship(state,person,value,declarations,known) {
   });
 }
 
-function collectChanges(state,declarations,narration,updates) {
+function collectChanges(state,declarations,narration,updates,structured=false,gmText='') {
   const proposals = new Map();
   const growth=turnVitalGrowth(state);
   const resolved=new Set(state.log.filter(line=>line.turn===state.turn && line.role==='system' && line.cityEvent)
@@ -242,7 +243,26 @@ function collectChanges(state,declarations,narration,updates) {
   };
   const declarationDeltas=new Map();
   const candidates=Array.isArray(updates) ? updates.slice(0,24) : [];
-  for (const [lines,gm] of [[declarations,false],[narration,true]]) {
+  if (structured) for (const update of candidates) {
+    if (!confirmedEvidence(gmText,update?.evidence,'profile')) continue;
+    if (![state.player.name,'등반자','플레이어'].some(name=>update.evidence.includes(name))) continue;
+    const {field}=update;
+    let value=update.value;
+    if (numericFields.has(field)) {
+      if (field==='level' && typeof value==='string' && /^\d+$/u.test(value)) value=Number(value);
+      const {min,max}=numericFields.get(field);
+      const invested=statKeys.has(field) ? (state.career?.statGrowth?.allocated?.[field] ?? 0)+equipmentStatBonus(state,field) : 0;
+      if (!Number.isInteger(value) || value<min+invested || value>max+invested || field==='level' && (value<1 || value>200)) continue;
+      if (field==='level') value=String(value);
+    } else if (textFields.has(field)) {
+      value=textValue(value);
+      if (!value || value.length>textFields.get(field).maxLength) continue;
+    } else if (field==='relationship') {
+      if (!relationStatus.test(value) || !textValue(update.person)) continue;
+    } else continue;
+    remember({field,value,...(update.person ? {person:update.person} : {})},update.evidence,true);
+  }
+  for (const [lines,gm] of structured ? [] : [[declarations,false],[narration,true]]) {
     for (const line of lines) {
       const cancelled=gm && cancelledChange(state,line,proposals);
       if (cancelled) {
@@ -290,12 +310,12 @@ function collectChanges(state,declarations,narration,updates) {
   return proposals.values();
 }
 
-export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],turn=state.turn,id,source='local'}={}) {
+export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],turn=state.turn,id,source='local',structured=false}={}) {
   if (!id || turn!==state.turn || state.log.some(entry=>entry.rpUpdateOf===id)) return [];
   const changes=[];
   const adjustments=[];
   const patch={sheet:{stats:{},resources:{}}};
-  const proposals=[...collectChanges(state,sentenceFacts(declaration),sentenceFacts(gm),updates)];
+  const proposals=[...collectChanges(state,sentenceFacts(declaration),sentenceFacts(gm),updates,structured,gm)];
   for (const proposal of proposals) {
     const {field,person}=proposal;
     const profilePatch=topFields.has(field) ? patch : patch.sheet;

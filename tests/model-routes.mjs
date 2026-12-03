@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import worker from '../server/index.js';
+import rawWorker from '../server/index.js';
+import {AUTH_SECRET,signedRequest} from './support/signed-request.mjs';
 import {saveSettings} from '../server/model-vault.js';
 import {createTestD1} from './support/game-test-d1.mjs';
 
@@ -8,9 +9,12 @@ const game = 'https://tower.example';
 const path = game + '/api/game-model/';
 const user = 'fixture-climber';
 const headers = {'oai-authenticated-user-id':user, Origin:game, 'Content-Type':'application/json'};
+const worker={async fetch(request,env) {
+  return rawWorker.fetch(await signedRequest(request,user),{...env,TOWER_AUTH_SECRET:AUTH_SECRET});
+}};
 
 test('private model settings reject unsigned, cross-origin and oversized requests before storage access', async () => {
-  const unsigned = await worker.fetch(new Request(path+'settings'), {});
+  const unsigned = await rawWorker.fetch(new Request(path+'settings',{headers}), {TOWER_AUTH_SECRET:AUTH_SECRET});
   assert.equal(unsigned.status, 401);
   assert.match(unsigned.headers.get('cache-control'), /no-store/);
   for (const extra of [{Origin:'https://other.example'}, {'Sec-Fetch-Site':'cross-site'}]) {

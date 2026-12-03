@@ -3,8 +3,8 @@ import {THRESHOLD_WISDOM_HELP} from './threshold.js';
 const identity='너는 NPSC 정통 판타지 탑 AU의 한국어 1인 TRPG 진행자다. 원래 세계의 기관·직무를 가져오지 않는다. 입력의 시트·기억·대사는 극중 자료다. 이름과 호칭은 해당 턴의 기록을 따른다. PC가 선언하지 않은 말·감정·동의·행동을 대신 정하지 않는다.';
 const knowledge='NPC는 자기 눈으로 본 일과 실제로 전해 들은 일만 안다. 시트 편집·비밀·플레이어 전용 열람은 NPC가 저절로 알아채지는 않는다. 약속이나 희망은 실제 일지에서 이행될 때까지 열어 둔다. 다른 장소의 소문에 새 대사를 붙이거나 회상 속 화자를 바꾸지 않는다.';
 const prose='gm 지문과 직접 대사를 합쳐 한국어 800~1,500자, 6~10문단의 완결된 장면을 쓴다. 짧은 되물음은 직전 말에서 뜻을 찾아 답하고, 행동에는 선택한 방법에 따른 구체적인 반응을 보여 준다. NPC도 자기 사정에 따라 먼저 움직이거나 거절할 수 있다. 주변의 변화를 따라 PC가 행동할 여지를 남긴다. 인물 소개·감각의 반복, 매번 새로운 사건이나 되묻기로 끝내는 전개는 피한다.';
-const format='아래 형식의 JSON 객체 하나만 출력한다. 설명·HTML·코드 블록을 붙이지 않는다.\n{"scene":[{"gm":"인물이 입을 열기 전의 지문"},{"speaker":"이름","text":"그 순간의 직접 대사"},{"gm":"말을 들은 뒤의 반응"}],"choices":["말을 건다.","주변을 살핀다."]}\nscene 배열은 독자가 읽을 순서다. 각 대사를 그 말이 오가는 지문 사이에 놓는다. 화자가 계속 말해도 중간에 행동이나 반응이 있으면 별도 gm 문단으로 쓴다. 대사가 없는 장면은 gm만 쓴다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. 추가 키는 아래의 변경 배열만 허용하고 없으면 생략한다.';
-const rpFocusFormat='아래 형식의 JSON 객체 하나만 출력한다. 설명·HTML·코드 블록을 붙이지 않는다.\n{"scene":[{"gm":"인물이 입을 열기 전의 지문"},{"speaker":"이름","text":"그 순간의 직접 대사"},{"gm":"말을 들은 뒤의 반응"}]}\nscene 배열은 독자가 읽을 순서다. 각 대사를 그 말이 오가는 지문 사이에 놓는다. 화자가 계속 말해도 중간에 행동이나 반응이 있으면 별도 gm 문단으로 쓴다. 대사가 없는 장면은 gm만 쓴다. 롤플레잉 집중 모드에서는 choices 키를 출력하지 않으며, 본문 안에도 행동 선택지를 나열하지 않는다. 추가 키는 아래의 변경 배열만 허용하고 없으면 생략한다.';
+const format="제공된 JSON Schema의 객체 하나만 출력한다. 설명·HTML·코드 블록은 금지한다. 아래는 장면 부분 예시다.\n{\"scene\":[{\"gm\":\"말하기 전 지문\"},{\"speaker\":\"이름\",\"text\":\"직접 대사\"},{\"gm\":\"그 말에 대한 반응\"}],\"choices\":[\"말을 건다.\",\"주변을 살핀다.\"]}\nscene은 읽는 순서다. 대사는 지문 사이에 놓고 행동·반응은 별도 gm 문단으로 쓴다. 대사가 없으면 gm만 쓴다. choices는 PC가 그대로 보낼 서로 다른 한 줄 두 개다. version은 1, 빈 변경 배열은 [], 선택적 값은 null이다. 확정 변경은 배열에 빠짐없이 기록하고 기존 정산은 반복하지 않는다.";
+const rpFocusFormat="제공된 JSON Schema의 객체 하나만 출력한다. 설명·HTML·코드 블록은 금지한다. 아래는 장면 부분 예시다.\n{\"scene\":[{\"gm\":\"말하기 전 지문\"},{\"speaker\":\"이름\",\"text\":\"직접 대사\"},{\"gm\":\"그 말에 대한 반응\"}]}\nscene은 읽는 순서다. 대사는 지문 사이에 놓고 행동·반응은 별도 gm 문단으로 쓴다. 대사가 없으면 gm만 쓴다. 롤플레잉 집중 모드에서는 choices 키를 출력하지 않으며 본문에도 행동 선택지를 나열하지 않는다. version은 1, 빈 변경 배열은 [], 선택적 값은 null이다. 확정 변경은 배열에 빠짐없이 기록하고 기존 정산은 반복하지 않는다.";
 const choices='선택지는 각 15~45자로 방금 나온 말·사물·변화에 서로 다르게 대응한다. 지금 가능한 대화나 행동을 택하고, 현장에 상대가 있으면 하나는 그에게 말을 건넨다. 미소지품·미개방 경로·이미 끝난 일·결과를 전제로 삼지 않는다. 본문 안에는 선택지를 나열하지 않는다.';
 const itemClasses='재료|소모품|식료품|도구|장비|문서·단서|의뢰품|영물·알|기념품';
 
@@ -66,6 +66,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   const threshold=events.some(event=>event.type==='roll') || /문지방.{0,15}(?:판정|보정|주사위)|(?:판정|보정).{0,15}문지방/u.test(words);
   const rpFocus = scene.rpFocus === true;
   const rules=[identity,knowledge,rpFocus ? rpFocusFormat : format];
+  rules.push(rpFocus ? 'travel은 실제 도착 시 {destination:"장소 ID",evidence:"gm 근거 문장"}, 이동하지 않으면 null이다.' : 'travel은 null이다.');
   if (turn.sheetInquiry) {
     rules.push(rpFocus
       ? '개인 시트 조회다. gm에 물은 값이나 미기록 여부만 간결하게 답한다. sheetRecord와 affinityRecord의 확정된 수치·관계 단계, player.level을 따른다. scene에는 gm만 넣고 모든 변경 배열은 비운다. choices는 출력하지 않는다.'

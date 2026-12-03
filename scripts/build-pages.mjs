@@ -2,6 +2,7 @@ import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { copyFile, lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const [inputArg, outputArg, title, baseArg = ''] = process.argv.slice(2);
 if (!inputArg || !outputArg || !title) {
@@ -64,10 +65,17 @@ async function encryptDirectory(dir, prefix) {
         continue;
       }
       const data = await readFile(source);
+      // Encrypting first makes HTTP compression ineffective. Compress text
+      // before sealing it, then restore the original bytes in the worker.
+      const compressed = /\.(?:html|css|m?js|json|svg|txt)$/iu.test(path) && data.length > 1024
+        ? gzipSync(data,{level:9}) : data;
+      const zipped = compressed.length < data.length;
       const iv = randomBytes(12);
       const blob = blobDir + '/' + randomBytes(16).toString('hex') + '.bin';
-      await writeFile(join(output, blob), Buffer.concat([iv, encrypt(data, key, iv, path)]), { flag: 'wx' });
-      files[path] = { blob, type: types[extname(path).toLowerCase()] || 'application/octet-stream', size: data.length };
+      await writeFile(join(output, blob), Buffer.concat([iv, encrypt(zipped ? compressed : data, key, iv, path)]), { flag: 'wx' });
+      files[path] = { blob, type: types[extname(path).toLowerCase()] || 'application/octet-stream', size: data.length,
+        storedSize:(zipped ? compressed.length : data.length)+28,
+        ...(zipped ? {encoding:'gzip'} : {}) };
     } else {
       throw new Error('Expected a regular site file or directory: ' + path);
     }

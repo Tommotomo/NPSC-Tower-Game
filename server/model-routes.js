@@ -1,6 +1,7 @@
 import {INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT, SCENE_LIMIT, SYSTEM_LIMIT, systemWithInstructions} from './model-limits.js';
 import {deleteProviderKey, readProviderKey, readSelectedConnection, readSettings, saveInstructions, saveProviderKey, saveSettings, selectModel, removeModel} from './model-vault.js';
 import {generateModelScene, getProviderModels, validProviderModel} from './providers.js';
+import {authenticatedUser,allowModelRequest} from './model-auth.js';
 
 const providers = new Set(['openai', 'anthropic', 'gemini', 'openrouter']);
 const basePath = '/api/game-model';
@@ -158,14 +159,17 @@ export async function handleModelRequest(request, env) {
   }
   const methods = resourceMethods[resource];
   if (!methods.includes(request.method)) return json({error: '지원하지 않는 요청 방식이야.'}, 405, {Allow: methods.join(', ')});
-  const user = request.headers.get('oai-authenticated-user-id')?.trim();
-  if (!user) return json({error: '게임에 로그인한 뒤 모델 설정을 열어 줘.', code: 'login_required'}, 401);
   const origin = request.headers.get('origin');
   if ((origin && origin !== url.origin) || request.headers.get('sec-fetch-site') === 'cross-site') {
     return json({error: '게임 화면에서 요청해 줘.'}, 403);
   }
   if (request.method !== 'GET' && request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     return json({error: 'JSON 형식으로 요청해 줘.'}, 415);
+  }
+  const user=await authenticatedUser(request,env);
+  if (!user) return json({error:'게임에 로그인한 뒤 모델 설정을 열어 줘.',code:'login_required'},401);
+  if (!await allowModelRequest(env,user,resource)) {
+    return json({error:'요청이 너무 많아. 잠시 후 다시 시도해 줘.',code:'rate_limited'},429,{'Retry-After':'60'});
   }
   try {
     if (request.method === 'GET') return json(await readSettings(env, user));
@@ -210,7 +214,7 @@ export async function handleModelRequest(request, env) {
     if (!key) throw failure(409, 'missing_key');
     // The private RP guide governs narration only. Character building is an editing request.
     const gameSystem = resource === 'guide' ? system : systemWithInstructions(system, roleplayInstructions);
-    const options = {provider, key, model, system: gameSystem, prompt};
+    const options = {provider, key, model, system: gameSystem, prompt,kind:resource};
     const inspect=request.headers.get('x-game-model-telemetry')==='1';
     if (request.headers.get('accept')?.includes('application/x-ndjson')) return streamScene(request, options, resource,inspect);
     return json(await generateModelScene({...options, signal: request.signal,onTelemetry:inspect ? ()=>{} : undefined}));

@@ -24,7 +24,7 @@ function requestFor(state) {
   const player = Object.fromEntries(Object.entries(playerContext(state.player,getJobView(state).level))
     .filter(([,value])=>value !== ''));
   const partner = travelPartner(state.encounter,state.player.name);
-  const context = {worldTime:formatWorldClock(state),location:{name:here.name,region:here.region,description:here.description},
+  const context = {responseKind:'opening',worldTime:formatWorldClock(state),location:{name:here.name,region:here.region,description:here.description},
     party:{meeting:state.encounter,travellingWith:state.companion,...(partner ? {accompaniedBy:partner} : {})},
     ...(companion ? {companion} : {}),player};
   const lore = cityLoreForScene([player.origin,player.profile,player.sheet?.background].filter(Boolean).join(' '))

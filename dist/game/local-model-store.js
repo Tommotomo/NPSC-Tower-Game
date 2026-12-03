@@ -1,5 +1,6 @@
 import {characterCount, GUIDE_ALLOWANCE, INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT, SCENE_LIMIT, SYSTEM_LIMIT, systemWithInstructions} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
+import {applyResponseSchema,sceneResponseSchema} from './scene-schema.js';
 
 const STORAGE_KEY = 'npsc:tower:local-model-settings';
 const PROVIDERS = {
@@ -70,17 +71,23 @@ function emptyStore() {
   return {keys: {}, provider: '', model: '', registeredModels: [], roleplayInstructions: ''};
 }
 
-function readStorage(storage) {
+function readStorage(storage,sessionKeys) {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    if (!raw) return emptyStore();
+    if (!raw) return {...emptyStore(),keys:{...sessionKeys}};
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return emptyStore();
-    const keys = {};
-    if (parsed.keys && typeof parsed.keys === 'object') {
+    if (!parsed || typeof parsed !== 'object') return {...emptyStore(),keys:{...sessionKeys}};
+    // Upgrade older installations once: retain the key in this page's memory,
+    // but immediately remove credentials from persistent browser storage.
+    if (Object.hasOwn(parsed,'keys')) {
+      const migrated = {};
       for (const id of Object.keys(PROVIDERS)) {
-        if (typeof parsed.keys[id] === 'string' && parsed.keys[id].trim()) keys[id] = parsed.keys[id].trim();
+        if (typeof parsed.keys?.[id] === 'string' && parsed.keys[id].trim()) migrated[id] = parsed.keys[id].trim();
       }
+      const {keys:oldKeys,...preferences}=parsed;
+      try {storage.setItem(STORAGE_KEY,JSON.stringify(preferences));}
+      catch {throw Object.assign(Error('이전 API 키의 영구 저장을 지우지 못했어. 브라우저 저장 권한을 확인해 줘.'),{code:'key_migration_failed'});}
+      Object.assign(sessionKeys,migrated);
     }
     const registeredModels = Array.isArray(parsed.registeredModels)
       ? parsed.registeredModels.filter(item => item && validModel(item.provider, item.model))
@@ -89,15 +96,17 @@ function readStorage(storage) {
     const provider = validProvider(parsed.provider) ? parsed.provider : '';
     const model = provider && validModel(provider, parsed.model) ? parsed.model : '';
     const roleplayInstructions = typeof parsed.roleplayInstructions === 'string' ? parsed.roleplayInstructions : '';
-    return {keys, provider, model, registeredModels, roleplayInstructions};
-  } catch {
-    return emptyStore();
+    return {keys:{...sessionKeys}, provider, model, registeredModels, roleplayInstructions};
+  } catch (error) {
+    if (error?.code==='key_migration_failed') throw error;
+    return {...emptyStore(),keys:{...sessionKeys}};
   }
 }
 
 function writeStorage(storage, data) {
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(data));
+    const {keys,...preferences}=data;
+    storage?.setItem(STORAGE_KEY, JSON.stringify(preferences));
   } catch {
     throw new Error('브라우저 저장소에 모델 설정을 저장하지 못했어.');
   }
@@ -155,6 +164,10 @@ export function createLocalModelClient({
   onChange = () => {},
 } = {}) {
   const generations = new Map();
+  const sessionKeys = {};
+  const read = () => readStorage(storage,sessionKeys);
+  // Scrub legacy plaintext keys as soon as the client is created.
+  read();
 
   function snapshot(data) {
     const configuredProviders = Object.keys(PROVIDERS).filter(id => Boolean(data.keys[id]));
@@ -169,6 +182,7 @@ export function createLocalModelClient({
       registeredModels,
       roleplayInstructions: data.roleplayInstructions,
       localMode: true,
+      keyPersistence: 'memory',
     };
     onChange({
       phase: activeValid ? 'ready' : 'needs-settings',
@@ -183,15 +197,17 @@ export function createLocalModelClient({
   }
 
   function mutate(fn) {
-    const data = readStorage(storage);
+    const data = read();
     fn(data);
     writeStorage(storage, data);
+    for (const id of Object.keys(sessionKeys)) delete sessionKeys[id];
+    Object.assign(sessionKeys,data.keys);
     return snapshot(data);
   }
 
   async function listModels({provider, key}) {
     if (!validProvider(provider)) throw new Error('모델 제공사를 확인해 줘.');
-    const data = readStorage(storage);
+    const data = read();
     const activeKey = key ? cleanKey(key) : data.keys[provider];
     if (!activeKey) throw new Error('이 제공사의 API 키를 먼저 저장해 줘.');
     const controller = new AbortController();
@@ -238,7 +254,7 @@ export function createLocalModelClient({
   async function generate(path, {system, prompt} = {}, {signal,onTelemetry} = {}) {
     const guide = path === 'guide';
     if (generations.has(path)) throw new Error(guide ? '이전 캐릭터 가이드의 응답을 기다리고 있어.' : '이전 장면의 응답을 기다리고 있어.');
-    const data = readStorage(storage);
+    const data = read();
     const {provider, model, keys, roleplayInstructions} = data;
     const key = keys[provider];
     if (!provider || !model || !key) throw new Error('게임 설정에서 모델과 API 키를 먼저 등록해 줘.');
@@ -280,6 +296,7 @@ export function createLocalModelClient({
           [provider === 'openrouter' ? 'max_tokens' : 'max_completion_tokens']: maxOutput,
         };
       }
+      if (!guide) applyResponseSchema(body,provider,sceneResponseSchema(prompt));
       const sent=fetchProvider(url,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal},send,observer);
       observer?.sent(provider,model,body);
       const response=await sent;
@@ -314,7 +331,7 @@ export function createLocalModelClient({
 
   return {
     async getSettings() {
-      return snapshot(readStorage(storage));
+      return snapshot(read());
     },
     async saveKey(provider, key) {
       if (!validProvider(provider)) throw new Error('모델 제공사를 확인해 줘.');

@@ -1,6 +1,6 @@
 import {recallScenes} from '../game/scene-memory.js';
 import {turnAnswerTarget} from '../game/turn-answer.js';
-import {turnRewindTarget} from '../game/turn-rewind.js';
+import {exactRewindStart, turnRewindTarget} from '../game/turn-rewind.js';
 import {escapeHTML as h, actionButton, renderDisclosure} from './shared.js';
 import {editableLogParagraphs, isEditableLogEntry, logEditForm} from './log-edit.js';
 
@@ -36,7 +36,8 @@ export function resolveTurnRewindTarget(state, dataset) {
 
 export function turnRewindControl(state, turn, {confirmingRewind = null, surface = 'scene', busy = false} = {}) {
   const target = turnRewindTarget(state, turn);
-  if (!target) return '';
+  if (!target) return turn > 0 && turn < exactRewindStart(state)
+    ? '<small class="dossier-mono" title="이전 저장에는 정확한 상태 복원 기록이 없습니다. JSON 백업을 가져와 복원할 수 있습니다.">복원 기록 없음</small>' : '';
   const confirming = Boolean(
     confirmingRewind
     && confirmingRewind.turn === target.turn

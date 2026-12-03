@@ -1,14 +1,16 @@
 import {atlasWindowView,bindAtlas} from './ui/discovery-atlas.js';
 import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
-import './ui/scene/vendor/components/select.js';
+void import('./ui/scene/vendor/components/select.js');
+import {withDerivedCache} from './game/derived-cache.js';
 import {createAnswerCache} from './game/answer-cache.js';
 import {withRegenerationGuidance} from './game/regeneration-guidance.js';
 import {promptRegeneration,dismissRegenerationDialog} from './ui/regeneration-dialog.js';
 import {deleteTurnAnswer} from './game/turn-answer.js';
-import {applyRewindUndoSnapshot, captureRewindUndoSnapshot, captureTurnDomain, mergeTurnCheckpoint, rewindToBeforeTurn} from './game/turn-rewind.js';
+import {applyRewindUndoSnapshot, captureRewindUndoSnapshot, turnDomainChanges, mergeTurnCheckpoint, rewindToBeforeTurn} from './game/turn-rewind.js';
 import {createCharacterStart} from './game/character-start.js';
 import {openGameStore} from './game/game-store.js';
+import {MAX_BACKUP_BYTES} from './game/save-backup.js';
 import {createModelClient} from './game/model-client.js';
 import {createModelRequestHistory} from './game/model-request-history.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './ui/model-settings.js';
@@ -106,6 +108,7 @@ let editingLog = null, savingLogEdit = false;
 let confirmingRewind = null, pendingRewindUndo = null;
 const REWIND_UNDO_MS = 15000;
 let store, saving=Promise.resolve(true), draftVersion=0, switching=false, sending=false;
+let recoveryBackup = null;
 const draftKey=id=>'npsc:tower:draft:'+id;
 function draftStamp(s) {
   return [s.revision,s.turn,s.log.at(-1)?.id,s.pendingReply?.id || ''].join('/');
@@ -154,7 +157,25 @@ function notice(message) {
   sfx.play('fail');
   const box = dialog.open ? $('modal-error') : $('error');
   box.hidden = false;
-  box.innerHTML = h(message) + ' ' + btn('닫기','dismiss','','tower-btn secondary dismiss','aria-label="알림 닫기"');
+  box.innerHTML = h(message) + ' ' + (recoveryBackup ? btn('저장 실패 상태 JSON 백업','save-recovery','download','tower-btn secondary') + ' ' : '')
+    + btn('닫기','dismiss','','tower-btn secondary dismiss','aria-label="알림 닫기"');
+}
+
+function saveFailure(error, onError=notice) {
+  if (error.recoveryBackup) recoveryBackup = error.recoveryBackup;
+  onError(error.message);
+  if (error.recoveryBackup && onError !== notice) notice(error.message);
+}
+
+function downloadBackup(json, name='모험') {
+  const url = URL.createObjectURL(new Blob([json],{type:'application/json;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `NPSC-${name.replace(/[^\p{L}\p{N}_-]/gu,'_').slice(0,40)}-${new Date().toISOString().replace(/[:.]/g,'-')}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),30000);
 }
 
 function syncSfxUI() {
@@ -229,7 +250,7 @@ function syncDisplayPrefsUI() {
 function announce(message) { $('announcement').textContent = message; }
 
 // Keep the on-screen state and its durable revision together, including pending scenes.
-function update(change, onError=notice) {
+function update(change, onError=notice, {uiOnly=false}={}) {
   const slot = state?.id;
   saving = saving.then(async () => {
     if (!slot || state?.id !== slot) return false;
@@ -237,17 +258,20 @@ function update(change, onError=notice) {
     try {
       // Commands that change past entries replace their objects and report the
       // first changed index so the store can rewrite the affected pages.
-      const {log,...rest} = state;
-      const next = {...structuredClone(rest),log:log.slice()};
+      const {log,turnCheckpoints,...rest} = state;
+      const next = uiOnly ? {...state,ui:structuredClone(state.ui)} : {...structuredClone(rest),log:log.slice()};
+      if (!uiOnly && turnCheckpoints) next.turnCheckpoints = turnCheckpoints.slice();
       const beforeTurn = next.turn;
       const beforeLogLen = next.log.length;
-      const beforeDomain = !next.pendingReply && (beforeTurn > 0 || pendingRewindUndo) ? captureTurnDomain(next) : null;
+      const beforeDomain = !uiOnly && !next.pendingReply && (beforeTurn > 0 || pendingRewindUndo) ? state : null;
       const outcome = change(next);
-      const domainChanged = Boolean(beforeDomain && JSON.stringify(beforeDomain) !== JSON.stringify(captureTurnDomain(next)));
+      const domainDelta = beforeDomain ? turnDomainChanges(beforeDomain,next) : [];
+      const domainChanged = domainDelta.length > 0;
       if (beforeDomain && beforeTurn > 0 && !next.pendingReply && next.turn === beforeTurn && !outcome?.skipCheckpointMerge && domainChanged) {
-        mergeTurnCheckpoint(next, beforeDomain);
+        mergeTurnCheckpoint(next, beforeDomain, domainDelta);
       }
-      await store.save(next, Number.isInteger(outcome?.changedLogIndex) ? {changedLogIndex:outcome.changedLogIndex} : undefined);
+      if (uiOnly) await store.saveUI(next,next.ui);
+      else await store.save(next, Number.isInteger(outcome?.changedLogIndex) ? {changedLogIndex:outcome.changedLogIndex} : undefined);
       if (state?.id !== slot) return false;
       if (draftVersion !== version) next.ui.draft = state.ui.draft;
       state = next;
@@ -260,15 +284,17 @@ function update(change, onError=notice) {
         try { tabStorage()?.removeItem(draftKey(slot)); } catch {}
       } else cacheDraft();
       return true;
-    } catch (error) { onError(error.message); return false; }
+    } catch (error) { saveFailure(error,onError); return false; }
   });
   return saving;
 }
 
+const updateUI = change => update(next => change(next.ui,next),notice,{uiOnly:true});
+
 function saveDraft() {
   clearTimeout(draftTimer);
   draftTimer = null;
-  return state && draftDirty ? update(()=>{}) : saving;
+  return state && draftDirty ? updateUI(()=>{}) : saving;
 }
 
 function rememberDraft(field) {
@@ -278,7 +304,7 @@ function rememberDraft(field) {
   cacheDraft();
   draftDirty = true;
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(saveDraft,300);
+  draftTimer = setTimeout(saveDraft,1200);
 }
 
 function stopWaitingTimer() {
@@ -404,6 +430,9 @@ function paintReplyControls() {
   for (const button of status.querySelectorAll('button')) button.disabled = sending || switching;
   for (const button of document.querySelectorAll('[data-act="delete-turn-answer"],[data-act="request-turn-rewind"],[data-act="confirm-turn-rewind"]')) {
     button.disabled = !canAct() || Boolean(editingLog);
+  }
+  for (const button of content.querySelectorAll('[data-act="toggle-rp-focus"],[data-act="toggle-stay"]')) {
+    button.disabled = !canAct();
   }
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"],[data-act="inn-open"]')) {
@@ -787,6 +816,10 @@ function showPlay() {
 }
 
 function show() {
+  return withDerivedCache(renderGame);
+}
+
+function renderGame() {
   windowLayer.hidden = !playing();
   header();
   if (!playing()) motion.sync();
@@ -1212,7 +1245,7 @@ async function adjustMap(trigger) {
     if (action === 'zoom' && mapZoomLevels.includes(Number(id))) ui.peekZoom = Number(id);
     ui.peekPan = peekScroll;
   };
-  if (playing()) {if (!await update(next => edit(next.ui))) return;}
+  if (playing()) {if (!await updateUI(edit)) return;}
   else edit(preview);
   sfx.play(action === 'pick' ? 'ping' : 'click');
   if (inModal) renderPanel(peek);
@@ -1351,7 +1384,7 @@ async function confirmCampaignChoice(form) {
     content.focus({preventScroll:true});
     announce('종문성에서 본편을 시작했어.');
     if (state.pendingReply) void fetchSceneReply();
-  } catch (error) { notice(error.message); }
+  } catch (error) { saveFailure(error); }
   finally { switching = false; form.inert = false; paintReplyControls(); }
 }
 
@@ -1785,6 +1818,42 @@ document.addEventListener('click',async event => {
   }
   if (button.disabled) return;
   const {act:action,id} = button.dataset;
+  if (action === 'save-recovery') {
+    if (recoveryBackup) downloadBackup(recoveryBackup,'저장실패_복구');
+    return;
+  }
+  if (['save-export','save-import','save-delete'].includes(action)) {
+    if (!store || designPreview || switching || sending || activeReplyKind || savingProfile || changingParty) return;
+    if (action === 'save-import') {
+      peek.querySelector('[data-save-import]')?.click();
+      return;
+    }
+    switching = true;
+    try {
+      await saving;
+      if (action === 'save-export') {
+        // Include the current draft even when the device can no longer save.
+        const record = store.list().find(record => record.id === id);
+        const json = await store.exportSlot(id,id === state?.id ? {state} : undefined);
+        downloadBackup(json,record?.name || '모험');
+        announce('JSON 백업 파일을 내려받았어.');
+      } else {
+        const record = store.list().find(record => record.id === id);
+        if (!record || !window.confirm(`${record.name} · ${record.turn}턴 기록을 삭제할까요?\n복구하려면 먼저 JSON 백업을 내려받아 주세요. 이 기기의 슬롯과 기록이 삭제됩니다.`)) return;
+        await store.deleteSlot(id,{expectedRevision:id === state?.id ? state.revision : undefined});
+        try { tabStorage()?.removeItem(draftKey(id)); } catch {}
+        if (id === state?.id) {
+          setGame(await store.load());
+          if (!state) startCreation(true);
+          activePanel = 'settings';
+          settingsTab = 'saves';
+        }
+        announce('슬롯을 삭제했어.');
+      }
+    } catch (error) { saveFailure(error); }
+    finally { switching=false; show(); }
+    return;
+  }
   if (action === 'toggle-sfx') {toggleSfx(button); return;}
   if (action === 'test-sfx') {
     sfx.play(id, {
@@ -2045,10 +2114,12 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'toggle-rp-focus' || action === 'toggle-stay') {
+    if (!canAct()) return;
     rememberDraft($('draft'));
-    if (await update(next => {
-      next.ui.rpFocus = next.ui.rpFocus !== true;
-      if (next.ui.stay) next.ui.stay = false;
+    if (await updateUI((ui,next) => {
+      if (next.pendingReply || sending || activeReplyKind) throw Error('진행 중인 장면을 마친 뒤 RP 집중 모드를 바꿔 줘.');
+      ui.rpFocus = ui.rpFocus !== true;
+      if (ui.stay) ui.stay = false;
     })) {
       sfx.play('click');
       show();
@@ -2101,7 +2172,7 @@ document.addEventListener('click',async event => {
   }
   if (action === 'focus-objective') {
     const target = objectiveTargetRoom(state);
-    if (Object.hasOwn(places, target) && await update(next => { next.ui.mapPick = target; next.ui.mapView = 'map'; })) {
+    if (Object.hasOwn(places, target) && await updateUI(ui => { ui.mapPick = target; ui.mapView = 'map'; })) {
       sfx.play('ping');
       if (sidebarMode()) renderRightHud();
       else openPanel('map', button);
@@ -2170,7 +2241,7 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'show-place' && Object.hasOwn(places,id)) {
-    if (await update(next => {next.ui.mapPick = id; next.ui.mapView = 'map';})) {
+    if (await updateUI(ui => {ui.mapPick = id; ui.mapView = 'map';})) {
       sfx.play('ping');
       if (sidebarMode()) {
         const focusMap = () => {
@@ -2231,7 +2302,25 @@ document.addEventListener('input',event => {
     syncSfxUI();
   }
 });
-document.addEventListener('change',event => {
+document.addEventListener('change',async event => {
+  if (event.target.matches?.('[data-save-import]')) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !store || designPreview || switching || sending || activeReplyKind || savingProfile || changingParty) return;
+    switching = true;
+    try {
+      if (file.size > MAX_BACKUP_BYTES) throw Error('백업 파일은 64MB 이하의 JSON 파일이어야 해.');
+      if (draftDirty && !await saveDraft()) return;
+      await saving;
+      const next = await store.importSlot(await file.text());
+      setGame(next);
+      activePanel = 'settings';
+      settingsTab = 'saves';
+      announce('백업을 새 슬롯으로 가져왔어.');
+    } catch (error) { saveFailure(error); }
+    finally { switching=false; show(); }
+    return;
+  }
   if (event.target.matches?.('[data-sfx-volume]')) {
     sfx.play('click');
   }
@@ -2336,7 +2425,7 @@ document.addEventListener('submit',async event => {
     show(); window.scrollTo(0,0); content.focus({preventScroll:true});
     announce(placeName(state.place) + '에 도착했어.');
   } catch (error) {
-    notice(error.message);
+    saveFailure(error);
   } finally {
     switching=false;
     if (event.target.isConnected) {
@@ -2381,7 +2470,7 @@ window.addEventListener('pagehide',() => {
   if (!playing() || activePanel !== 'map' || !panelHost()?.querySelector('.floor-map__viewport')) return;
   readPan();
   const last = state.ui.peekPan;
-  if (peekScroll && (last?.left !== peekScroll.left || last?.top !== peekScroll.top)) update(next => {next.ui.peekPan = peekScroll;});
+  if (peekScroll && (last?.left !== peekScroll.left || last?.top !== peekScroll.top)) updateUI(ui => {ui.peekPan = peekScroll;});
 });
 document.addEventListener('scroll',event => {
   if (event.target.matches?.('.floor-map__viewport') && mapHost()?.contains(event.target)) readPan();

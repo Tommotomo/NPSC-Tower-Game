@@ -1,4 +1,5 @@
 import {placeById, PRACTICE} from '../game/data.js';
+import {derivedView} from '../game/derived-cache.js';
 import {fieldView} from '../game/field-kit.js';
 import {floorSceneContext} from '../game/floor-world.js';
 import {canEnterFloor} from '../game/tower-db.js';
@@ -179,6 +180,10 @@ export function objectiveTargetRoom(state) {
 }
 
 export function collectFieldClues(state) {
+  return derivedView(state, 'clues', computeFieldClues);
+}
+
+function computeFieldClues(state) {
   if (!state) return [];
   const here = placeById[state.place];
   const discoveries = new Set(state.field?.discoveries || []);

@@ -1,4 +1,5 @@
 import {listPartyNames,resolveSpeakerAlias,validPartyName} from './party.js';
+import {derivedView} from './derived-cache.js';
 import {isNonSceneLookup} from './party-events.js';
 import {addressedPartyName} from './party-story.js';
 import {sceneSpeaker} from './scene-memory.js';
@@ -160,6 +161,10 @@ function confirm(record,value,day) {
 
 // Replay committed turns in order, applying an optional saved correction after its turn.
 export function characterAffinities(state) {
+  return derivedView(state, 'affinities', computeCharacterAffinities);
+}
+
+function computeCharacterAffinities(state) {
   const records = new Map();
   const nextCompanionBonus = new Map();
   let elapsedMinutes=0, previousTurn=0, previousPlace;

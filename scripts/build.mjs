@@ -26,10 +26,10 @@ for (const file of await readdir(join(root,'server'),{withFileTypes:true})) {
     await cp(join(root,'server',file.name),join(server,file.name));
   }
 }
-for (const name of ['model-limits.js','provider-telemetry.js']) await cp(join(dist,'game',name),join(server,name));
+for (const name of ['model-limits.js','provider-telemetry.js','scene-schema.js']) await cp(join(dist,'game',name),join(server,name));
 await cp(join(root,'drizzle'),join(metadata,'drizzle'),{recursive:true});
 await cp(join(root,'.openai/hosting.json'),join(metadata,'hosting.json'));
-await writeFile(join(client,'_headers'),'/*\n  Cache-Control: no-cache\n');
+await writeFile(join(client,'_headers'),'/*\n  Cache-Control: no-cache\n/bundles/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n');
 await writeFile(join(server,'wrangler.json'),JSON.stringify({
   name:'npsc-tower',main:'index.js',compatibility_date:'2026-05-15',no_bundle:true,
   rules:[{type:'ESModule',globs:['**/*.js','**/*.mjs']}],

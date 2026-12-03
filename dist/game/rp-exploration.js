@@ -1,7 +1,8 @@
+import {uncertaintyFor} from './rp-evidence.js';
 export const FIRST_VISIT_XP = 10;
 export const RP_DISCOVERY_XP = 25;
 
-const uncertain = /[?？]|(?:^|\s)전에\s|이미|어제|예전에|지난번|지난날|가능성|소문|상상|꿈속|예정|계획|어쩌면|발견했던|다시\s*(?:찾|확인|발견)|지도\s*모|인\s*듯|것\s*같|듯했|듯하|다면|라면|려고|고자|(?:있을|발견할|찾을|보일)\s*수\s*있|(?:다고|다는)\s*(?:했|말|들|소문)|(?:지|지는|지도)\s*(?:않|못)|못했|찾지\s*못|없었|아니었다/u;
+const uncertain=uncertaintyFor('discovery');
 const directFinding = /(?:을|를)\s*(?:(?:새로|처음으로|마침내)\s*)?(?:발견(?:했|하였|한다)|찾아(?:냈|낸다)|찾았|확인(?:했|하였|한다))(?:다|습니다)?(?=$|[\s.,!])/u;
 const exposedFinding = /(?:이|가)\s*(?:(?:새로|처음으로|비로소)\s*)?(?:드러(?:났|난다)|발견(?:됐|되었|된다)|모습을\s*드러(?:냈|낸다))(?:다|습니다)?(?=$|[\s.,!])/u;
 const clues = /단서|문양|문장|문구|표식|표지|기호|낙서|흔적|자국|발자국|족적|지도|기록|장부|비문|각인|문자|암호|열쇠|쪽지|편지|비밀|통로|샛길|계단|입구|방향|장치|봉인|균열|틈새/u;
@@ -37,7 +38,7 @@ function narratedFinding(line) {
 
 // Narration can confirm a new fact in the current place. Already resolved
 // authored encounters, remote lore and player sheets have their own rules.
-export function recordRpDiscovery(state,{player,aftermath=[],gm='',discoveries=[],source='ai'}) {
+export function recordRpDiscovery(state,{player,aftermath=[],gm='',discoveries=[],source='ai',structured=false}) {
   if (!player?.id || player.turn!==state.turn || player.place!==state.place ||
       (player.sceneAction && !['act','inspect'].includes(player.sceneAction)) ||
       /[?？]|도감|상태창|인물\s*기록|캐릭터\s*시트/u.test(player.text) ||
@@ -52,7 +53,7 @@ export function recordRpDiscovery(state,{player,aftermath=[],gm='',discoveries=[
     const line=narration.find(sentence=>sentence.includes(evidence) && sentence.includes(name));
     if (line && !uncertain.test(line) && observation.test(line)) candidates.push({name,evidence:line});
   }
-  for (const line of narration) {
+  for (const line of structured ? [] : narration) {
     const finding=narratedFinding(line);
     if (finding && !candidates.some(other=>other.evidence===line)) candidates.push(finding);
   }

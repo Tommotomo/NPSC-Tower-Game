@@ -1,4 +1,5 @@
 import { PLACES, PRACTICE, placeById } from '../game/data.js';
+import {derivedView} from '../game/derived-cache.js';
 import {chartedPlace} from './map.js';
 import { floorSceneContext } from '../game/floor-world.js';
 import { floorByNumber } from '../game/tower-db.js';
@@ -211,6 +212,10 @@ function peopleRecord(state,field,log) {
 
 /** Read the current, decoded adventure only. UI can show null as an unrecorded field. */
 export function statusData(state) {
+  return derivedView(state, 'status', computeStatusData);
+}
+
+function computeStatusData(state) {
   const field = fieldView(state);
   const career = getJobView(state);
   const here = chartedPlace(state,placeById[state.place]);

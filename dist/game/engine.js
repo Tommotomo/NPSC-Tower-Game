@@ -163,9 +163,19 @@ function isValidState(s) {
     && whole(s.turn) && typeof s.completed === 'boolean' && s.practice?.id === PRACTICE.id
     && typeof s.practice.prepared === 'boolean' && whole(s.practice.attempts)
     && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn) && validNpcActivityClock(l) && (l.edited === undefined || typeof l.edited === 'boolean'))
-    && s.ui && scenes.has(s.ui.screen) && isText(s.ui.draft)
-    && (s.ui.rpFocus === undefined || typeof s.ui.rpFocus === 'boolean')
-    && [s.ui.target, s.ui.explorePick, s.ui.mapPick].every(hasPlace) && ['map','list'].includes(s.ui.mapView);
+    && isValidUI(s.ui);
+}
+
+function isValidUI(ui) {
+  return !!ui && scenes.has(ui.screen) && isText(ui.draft)
+    && (ui.replyMode === undefined || ['practice','ai'].includes(ui.replyMode))
+    && (ui.rpFocus === undefined || typeof ui.rpFocus === 'boolean')
+    && [ui.target, ui.explorePick, ui.mapPick].every(hasPlace) && ['map','list'].includes(ui.mapView);
+}
+
+// UI-only writes must not replay or validate the complete adventure log.
+export function validateUI(ui) {
+  if (!isValidUI(ui)) throw new Error('화면 설정의 저장 형식을 확인해 줘.');
 }
 
 function validAffinityCheckpoint(state) {
@@ -429,11 +439,13 @@ export function saveGame(state) {
     storage.setItem(key, JSON.stringify(next));
     // Existing tabs keep writing to their own adventure; creation switches the active slot.
     if (existing === null) storage.setItem(ACTIVE_KEY, state.id);
-  } catch {
+  } catch (cause) {
     if (existing === null) {
       try { storage.removeItem(key); } catch { /* The active pointer still references the prior adventure. */ }
     }
-    throw new Error('기기에 모험을 저장하지 못했어. 브라우저 저장 공간과 권한을 확인해 줘.');
+    const error = new Error('기기에 모험을 저장하지 못했어. 브라우저 저장 공간과 권한을 확인해 줘.', {cause});
+    if (cause?.name === 'QuotaExceededError') error.name = 'QuotaExceededError';
+    throw error;
   }
   state.revision = next.revision;
   state.updatedAt = next.updatedAt;

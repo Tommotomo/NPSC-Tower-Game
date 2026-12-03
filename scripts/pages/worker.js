@@ -1,7 +1,11 @@
 const scope = new URL(self.registration.scope);
 const encoder = new TextEncoder();
 const sessionLifetime = 8 * 60 * 60 * 1000;
-// Only the wrapping key is persisted. The PIN and decrypted files stay out of storage.
+// Persist only the wrapping key and ciphertext. Decrypted files are reused in
+// bounded worker memory, and still require a live session on every request.
+const plaintextLimit = 32 * 1024 * 1024;
+const ciphertextLimit = 32 * 1024 * 1024;
+const cachePrefix = 'npsc-pages-cipher:' + scope.pathname + ':';
 let database;
 let active;
 let restoring;
@@ -47,7 +51,93 @@ async function openManifest(config, wrappingKey, expires) {
   );
   const {key, files} = JSON.parse(new TextDecoder().decode(plaintext));
   const contentKey = await crypto.subtle.importKey('raw', fromBase64(key), 'AES-GCM', false, ['decrypt']);
-  return {id:config.id, expires, files, contentKey};
+  const ciphertextSizes = new Map(Object.values(files).map(file=>[new URL(file.blob,scope).href,file.storedSize ?? file.size+28]));
+  return {id:config.id, expires, files, contentKey, plaintext:new Map(), pending:new Map(), plaintextBytes:0,
+    ciphertextSizes,cacheWrites:Promise.resolve()};
+}
+
+async function ciphertextCache(id) {
+  if (typeof caches === 'undefined') return null;
+  try { return await caches.open(cachePrefix + id); } catch { return null; }
+}
+
+async function pruneCiphertext(id) {
+  if (typeof caches === 'undefined') return;
+  try {
+    await Promise.all((await caches.keys()).filter(name=>name.startsWith(cachePrefix) && name !== cachePrefix + id)
+      .map(name=>caches.delete(name)));
+  } catch { /* Storage pressure must not prevent access to the game. */ }
+}
+
+async function rememberCiphertext(session, cache, url, response) {
+  if (!cache || session.ciphertextSizes.get(url) > ciphertextLimit) return;
+  // Bound disk usage so cached artwork cannot crowd out the player's saves.
+  // Serializing writes also keeps simultaneous bundle requests within the cap.
+  session.cacheWrites = session.cacheWrites.catch(()=>{}).then(async()=>{
+    const keys = await cache.keys();
+    let bytes = keys.reduce((sum,key)=>sum+(session.ciphertextSizes.get(key.url) || 0),0);
+    const incoming = session.ciphertextSizes.get(url);
+    for (const key of keys) {
+      if (bytes + incoming <= ciphertextLimit) break;
+      await cache.delete(key.url);
+      bytes -= session.ciphertextSizes.get(key.url) || 0;
+    }
+    await cache.put(url,response);
+  });
+  await session.cacheWrites;
+}
+
+async function decryptedFile(session, name) {
+  if (session.plaintext.has(name)) {
+    const body = session.plaintext.get(name);
+    session.plaintext.delete(name);
+    session.plaintext.set(name,body);
+    return body;
+  }
+  if (session.pending.has(name)) return session.pending.get(name);
+  const pending = (async () => {
+    const url = new URL(session.files[name].blob,scope).href;
+    const cache = await ciphertextCache(session.id);
+    let response;
+    try { response = await cache?.match(url); } catch { /* Fall back to the network. */ }
+    const fromCache = Boolean(response);
+    async function download() {
+      const result = await fetch(new URL(url),{cache:'force-cache'});
+      if (!result.ok) throw new Error('Encrypted file unavailable');
+      try { await rememberCiphertext(session,cache,url,result.clone()); } catch { /* Quota may be full. */ }
+      return result;
+    }
+    response ||= await download();
+    async function decrypt(value) {
+      const bytes = new Uint8Array(await value.arrayBuffer());
+      return crypto.subtle.decrypt(
+        {name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:encoder.encode(name)},
+        session.contentKey,bytes.subarray(12)
+      );
+    }
+    let body;
+    try { body = await decrypt(response); }
+    catch (error) {
+      if (!fromCache) throw error;
+      try { await cache?.delete(url); } catch { /* A retry can still recover. */ }
+      body = await decrypt(await download());
+    }
+    if (session.files[name].encoding === 'gzip') {
+      body = await new Response(new Response(body).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    }
+    if (body.byteLength <= plaintextLimit && session.expires > Date.now()) {
+      while (session.plaintextBytes + body.byteLength > plaintextLimit) {
+        const oldest = session.plaintext.keys().next().value;
+        session.plaintextBytes -= session.plaintext.get(oldest).byteLength;
+        session.plaintext.delete(oldest);
+      }
+      session.plaintext.set(name,body);
+      session.plaintextBytes += body.byteLength;
+    }
+    return body;
+  })().finally(()=>session.pending.delete(name));
+  session.pending.set(name,pending);
+  return pending;
 }
 
 async function unlock(pin) {
@@ -68,6 +158,7 @@ async function unlock(pin) {
   }
   await savedSession({id:config.id, wrappingKey, expires});
   active = session;
+  await pruneCiphertext(session.id);
   return {ok:true};
 }
 
@@ -76,7 +167,9 @@ async function restore(config) {
   if (!saved || saved.expires <= Date.now()) return null;
   config ??= await configuration();
   if (saved.id !== config.id) return null;
-  return openManifest(config, saved.wrappingKey, saved.expires);
+  const session = await openManifest(config, saved.wrappingKey, saved.expires);
+  await pruneCiphertext(session.id);
+  return session;
 }
 
 async function currentSession(checkRelease = false) {
@@ -123,13 +216,7 @@ async function serve(request, path) {
   const file = session.files[name];
   const headers = {'Content-Type':file.type, 'Content-Length':String(file.size), 'Cache-Control':'private, no-store'};
   if (request.method === 'HEAD') return new Response(null, {headers});
-  const response = await fetch(new URL(file.blob, scope));
-  if (!response.ok) throw new Error('Encrypted file unavailable');
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  const body = await crypto.subtle.decrypt(
-    {name:'AES-GCM', iv:bytes.subarray(0, 12), additionalData:encoder.encode(name)},
-    session.contentKey, bytes.subarray(12)
-  );
+  const body = await decryptedFile(session,name);
   return new Response(body, {headers});
 }
 

@@ -247,7 +247,7 @@ export function rpFocusButton(state) {
   return renderButton({
     action:'toggle-rp-focus',
     className:'tower-btn secondary linked-action-btn stay-toggle rp-focus-toggle'+(active ? ' is-active' : ''),
-    attrs:`aria-pressed="${active}" aria-label="${h(label)}" title="${h(label)}"`,
+    attrs:`aria-pressed="${active}" aria-label="${h(label)}" title="${h(label)}"${state.pendingReply ? ' disabled' : ''}`,
     contentHTML:`${icon('chat')}<span>${active ? 'RP 집중 중' : 'RP 집중 모드'}</span>`,
   });
 }

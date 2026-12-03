@@ -193,7 +193,7 @@ export function mountModelSettings(container,client,{preview=false,onSaved}={}) 
       guide.value=savedGuide;
       guideFields.disabled=false;
       updateGuide();
-      message(value.localMode ? '브라우저 로컬 모드: API 키와 모델 설정은 현재 브라우저에만 저장돼.' : '');
+      message(value.localMode ? '브라우저 로컬 모드: API 키는 이 페이지를 여는 동안만 메모리에 보관돼. 새로고침하면 다시 입력해야 해. 모델 목록과 RP 지침은 기기에 저장돼.' : '');
     },{loading:true});
   }
 

@@ -7,6 +7,7 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {runInNewContext} from 'node:vm';
+import {gunzipSync} from 'node:zlib';
 
 const run = promisify(execFile);
 const builder = fileURLToPath(new URL('../scripts/build-pages.mjs',import.meta.url));
@@ -21,6 +22,7 @@ const sample = {
   'index.html': Buffer.from('<!doctype html><title>private-fixture-home</title><script type="module" src="./ui/start.js"></script>'),
   'nested/guide.html': Buffer.from('<!doctype html><title>private-fixture-deep-link</title>'),
   'ui/start.js': Buffer.from('document.body.dataset.ready="private-fixture-javascript";'),
+  'ui/large.js': Buffer.from('/* private-fixture-repeated-content */\n'.repeat(1000)),
   'data/층 기록.json': Buffer.from('{"name":"비공개층자료-fixture"}'),
   'assets/scene.png': Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0,0xff]), Buffer.from('private-fixture-artwork')]),
   'nested/assets/icon.png': Buffer.from('private-fixture-nested-artwork'),
@@ -41,7 +43,7 @@ async function decryptManifest(config,password) {
   return JSON.parse(new TextDecoder().decode(raw));
 }
 
-async function loadWorker(published, sessions) {
+async function loadWorker(published, sessions, storage = {cache:new Map()}, clock = {now:Date.now()}) {
   const scope = 'https://pages.example'+project;
   const listeners = new Map();
   const self = {registration:{scope},addEventListener:(type,listener)=>listeners.set(type,listener)};
@@ -60,15 +62,38 @@ async function loadWorker(published, sessions) {
     queueMicrotask(()=>request.onsuccess());
     return request;
   }};
+  const stats = {fetches:new Map(),decrypts:0};
   async function fetch(url, init) {
     assert.ok(url.href.startsWith(scope));
     const name = decodeURIComponent(url.pathname.slice(project.length));
+    stats.fetches.set(name,(stats.fetches.get(name) || 0)+1);
     const bytes=await readFile(join(published,name));
     return new Response(init?.method==='HEAD' ? null : bytes,{headers:{'Content-Length':String(bytes.length)}});
   }
+  const caches = {
+    async keys() { return [...storage.cache.keys()]; },
+    async delete(name) { return storage.cache.delete(name); },
+    async open(name) {
+      if (storage.fail) throw new DOMException('storage full','QuotaExceededError');
+      if (!storage.cache.has(name)) storage.cache.set(name,new Map());
+      const entries = storage.cache.get(name);
+      return {
+        async keys() { return [...entries.keys()].map(url=>({url})); },
+        async match(url) { return entries.get(url)?.clone(); },
+        async put(url,response) { entries.set(url,response.clone()); },
+        async delete(url) { return entries.delete(url); },
+      };
+    },
+  };
+  const workerCrypto = {subtle:{
+    importKey:crypto.subtle.importKey.bind(crypto.subtle),
+    deriveKey:crypto.subtle.deriveKey.bind(crypto.subtle),
+    decrypt(...args) { stats.decrypts++; return crypto.subtle.decrypt(...args); },
+  }};
   const script = await readFile(join(published,'access-worker.js'),'utf8');
-  runInNewContext(script,{self,fetch,indexedDB,URL,Response,TextEncoder,TextDecoder,crypto,atob});
+  runInNewContext(script,{self,fetch,indexedDB,caches,URL,Response,TextEncoder,TextDecoder,DecompressionStream,crypto:workerCrypto,atob,Date:{now:()=>clock.now}});
   return {
+    stats,
     async message(data) {
       let reply, complete;
       const port = {postMessage(value){reply = structuredClone(value);}};
@@ -112,7 +137,12 @@ test('Pages publishes the gate and its two images while preserving encrypted con
     assert.equal(typeof file.type,'string');
     const packet=await readFile(join(published,file.blob));
     const params={name:'AES-GCM',iv:packet.subarray(0,12),additionalData:encode.encode(name)};
-    assert.deepEqual(Buffer.from(await crypto.subtle.decrypt(params,contentKey,packet.subarray(12))),bytes);
+    const decrypted = Buffer.from(await crypto.subtle.decrypt(params,contentKey,packet.subarray(12)));
+    assert.deepEqual(file.encoding === 'gzip' ? gunzipSync(decrypted) : decrypted,bytes);
+    if (name === 'ui/large.js') {
+      assert.equal(file.encoding,'gzip');
+      assert.ok(packet.length < bytes.length / 10,'compress text before encryption');
+    }
     await assert.rejects(crypto.subtle.decrypt({...params,additionalData:encode.encode(name+'-other')},contentKey,packet.subarray(12)));
     assert.deepEqual(await readFile(join(source,name)),bytes);
   }
@@ -187,5 +217,38 @@ test('Pages publishes the gate and its two images while preserving encrypted con
     const head=await reloaded.request('assets/scene.png','cors','HEAD');
     assert.equal(head.body,null);
     assert.equal(Number(head.headers.get('content-length')),sample['assets/scene.png'].length);
+  });
+  await t.test('reloads reuse decrypted memory and worker restarts reuse only encrypted cached bytes',async()=>{
+    const sessions = new Map(), storage = {cache:new Map()}, clock = {now:Date.now()};
+    const worker = await loadWorker(published,sessions,storage,clock);
+    await worker.message({type:'unlock',pin});
+    const requests = await Promise.all([worker.request('ui/start.js'),worker.request('ui/start.js')]);
+    for (const response of requests) assert.equal(await response.text(),sample['ui/start.js'].toString());
+    const blob = manifest.files['ui/start.js'].blob;
+    assert.equal(worker.stats.fetches.get(blob),1,'concurrent requests download once');
+    const decrypts = worker.stats.decrypts;
+    await worker.request('ui/start.js?reload=1');
+    assert.equal(worker.stats.decrypts,decrypts,'reload does not decrypt again in a live worker');
+    assert.equal(worker.stats.fetches.get(blob),1);
+    for (const entries of storage.cache.values()) for (const response of entries.values()) {
+      const payload = Buffer.from(await response.clone().arrayBuffer());
+      assert.ok(!payload.includes(Buffer.from('private-fixture-javascript')),'Cache Storage contains ciphertext only');
+    }
+
+    const restarted = await loadWorker(published,sessions,storage,clock);
+    assert.equal(await (await restarted.request('ui/start.js')).text(),sample['ui/start.js'].toString());
+    assert.equal(restarted.stats.fetches.get(blob),undefined,'worker restart does not redownload cached ciphertext');
+    assert.equal(restarted.stats.decrypts,2,'restart decrypts the manifest and the requested asset');
+    const entries = [...storage.cache.values()][0];
+    entries.set('https://pages.example'+project+blob,new Response('damaged cache'));
+    const recovered = await loadWorker(published,sessions,storage,clock);
+    assert.equal(await (await recovered.request('ui/start.js')).text(),sample['ui/start.js'].toString());
+    assert.equal(recovered.stats.fetches.get(blob),1,'bad ciphertext is evicted and downloaded again');
+
+    clock.now += 8*60*60*1000+1;
+    assert.equal((await restarted.request('ui/start.js')).status,401,'decrypted cache cannot bypass expired access');
+    const withoutStorage = await loadWorker(published,new Map(),{cache:new Map(),fail:true});
+    await withoutStorage.message({type:'unlock',pin});
+    assert.equal(await (await withoutStorage.request('ui/start.js')).text(),sample['ui/start.js'].toString(),'Cache Storage failure falls back to network');
   });
 });

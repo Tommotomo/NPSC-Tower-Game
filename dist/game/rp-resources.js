@@ -1,6 +1,7 @@
+import {uncertaintyFor} from './rp-evidence.js';
 import {changePlayResource,playResource} from './play-resources.js';
 
-const uncertain=/[?？]|만약|(?:다|라|이|으|하|되|쓰)면|하려(?:고|다)|(?:쓸|할|볼)까|할게|(?:할|쓸|볼)\s*(?:거야|것이다)|예정|계획|상상|회상|예전|과거|지난번|어제|내일|언젠가|나중에|(?:고|길)\s*싶|수\s*(?:있|없)|일지도|듯했|실패|불발|지\s*(?:않|못|말)|못했|못한다|멈췄|대신|척(?:한다|했다)|라고\s*(?:말|묻)|했(?:다고|는지)|여부|사용법|쓰는\s*법|(?:설명|효과|기록|메뉴|상태창|소모량)(?:을|를)?\s*(?:확인|조회|열람|읽|살펴|열어)/u;
+const uncertain=uncertaintyFor('resource');
 const resource='(?:HP|체력|생명력|MP|마나|마력)';
 const amount='(?<![+\\-−\\d.])\\d{1,4}(?![\\d.])';
 const changeVerb='(?:회복|재생|충전|복구|소모|소비|사용|차감|상실|감소|증가|되찾|잃|깎|줄|늘|떨어|써서|쓴다|썼다)';

@@ -41,6 +41,8 @@ import { PROFILE_FIELDS, SHEET_FIELDS, STAT_FIELDS, RESOURCE_FIELDS } from './pl
 import { cityLoreForScene, cityName } from './city-lore.js';
 import {buildSceneInstructions} from './scene-instructions.js';
 import {readSceneObject} from './scene-response.js';
+import {validateStructuredScene} from './scene-schema.js';
+import {confirmedEvidence} from './rp-evidence.js';
 import {advanceWorldClock, alignNarratedSceneDate, calendarDayIndex, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES, worldTime, worldWeather} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
@@ -558,14 +560,16 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
 
 export function parseReply(text) {
   const reply = readSceneObject(text);
+  const structured=validateStructuredScene(reply);
   const invalid = reason => new Error('AI 장면 응답 형식 오류 · '+reason);
-  if (Object.keys(reply).some(key => !['scene','gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates','coinUpdates','discoveries'].includes(key))) {
+  if (Object.keys(reply).some(key => !['version','travel','scene','gm','companion','dialogue','choices','updates','partyEvents','questUpdates','itemUpdates','coinUpdates','discoveries'].includes(key))) {
     throw invalid('장면에 지원하지 않는 항목이 있어.');
   }
   function records(key,limit) {
     const value=reply[key];
     if (value==null) return [];
-    if (Array.isArray(value) && value.length<=limit) return value;
+    if (Array.isArray(value) && value.length<=limit) return structured
+      ? [...new Map(value.map(entry=>[JSON.stringify(entry),Object.fromEntries(Object.entries(entry).filter(([,item])=>item!==null))])).values()] : value;
     if (typeof value==='object' && !Array.isArray(value)) return [value];
     throw invalid(key+' 항목은 한 건 또는 최대 '+limit+'건의 목록이어야 해.');
   }
@@ -611,12 +615,13 @@ export function parseReply(text) {
   const partyEvents = Array.isArray(reply.partyEvents) ? reply.partyEvents.slice(0,16)
     : reply.partyEvents && typeof reply.partyEvents==='object' ? [reply.partyEvents] : [];
   return {lines, choices:readChoicePair(reply.choices), updates:records('updates',32),
+    ...(structured ? {structured:true,travel:reply.travel} : {}),
     partyEvents,questUpdates:records('questUpdates',16),itemUpdates:records('itemUpdates',16),coinUpdates:records('coinUpdates',8),discoveries:records('discoveries',8)};
 }
 
 // Evaluate only this turn's declaration and committed GM text. A copy keeps a
 // malformed reply or a failed validation from touching the visible save.
-function commitTurnUpdates(state, current, log, source, {updates,questUpdates,itemUpdates,coinUpdates,discoveries} = {}) {
+function commitTurnUpdates(state, current, log, source, {updates,questUpdates,itemUpdates,coinUpdates,discoveries,structured=false} = {}) {
   const player = current.player;
   const confirmed = {...state, log, career:structuredClone(state.career), field: structuredClone(state.field), items: {...state.items}};
   delete confirmed.pendingReply;
@@ -628,12 +633,12 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
     const freeAction = (!player.sceneAction || player.sceneAction==='act') && !current.aftermath.some(line=>isCastRecordLookup(player,line));
     recordAffinityAction(confirmed,player,current.aftermath.find(line=>line.affinityAction)?.affinityAction);
     applyConfirmedUpdates(confirmed,{
-      declaration:player.text, gm:gmText, updates,
+      declaration:player.text, gm:gmText, updates,structured,
       turn:player.turn, id:player.id, source,
     });
     if (freeAction) {
-      const outcome={player,aftermath:current.aftermath,gm:gmText,source,discoveries};
-      applyRpResources(confirmed,outcome);
+      const outcome={player,aftermath:current.aftermath,gm:gmText,source,discoveries,structured};
+      if (!structured) applyRpResources(confirmed,outcome);
       recordRpDiscovery(confirmed,outcome);
       for (const line of confirmed.log.filter(entry=>entry.rpDiscoveryOf===player.id && entry.rpDiscovery)) {
         shareNpcExperience(confirmed,{id:'rp:'+line.place+':'+line.rpDiscovery.key,xp:RP_DISCOVERY_XP,
@@ -642,17 +647,17 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
       }
     }
     applyQuestProgress(confirmed,{
-      declaration:player.text, gm:gmText, dialogue, questUpdates,
+      declaration:player.text, gm:gmText, dialogue, questUpdates,structured,
       turn:player.turn, id:player.id, source,
     });
     const coinChanges = freeAction
       ? applyRpCurrency(confirmed,{
-          declaration:player.text, gm:gmText, coinUpdates, aftermath:current.aftermath,
+          declaration:player.text, gm:gmText, coinUpdates, aftermath:current.aftermath,structured,
           turn:player.turn, id:player.id, source,
         })
       : {spent:0, gained:0, changes:[]};
     applyItemUpdates(confirmed,{
-      declaration:player.text, gm:gmText, itemUpdates, coinChanges, aftermath:current.aftermath, freeAction,
+      declaration:player.text, gm:gmText, itemUpdates, coinChanges, aftermath:current.aftermath, freeAction,structured,
       turn:player.turn, id:player.id, source,
     });
   }
@@ -893,7 +898,9 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   let gmText=gmLines.map(line=>line.text).join('\n\n');
   let travel = null;
   if ((fixedPlace || rpFocus) && gmText && !sheetInquiry) {
-    const arrival = rpFocus ? narratedFastArrival(state,gmText) : narratedArrival(state,gmText);
+    const arrival = parsed.structured
+      ? (parsed.travel && confirmedEvidence(gmText,parsed.travel.evidence,'travel') && Object.hasOwn(placeById,parsed.travel.destination) ? parsed.travel.destination : null)
+      : rpFocus ? narratedFastArrival(state,gmText) : narratedArrival(state,gmText);
     if (arrival && arrival !== state.place) {
       if (rpFocus && !proseOnly && !fixedLocation) {
         travel = applyNarratedFastTravel(state, current, arrival);

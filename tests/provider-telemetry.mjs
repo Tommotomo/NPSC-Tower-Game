@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateModelScene} from '../server/providers.js';
 import {handleModelRequest} from '../server/model-routes.js';
+import {AUTH_SECRET,signedRequest} from './support/signed-request.mjs';
 import {saveSettings,saveInstructions} from '../server/model-vault.js';
 import {createLocalModelClient} from '../dist/game/local-model-store.js';
 import {systemWithInstructions} from '../dist/game/model-limits.js';
@@ -46,6 +47,11 @@ for (const provider of ['openai','openrouter','anthropic','gemini']) {
     const merged=systemWithInstructions(system,instruction);
     const fetcher=async (_url,options)=>{
       const sent=JSON.parse(options.body);
+      const schema=provider==='gemini' ? sent.generationConfig.responseJsonSchema
+        : provider==='anthropic' ? sent.output_config.format.schema : sent.response_format.json_schema.schema;
+      assert.deepEqual(schema.properties.version.enum,[1]);
+      assert.equal(schema.additionalProperties,false);
+      if (provider==='openrouter') assert.equal(sent.provider.require_parameters,true);
       if (provider==='openai' && sent.stream) assert.equal(sent.stream_options.include_usage,true);
       if (provider==='gemini') assert.equal(sent.systemInstruction.parts[0].text,merged);
       else assert.equal(sent.system || sent.messages[0].content,merged);
@@ -168,10 +174,10 @@ test('서버는 계측을 요청한 세션에 실제 개인 지침을 보내고 
   await saveInstructions(env,user,instruction);
   let fail=false;
   t.mock.method(globalThis,'fetch',async()=>fail ? Response.json({error:{message:key}},{status:401}) : stream(packets('anthropic')));
-  const call=(path,inspect,accept='application/x-ndjson')=>handleModelRequest(new Request('https://game.test/api/game-model/'+path,{
+  const call=async(path,inspect,accept='application/x-ndjson')=>handleModelRequest(await signedRequest(new Request('https://game.test/api/game-model/'+path,{
     method:'POST',headers:{'oai-authenticated-user-id':user,'Content-Type':'application/json',Accept:accept,
       ...(inspect ? {'X-Game-Model-Telemetry':'1'} : {})},body:JSON.stringify({system,prompt}),
-  }),env);
+  }),user),{...env,TOWER_AUTH_SECRET:AUTH_SECRET});
   const lines=async response=>(await response.text()).trim().split('\n').map(line=>JSON.parse(line));
   const [sent,...records]=await lines(await call('scene',true));
   assert.equal(sent.type,'telemetry');

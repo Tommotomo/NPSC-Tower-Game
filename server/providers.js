@@ -1,5 +1,6 @@
 import {characterCount, GUIDE_ALLOWANCE, SCENE_LIMIT, SYSTEM_LIMIT} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
+import {applyResponseSchema,sceneResponseSchema} from './scene-schema.js';
 
 // HTTP adapters for the four API providers supported by the game's model settings.
 // The scene engine consumes a finished JSON answer, so partial streams never become turns.
@@ -238,9 +239,10 @@ async function readScene(provider, response, signal, observer) {
   }
 }
 
-export async function generateModelScene({provider, key, model, system, prompt, signal,onTelemetry}, fetcher = fetch) {
+export async function generateModelScene({provider, key, model, system, prompt, signal,onTelemetry,kind='scene'}, fetcher = fetch) {
   const headers = {...apiHeaders(provider, key), 'Content-Type':'application/json', Accept:'text/event-stream'};
   const {url, body} = sceneRequest(provider, model, system, prompt);
+  if (kind==='scene') applyResponseSchema(body,provider,sceneResponseSchema(prompt));
   const observer=observeGeneration(onTelemetry,key);
   if (observer && provider==='openai') body.stream_options={include_usage:true};
   try {

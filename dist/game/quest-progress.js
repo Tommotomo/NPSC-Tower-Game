@@ -1,8 +1,9 @@
+import {uncertaintyFor} from './rp-evidence.js';
 import {addDynamicQuest, cancelActiveQuest, fieldView, removeDynamicQuest} from './field-kit.js';
 import {travellingParty} from './party.js';
 
 const quoted = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
-const uncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|상상|꿈속|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:하|오|가|주|보|되|찾으|끝나)면|(?:겠|지도\s*모르|듯\s*싶|예정|계획|시도만)|(?:하지|가지|오지|주지|나지|되지|못|안)\s*(?:않|못|했|했다|한다|해)|않았|못했|거절|무산|취소|실패|아직\s*(?:안|못|남아|끝나지|완료되지|찾지|만나지|하지)|나중에|다음에\s*(?:하|가|보|찾|만나|끝내)|(?:인가|일까|할까|될까|있을까|어떨까)/u;
+const uncertain=uncertaintyFor('quest');
 const offerUncertain = /만약|어쩌면|언젠가|예전에|지난번|소문|상상|꿈속|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:지도\s*모르|듯\s*싶)|거절|무산|취소|철회|하지\s*않았|부탁하지\s*않/u;
 const cancelUncertain = /[?？]|만약|어쩌면|언젠가|예전에|지난번|소문|상상|꿈속|가정해|(?:다면|라면|이면|으면)(?:\s|$)|(?:지도\s*모르|듯\s*싶)|(?:취소|중단|포기|철회)하지\s*않/u;
 const playerDeclined = /(?:거절|사양|안\s*할|하지\s*않|못\s*하|다음에|나중에|생각해\s*볼)/u;
@@ -147,7 +148,7 @@ function dynamicKeywords(quest) {
   return [...new Set(words.filter(w => !stop.has(w)))];
 }
 
-export function applyQuestProgress(state, {declaration = '', gm = '', dialogue = '', questUpdates = [], turn = state.turn, id, source = 'local'} = {}) {
+export function applyQuestProgress(state, {declaration = '', gm = '', dialogue = '', questUpdates = [], turn = state.turn, id, source = 'local',structured=false} = {}) {
   if (!id || turn !== state.turn || state.log.some(entry => entry.rpQuestOf === id)) return [];
 
   const gmLines = positiveSentences(gm);
@@ -285,7 +286,7 @@ export function applyQuestProgress(state, {declaration = '', gm = '', dialogue =
 
   // 2. Deterministic RP step & completion matching from confirmed positive prose.
   const activeQuests = currentView().quests.filter(q => q.status === 'active');
-  if (!rejected && activeQuests.length) {
+  if (!structured && !rejected && activeQuests.length) {
     const replyBody = replyLines.join('\n');
     const combined = source === 'ai'
       ? (replyLines.length ? [replyBody, ...declLines].join('\n') : '')

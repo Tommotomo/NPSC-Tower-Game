@@ -4,6 +4,8 @@
   align-content: start;
   min-width: 0;
 }
+.settings-delete-slot { color: var(--status-danger, #b85050); }
+.settings-records .settings-actions { flex-wrap: wrap; }
 .settings-tabs[role="tablist"] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
