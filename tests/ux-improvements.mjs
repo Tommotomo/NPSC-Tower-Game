@@ -13,7 +13,7 @@ import {fieldKitPanel, filterAndSortItems} from '../dist/ui/field-kit.js';
 import {blacksmithPane} from '../dist/ui/blacksmith.js';
 import {statAllocation} from '../dist/ui/stat-allocation.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
-import {COMPOSER_STANCES, createView, formatStanceDeclaration, journalView, sceneWriter} from '../dist/ui/views.js';
+import {COMPOSER_STANCES, createView, formatStanceDeclaration, journalView, KEYBOARD_SHORTCUTS, sceneWriter, shortcutHelpPopover} from '../dist/ui/views.js';
 import {turnAnswerDeleteButton, turnRewindControl} from '../dist/ui/scene-archive.js';
 import {applyCreationPreset, CREATION_PRESETS, playerEditor} from '../dist/ui/player-editor.js';
 import {companionPreviewMarkup, RECOMMENDED_STARTERS, startPartyControls} from '../dist/ui/party-controls.js';
@@ -21,7 +21,7 @@ import {gameSettingsView} from '../dist/ui/game-settings.js';
 import {advanceScene} from '../dist/game/reply-turn.js';
 
 // --- UX #2: Honest AI wait telemetry & user cancel ---
-test('UX #2: telemetry uses real stages without fake 7.5s timer and exposes cancel button & 20s stalled notice', () => {
+test('UX #2: telemetry uses real stages without fake 7.5s timer and exposes cancel button cleanly', () => {
   assert.equal(telemetryPhase({elapsedMs: 12000}), 'requesting');
   assert.equal(telemetryPhase({stage: 'streaming', elapsedMs: 500}), 'streaming');
   assert.equal(telemetryPhase({stage: 'receiving', elapsedMs: 500}), 'receiving');
@@ -32,11 +32,11 @@ test('UX #2: telemetry uses real stages without fake 7.5s timer and exposes canc
   assert.match(reqHtml, /data-act="cancel-ai"/);
   assert.doesNotMatch(reqHtml, /rt-slow-hint/);
 
-  const slowHtml = replyTelemetry({busy: true, link: {model: 'gpt-test'}, elapsedMs: 22000, stage: 'streaming', telemetry: {outputTokens: 128}});
-  assert.match(slowHtml, /응답 수신 ●/);
-  assert.match(slowHtml, /128 tok/);
-  assert.match(slowHtml, /rt-slow-hint/);
-  assert.match(slowHtml, /요청 중단/);
+  const lateHtml = replyTelemetry({busy: true, link: {model: 'gpt-test'}, elapsedMs: 22000, stage: 'streaming', telemetry: {outputTokens: 128}});
+  assert.match(lateHtml, /응답 수신 ●/);
+  assert.match(lateHtml, /128 tok/);
+  assert.doesNotMatch(lateHtml, /rt-slow-hint/);
+  assert.match(lateHtml, /요청 중단/);
 
   const controlsBusy = replyControls({practice: false, pending: {id: 'p1'}, busy: true, link: {phase: 'ready', model: 'gpt-test'}, cachedAnswer: false});
   assert.match(controlsBusy, /data-act="cancel-ai"/);
@@ -95,7 +95,7 @@ test('UX #3: 200F map offers quick nav bar, zone jumps, and floor/place search m
     view: 'list',
     search: '노을쇠',
   });
-  assert.match(html, /class="floor-map__nav"/);
+  assert.match(html, /class="floor-map__nav(?: [^"]*)?"/);
   assert.match(html, /data-act="map-focus-here"/);
   assert.match(html, /data-map-zone-jump/);
   assert.match(html, /data-map-search/);
@@ -231,8 +231,8 @@ test('UX #3: bulk shop buy, specialty bulk daily cap, bulk craft, blacksmith rep
   assert.equal(statGrowthView(resMax.state).available, 0);
 });
 
-// --- UX #4: Working stance button, shortcut hint, clear rewind vs answer-delete labels ---
-test('UX #4: stance formatting, composer shortcut hint, and safe turn rewind vs answer delete labels', () => {
+// --- UX #4: Working stance button, header shortcut popover, clear rewind vs answer-delete labels ---
+test('UX #4: stance formatting, header shortcut help popover (without crowding scene writer), and safe rewind labels', () => {
   assert.equal(COMPOSER_STANCES.length, 4);
   assert.equal(formatStanceDeclaration('free', '문을 두드린다.'), '문을 두드린다.');
   assert.equal(formatStanceDeclaration('talk', '안녕, 길 좀 물을게.'), '“안녕, 길 좀 물을게.”라고 말한다.');
@@ -243,7 +243,16 @@ test('UX #4: stance formatting, composer shortcut hint, and safe turn rewind vs 
   const state = createGame({name: '단비'});
   const writerHtml = sceneWriter(state);
   assert.match(writerHtml, /id="stance-btn"/);
-  assert.match(writerHtml, /class="composer-shortcut-hint\b/);
+  assert.doesNotMatch(writerHtml, /composer-shortcut-hint/);
+
+  assert.ok(KEYBOARD_SHORTCUTS.length >= 2);
+  const closedPop = shortcutHelpPopover();
+  assert.match(closedPop, /id="shortcut-help-popover"[^>]*hidden/);
+  assert.match(closedPop, /<kbd[^>]*>Q<\/kbd>/);
+  assert.match(closedPop, /<kbd[^>]*>\/<\/kbd>/);
+  assert.match(closedPop, /data-act="close-shortcut-help"/);
+  const openPop = shortcutHelpPopover({open: true});
+  assert.doesNotMatch(openPop, /id="shortcut-help-popover"[^>]*hidden/);
 
   advanceScene(state, {kind: 'act', text: '주변을 살펴본다.', expectedTurn: state.turn}, false);
   const rewindHtml = turnRewindControl(state, 1, {confirmingRewind: null, surface: 'scene', busy: false});

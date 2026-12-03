@@ -81,9 +81,6 @@ export function replyTelemetry({busy = false, changingModel = false, cachedAnswe
   const cancelBtn = busy && !changingModel && phase !== 'save' && canCancel
     ? actionButton('요청 중단', 'cancel-ai', '', 'tower-btn secondary rt-cancel-btn', 'aria-label="진행 중인 AI 장면 요청 중단"')
     : '';
-  const slowHint = busy && !changingModel && phase !== 'save' && (Number(elapsedMs) || 0) >= 20000
-    ? '<p class="rt-slow-hint" role="note">응답이 평소보다 길어지고 있어. <b>요청 중단</b> 후 다시 받거나 기본 서술로 마칠 수 있어.</p>'
-    : '';
   return '<div class="rt-inner">' +
     '<div class="rt-left">' +
       '<span class="rt-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
@@ -97,7 +94,6 @@ export function replyTelemetry({busy = false, changingModel = false, cachedAnswe
       cancelBtn +
     '</div>' +
   '</div>' +
-  slowHint +
   '<div class="rt-scan-rail" aria-hidden="true"></div>';
 }
 

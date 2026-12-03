@@ -15,15 +15,6 @@
   line-height: 1.3;
   white-space: nowrap;
 }
-.rt-slow-hint {
-  margin: 6px 0 0;
-  padding: 6px 10px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--field-muted);
-  border-inline-start: 2px solid var(--field-accent);
-  background: var(--field-faint);
-}
 
 /* #3 200F map quick navigation (compact header + slim docked nav + collapsible search) */
 html[data-skin="field"] .floor-map__head {
@@ -381,9 +372,136 @@ html[data-skin="field"] .floor-map__directions {
   font-size: 10px !important;
 }
 
-/* #4 Composer keyboard shortcut hint */
-.composer-shortcut-hint {
-  margin: 4px 0 0;
+/* #4 Header keyboard shortcut help button & mini-popup */
+html[data-skin="field"] .top-util-group {
+  position: relative;
+}
+html[data-skin="field"] .tower-app .top-actions .shortcut-help-toggle[aria-expanded="true"] {
+  border-color: var(--point-border, var(--field-accent));
+  color: var(--point-text, var(--console-accent-text));
+  background: var(--point-soft, var(--console-selected));
+}
+.shortcut-help-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: min(300px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong, var(--console-border));
+  border-top: 2px solid var(--point, var(--field-accent));
+  background: var(--bg-elevated, var(--field-panel));
+  color: var(--ink-primary, var(--field-ink));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+html[data-theme="day"] .shortcut-help-popover {
+  box-shadow: 0 10px 24px rgba(15, 23, 34, 0.16);
+}
+.shortcut-help-popover[hidden] {
+  display: none !important;
+}
+.shortcut-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--field-line);
+}
+.shortcut-help-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--point-text, var(--console-accent-text));
+}
+.shortcut-help-head strong .scene-icon {
+  width: 14px;
+  height: 14px;
+}
+.shortcut-help-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--field-muted);
+  cursor: pointer;
+}
+.shortcut-help-close:hover {
+  border-color: var(--field-line);
+  color: var(--field-ink);
+}
+.shortcut-help-close .scene-icon {
+  width: 14px;
+  height: 14px;
+}
+.shortcut-help-body {
+  display: grid;
+  gap: 9px;
+}
+.shortcut-help-group h4 {
+  margin: 0 0 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--field-muted);
+}
+.shortcut-help-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.shortcut-help-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.shortcut-help-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.shortcut-help-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong, var(--console-border));
+  border-bottom-width: 2px;
+  background: var(--field-faint);
+  color: var(--ink-primary, var(--field-ink));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.shortcut-help-sep {
+  color: var(--field-muted);
+  font-size: 11px;
+}
+.shortcut-help-label {
+  color: var(--ink-secondary, var(--field-ink));
+  text-align: right;
+  font-size: 11.5px;
+}
+.shortcut-help-note {
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--field-line);
   font-size: 11px;
   line-height: 1.4;
   color: var(--field-muted);

@@ -27,7 +27,7 @@ import {PLACES, createGame, editLogEntry, isEditableLogEntry, isRpFocusMode, upd
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
 import {applyStartPartyPick, campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
-import {COMPOSER_STANCES, exitLabel, formatStanceDeclaration, objective, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
+import {COMPOSER_STANCES, exitLabel, formatStanceDeclaration, objective, sceneView, shortcutHelpPopover, createView, characterView, journalView, companionView} from './ui/views.js';
 import {focusPresenceCard, objectiveTargetRoom, renderPresenceIntelPanel, setPresenceConfirmation, showToast} from './ui/tactical-intel.js';
 import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput, validatePlayerForm} from './ui/player-editor.js';
 import {selectStatusTab} from './ui/status-notebook.js';
@@ -84,6 +84,22 @@ const playWindows = createPlayWindows(windowLayer,{
 const creationKey = 'npsc:tower:character-creation';
 const preview = {mapPick:'bellgate', mapView:'map', peekZoom:1};
 let stanceIdx = 0;
+let shortcutHelpOpen = false;
+
+function setShortcutHelp(open, {focusTrigger = false} = {}) {
+  const next = Boolean(open);
+  if (shortcutHelpOpen === next) {
+    const pop = $('shortcut-help-popover');
+    if (pop) pop.hidden = !next;
+    return;
+  }
+  shortcutHelpOpen = next;
+  const pop = $('shortcut-help-popover');
+  const trigger = $('shortcut-help-button');
+  if (pop) pop.hidden = !next;
+  if (trigger) trigger.setAttribute('aria-expanded', String(next));
+  if (!next && focusTrigger) trigger?.focus({preventScroll: true});
+}
 
 function syncStanceControl() {
   const stance = COMPOSER_STANCES[stanceIdx % COMPOSER_STANCES.length];
@@ -370,9 +386,8 @@ function syncWaitingTelemetry(link = modelClient.status) {
   if (telemetry) {
     const rpFocus = isRpFocusMode(state);
     const phase = telemetryPhase({changingModel, cachedAnswer, stage: activeReplyStage});
-    const slowFlag = elapsedMs >= 20000 ? 'slow' : 'ok';
     const tok = activeReplyTelemetry?.outputTokens || '';
-    const mode = `${phase}:${rpFocus ? 'rp' : 'std'}:${link?.model || ''}:${slowFlag}:${tok}`;
+    const mode = `${phase}:${rpFocus ? 'rp' : 'std'}:${link?.model || ''}:${tok}`;
     if (telemetry.hidden || telemetry.dataset.mode !== mode) {
       telemetry.hidden = false;
       telemetry.dataset.mode = mode;
@@ -733,6 +748,8 @@ function header() {
     `aria-controls="play-status-rail" aria-expanded="${notebookOpen}"`) : '';
   const settings = !fault ? btn('','open-panel',GAME_SETTINGS_ICON,'topbutton settings-toggle',
     'id="game-settings-button" data-id="settings" aria-label="게임 설정" title="게임 설정" aria-haspopup="dialog" aria-controls="map-dialog"') : '';
+  const shortcutHelpBtn = !fault ? btn('','toggle-shortcut-help','info-circle','topbutton settings-toggle shortcut-help-toggle',
+    `id="shortcut-help-button" aria-label="단축키 안내" title="단축키 안내 (?)" aria-haspopup="dialog" aria-controls="shortcut-help-popover" aria-expanded="${shortcutHelpOpen}"`) : '';
 
   const barMarkup = `<div class="topinner dossier-topinner" data-in-play="${inPlay ? '1' : '0'}">
     <div class="top-left">
@@ -754,8 +771,10 @@ function header() {
       <div class="top-divider top-divider-sm" aria-hidden="true"></div>
       <div class="top-util-group">
         ${settings}
+        ${shortcutHelpBtn}
         ${sfxHeaderButton()}
         ${themeButton()}
+        ${!fault ? shortcutHelpPopover({open: shortcutHelpOpen}) : ''}
       </div>
     </div>
   </div>`;
@@ -1192,6 +1211,7 @@ function panelFromHistory(entry) {
 
 function openPanel(id,trigger=null,fromHistory=false) {
   if (closing || !Object.hasOwn(panels,id) || (id !== 'map' && id !== 'settings' && !playing())) return;
+  if (shortcutHelpOpen) setShortcutHelp(false);
   if (Object.hasOwn(infoPanels,id)) {
     const opener = editingBeforePanel?.isConnected ? editingBeforePanel : trigger;
     editingBeforePanel = null;
@@ -1870,6 +1890,9 @@ document.addEventListener('pointerdown',event => {
   editingBeforePanel = event.target.closest('[data-act="open-panel"]') && focused?.matches('#create-form input, #create-form textarea, #draft') ? focused : null;
 },true);
 document.addEventListener('click',async event => {
+  if (shortcutHelpOpen && !event.target.closest('#shortcut-help-popover, #shortcut-help-button')) {
+    setShortcutHelp(false);
+  }
   const summary = event.target.closest('summary');
   if (summary && !event.target.closest('button')) {
     sfx.play('paper');
@@ -1919,6 +1942,16 @@ document.addEventListener('click',async event => {
     return;
   }
   if (action === 'toggle-sfx') {toggleSfx(button); return;}
+  if (action === 'toggle-shortcut-help') {
+    sfx.play('click');
+    setShortcutHelp(!shortcutHelpOpen);
+    return;
+  }
+  if (action === 'close-shortcut-help') {
+    sfx.play('click');
+    setShortcutHelp(false, {focusTrigger: true});
+    return;
+  }
   if (action === 'test-sfx') {
     sfx.play(id, {
       itemId: button.dataset.itemId,
@@ -2528,6 +2561,11 @@ document.addEventListener('keydown',event => {
   }
   if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
   const active = document.activeElement;
+  if (event.key === 'Escape' && shortcutHelpOpen) {
+    event.preventDefault();
+    setShortcutHelp(false, {focusTrigger: true});
+    return;
+  }
   if (event.key === 'Escape' && playing() && !dialog.open) {
     const topWin = [...windowLayer.querySelectorAll('.play-window')].at(-1);
     if (topWin?.dataset.panel) {
@@ -2538,6 +2576,11 @@ document.addEventListener('keydown',event => {
   }
   if (active?.closest('.play-window')) return;
   if (active?.matches('input, textarea, select, wa-select, [contenteditable="true"]')) return;
+  if (event.key === '?' && !dialog.open) {
+    event.preventDefault();
+    setShortcutHelp(!shortcutHelpOpen);
+    return;
+  }
   if (!playing() || dialog.open) return;
   if (event.key === '/') {
     const draft = $('draft');

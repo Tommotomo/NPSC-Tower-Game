@@ -202,7 +202,7 @@ test('Proposal 2 tactical telemetry waiting indicator renders honest stages, can
   assert.match(late, /8\.3s/);
 
   const slow = replyTelemetry({busy: true, link: {model: 'gemini-2.5-pro'}, elapsedMs: 21500, stage: 'requesting'});
-  assert.match(slow, /rt-slow-hint/);
+  assert.doesNotMatch(slow, /rt-slow-hint/);
 
   const switching = replyTelemetry({changingModel: true, link: {model: 'claude-sonnet'}, elapsedMs: 600});
   assert.match(switching, /모델 전환 중/);

@@ -248,6 +248,46 @@ export function formatStanceDeclaration(stanceIndexOrId, rawText) {
   return text;
 }
 
+export const KEYBOARD_SHORTCUTS = Object.freeze([
+  Object.freeze({
+    group: '입력 · 진행',
+    items: Object.freeze([
+      Object.freeze({keys: ['/'], label: '행동·대사 입력창 포커스'}),
+      Object.freeze({keys: ['1', '2'], label: '행동 선택지 바로 고르기'}),
+      Object.freeze({keys: ['Enter'], label: '입력 제출 (Shift+Enter 줄바꿈)'}),
+    ]),
+  }),
+  Object.freeze({
+    group: '창 열기 · 닫기',
+    items: Object.freeze([
+      Object.freeze({keys: ['Q'], label: '의뢰창 열기'}),
+      Object.freeze({keys: ['B'], label: '가방 열기'}),
+      Object.freeze({keys: ['M'], label: '탐색 지도 열기 / 포커스'}),
+      Object.freeze({keys: ['J'], label: '일지 열기'}),
+      Object.freeze({keys: ['C'], label: '등반자(캐릭터) 열기'}),
+      Object.freeze({keys: ['Esc'], label: '열린 팝업 · 창 닫기'}),
+      Object.freeze({keys: ['?'], label: '단축키 안내 열기 / 닫기'}),
+    ]),
+  }),
+]);
+
+export function shortcutHelpPopover({open = false} = {}) {
+  const sections = KEYBOARD_SHORTCUTS.map(({group, items}) => {
+    const rows = items.map(({keys, label}) =>
+      `<li class="shortcut-help-row"><span class="shortcut-help-keys">${keys.map(k => `<kbd class="dossier-mono">${h(k)}</kbd>`).join('<span class="shortcut-help-sep" aria-hidden="true">·</span>')}</span><span class="shortcut-help-label">${h(label)}</span></li>`
+    ).join('');
+    return `<section class="shortcut-help-group"><h4 class="dossier-mono">${h(group)}</h4><ul class="shortcut-help-list">${rows}</ul></section>`;
+  }).join('');
+  return `<div id="shortcut-help-popover" class="shortcut-help-popover" role="dialog" aria-labelledby="shortcut-help-title"${open ? '' : ' hidden'}>
+    <header class="shortcut-help-head">
+      <strong id="shortcut-help-title" class="dossier-mono">${icon('info-circle')}<span>키보드 단축키</span></strong>
+      ${renderButton({action:'close-shortcut-help', glyph:'x', className:'shortcut-help-close', attrs:'aria-label="단축키 안내 닫기"'})}
+    </header>
+    <div class="shortcut-help-body">${sections}</div>
+    <p class="shortcut-help-note">입력창에 커서가 있을 때는 문자 단축키가 동작하지 않아.</p>
+  </div>`;
+}
+
 export function sceneWriter(state, pickerHTML='', {stanceIdx = 0} = {}) {
   const pending = state.pendingReply ? ' disabled' : '';
   const stance = COMPOSER_STANCES[((stanceIdx % COMPOSER_STANCES.length) + COMPOSER_STANCES.length) % COMPOSER_STANCES.length];
@@ -270,7 +310,6 @@ export function sceneWriter(state, pickerHTML='', {stanceIdx = 0} = {}) {
           attrs:'id="scene-send" aria-label="장면에 보내기"'+(pending || (!state.ui.draft.trim() ? ' disabled' : ''))})}
       </div>
     </div>
-    <p class="composer-shortcut-hint dossier-mono" aria-hidden="true">단축키 · <b>/</b> 입력 · <b>1·2</b> 선택 · <b>Q</b> 의뢰 · <b>B</b> 가방 · <b>M</b> 지도 · <b>J</b> 일지 · <b>C</b> 캐릭터</p>
   </form>`;
 }
 

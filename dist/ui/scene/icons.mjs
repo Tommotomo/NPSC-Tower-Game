@@ -49,6 +49,7 @@ const paths = {
   "bookmarks": "<path d=\"M9 5V3h11v15l-4-3M4 7h11v15l-5.5-3L4 22z\"/>",
   "bookmark-minus": "<path d=\"M18 7v14l-6-4-6 4V5a2 2 0 0 1 2-2h5M16 3h6\"/>",
   "alert-circle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 8v4M12 16h.01\"/>",
+  "info-circle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 9h.01\"/><path d=\"M11 12h1v4h1\"/>",
   "dots": "<circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/>",
   "dots-vertical": "<circle cx=\"12\" cy=\"5\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"19\" r=\"1\"/>",
   "layout-inside": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M7 14h10M7 17h7\"/>",
