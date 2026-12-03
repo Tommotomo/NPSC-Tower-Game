@@ -23,7 +23,7 @@ import { magoAtFloor } from '../game/tower-npc.js';
 import { deletedAnswerNote, journalArchive, turnAnswerDeleteButton, turnRewindControl } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
-import {scheduleNotebook} from './event-schedules.js';
+import {scenePopupTriggers,scenePopovers} from './scene-popovers.js';
 import { companionProfilePicker, partyControls, partySizeText } from './party-controls.js';
 import { castIdentityKnown, partyPerson, partyRoster, storyIntroduction } from '../game/party.js';
 import {metTowerNpcs} from '../game/tower-npc.js';
@@ -44,6 +44,7 @@ import {renderCombatActionParagraph, combatNarrationText, renderSystemReceipt} f
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
+export {scenePopupTriggers,scenePopovers};
 
 export function objective(state) {
   const floor = placeById[state.place]?.towerFloor;
@@ -400,8 +401,9 @@ export function cityDiscoveryControls(state, action = 'discover-city') {
 }
 
 export function sceneStoryBody(state,companion,discoveryAction='discover-city',options={}) {
-  const {before,after} = sceneDiscoveries(state,discoveryAction);
-  return scheduleNotebook(state,discoveryAction)+before+sceneReading(state,options)+after;
+  const {before,after} = Number.isInteger(placeById[state.place]?.towerFloor)
+    ? sceneDiscoveries(state,discoveryAction) : {before:'',after:''};
+  return before+sceneReading(state,options)+after;
 }
 
 export function sceneReadingTitle(state) {
@@ -463,7 +465,7 @@ function sceneLinkedActions(state) {
     attrs:`data-turn="${state.turn}" aria-haspopup="dialog" title="모닥불에서 시간 보내기 · 다음 날까지 쉬기"${disabled}`,
     contentHTML:`${icon('flame')}<span>모닥불</span>`,
   });
-  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${townInnButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
+  return `<div class="linked-actions" role="group" aria-label="현재 구역 행동">${inspectBtn}${scenePopupTriggers()}${townInnButton(state)}${campfireBtn}${rpFocusButton(state)}</div>`;
 }
 
 export function sceneArtwork(state,{controls=true}={}) {
@@ -476,7 +478,6 @@ export function sceneArtwork(state,{controls=true}={}) {
   return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner scene-integrated-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
     ${here.art ? `<img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">` : ''}
     <div class="scene-banner-scrim" aria-hidden="true"></div>
-    <div class="scene-reticle-frame" aria-hidden="true"></div>
     <div class="scene-banner-inner">
       <div class="scene-banner-top">
         <div class="scene-banner-pills">
@@ -515,6 +516,7 @@ export function sceneView({state, companion, statusTab = 'status', notebookOpen 
     ${renderStatusNotebook(state,statusTab,{bagCategory,bagItem,relationFilter,relationSort})}
     <section class="play-stage vx-scene dossier-panel scene-refined" aria-label="현재 탐사 장면">
       ${sceneArtwork(state)}
+      ${scenePopovers(state)}
       <article class="stage-reading" aria-labelledby="stage-reading-title">
         <h2 id="stage-reading-title" class="sr-only">${h(sceneReadingTitle(state))}</h2>
         ${sceneEncounterBars(state)}

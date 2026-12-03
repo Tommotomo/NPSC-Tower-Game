@@ -21,7 +21,8 @@ import {gameSettingsView} from './game-settings.js';
 import {displayPrefs} from './display-prefs.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './model-settings.js';
 import {createView, characterView, companionView, journalView, stayButton, townShopButton, dungeonShopButton, cityDiscoveryControls,
-  sceneStoryBody, sceneReadingTitle, sceneReadingTools, sceneWriter, sceneExitButtons, sceneArtwork} from './views.js';
+  sceneStoryBody, sceneReadingTitle, sceneReadingTools, sceneWriter, sceneExitButtons, sceneArtwork,scenePopupTriggers,scenePopovers} from './views.js';
+import {bindScenePopovers} from './scene-popovers.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, confirmTurnAnswerDeletion, refreshOpenJournal, resolveTurnRewindTarget} from './scene-archive.js';
 import {bindMapPanning, chartedPlace, mapPlaces, mapTravelPlan, routeButtonLabel, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './map.js';
@@ -34,6 +35,7 @@ import {objectiveTargetRoom, showToast} from './tactical-intel.js';
 import {bindPlayerEditor, onPlayerResourceInput, readPlayerForm, validatePlayerForm} from './player-editor.js';
 
 const scene = document.getElementById('preview-scene');
+const scenePopupController = bindScenePopovers(scene);
 bindItemIconFallback(document);
 const kit = document.getElementById('preview-kit');
 const notebook = document.getElementById('preview-status');
@@ -129,6 +131,7 @@ function startExample() {
 }
 
 function renderScene() {
+  scenePopupController.close();
   routePosition = readMapPosition(scene.querySelector('.floor-map__viewport')) ?? routePosition;
   notebook.hidden = Boolean(setup);
   kit.hidden = Boolean(setup);
@@ -143,7 +146,7 @@ function renderScene() {
   }
   const here = chartedPlace(state,placeById[state.place]);
   const inspect = sceneAction(state);
-  const controls = [townShopButton(state),dungeonShopButton(state),stayButton(state)];
+  const controls = [scenePopupTriggers(),townShopButton(state),dungeonShopButton(state),stayButton(state)];
   const places = routeMap ? mapPlaces(state) : [];
   const plan = routeMap ? mapTravelPlan(state,places,routeMap.selected) : null;
   const route = routeMap ? renderMap({places,current:state.place,visited:state.visited,target:objectiveTargetRoom(state),readonly:true,zoom:state.ui.peekZoom,state,...routeMap}) : '';
@@ -156,6 +159,7 @@ function renderScene() {
     h(sceneReadingTitle(state))+'</h2>'+sceneEncounterBars(state)+'<div class="stage-prose">'+sceneStoryBody(state,scenePerson(state),'preview-discover',{confirmingRewind:confirmingRewind?.surface === 'scene' ? confirmingRewind : null,toolbarHTML:sceneReadingTools()})+'</div></article>'+sceneWriter(state);
   scene.classList.add('scene-refined');
   scene.innerHTML = sceneArtwork(state,{controls:false})+
+    scenePopovers(state,'preview-discover')+
     '<div class="preview-field-controls">'+(training ? '<p>'+h(here.description)+'</p>' : '')+'<nav aria-label="현장 행동">'+controls.join('')+'</nav>'+(training ? cityDiscoveryControls(state,'preview-discover') : '')+
     (sceneNote ? '<p class="preview-scene-note">'+h(sceneNote)+'</p>' : '')+'</div>' + reading +
     (routeMap ? '<div class="preview-map">'+route+routeMove+(restored ? '<p>'+h(restored)+'</p>' : '')+actionButton('지도 닫기','preview-close-map','x','tower-btn secondary')+'</div>' : '');
@@ -166,6 +170,7 @@ function renderScene() {
   shownTurn = state.turn;
   shownPlace = state.place;
   motion.sync();
+  scenePopupController.sync();
 }
 
 function paintPreviewPicker() {
@@ -243,8 +248,13 @@ function playWords(words,turn) {
 }
 
 function refocus(button) {
+  const popup=button.closest('[data-scene-popover]')?.dataset.scenePopover;
+  if (popup) {
+    scene.querySelector(`[data-scene-popup="${CSS.escape(popup)}"]`)?.focus({preventScroll:true});
+    return;
+  }
   const scope = ['pick','map-view','zoom','show-place'].includes(button.dataset.act) || (button.dataset.act.startsWith('preview-') || ['toggle-stay','toggle-rp-focus'].includes(button.dataset.act)) ? scene : kit;
-  const matches = [...scope.querySelectorAll('button[data-act]:enabled')].filter(node => !node.closest('details:not([open])'));
+  const matches = [...scope.querySelectorAll('button[data-act]:enabled')].filter(node => !node.closest('details:not([open])') && node.getClientRects().length);
   if (button.dataset.act === 'zoom') {
     const zooms = matches.filter(b=>b.dataset.act === 'zoom');
     const control = zooms.find(b=>b.getAttribute('aria-label') === button.getAttribute('aria-label')) || zooms[0];

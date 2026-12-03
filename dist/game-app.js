@@ -1,4 +1,5 @@
 import {atlasWindowView,bindAtlas} from './ui/discovery-atlas.js';
+import {bindScenePopovers} from './ui/scene-popovers.js';
 import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
 void import('./ui/scene/vendor/components/select.js');
@@ -56,6 +57,7 @@ import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play
 const $ = id => document.getElementById(id);
 bindItemIconFallback(document);
 const content = $('content');
+const scenePopovers = bindScenePopovers(content);
 const dialog = $('map-dialog');
 const peek = $('peek');
 // Older cached game pages have a dock in place of the window layer.
@@ -139,7 +141,7 @@ function cacheDraft() {
 
 const playing = () => Boolean(state && !creating && !campaignPrompt && !fault);
 const motion = bindPlayMotion(document, () => playing() ? state.id : null);
-const sceneSections = ['.play-rail','.vx-scene-art','.stage-reading','[data-composer-choices]'];
+const sceneSections = ['.play-rail','.vx-scene-art','.scene-popovers','.stage-reading','[data-composer-choices]'];
 const sourceMarkup = new WeakMap();
 const toolRender = new WeakMap();
 const mapViewports = new WeakMap();
@@ -459,7 +461,7 @@ function paintReplyControls() {
   }
   updateSendButton();
   for (const button of document.querySelectorAll('[data-act="inspect"],[data-act="move"],[data-act="choose"],[data-act="discover-city"],[data-act="campfire-open"],[data-act="inn-open"]')) {
-    button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct() || button.hasAttribute('data-expedition-locked');
+    button.disabled = button.dataset.act === 'move' ? !canMove(button.dataset.id) : !canAct() || button.hasAttribute('data-expedition-locked') || button.hasAttribute('data-activity-locked');
   }
   for (const button of content.querySelectorAll('[data-job-stage]')) {
     button.disabled = button.hasAttribute('data-job-locked') || !canAct();
@@ -799,6 +801,7 @@ function showPlay() {
   const form = $('action-form');
   motion.sync();
   if (!form || shownSlot !== state.id) {
+    scenePopovers.close();
     content.innerHTML = html;
     shownSlot = state.id;
     shownPlace = state.place;
@@ -806,6 +809,7 @@ function showPlay() {
       const section = content.querySelector(selector);
       sourceMarkup.set(section,section.outerHTML);
     }
+    scenePopovers.sync();
     return;
   }
   // Keep the focused textarea mounted, including while a Korean IME is composing.
@@ -868,6 +872,7 @@ function showPlay() {
   if (cityMenu && previousTurn === state.turn) cityMenu.open = cityOpen;
   const reader = content.querySelector('[data-logscroll]');
   if (reader) reader.scrollTop = previousTurn === state.turn ? scrollTop : 0;
+  scenePopovers.sync();
 }
 
 function show() {
@@ -875,6 +880,7 @@ function show() {
 }
 
 function renderGame() {
+  if (!playing()) scenePopovers.close();
   windowLayer.hidden = !playing();
   header();
   if (!playing()) motion.sync();

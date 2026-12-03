@@ -18,6 +18,7 @@
  * SOFTWARE.
  */
 const paths = {
+  "calendar": "<rect x='4' y='5' width='16' height='16' rx='2'/><path d='M16 3v4M8 3v4M4 11h16M8 15h2M14 15h2M8 18h2'/>",
   "compass": "<path d='M8 16l2 -6l6 -2l-2 6l-6 2'/><path d='M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0'/><path d='M12 3l0 2'/><path d='M12 19l0 2'/><path d='M3 12l2 0'/><path d='M19 12l2 0'/>",
   "bulb": "<path d='M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7'/><path d='M9 16a5 5 0 1 1 6 0a3.5 3.5 0 0 0 -1 3a2 2 0 0 1 -4 0a3.5 3.5 0 0 0 -1 -3'/><path d='M9.7 17l4.6 0'/>",
   "blockquote": "<path d='M6 15h4V9H5v5a4 4 0 0 1-2 4m13-3h4V9h-5v5a4 4 0 0 1-2 4'/>",

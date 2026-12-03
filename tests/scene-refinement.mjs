@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createTrainingGame} from '../dist/game/engine.js';
+import {createGame,createTrainingGame,moveTo} from '../dist/game/engine.js';
 import {advanceScene} from '../dist/game/reply-turn.js';
-import {sceneView} from '../dist/ui/views.js';
+import {sceneView,sceneStoryBody,scenePopovers} from '../dist/ui/views.js';
+import {cityActions} from '../dist/game/city-exploration.js';
 
 const render = state => sceneView({state, companion:null});
 
@@ -48,4 +49,23 @@ test('pending replies keep the composer editable and disable game actions after 
   assert.doesNotMatch(html, /<textarea[^>]*disabled/u);
   assert.match(html, /다음 행동<\/textarea>/u);
   assert.match(html, /data-pending-declaration/u);
+});
+
+test('calendar and neighborhood actions move out of the transcript into named popups beside the inn', () => {
+  const state=createGame({name:'단비'});
+  moveTo(state,'redforge'); moveTo(state,'sailport');
+  const html=render(state),body=sceneStoryBody(state,null);
+  assert.doesNotMatch(body,/schedule-notebook|city-discoveries|data-act="discover-city"/u);
+  assert.match(body,/stage-gm-block/u);
+  assert.doesNotMatch(html,/scene-reticle-frame/u);
+  const calendar=html.indexOf('data-scene-popup="schedule"');
+  const compass=html.indexOf('data-scene-popup="explore"');
+  const inn=html.indexOf('data-act="inn-open"');
+  assert.ok(calendar>0 && compass>calendar && inn>compass);
+  const popupHTML=scenePopovers(state);
+  assert.equal((popupHTML.match(/popover="manual" role="dialog"/gu)||[]).length,2);
+  assert.match(popupHTML,/aria-labelledby="scene-schedule-title"/u);
+  assert.match(popupHTML,/aria-labelledby="scene-explore-title"/u);
+  for (const item of cityActions(state)) assert.ok(popupHTML.includes('data-id="'+item.id+'"'));
+  assert.match(scenePopovers(state,'preview-discover'),/data-act="preview-discover"/u);
 });
