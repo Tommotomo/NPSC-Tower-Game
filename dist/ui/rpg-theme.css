@@ -204,6 +204,54 @@ html[data-skin="field"][data-visual-theme="rpg"] :is(.floor-map__bottom,.sb-bott
   border-color:var(--border-hair);
   color:var(--ink-secondary);
 }
+html[data-skin="field"][data-visual-theme="rpg"] .floor-map__nav {
+  background-color:var(--bg-elevated);
+  border-color:var(--border-hair);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__here-btn,
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__search-toggle {
+  background:var(--bg-input);
+  border-color:var(--border-hair);
+  color:var(--ink-secondary);
+  border-radius:3px;
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__here-btn:hover {
+  background:var(--point-soft);
+  border-color:var(--point-border);
+  color:var(--point-text);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__search-toggle:hover {
+  background:var(--sub-soft);
+  border-color:var(--sub-border);
+  color:var(--ink-primary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__zone-select {
+  --wa-color-focus:var(--fantasy-gold);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__zone-select::part(combobox),
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__search-field {
+  background:var(--bg-input);
+  border-color:var(--border-hair);
+  border-radius:3px;
+  color:var(--ink-primary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__zone-select:is(:hover,:focus-within,[open])::part(combobox),
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__search-field:focus-within {
+  border-color:var(--fantasy-gold);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__zone-select::part(listbox) {
+  background:var(--bg-panel);
+  border-color:var(--fantasy-gold);
+  border-radius:3px;
+  box-shadow:0 8px 22px rgba(45, 31, 16, 0.28);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__zone-select wa-option:is(:hover,:focus,:state(current)) {
+  background:var(--bg-elevated);
+}
+html[data-skin="field"][data-visual-theme="rpg"] #game.tower-app .floor-map__zone-select wa-option[aria-selected="true"] {
+  background:var(--sub-soft);
+  color:var(--sub-text);
+}
 html[data-skin="field"][data-visual-theme="rpg"] .presence-avatar {
   border-color:var(--fantasy-gold);
   box-shadow:0 0 0 2px var(--bg-panel),0 0 0 3px var(--border-hair);

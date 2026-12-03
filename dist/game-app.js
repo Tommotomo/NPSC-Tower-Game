@@ -115,7 +115,7 @@ const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','shop','bag','craft']);
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, fieldBagItem = null, fieldShopItem = null;
-let fieldSearch = {shop:'', bag:''}, fieldUsableOnly = false, fieldSort = {shop:'default', bag:'default'}, mapSearch = '';
+let fieldSearch = {shop:'', bag:''}, fieldUsableOnly = false, fieldSort = {shop:'default', bag:'default'}, mapSearch = '', mapSearchOpen = false;
 let fieldShopId = 'general', fieldTradeMode = 'buy';
 let editingLog = null, savingLogEdit = false;
 let confirmingRewind = null, pendingRewindUndo = null;
@@ -918,7 +918,7 @@ function mapContent() {
   const place = byId.get(ui.mapPick) || byId.get(current);
   const target = playing() ? objectiveTargetRoom(state) : 'redforge';
   const map = renderMap({places:knownPlaces,current,visited,selected:place.id,target,
-    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1,state:record,search:mapSearch});
+    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1,state:record,search:mapSearch,searchOpen:mapSearchOpen});
   const here = place.id === current;
   const plan = mapTravelPlan(record,knownPlaces,place.id);
   const adjacent = Boolean(plan.adjacent);
@@ -1786,7 +1786,7 @@ function setGame(next) {
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}; fieldBagItem = null; fieldShopItem = null;
-  fieldSearch = {shop:'', bag:''}; fieldUsableOnly = false; fieldSort = {shop:'default', bag:'default'}; mapSearch = '';
+  fieldSearch = {shop:'', bag:''}; fieldUsableOnly = false; fieldSort = {shop:'default', bag:'default'}; mapSearch = ''; mapSearchOpen = false;
   fieldShopId = 'general'; fieldTradeMode = 'buy';
   statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null; relationFilter = 'all'; relationSort = 'score';
   journalSearch.reset();
@@ -1991,6 +1991,23 @@ document.addEventListener('click',async event => {
   if (fault || closing) return;
   if (['pick','map-view','zoom'].includes(action)) return adjustMap(button);
   if (action === 'map-focus-here') return jumpMapToPlace(id || state?.place || 'bellgate', {center:true});
+  if (action === 'map-search-toggle' || action === 'map-search-close') {
+    const inModal = dialog.open && activePanel === 'map';
+    const nextOpen = action === 'map-search-toggle' ? !(mapSearchOpen || Boolean(mapSearch.trim())) : false;
+    mapSearchOpen = nextOpen;
+    if (!nextOpen) mapSearch = '';
+    sfx.play('click');
+    if (inModal) renderPanel(peek);
+    else renderRightHud();
+    const host = inModal ? peek : $('play-tool');
+    if (nextOpen) {
+      const nextInput = host?.querySelector('[data-map-search]');
+      if (nextInput) { nextInput.focus({preventScroll:true}); nextInput.select?.(); }
+    } else {
+      host?.querySelector('[data-act="map-search-toggle"]')?.focus({preventScroll:true});
+    }
+    return;
+  }
   if (action === 'cancel-campaign-start' && campaignPrompt && !switching) {
     sfx.play('click');
     switching = true;
@@ -2482,6 +2499,17 @@ document.addEventListener('keydown',event => {
     return;
   }
   if (event.target.matches?.('[data-map-search]')) {
+    if (event.key === 'Escape' && !event.isComposing) {
+      event.preventDefault();
+      const inModal = dialog.open && activePanel === 'map';
+      mapSearchOpen = false;
+      mapSearch = '';
+      if (inModal) renderPanel(peek);
+      else renderRightHud();
+      const host = inModal ? peek : $('play-tool');
+      host?.querySelector('[data-act="map-search-toggle"]')?.focus({preventScroll:true});
+      return;
+    }
     if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
       const record = playing() ? state : null;

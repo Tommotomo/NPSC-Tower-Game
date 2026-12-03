@@ -1,4 +1,4 @@
-import { actionButton, escapeHTML as escape, renderButton, renderTabs } from './shared.js';
+import { actionButton, escapeHTML as escape, icon, renderButton, renderTabs } from './shared.js';
 import {PLACES, placeById} from '../game/data.js';
 import {canEnterFloor, floorByNumber, isFloorRecorded} from '../game/tower-db.js';
 import {travelExits,visitedTravelRoute} from '../game/travel-exits.js';
@@ -262,7 +262,7 @@ function mapControls(zoom) {
     '<span>' + Math.round(zoom * 100) + '%</span>' + change(1, '지도 확대', '+') + '</div>';
 }
 
-export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1, state, search = '' }) {
+export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1, state, search = '', searchOpen = false }) {
   if (state) places = places.map(place=>chartedPlace(state,place));
   const base = readonly ? 'floor-peek' : 'floor-explore';
   const inList = view === 'list';
@@ -284,18 +284,41 @@ export function renderMap({ places, current, visited, selected, target = null, v
     id: base, label: mapName + ' 표시 방식', items: [['map', '지도'], ['list', '목록']],
     value: inList ? 'list' : 'map', action: 'map-view', className: 'floor-map__tabs'
   });
+  const showQuickNav = regional && places.length >= 4;
+  const hereBtn = showQuickNav
+    ? '<span class="floor-map__head-sep" aria-hidden="true"></span>' +
+      actionButton('현위치', 'map-focus-here', '', 'floor-map__here-btn dossier-mono',
+        `data-id="${escape(current)}" title="현재 위치(${escape(at?.name || current)})로 지도 이동"`)
+    : '';
   const zones = regional ? mapZonesForPlaces(places) : [];
-  const navBar = regional && places.length >= 4
-    ? '<div class="floor-map__nav" role="search" aria-label="지도 빠른 탐색">' +
-      actionButton('현위치', 'map-focus-here', '', 'tower-btn secondary floor-map__here-btn dossier-mono',
-        `data-id="${escape(current)}" title="현재 위치(${escape(at?.name || current)})로 지도 이동"`) +
-      (zones.length > 1
-        ? '<select class="floor-map__zone-select" data-map-zone-jump aria-label="구역 바로가기">' +
-          '<option value="">구역 바로가기…</option>' +
-          zones.map(z => `<option value="${escape(z.targetId)}">${escape(z.label)}</option>`).join('') +
-          '</select>'
-        : '') +
-      '<input type="search" class="floor-map__search" data-map-search placeholder="층수·지점 검색" value="' + escape(search) + '" aria-label="층수 또는 지점명 검색">' +
+  const searchExpanded = Boolean(searchOpen || String(search ?? '').trim());
+  const zoneSelect = zones.length > 1
+    ? '<wa-select class="scene-wa-select floor-map__zone-select" data-map-zone-jump label="구역 바로가기" aria-label="구역 바로가기" placeholder="구역 바로가기" placement="bottom-start">' +
+      zones.map(z => `<wa-option value="${escape(z.targetId)}">${escape(z.label)}</wa-option>`).join('') +
+      '<span class="scene-wa-expand" slot="expand-icon">' + icon('chevron-down') + '</span></wa-select>'
+    : '';
+  const searchToggle = renderButton({
+    action: 'map-search-toggle',
+    glyph: 'search',
+    className: 'floor-map__search-toggle' + (searchExpanded ? ' is-open' : ''),
+    attrs: `aria-expanded="${searchExpanded}" aria-label="${searchExpanded ? '지점 검색 닫기' : '층수·지점 검색 열기'}" title="층수·지점 검색"`,
+    contentHTML: '',
+  });
+  const searchClose = renderButton({
+    action: 'map-search-close',
+    glyph: 'x',
+    className: 'floor-map__search-close',
+    attrs: 'aria-label="검색 닫기" title="검색 닫기"',
+    contentHTML: '',
+  });
+  const searchBox = '<div class="floor-map__search-field"' + (searchExpanded ? '' : ' hidden') + '>' +
+    '<span class="floor-map__search-glyph" aria-hidden="true">' + icon('search') + '</span>' +
+    '<input type="search" class="floor-map__search" data-map-search placeholder="층수·지점 검색" value="' + escape(search) + '" aria-label="층수 또는 지점명 검색">' +
+    searchClose + '</div>';
+  const navBar = showQuickNav
+    ? '<div class="floor-map__nav"' + (searchExpanded ? ' data-search-open="1"' : '') + ' role="search" aria-label="지도 빠른 탐색">' +
+      zoneSelect +
+      '<div class="floor-map__search-slot">' + searchBox + searchToggle + '</div>' +
       '</div>'
     : '';
   const section = (key, content, active) => '<div class="floor-map__panel" id="' + base + '-panel-' + key +
@@ -311,7 +334,7 @@ export function renderMap({ places, current, visited, selected, target = null, v
     '<span><i class="diamond key-dot is-visited"></i>방문</span></div>' + mapControls(scale) + '</div>';
 
   return '<section class="floor-map' + (regional ? ' floor-map--tower' : '') + '" aria-label="' + mapName + '">' +
-    '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub" data-map-zone><span class="sr-only">현재 구역 </span>'+escape(currentZone)+'</strong>' + tabs + '</header>' +
+    '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub" data-map-zone><span class="sr-only">현재 구역 </span>'+escape(currentZone)+'</strong><div class="floor-map__head-controls">' + tabs + hereBtn + '</div></header>' +
     navBar + directions + section('map', inList ? '' : graphic, !inList) +
     section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional, search) : '', inList) +
     '</section>';
