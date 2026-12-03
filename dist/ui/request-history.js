@@ -1,5 +1,6 @@
 import {escapeHTML as h} from './shared.js';
 import {PROVIDER_NAMES} from './model-settings.js';
+import {providerErrorMessage} from '../game/provider-errors.js';
 
 const tokenFormat=new Intl.NumberFormat('ko-KR');
 const encoder=new TextEncoder();
@@ -42,10 +43,12 @@ function requestRow(record) {
   const tokenLabel=usage?.total!=null ? actual+' 합계 '+tokenValue(usage.total)+' 토큰'
     : estimatedInput!=null ? '입력 추정 '+tokenValue(estimatedInput)+' 토큰' : '토큰 미제공';
   const rows=[[actual+' 입력',usage?.input],[actual+' 출력',usage?.output],[actual+' 합계',usage?.total],['입력 추정',estimatedInput]];
+  const failure=status==='failed' ? providerErrorMessage(record.failureCode) || '실패 이유가 기록되지 않았어.' : '';
   return `<li><details class="request-row" data-history-key="request/${h(id)}">
     <summary><span class="request-context">${h(context)}</span> <span class="request-state">${h(statuses[status] || '상태 미확인')}</span>
       <span class="request-summary-meta">${h(modelName)} · ${h(tokenLabel)}</span></summary>
     ${record.responseModel && record.responseModel!==model ? `<p>응답 모델 · ${h(record.responseModel)}</p>` : ''}
+    ${failure ? `<p><strong>실패 이유</strong> · ${h(failure)}</p>` : ''}
     ${tokenBreakdown(rows)}
     ${maxOutput==null ? '' : `<p>요청한 최대 출력 · ${tokenValue(maxOutput)} 토큰</p>`}
     <p class="request-source">${record.confirmed ? '제공사에 전송한 원문' : '게임 요청 원문 · 제공사에 전송된 최종 내용 미확인'}</p>

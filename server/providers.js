@@ -1,6 +1,7 @@
 import {characterCount, GUIDE_ALLOWANCE, SCENE_LIMIT, SYSTEM_LIMIT} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
 import {applyResponseSchema,sceneResponseSchema} from './scene-schema.js';
+import {classifyProviderBadRequest} from './provider-errors.js';
 
 // HTTP adapters for the four API providers supported by the game's model settings.
 // The scene engine consumes a finished JSON answer, so partial streams never become turns.
@@ -75,8 +76,9 @@ async function request(url, options, fetcher, observer) {
   if (response.status === 404) throw new ModelProviderError('invalid_model', 404, '이 키로 사용할 수 있는 모델을 다시 선택해 줘.');
   if (response.status === 400) {
     // Google reports invalid API credentials as INVALID_ARGUMENT with this typed reason.
-    if (data?.error?.details?.some?.(entry => entry?.reason === 'API_KEY_INVALID')) throw invalidKey();
-    throw new ModelProviderError('invalid_model', 400, '모델이 이 요청을 받지 못했어. 텍스트 대화를 지원하는 모델을 확인해 줘.');
+    const failure=classifyProviderBadRequest(data);
+    if (failure.code==='invalid_key') throw invalidKey();
+    throw new ModelProviderError(failure.code,400,failure.message);
   }
   throw unavailable();
 }

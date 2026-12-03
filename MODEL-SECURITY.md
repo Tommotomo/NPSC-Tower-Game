@@ -24,4 +24,10 @@ Anthropic 전송 시에는 `string | null` 필드만 필수 문자열로 좁히�
 
 JSON 앞뒤의 설명이나 코드 펜스는 완전한 객체가 하나일 때만 제거한다. 잘린 응답, 여러 JSON 객체, 스키마 위반은 턴에 적용하지 않는다.
 
+## 제공사 오류 안내
+
+HTTP 400은 모델 ID 오류로 단정하지 않는다. 서버와 브라우저 직접 연결은 `provider-errors.js`에서 잔액 부족, 지출 한도, 스키마 복잡도·지원 여부, 입력·출력 길이, 모델 접근 오류를 구분한다. 알려지지 않은 응답은 일반 요청 거절로 안내하며 자동 재호출하지 않는다. 공급자가 보낸 오류 원문을 화면·요청 기록으로 전달하지 않고, 고정된 한국어 안내와 허용된 오류 코드만 사용한다.
+
+AI 요청 기록에는 실패 사유 코드를 보관하고 조회할 때 해당 안내를 표시한다. 오류 사유를 저장하지 않은 예전 기록은 원인을 추정하지 않는다. API 키나 공급자 오류 원문은 실패 정보에 저장하지 않는다.
+
 API 문서: [OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs), [Anthropic](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [Gemini](https://ai.google.dev/gemini-api/docs/structured-output), [OpenRouter](https://openrouter.ai/docs/guides/features/structured-outputs).

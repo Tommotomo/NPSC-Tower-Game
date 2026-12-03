@@ -1,6 +1,7 @@
 import {characterCount, GUIDE_ALLOWANCE, INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT, SCENE_LIMIT, SYSTEM_LIMIT, systemWithInstructions} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
 import {applyResponseSchema,sceneResponseSchema} from './scene-schema.js';
+import {classifyProviderBadRequest,providerErrorMessage} from './provider-errors.js';
 
 const STORAGE_KEY = 'npsc:tower:local-model-settings';
 const PROVIDERS = {
@@ -104,28 +105,27 @@ function writeStorage(storage, data) {
 }
 
 async function fetchProvider(url, options, fetcher, observer) {
+  const failure=(code,status,message=providerErrorMessage(code))=>Object.assign(new Error(message),{code,status});
   let response;
   try {
     response = await fetcher(url, {...options, cache: 'no-store'});
   } catch (error) {
     if (options.signal?.aborted) throw error;
-    throw new Error('모델 제공사에 직접 연결하지 못했어. 네트워크나 브라우저 CORS 설정을 확인해 줘.');
+    throw failure('provider_unavailable',502,'모델 제공사에 직접 연결하지 못했어. 네트워크나 브라우저 CORS 설정을 확인해 줘.');
   }
   options.signal?.throwIfAborted();
   if (response.ok) return response;
   const body=(observer || response.status===400) ? await response.json().catch(()=>null) : null;
   options.signal?.throwIfAborted();
   observer?.receive(body,{complete:true});
-  if ([401, 403].includes(response.status)) throw new Error('제공사가 이 API 키를 승인하지 않았어. 키와 사용 권한을 확인해 줘.');
-  if ([402, 429].includes(response.status)) throw new Error('API 잔액이나 요청 한도를 확인해 줘.');
-  if (response.status === 404) throw new Error('이 키로 사용할 수 있는 모델인지 확인해 줘.');
+  if ([401, 403].includes(response.status)) throw failure('invalid_key',response.status);
+  if ([402, 429].includes(response.status)) throw failure('quota',response.status);
+  if (response.status === 404) throw failure('invalid_model',404);
   if (response.status === 400) {
-    if (body?.error?.details?.some?.(entry => entry?.reason === 'API_KEY_INVALID')) {
-      throw new Error('제공사가 이 API 키를 승인하지 않았어. 키와 사용 권한을 확인해 줘.');
-    }
-    throw new Error('모델이 이 요청을 받지 못했어. 모델 ID를 확인해 줘.');
+    const classified=classifyProviderBadRequest(body);
+    throw failure(classified.code,classified.code==='invalid_key' ? 401 : 400,classified.message);
   }
-  throw new Error('모델 제공사 응답 오류(' + response.status + '). 잠시 후 다시 시도해 줘.');
+  throw failure('provider_unavailable',response.status,'모델 제공사 응답 오류(' + response.status + '). 잠시 후 다시 시도해 줘.');
 }
 
 function extractText(provider, data) {

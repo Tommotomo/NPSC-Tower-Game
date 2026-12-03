@@ -1,3 +1,5 @@
+import {providerErrorMessage} from './provider-errors.js';
+
 const storageKey = 'npsc:tower:model-requests:v1';
 const limit = 12;
 const encoder = new TextEncoder();
@@ -72,8 +74,11 @@ export function createModelRequestHistory({storage = () => globalThis.sessionSto
         }
         changed();
       },
-      finish(status) {
+      finish(status,error) {
         row.status = status;
+        // Persist only a known diagnostic code, never an upstream error body or key.
+        if (status==='failed' && providerErrorMessage(error?.code)) row.failureCode=error.code;
+        else delete row.failureCode;
         changed();
       },
     };

@@ -2,6 +2,7 @@ import {INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT, SCENE_LIMIT, SYSTEM_LIMIT, sy
 import {deleteProviderKey, readProviderKey, readSelectedConnection, readSettings, saveInstructions, saveProviderKey, saveSettings, selectModel, removeModel} from './model-vault.js';
 import {generateModelScene, getProviderModels, validProviderModel} from './providers.js';
 import {authenticatedUser,allowModelRequest} from './model-auth.js';
+import {providerErrorMessage} from './provider-errors.js';
 
 const providers = new Set(['openai', 'anthropic', 'gemini', 'openrouter']);
 const basePath = '/api/game-model';
@@ -51,8 +52,9 @@ function safeError(status, code, resource) {
     invalid_instructions: `RP 지침은 ${INSTRUCTION_LIMIT_TEXT}자까지 입력할 수 있어.`,
     body_too_large: '요청 내용이 너무 길어.',
   };
-  const known = Object.hasOwn(messages, code) && Number.isInteger(status) && status >= 400 && status <= 599;
-  return known ? {error: messages[code], code, status} :
+  const message=Object.hasOwn(messages,code) ? messages[code] : providerErrorMessage(code);
+  const known = Boolean(message) && Number.isInteger(status) && status >= 400 && status <= 599;
+  return known ? {error: message, code, status} :
     {error: '게임의 모델 연결을 처리하지 못했어.', code: 'connection_failed', status: 500};
 }
 

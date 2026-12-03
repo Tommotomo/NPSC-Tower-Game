@@ -194,7 +194,7 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
       return {text:result.text,provider:result.provider,model:result.model};
     } catch (error) {
       if (error?.telemetry) attempt?.observe(error.telemetry);
-      attempt?.finish(error?.code === 'cancelled' || options.signal?.aborted ? 'interrupted' : 'failed');
+      attempt?.finish(error?.code === 'cancelled' || options.signal?.aborted ? 'interrupted' : 'failed',error);
       throw error;
     }
   }

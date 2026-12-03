@@ -103,3 +103,37 @@ test('the 12 latest attempts survive reload, with interrupted requests and real 
   assert.doesNotMatch(JSON.stringify(rows),/fixture-secret/);
   assert.equal(estimateInputTokens('한','a'),2);
 });
+
+test('request failures retain only known diagnostic codes across reload, never provider error text',async()=>{
+  const storage=tab(),history=createModelRequestHistory({storage:()=>storage});
+  const secret='private-api-key-and-prompt';
+  const client=createModelClient({history,fetch:async url=>url.endsWith('settings') ? Response.json(selection)
+    : Response.json({error:secret,code:'insufficient_credit'},{status:400})});
+  await client.getSettings();
+  await assert.rejects(client.generate(fields,{context}));
+  assert.equal(history.list()[0].failureCode,'insufficient_credit');
+  assert.equal(createModelRequestHistory({storage:()=>storage}).list()[0].failureCode,'insufficient_credit');
+  assert.doesNotMatch(storage.getItem('npsc:tower:model-requests:v1'),/private-api-key-and-prompt/);
+  const unknown=history.begin({kind:'scene'},fields,selection);
+  unknown.finish('failed',{code:secret,message:secret,body:{secret}});
+  assert.equal(history.list()[0].failureCode,undefined);
+  assert.doesNotMatch(JSON.stringify(history.list()),/private-api-key-and-prompt/);
+  unknown.finish('received');
+  assert.equal(history.list()[0].failureCode,undefined);
+});
+
+test('browser-direct Claude failures reach the request history without losing the billing diagnosis',async()=>{
+  const storage=tab(),history=createModelRequestHistory({storage:()=>storage});
+  const client=createModelClient({localFallback:true,storage,history,fetch:async url=>
+    url.startsWith('/api/') ? Response.json({}, {status:404}) : Response.json({error:{type:'invalid_request_error',
+      message:'Your credit balance is too low to access the Anthropic API. private-test-key'}},{status:400})});
+  await client.getSettings();
+  await client.saveSettings({provider:'anthropic',model:'claude-opus-4-6',key:'private-test-key'});
+  await assert.rejects(client.generate(fields,{context}),error=>error.code==='insufficient_credit' && !error.message.includes('private-test-key'));
+  const row=history.list()[0];
+  assert.equal(row.status,'failed');
+  assert.equal(row.failureCode,'insufficient_credit');
+  assert.equal(row.confirmed,true);
+  assert.equal(row.usage,null);
+  assert.doesNotMatch(JSON.stringify(row),/private-test-key|Your credit balance/);
+});
