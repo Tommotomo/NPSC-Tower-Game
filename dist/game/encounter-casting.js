@@ -1,5 +1,7 @@
 import {castPerson, castProgression, characterSpeechSamples, mentionedPeople} from './cast-library.js';
+import {activeCombatTarget} from './expedition-combat.js';
 import {partyRoster,travelPartner} from './party.js';
+import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolForPlace} from './tower-cast-encounters.js';
 
 // Streets, docks and workshops provide occasions to cross paths. These are
 // possible visits by people with business here, never a change of residence.
@@ -47,7 +49,7 @@ const privateMoment = /(?:조용히|말없이|가만히).{0,12}(?:쉬|쉰|쉴|�
 const walkingAlone = /혼자(?:서)?\s*.{0,14}?(?:걷다가|걸어가다가|걷던\s*(?:중|길)|가던\s*(?:중|길)|걸어가던\s*(?:중|길))/gu;
 const seek = /마주칠|맞닥[뜨트들]|만나(?:러|고\s*싶|려|려고|본|\s*본)|만난다|마주(?:친|쳤|치)|맞닥뜨|맞닥트|찾(?:으러|아간|아가|는다|아보|아본)|다가(?:가|간)|말을?\s*(?:건|걸)|인사를?\s*(?:건|나누|청)|불러\s*세|소개(?:를\s*)?받/u;
 const socialNeed = /(?:사람|행인|낯선\s*이|주민|일행|동료|동반자|동행할\s*이|일손|누군가|누구|짐꾼|상인|장인|사공|안내인|여행자|등반자|친구|선장|서기|길잡이|의원|공방주|뱃사람|선원|행상|아낙|배달부|대장장이|서기관|남자|여자|여인|소년|소녀|사내|노인|직원|점원|손님|어른|아이|그녀)/u;
-const publicWalk = /주변|주위|둘러|거닐|사람들|거리를?\s*(?:걷|걸|지나|살피)|(?:장터|시장|골목|잔교|난간|승강장|공방|광장|거리|공터).{0,14}(?:걸|걷|나가|들어|다가|지나|살피|구경|내려|찾아)|(?:밖|거리)으로\s*나/u;
+const publicWalk = /주변|주위|둘러|거닐|사람들|거리를?\s*(?:걷|걸|지나|살피)|(?:장터|시장|골목|잔교|난간|승강장|공방|광장|거리|공터|오솔길|계단참?|통로|갈림길|숲길|동굴|협곡|야영지|쉼터|길목|복도|던전).{0,14}(?:걸|걷|나가|들어|다가|지나|살피|구경|내려|올라|찾아)|(?:밖|거리|앞|위층)으로\s*나/u;
 const crowdAppeal = /(?:같이|함께|동행|도와|거들|길을\s*안내|손을?\s*보태).{0,28}?(?:사람|분|누구|동료|일행).{0,10}?(?:계세|계시|있|없|구해)|(?:누가|누구|어느\s*분).{0,24}?(?:도와주|거들어|손을?\s*보태).{0,8}?[?？]/u;
 const reportedAppeal = /(?:라[고며]|라는|다[고며]|고\s*외치).{0,15}(?:들|답|전해|기억)|(?:상인|주민|그녀|소년|그)(?:이|가|은|는).{0,25}(?:외친|외쳤|소리친|물었|묻는)|(?:외치던|묻던|들었던|들렸다|소문|회상)/u;
 const thirdPartyAction = /(?:그녀|그들|주민|짐꾼|상인|동료|사공|[가-힣]{2,5}\s*씨)(?:이|가|은|는)\s+.{0,30}(?:만나러|찾으러|찾아가|찾아간|말을?\s*걸)/u;
@@ -63,9 +65,24 @@ function stableRank(seed) {
   return n>>>0;
 }
 
+function poolForPlace(placeId) {
+  return routes[placeId] || towerCastPoolForPlace(placeId);
+}
+
+function pickCandidates(ranked, playerName, limit = 2) {
+  const picked = [];
+  for (const name of ranked) {
+    const partner = travelPartner(name, playerName);
+    if (partner && picked.includes(partner)) continue;
+    picked.push(name);
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+
 export function canAppearHere(state,name) {
   if (state?.ui?.rpFocus === true) return Boolean(name) && name !== state.player?.name;
-  const route=routes[state.place];
+  const route=poolForPlace(state.place);
   return name !== state.player.name && !!route && (route.includes(name) || route.includes(travelPartner(name,state.player.name)));
 }
 
@@ -75,7 +92,10 @@ function candidate(name,state) {
   const speech=characterSpeechSamples(person);
   const progression = castProgression(person,state);
   const partner=travelPartner(name,state.player.name);
-  return {name, gender:person.gender, role:person.role, cue:observable[name]+(partner ? ' '+partner+'도 곁에 함께 있다.' : ''),
+  const baseCue = isTowerPlace(state.place)
+    ? (TOWER_OBSERVABLE[name] || observable[name] || '')
+    : (observable[name] || TOWER_OBSERVABLE[name] || '');
+  return {name, gender:person.gender, role:person.role, cue:baseCue+(partner ? ' '+partner+'도 곁에 함께 있다.' : ''),
     ...(partner ? {accompaniedBy:partner} : {}),
     ...(progression ? {progression:{level:progression.level,job:progression.job,branch:progression.branch}} : {}),
     ...(speech.length ? {speech} : {})};
@@ -107,7 +127,8 @@ function soughtNames(text, state, roster, mentions, incoming) {
 }
 
 export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
-  const pool=routes[state.place];
+  const pool=poolForPlace(state.place);
+  const inTower=isTowerPlace(state.place);
   const original=player?.text || '';
   const appeal=crowdAppeal.test(original) && !reportedAppeal.test(original);
   const narrative=original.replace(/“[^”]*”|「[^」]*」|"[^"]*"|‘[^’]*’|'[^']*'/gu,' ').trim();
@@ -127,10 +148,15 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
     const localPool=(pool || []).filter(name=>name!==state.player.name && !roster.present.includes(name));
     const seed=state.id+'|'+state.place+'|'+player.turn;
     const known=new Set(roster.known);
-    const candidates=localPool
+    const ranked=localPool
       .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
-        stableRank(seed+'|'+left)-stableRank(seed+'|'+right))
-      .slice(0,2).map(name=>candidate(name,state));
+        stableRank(seed+'|'+left)-stableRank(seed+'|'+right));
+    const floorCrossing=inTower ? activeTowerCastCrossing(state) : null;
+    if (floorCrossing && ranked.includes(floorCrossing.name)) {
+      ranked.splice(ranked.indexOf(floorCrossing.name), 1);
+      ranked.unshift(floorCrossing.name);
+    }
+    const candidates=pickCandidates(ranked,state.player.name,2).map(name=>candidate(name,state));
     return {mode:'free',candidates,allowLocal:true};
   }
   const privacyText=/마주|맞닥|우연히.{0,20}만[나난]/u.test(text) ? text.replace(walkingAlone,'') : text;
@@ -153,17 +179,24 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
     /(?:에게|한테|더러).{0,60}(?:말|묻|물어|이야기|속삭|인사)|함께.{0,16}(?:할래|가자|해줘)/u.test(text);
   if (player.sceneAction!=='move' && (talkingToPresent || mentioned.some(person=>!roster.present.includes(person.name)))) return noCasting();
   const activelySeeking=appeal || (seek.test(text) || incoming.length>0) && socialNeed.test(text);
+  if (inTower && !activelySeeking && activeCombatTarget(state)) return noCasting();
   const recent=state.log.some(entry=>entry.turn>=player.turn-2 && entry.turn<=player.turn &&
     (entry.partyAction==='meet' || entry.role==='player' && entry.place===state.place && privateMoment.test(entry.text)));
   const seed=state.id+'|'+state.place+'|'+player.turn;
+  const floorCrossing=inTower ? activeTowerCastCrossing(state) : null;
+  const towerFloorChance=Boolean(floorCrossing) && (player.sceneAction==='move' || publicWalk.test(text));
   if (!activelySeeking && (['prep','gate'].includes(state.place) || recent ||
-      player.sceneAction!=='move' && !publicWalk.test(text) || stableRank(seed)%3!==0)) return noCasting();
+      player.sceneAction!=='move' && !publicWalk.test(text) || (!towerFloorChance && stableRank(seed)%3!==0))) return noCasting();
 
   const known=new Set(roster.known);
-  const candidates=pool.filter(name=>name!==state.player.name && !roster.present.includes(name) &&
+  const eligible=pool.filter(name=>name!==state.player.name && !roster.present.includes(name) &&
       !leftBehind.includes(name) && !leftBehind.includes(travelPartner(name,state.player.name)))
     .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
-      stableRank(seed+'|'+left)-stableRank(seed+'|'+right))
-    .slice(0,2).map(name=>candidate(name,state));
+      stableRank(seed+'|'+left)-stableRank(seed+'|'+right));
+  if (floorCrossing && eligible.includes(floorCrossing.name)) {
+    eligible.splice(eligible.indexOf(floorCrossing.name), 1);
+    eligible.unshift(floorCrossing.name);
+  }
+  const candidates=pickCandidates(eligible,state.player.name,2).map(name=>candidate(name,state));
   return {mode:activelySeeking ? 'sought':'chance',candidates,allowLocal:true};
 }

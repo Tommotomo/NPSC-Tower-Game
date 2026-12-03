@@ -3,6 +3,7 @@
 // port and garden. None of these side passages gates travel between the cities.
 import {placeById} from './data.js';
 import {floorNpcScene,magoAtFloor} from './tower-npc.js';
+import {towerCastScene} from './tower-cast-encounters.js';
 import {activeExpeditionDetails, expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
 import {activeCombatTarget,makeOpeningStrike} from './expedition-combat.js';
 import {openingAttacks} from './expedition-ambushes.js';
@@ -190,7 +191,9 @@ export function floorSceneContext(state) {
       if (target?.floor>=3 && lastContact(state,target.floor)?.combatHit) expedition.boss.pressure='적이 밀착해 있다. 방어로 틈을 만들거나 엄폐하면 지형을 다시 활용할 수 있다.';
     }
     const npc = floorNpcScene(state);
-    return npc ? {...expedition,[magoAtFloor(state) ? 'roadsideCart' : 'roadsideNpc']:npc} : expedition;
+    if (npc) return {...expedition,[magoAtFloor(state) ? 'roadsideCart' : 'roadsideNpc']:npc};
+    const traveller = towerCastScene(state);
+    return traveller ? {...expedition,roadsideTraveller:traveller} : expedition;
   }
   const local = progress(state);
   if (local) {

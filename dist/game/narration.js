@@ -12,7 +12,7 @@ import { PLACES, PRACTICE, PRESETS, placeById } from './data.js';
 import { isRpFocusMode, setLocation } from './engine.js';
 import { includeScenePeople, localShopkeepers, MAX_PARTY_SIZE, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
 import { addressedPartyName } from './party-story.js';
-import { encounterCasting } from './encounter-casting.js';
+import { canAppearHere, encounterCasting } from './encounter-casting.js';
 import { applyPartyEvents, checkVisitorArrivals, isNonSceneLookup, scanScenePresence } from './party-events.js';
 import {departurePeople, localPeopleAtDeparture} from './travel-presence.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
@@ -919,7 +919,8 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     for (const name of scanned.departed) {
       if (!next.partyMembers.includes(name)) departedThisTurn.add(name);
     }
-    const narratedPresent = scanned.present.filter(name => !offstage.includes(name) && !departedThisTurn.has(name) && (rpFocus || permitsMagoPresence(next,name)));
+    const narratedPresent = scanned.present.filter(name => !offstage.includes(name) && !departedThisTurn.has(name) &&
+      (rpFocus || (permitsMagoPresence(next,name) && (!castPerson(name) || before.present.includes(name) || canAppearHere(next,name)))));
     if (narratedPresent.length) includeScenePeople(next, narratedPresent);
   }
   const cityPeople = current.aftermath

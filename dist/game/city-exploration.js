@@ -4,6 +4,7 @@ import {playResourceValues} from './play-resources.js';
 import {activeCombatTarget} from './expedition-combat.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
 import {floorNpc,recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
+import {settledTowerCastNarrative, towerCastEncounters} from './tower-cast-encounters.js';
 import {enterFieldFloor} from './tower-npc-services.js';
 import {localPeopleAtDeparture} from './travel-presence.js';
 import {refreshArrivalQuests} from './board-quests.js';
@@ -101,6 +102,7 @@ function options(state) {
   for (const local of floorEncounters(state)) available.push([local.id,local]);
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
   for (const activity of npcGrowthActions(state)) available.push([activity.id,activity]);
+  for (const crossing of towerCastEncounters(state)) available.push([crossing.id,crossing]);
   return available;
 }
 
@@ -126,7 +128,7 @@ const castVisits = [
 // Authored city encounters can be narrated after their one-time option closes.
 export function settledCityNarrative(receipt) {
   const encounter=encounters[receipt.cityEvent] || castVisits.find(visit=>visit.id===receipt.cityEvent);
-  if (!encounter) return [{role:'gm',text:receipt.text}];
+  if (!encounter) return settledTowerCastNarrative(receipt) || [{role:'gm',text:receipt.text}];
   return [{role:'gm',text:encounter.prose},...(encounter.dialogue || []).map(line=>({role:'companion',...line}))];
 }
 
