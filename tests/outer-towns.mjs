@@ -34,6 +34,9 @@ const TOWNS = [
   {id:'glimmercove',name:'윤슬개',innPrice:2,shops:2,specialties:['item.town.trade-glimmersalt','item.town.trade-seaglass'],
     chain:[['glimmercove','window-lamp'],['glimmercove','boat-launch'],['glimmercove','glimmer-watch']],
     loreQuestion:'여기는 등대가 없어서 창가에 등을 켠다면서요?',loreTitle:'창가 등불'},
+  {id:'snowcrest',name:'눈마루',innPrice:3,specialties:['item.town.trade-monkcandle','item.town.trade-woolshawl'],
+    chain:[['snowcrest','snow-name'],['snowcrest','frozen-rope'],['snowcrest','saint-record']],
+    loreQuestion:'여기선 종이 울리는 동안 말을 안 한다면서요?',loreTitle:'묵언 시각'},
 ];
 // END TOWNS
 

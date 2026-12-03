@@ -112,6 +112,7 @@ export const TOWN_NAMES = Object.freeze({
   orchardfold:'사과울', fourways:'네갈래', sunveil:'해가림', charwood:'숯메',
   sumbi:'숨비곶', cloudanchor:'구름닻', scalemere:'비늘못',
   glimmercove:'윤슬개',
+  snowcrest:'눈마루',
 });
 
 export function castHometown(person) {

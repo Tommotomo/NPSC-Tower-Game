@@ -127,7 +127,7 @@ export const PLACES = [
     description:'모래 언덕 위로 계단 진 돌산이 앉아 있다. 그 그림자가 닿는 곳에만 천막이 줄지어 섰고, 해가 기울자 천막들이 한 칸씩 그림자를 따라 자리를 옮긴다.',
   },
   {
-    id:'charwood', name:'숯메', region:'산군숲 · 숯가마 마을', exits:['fourways','scalemere'],
+    id:'charwood', name:'숯메', region:'산군숲 · 숯가마 마을', exits:['fourways','scalemere','snowcrest'],
     label:'CHARWOOD',
     description:'숲 가장자리 비탈에 흙가마 여럿이 엎드려 연기를 뿜는다. 마을 뒤 나무마다 색 끈이 매여 있고, 그 너머 깊은 숲에서는 바람이 없는데도 잎이 한 방향으로 눕는다.',
   },
@@ -150,6 +150,11 @@ export const PLACES = [
     id:'glimmercove', name:'윤슬개', region:'잔잔만 · 작은 어촌', exits:['sumbi','sunveil'],
     label:'GLIMMER COVE',
     description:'모래 비탈 아래로 집 열한 채가 흩어져 있다. 선착장은 하나뿐이고 간판 단 집은 없다. 물결마다 볕이 잘게 부서져 눈이 부시다.',
+  },
+  {
+    id:'snowcrest', name:'눈마루', region:'흰등성이 설산 · 대성당 고을', exits:['charwood'],
+    label:'SNOWCREST',
+    description:'눈 덮인 산마루에 흰 대성당과 종탑이 선다. 푸른 그림자 속 계단마다 새벽에 치운 눈이 양쪽으로 쌓였고, 어디선가 삽 소리만 들린다.',
   },
 ];
 

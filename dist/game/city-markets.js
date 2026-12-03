@@ -223,6 +223,24 @@ export const cityMarkets = {
       description:'오늘 저녁은 민박 손님까지 국을 나눠 먹는 날이다. 창가 등 기름이 떨어졌고, 국거리 물고기도 한 마리 모자란다.',
       objective:'윤슬개에서 창가 등불 기름과 낚싯줄을 각각 사용한 뒤 잔교 끝 평상에 알린다.'},
   },
+  snowcrest: {
+    merchant:'회랑 문간 헌금함 곁',
+    items:[
+      {key:'snow-shovel',name:'눈길 삽',price:3,category:'도구',subcategory:'현장 도구',
+        description:'수련자들이 새벽마다 계단 눈을 치우는 나무 삽. 눈마루에서는 수련복보다 먼저 지급된다.',
+        finding:'삽으로 계단 한쪽을 치우자 묻혀 있던 디딤돌이 드러난다. 곁에서 치우던 수련자가 고개를 끄덕이고, 말없이 다음 계단으로 올라간다.'},
+      {key:'pilgrim-candle',name:'순례 초',price:2,category:'재료',subcategory:'연료·화공',
+        description:'얼음 납골당의 이름 앞에 밝히는 가는 초. 순례 중에 죽은 이를 위해 한 자루씩 꽂는다.',
+        finding:'납골당 얼음벽 앞에 초를 꽂자 새겨진 이름 하나가 불빛에 떠오른다. 납골당지기가 그 이름을 소리 없이 입 모양으로만 읽는다.'},
+    ],
+    visit:{id:'written-name',name:'눈에 쓴 이름',coins:8,
+      description:'눈마루에 처음 온 사람은 성당 앞마당 눈에 이름을 쓴다. 원장 수녀가 이름 쓰는 자리를 일러 주고, 얼어붙은 종탑 줄도 종지기와 함께 봐 달라고 한다.',
+      objective:'눈마루 성당 앞마당 눈에 이름을 쓰고, 흰 종의 집에서 얼어붙은 종탑 줄을 녹인 뒤 회랑 문간에 알린다.',
+      steps:[['성당 앞마당 눈에 이름 쓰기','snow-name'],['얼어붙은 종탑 줄 녹이기','frozen-rope']]},
+    supply:{id:'ossuary-light',name:'납골당 가는 길',coins:9,
+      description:'밤새 내린 눈에 납골당으로 내려가는 계단이 묻혔고, 이름 앞의 초도 거의 다 탔다. 납골당지기가 둘 다 맡아 달라고 한다.',
+      objective:'눈마루에서 눈길 삽과 순례 초를 각각 사용한 뒤 회랑 문간에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -352,6 +370,10 @@ const tradeGlimmerSalt = localItem('trade-glimmersalt','윤슬 소금',6,'재료
   '해변 가마에서 바닷물을 졸여 구운 소금. 알갱이가 잘아서 볕에 비추면 반짝인다.',{originPlace:'glimmercove'});
 const tradeSeaGlass = localItem('trade-seaglass','바다 유리 조각',8,'기념품','선물·기념품',
   '파도에 오래 닳아 모서리가 둥글어진 유리 조각. 해가림 유리 가마에서 다시 녹여 병을 분다.',{originPlace:'glimmercove'});
+const tradeWaxCandle = localItem('trade-monkcandle','수도회 밀랍초',7,'기념품','선물·기념품',
+  '눈마루 수도회가 손으로 떠낸 밀랍초. 종소리 한 번이 지나는 동안 한 마디씩 탄다고 한다.',{originPlace:'snowcrest'});
+const tradeWoolShawl = localItem('trade-woolshawl','설산 양털 숄',10,'기념품','선물·기념품',
+  '흰등성이 양털로 짠 두꺼운 숄. 눈마루에서 지니고 다니면 한기를 막아 준다.',{originPlace:'snowcrest'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -671,6 +693,30 @@ const townStores = {
       [warmStew,barleyRation,chamomileTea,pureWater,sugarDrop],
       [smokedJerky,herbBundle,windBalm],{hours:[5,11]}),
   ],
+  snowcrest:[
+    general('초와 양털 잡화',
+      [health,mana,warmStew,barleyRation,chamomileTea,bandage,pureWater],
+      [potion('warm-breath','온기 포션',6,'hp',10),herbBundle,smokedJerky]),
+    equipment('수도회 대장간',[
+      weapon('단검',8),
+      armor('fur-cloak','설산 털외투',9,'양털을 두껍게 덧댄 외투. 눈마루에서 입거나 지니고 다니면 한기를 막아 준다.'),
+      armor('knight-gambeson','기사단 누비옷',10,'백종 기사단이 갑주 아래 입던 누비옷. 오래된 것은 목둘레에 흰 종 무늬가 바래 있다.'),
+      charm('white-bell','흰 종 부적',6,'손가락 마디만 한 은종. 흔들어도 소리가 나지 않게 속을 막아 두었다.'),
+      charm('snow-rosary','눈송이 묵주',7,'흰 돌을 눈송이 모양으로 깎아 꿴 묵주. 종이 울릴 때마다 한 알씩 넘긴다.'),
+    ]),
+    special('성물방',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.star-lantern'),
+      catalogOffer('item.gift.silk-scarf'),
+      catalogOffer('item.gift.camellia-letter'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.manual.VIT'),
+      catalogOffer('item.gift.porcelain-cup'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -745,11 +791,12 @@ export const townLocalExtras = {
   cloudanchor: {merchant: cityMarkets.cloudanchor.merchant, offers: [tradeCloudWater, tradeWindFeather]},
   scalemere: {merchant: cityMarkets.scalemere.merchant, offers: [tradeMistTea, tradePineInk]},
   glimmercove: {merchant: cityMarkets.glimmercove.merchant, offers: [tradeGlimmerSalt, tradeSeaGlass]},
+  snowcrest: {merchant: cityMarkets.snowcrest.merchant, offers: [tradeWaxCandle, tradeWoolShawl]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['snowcrest', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

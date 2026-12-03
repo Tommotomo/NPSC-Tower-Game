@@ -21,6 +21,7 @@ import {awardNpcXp} from './npc-progression.js';
 import {npcGrowthProfile} from './npc-growth-data.js';
 import {syncCharacterLevel} from './job-system.js';
 import {advanceWorldClock,travelMinutes,WORLD_MINUTES,worldTime} from './world-clock.js';
+import {applyColdExposure} from './town-climate.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -269,6 +270,27 @@ const encounters = {
     dialogue:[{speaker:'소금 굽는 집 딸',text:'거기 바다 있어요? 없으면 저녁에는 뭘 봐요?'},{speaker:'편지 바구니지기',text:'오늘은 정할 거 없네. 다들 들어가요.'}],
     receipt:'윤슬개 조개껍데기 해변에서 마을 사람들과 나란히 앉아 해 질 녘 윤슬을 보았다. 소금 굽는 집 딸이 탑에도 바다가 있느냐고 물었다.',
   },
+  'snow-name':{
+    invitation:'성당 앞마당에 갓 내린 눈이 고르게 덮였다. 군데군데 손가락으로 쓴 이름들이 반쯤 묻혀 있다. 원장 수녀가 비어 있는 자리 하나를 가리킨다. “여기 쓰세요. 다음 눈이 덮으면 받아들여진 거예요.”',
+    place:'snowcrest', label:'성당 앞마당 눈에 손가락으로 이름을 쓴다', people:['순례자 회랑의 원장 수녀'],
+    prose:'손가락을 눈에 대자 금세 시려 온다. 이름을 다 쓰고 나니 글자 가장자리가 벌써 얼어 반짝인다. 옆자리의 이름은 반쯤 눈에 묻혔고, 그 옆 것은 거의 보이지 않는다.\n\n원장 수녀가 쓴 이름을 한 번 소리 내어 읽는다. 그리고 무엇을 두고 왔느냐고 묻는다. 어떤 대답이든 수녀는 고개를 끄덕이고, 회랑 장부에 이름과 그 대답을 함께 적는다. 종탑에서 종이 울리기 시작하자 수녀는 손바닥을 펴 보이고 입을 다문다.',
+    dialogue:[{speaker:'순례자 회랑의 원장 수녀',text:'눈이 오지 않으면 이름이 오래 남아요. 그건 그것대로 괜찮아요.'}],
+    receipt:'눈마루 성당 앞마당 눈에 이름을 썼다. 원장 수녀가 무엇을 두고 왔느냐고 묻고, 대답을 회랑 장부에 적었다.',
+  },
+  'frozen-rope':{
+    invitation:'흰 종의 집 천장 구멍으로 내려온 종탑 줄이 하얗게 얼어 있다. 종지기 수사가 줄을 당기자 종이 반쯤만 운다. 수사는 말없이 줄 아래쪽을 손바닥으로 감싸 쥔 채, 다른 손으로 촛대를 가리킨다.',
+    place:'snowcrest', label:'종지기 수사와 얼어붙은 종탑 줄을 촛불로 녹인다', people:['종지기 수사'],
+    prose:'촛대를 줄 가까이 대자 얼음이 조금씩 물방울로 맺혀 떨어진다. 수사는 줄을 한 뼘씩 올려 잡으며 녹은 자리를 마른 천으로 닦는다. 둘 다 말이 없다. 초 두 자루가 다 탈 무렵 줄이 다시 손에서 미끄러지지 않는다.\n\n시각이 되자 수사가 줄을 당긴다. 이번에는 종이 끝까지 운다. 본당 안의 사람들이 일제히 입을 다물고, 종소리가 설산 아래로 길게 내려간다. 종이 그친 뒤 수사가 처음으로 입을 연다. 종이 반만 울면 산 아래 사람들이 시각을 잘못 안다고 한다.',
+    dialogue:[{speaker:'종지기 수사',text:'종이 말하는 동안은 우리가 말하지 않소. 오늘은 종이 끝까지 말했소.'}],
+    receipt:'눈마루 흰 종의 집에서 종지기 수사와 얼어붙은 종탑 줄을 촛불로 녹였다. 다음 시각에 종이 끝까지 울었다.',
+  },
+  'saint-record':{
+    invitation:'얼음 납골당 입구에서 납골당지기가 등잔을 들고 기다린다. 종지기가 일러 보냈다고 한다. “종을 끝까지 울려 준 손님이라 들었소. 성녀님 자리 앞까지만 함께 갑시다. 그 너머는 안 되오.”',
+    place:'snowcrest', label:'납골당지기와 얼음 납골당 깊은 곳의 성녀 기록을 읽는다', needs:['frozen-rope'], people:['얼음 납골당지기','순례자 회랑의 원장 수녀'],
+    prose:'얼음벽에 새겨진 이름들이 등잔 불빛에 차례로 떠올랐다 사라진다. 가장 깊은 자리 앞에서 납골당지기가 걸음을 멈춘다. 촛불이 닿지 않는 얼음 너머는 푸르게 어둡다. 벽 아래 돌함 속에 성녀가 마지막으로 남긴 기록이 있다.\n\n기록은 짧다. 열꽃성 성문을 닫으라는 명령과 그 이유가 적혀 있는데, 이유의 절반은 얼음물에 번져 읽히지 않는다. 남은 줄에는 "아래에서부터 덮인다"는 말이 한 번 나온다. 뒤따라 들어온 원장 수녀가 그 줄을 오래 들여다보다가, 성녀님은 병보다 먼 것을 보셨던 것 같다고 낮게 말한다. 얼음 너머에서 바람 소리 같은 것이 한 번 났다가 그친다.',
+    dialogue:[{speaker:'얼음 납골당지기',text:'잠드신 분은 깨우지 않는 법이오. 바람 소리요, 바람 소리.'},{speaker:'순례자 회랑의 원장 수녀',text:'문을 닫으라 하신 분의 글에, 왜 문 얘기보다 아래 얘기가 더 많을까요.'}],
+    receipt:'눈마루 얼음 납골당 가장 깊은 자리 앞에서 첫눈 성녀의 마지막 기록을 읽었다. 열꽃성 봉쇄 명령의 이유 절반은 번져 있었고, "아래에서부터 덮인다"는 말이 남아 있었다.',
+  },
 };
 
 function discoveredEvents(state) {
@@ -434,6 +456,7 @@ export function cityObjective(state) {
     case 'cloudanchor': return discoveredEvents(state).has('gear-beat') ? '박자가 맞물린 돌톱니 유적' : '닻섬 마을과 구름그물 밭';
     case 'scalemere': return discoveredEvents(state).has('petition-brush') ? '두루마리를 띄운 용못 기우당' : '객관 툇마루와 비늘기와 골목';
     case 'glimmercove': return discoveredEvents(state).has('glimmer-watch') ? '윤슬을 함께 본 조개껍데기 해변' : '곶의 창가 등불과 선착장';
+    case 'snowcrest': return discoveredEvents(state).has('saint-record') ? '성녀의 기록을 읽은 얼음 납골당' : '성당 앞마당과 흰 종의 집';
     default: return '';
   }
 }
@@ -479,6 +502,7 @@ function settleCityEncounter(state,id,encounter) {
   encounter.applyField?.(state);
   noteCatEncounter(state,encounter);
   const preparation = recordExpeditionEncounter(state,{...encounter,id});
+  const chill = encounter.fieldUtility ? '' : applyColdExposure(state);
   applyCombatExchange(state,encounter);
   recordFailureAftermath(state,encounter.combatTactic);
   if (state.career.npcGrowth && encounter.npcPracticeKind) {
@@ -505,6 +529,7 @@ function settleCityEncounter(state,id,encounter) {
   const base = {place:state.place, turn:state.turn};
   let {prose,receipt,people,dialogue=[]} = encounter;
   if (preparation) receipt += ' · '+preparation;
+  if (chill) receipt += ' · '+chill;
   const spoken = dialogue.map(entry => ({...entry}));
   const person = scenePerson(state);
   if (person && (id === 'old-door' || id === 'workshop')) {

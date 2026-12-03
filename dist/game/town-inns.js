@@ -112,6 +112,14 @@ export const TOWN_INNS = Object.freeze({
         prose: '바구니지기네 툇마루방에 동화를 내고 편지 몇 장을 집집이 나르는 일을 거든 뒤 창가에 등을 켰다. 잔교에 부딪는 물소리를 들으며 잠든 뒤, 다음 날 {wake}에 "오늘은 배 와요" 하는 소리에 일어났다.'}),
     ]),
   }),
+  snowcrest: Object.freeze({
+    id: 'inn.snowcrest',
+    place: 'snowcrest',
+    name: '순례자 회랑',
+    price: 3,
+    flavor: '성당에 붙은 긴 숙소. 원장 수녀가 이름을 받고 발을 씻겨 준 뒤 방을 내준다. 헌금은 자율이지만 대개 동화 세 닢을 놓고 간다.',
+    prose: '순례자 회랑에 헌금 세 닢을 놓고, 원장 수녀가 무엇을 두고 왔느냐고 묻는 말에 짧게 답했다. 발을 씻고 촛대에 초가 꽂힌 방에 누워 종소리 사이의 고요를 들으며 잠든 뒤, 다음 날 {wake}에 계단을 치우는 삽 소리에 일어났다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',

@@ -9,7 +9,7 @@ import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolFo
 // Town haunts live in each person's cast record (Tower Atlas cast.json `haunts`);
 // outer towns list only people whose trade, duty or search brings them there:
 // see the reasons beside localObservable below. Practice-floor rooms stay here.
-const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove'];
+const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest'];
 const routes = {
   ...Object.fromEntries(TOWN_IDS.map(id => [id, castCanon.filter(person => person.haunts?.includes(id)).map(person => person.name)])),
   hall:['남라온','단우주','하늘','원새벽'],
@@ -112,6 +112,12 @@ const localObservable = {
     도의현:'난간도 절벽도 없는 모래밭에 앉아 발목까지 오는 물을 한참 내려다본다. 오늘은 아무것도 건지지 않는다.',
     연혜성:'넓적 바위에 퍼즐 조각을 늘어놓고 맞추다가 윤슬 보는 시간이 오자 조각을 그대로 두고 바다를 본다.',
     사현우:'설계도 대신 빵 봉지를 꺼내 들고 잔교에 앉아 바닷새에게 한 조각씩 던져 준다.',
+  },
+  snowcrest:{
+    하늘:'성당 앞마당 눈밭에 서서 종탑 위로 드러난 별을 올려다보며 손가락으로 무언가를 세어 본다.',
+    사공묵:'기사단 옛 막사 앞 눈을 묵묵히 치우다가, 흰 옷의 설교자가 지나간 계단 쪽을 한참 바라본다.',
+    모세:'성문 밖 천막촌 계단에 앉아 순례자 가족과 눈높이를 맞추고 이야기한다. 종이 울리자 누구보다 먼저 입을 다문다.',
+    주연호:'회랑 서고에서 참사회 기록을 빌려 열꽃성 봉쇄 날짜와 이름을 한 줄씩 옮겨 적는다.',
   },
 };
 

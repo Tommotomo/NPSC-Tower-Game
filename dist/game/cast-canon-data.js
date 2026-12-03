@@ -324,10 +324,14 @@ export const castCanon = [
       "note": "행렬 맨 뒤에서 걸음을 늦춘 사람의 등을 가린다. 상처가 아물 때까지 통증이 남아도 마지막 사람이 건널 때까지 그 자리를 지킨다."
     },
     "group": "피난과 자치",
-    "hometown": null,
+    "hometown": {
+      "place": "snowcrest",
+      "note": "눈마루 백종 수도회 기사단에서 자랐다. 갑주 아래 누비옷의 바랜 흰 종 무늬는 그 시절의 것이고, 옛 연인도 같은 기사단 사람이었다."
+    },
     "haunts": [
       "bellgate",
       "orchardfold",
+      "snowcrest",
       "tower",
       "tower-upper"
     ],
@@ -732,6 +736,7 @@ export const castCanon = [
       "sunveil",
       "sumbi",
       "scalemere",
+      "snowcrest",
       "practice",
       "tower",
       "tower-upper"
@@ -1435,6 +1440,7 @@ export const castCanon = [
       "sailport",
       "sumbi",
       "scalemere",
+      "snowcrest",
       "tower"
     ],
     "summary": "붕괴와 인명 피해가 누구에게 어떤 문장으로 전해질지 결정하는 서사관. 유가족에게 보낸 글과 상층 보고서를 함께 쓰는 자리다.",
@@ -1805,6 +1811,7 @@ export const castCanon = [
     "haunts": [
       "floodgarden",
       "orchardfold",
+      "snowcrest",
       "tower",
       "tower-upper"
     ],
