@@ -57,8 +57,16 @@ export function objective(state) {
   return isCampaignOpening(state) ? campaignOpeningTitle(state) : cityObjective(state) || (state.completed ? '문지방 조사 완료' : '통로 입구의 문지방 조사');
 }
 
-export function createView({form = {}} = {}) {
+export function createView({form = {}, modelStatus = null} = {}) {
   const start = placeById.bellgate;
+  const aiReady = modelStatus?.phase === 'ready';
+  const aiNotice = aiReady ? '' : `<aside class="creation-ai-notice" data-creation-ai-notice role="note">
+    <div class="creation-ai-notice-copy">
+      <strong>현재 ‘기본 서술’ 모드로 시작돼</strong>
+      <p>API 키나 모델을 등록하지 않아도 바로 탐사를 시작할 수 있어. AI 롤플레잉을 쓰려면 모델과 API 키를 연결해 줘.</p>
+    </div>
+    ${actionButton('모델·AI 설정 열기','open-model-onboarding','adjustments','tower-btn secondary')}
+  </aside>`;
   return `<div class="vx-create dossier-panel">
     <section class="vx-entry-art campaign-entry-art" aria-label="프롤로그 배경">
       <img src="${h(start.art)}" alt="붉은 지붕과 밀밭 너머, 탑문 아치에 커다란 종이 걸려 있다." fetchpriority="high">
@@ -72,8 +80,9 @@ export function createView({form = {}} = {}) {
     <section class="vx-entry-form">
       <div class="vx-form-heading">
         <h2>등반자 등록</h2>
-        <p>이름만 적어도 출발할 수 있어. 생업과 등반 동기는 직접 쓰거나 아래 소재를 골라 고쳐 써 줘.</p>
+        <p>이름만 적어도 출발할 수 있어. 빠른 프리셋을 고르거나 생업·동기를 자유롭게 적어 줘.</p>
       </div>
+      ${aiNotice}
       ${playerEditor({player:form})}
     </section>
   </div>`;
@@ -215,8 +224,33 @@ function choiceCategory(text) {
   return '행동 · ACT';
 }
 
-export function sceneWriter(state, pickerHTML='') {
+export const COMPOSER_STANCES = Object.freeze([
+  Object.freeze({id:'free', label:'자유', placeholder:'지금 할 말이나 시도할 행동을 적어 줘.', title:'입력 방식: 자유 (클릭해 대화/관찰/행동 전환)'}),
+  Object.freeze({id:'talk', label:'대화', placeholder:'상대에게 건넬 대사를 적어 줘 (자동 따옴표 적용).', title:'입력 방식: 대화 — 입력 문장을 대사(“…”)로 보냅니다.'}),
+  Object.freeze({id:'observe', label:'관찰', placeholder:'살펴볼 대상이나 궁금한 흔적을 적어 줘.', title:'입력 방식: 관찰 — 주변을 자세히 관찰·조사하는 행동으로 보냅니다.'}),
+  Object.freeze({id:'act', label:'행동', placeholder:'시도할 구체적인 행동을 적어 줘.', title:'입력 방식: 행동 — 직접 행동 선언으로 보냅니다.'}),
+]);
+
+export function formatStanceDeclaration(stanceIndexOrId, rawText) {
+  const text = String(rawText ?? '').trim();
+  if (!text) return '';
+  const stance = typeof stanceIndexOrId === 'number'
+    ? COMPOSER_STANCES[((stanceIndexOrId % COMPOSER_STANCES.length) + COMPOSER_STANCES.length) % COMPOSER_STANCES.length]
+    : COMPOSER_STANCES.find(s => s.id === stanceIndexOrId) || COMPOSER_STANCES[0];
+  if (stance.id === 'talk') {
+    if (/^["“‘'「『]/u.test(text) || /(?:말한다|묻는다|대답한다|외친다|속삭인다|건넨다)[.!?…]?$/u.test(text)) return text;
+    return `“${text}”라고 말한다.`;
+  }
+  if (stance.id === 'observe') {
+    if (/(?:살핀다|살펴본다|조사한다|관찰한다|확인한다|들여다본다|본다)[.!?…]?$/u.test(text)) return text;
+    return `${text} — 주변의 흔적을 자세히 관찰한다.`;
+  }
+  return text;
+}
+
+export function sceneWriter(state, pickerHTML='', {stanceIdx = 0} = {}) {
   const pending = state.pendingReply ? ' disabled' : '';
+  const stance = COMPOSER_STANCES[((stanceIdx % COMPOSER_STANCES.length) + COMPOSER_STANCES.length) % COMPOSER_STANCES.length];
   const options = getComposerChoices(state).map((text,index) => renderButton({
     action:'choose', className:'tower-btn secondary scene-choice choice-plate',
     attrs:`data-id="${index}" data-turn="${state.turn}"${pending}`,
@@ -225,9 +259,9 @@ export function sceneWriter(state, pickerHTML='') {
   return `<form id="action-form" class="scene-writer" data-turn="${state.turn}" aria-label="장면 이어 쓰기">
     ${options ? `<div class="scene-choices" data-composer-choices role="group" aria-label="다음 행동 선택지">${options}</div>` : '<template data-composer-choices></template>'}
     <div class="vx-compose-box">
-      <button type="button" id="stance-btn" class="stance-btn dossier-mono" data-act="cycle-stance" title="행동 태그 전환">대화</button>
+      <button type="button" id="stance-btn" class="stance-btn dossier-mono" data-act="cycle-stance" data-stance="${h(stance.id)}" aria-label="${h(stance.title)}" title="${h(stance.title)}">${h(stance.label)}</button>
       <label class="sr-only" for="draft">말이나 행동 직접 입력</label>
-      <textarea class="composer-input" id="draft" name="draft" rows="2" maxlength="2000" placeholder="지금 할 말이나 시도할 행동을 적어 줘.">${h(state.ui.draft)}</textarea>
+      <textarea class="composer-input" id="draft" name="draft" rows="2" maxlength="2000" placeholder="${h(stance.placeholder)}">${h(state.ui.draft)}</textarea>
       <div class="composer-actions"><div class="composer-model" data-composer-model>${pickerHTML}</div>
         ${renderButton({action:'regenerate-scene',glyph:'refresh',className:'scene-regenerate',
           attrs:'id="regenerate-scene" aria-label="장면 다시 받기" title="다시 받을 장면이 없습니다." disabled'})}
@@ -236,6 +270,7 @@ export function sceneWriter(state, pickerHTML='') {
           attrs:'id="scene-send" aria-label="장면에 보내기"'+(pending || (!state.ui.draft.trim() ? ' disabled' : ''))})}
       </div>
     </div>
+    <p class="composer-shortcut-hint dossier-mono" aria-hidden="true">단축키 · <b>/</b> 입력 · <b>1·2</b> 선택 · <b>Q</b> 의뢰 · <b>B</b> 가방 · <b>M</b> 지도 · <b>J</b> 일지 · <b>C</b> 캐릭터</p>
   </form>`;
 }
 
@@ -591,8 +626,6 @@ export function journalView({ state, places, search }) {
     <nav class="field-journal-links" aria-label="일지 바로가기">
       ${actionButton('현재 의뢰','open-panel','book','link-btn','data-id="field" data-field-tab="quests"')}
       ${actionLink('탑의 도시록 열기','https://tommotomo.github.io/NPSC-Tower-Atlas/',{newTab:true})}
-      ${actionLink('수첩 조작 예시','./field-preview.html')}
-      ${actionLink('플레이 디자인 미리보기','./?preview=design',{newTab:true})}
     </nav>
     </div>
   </section>`;

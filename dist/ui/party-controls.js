@@ -1,5 +1,6 @@
-import {focusControl, selectField, selectValue, setSelectOptions} from './select-field.js';
+import {EMPTY_CHOICE, focusControl, selectField, selectValue, setSelectOptions} from './select-field.js';
 import {listPartyNames, MAX_PARTY_SIZE, partyAdmission, partyRoster, travelPartner} from '../game/party.js';
+import {castCareerLabel, castPerson, castProgression} from '../game/cast-library.js';
 import {companionHealth} from '../game/party-health.js';
 import {actionButton, icon, renderButton, renderDisclosure, escapeHTML as h} from './shared.js';
 import {npcPortrait} from './tactical-intel.js';
@@ -8,6 +9,54 @@ const custom = '@custom';
 const labels = {meet:'만나기',join:'동행 시작',leave:'동행 끝내기',dismiss:'헤어지기',cooperate:'현장에서 협력', 'end-cooperation':'협력 마치기'};
 
 const previousMeeting = '@met:';
+export const RECOMMENDED_STARTERS = Object.freeze(['남라온', '백해든', '원새벽', '사현서', '천태율']);
+
+function clipText(text, max = 92) {
+  const s = String(text || '').trim();
+  return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;
+}
+
+export function companionPreviewMarkup(choice, playerName = '') {
+  const raw = String(choice || '').trim();
+  const name = raw.startsWith(previousMeeting) ? raw.slice(previousMeeting.length) : raw;
+  if (!name || name === EMPTY_CHOICE) {
+    return '<div class="party-preview-empty"><strong>혼자 출발</strong><span>종문성 밀 다리를 혼자 건너며 장면 속에서 인연을 만들어 가.</span></div>';
+  }
+  if (name === custom) {
+    return '<div class="party-preview-empty"><strong>이름 직접 입력</strong><span>원하는 인물 이름을 적으면 종문성에서 그 인물과의 첫 만남이 열려.</span></div>';
+  }
+  const person = castPerson(name);
+  if (!person) {
+    return `<div class="party-preview-empty"><strong>${h(name)}</strong><span>종문성에서 이 인물과의 첫 만남으로 여정을 시작해.</span></div>`;
+  }
+  const prog = castProgression(person);
+  const career = castCareerLabel(prog);
+  const meta = [person.role, career && `Lv.${prog.level} ${career}`].filter(Boolean).join(' · ');
+  const partner = travelPartner(name, playerName?.trim());
+  return `<div class="party-preview-card">
+    <span class="party-preview-portrait" aria-hidden="true">${npcPortrait(name)}</span>
+    <div class="party-preview-copy">
+      <div class="party-preview-head"><strong>${h(person.name)}</strong>${meta ? `<span>${h(meta)}</span>` : ''}</div>
+      <p>${h(clipText(person.summary || person.profile?.brief || ''))}</p>
+      ${partner ? `<small class="party-preview-pair">동행 시 ${h(partner)}과(와) 함께 이동해.</small>` : ''}
+    </div>
+  </div>`;
+}
+
+function quickStartCards(playerName, choice) {
+  const own = String(playerName || '').trim();
+  const picks = RECOMMENDED_STARTERS.filter(name => name !== own);
+  const cards = picks.map(name => {
+    const person = castPerson(name);
+    const role = person?.role || '';
+    const pressed = choice === name;
+    return `<button type="button" class="party-quick-card" data-act="pick-start-party" data-person="${h(name)}" aria-pressed="${pressed}">` +
+      `<span class="party-quick-portrait" aria-hidden="true">${npcPortrait(name)}</span>` +
+      `<span class="party-quick-meta"><strong>${h(name)}</strong><small>${h(role)}</small></span>` +
+    '</button>';
+  }).join('');
+  return `<div class="party-quick-picks" role="group" aria-label="추천 첫 만남 인물">${cards}</div>`;
+}
 
 function personOptions(playerName, start, known=[]) {
   const label = name => {
@@ -34,8 +83,11 @@ function picker({playerName,choice='',customName='',start=false,disabled=false,k
 export function startPartyControls(player) {
   const names=listPartyNames(player.name?.trim());
   const choice=player.partyChoice ?? (player.firstMeeting ? names.includes(player.firstMeeting) ? player.firstMeeting : custom : '');
+  const previewChoice = choice === custom ? (player.partyCustom || player.firstMeeting || custom) : choice;
   return `<fieldset class="party-picker" data-party-picker data-player-name="${h(player.name)}"><legend>첫 만남</legend>
+    ${quickStartCards(player.name, choice)}
     ${picker({playerName:player.name, choice, customName:player.partyCustom || (choice===custom ? player.firstMeeting || '' : ''),start:true})}
+    <div class="party-start-preview" data-party-preview aria-live="polite">${companionPreviewMarkup(previewChoice, player.name)}</div>
     <label class="party-follow"><input type="checkbox" name="travelTogether"${choice ? '' : ' disabled'}${choice && player.travelTogether ? ' checked' : ''}>처음부터 함께 이동 · 등반자 포함 최대 ${MAX_PARTY_SIZE}명</label>
     </fieldset>`;
 }
@@ -153,16 +205,37 @@ export function readPartyAction(button) {
   return {action,name};
 }
 
+export function applyStartPartyPick(button) {
+  const box = button?.closest?.('[data-party-picker]');
+  const select = box?.querySelector?.('[name="partyChoice"]');
+  const person = button?.dataset?.person || '';
+  if (!box || !select || !person || box.hasAttribute('data-locked')) return false;
+  const current = selectValue(select);
+  const next = current === person ? '' : person;
+  select.value = next || EMPTY_CHOICE;
+  const follow = box.querySelector('[name="travelTogether"]');
+  if (follow) {
+    follow.disabled = !next;
+    follow.checked = Boolean(next);
+  }
+  select.dispatchEvent(new Event('change', {bubbles: true}));
+  return true;
+}
+
 export function syncPartyPicker(event) {
   const target=event.target;
   const nameChange=target.name==='name' && target.form?.id==='create-form';
   const box=nameChange ? target.form.querySelector('[data-party-picker]') : target.closest?.('[data-party-picker]');
   if (!box || box.hasAttribute('data-locked')) return;
   const select=box.querySelector('[name="partyChoice"]');
+  const ownName = (target.form?.elements?.namedItem('name')?.value ?? box.dataset.playerName ?? '').trim();
   if (nameChange) {
     const options=personOptions(target.value,true);
     const choice=selectValue(select);
     setSelectOptions(select,options,choice===target.value.trim() ? '' : choice);
+    for (const card of box.querySelectorAll('[data-act="pick-start-party"]')) {
+      card.hidden = Boolean(ownName && card.dataset.person === ownName);
+    }
   }
   const choice=selectValue(select);
   const manual=choice===custom;
@@ -171,11 +244,18 @@ export function syncPartyPicker(event) {
   nameField.disabled=!manual;
   nameField.required=manual;
   if (target.form && box.hasAttribute('data-player-name')) {
-    const ownName=(target.form.elements.namedItem('name')?.value ?? box.dataset.playerName).trim();
     const name=nameField.value.trim();
     const invalid=manual && nameField.value && !name ? '인물 이름을 적어 줘.' :
       manual && name && name===ownName ? '등반자와 다른 이름을 적어 줘.' : '';
     nameField.setCustomValidity(invalid);
+  }
+  for (const card of box.querySelectorAll('[data-act="pick-start-party"]')) {
+    card.setAttribute('aria-pressed', String(card.dataset.person === choice));
+  }
+  const preview = box.querySelector('[data-party-preview]');
+  if (preview) {
+    const previewChoice = manual ? (nameField.value.trim() || custom) : choice;
+    preview.innerHTML = companionPreviewMarkup(previewChoice, ownName);
   }
   const follow=box.querySelector('[name="travelTogether"]');
   if (follow) {

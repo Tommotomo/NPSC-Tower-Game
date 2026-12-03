@@ -251,7 +251,7 @@ export function createLocalModelClient({
     }
   }
 
-  async function generate(path, {system, prompt} = {}, {signal,onTelemetry} = {}) {
+  async function generate(path, {system, prompt} = {}, {signal,onTelemetry,onStage} = {}) {
     const guide = path === 'guide';
     if (generations.has(path)) throw new Error(guide ? '이전 캐릭터 가이드의 응답을 기다리고 있어.' : '이전 장면의 응답을 기다리고 있어.');
     const data = read();
@@ -297,9 +297,11 @@ export function createLocalModelClient({
         };
       }
       if (!guide) applyResponseSchema(body,provider,sceneResponseSchema(prompt));
+      onStage?.('requesting');
       const sent=fetchProvider(url,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal},send,observer);
       observer?.sent(provider,model,body);
       const response=await sent;
+      onStage?.('receiving');
       const payload = await response.json().catch(() => null);
       controller.signal.throwIfAborted();
       observer?.receive(payload,{complete:true});
@@ -316,8 +318,11 @@ export function createLocalModelClient({
     } catch (error) {
       if (controller.signal.aborted) {
         const timeout=controller.signal.reason==='timeout';
+        const userCancel=controller.signal.reason==='user-cancel';
         const message=timeout ? '모델 응답 시간이 지났어. 사용 내역을 확인한 뒤 다시 받아 줘.' :
-          guide ? '캐릭터 가이드 요청을 중단했어.' : '장면 요청이 중단됐어. 기록에서 같은 턴을 다시 받을 수 있어.';
+          guide ? '캐릭터 가이드 요청을 중단했어.' :
+          userCancel ? '장면 생성 요청을 중단했어. 같은 턴을 다시 받거나 기본 서술로 마칠 수 있어.' :
+          '장면 요청이 중단됐어. 기록에서 같은 턴을 다시 받을 수 있어.';
         error=Object.assign(new Error(message),{code:timeout ? 'provider_timeout' : 'cancelled'});
       }
       if (observer?.latest) error.telemetry=observer.latest;
@@ -407,8 +412,15 @@ export function createLocalModelClient({
     listModels,
     generate: (input, options) => generate('scene', input, options),
     guide: (input, options) => generate('guide', input, options),
-    cancelGeneration() {
-      for (const controller of generations.values()) controller.abort('pagehide');
+    cancelGeneration(reason = 'user-cancel') {
+      let cancelled = false;
+      for (const controller of generations.values()) {
+        if (!controller.signal.aborted) {
+          controller.abort(reason);
+          cancelled = true;
+        }
+      }
+      return cancelled;
     },
   };
 }

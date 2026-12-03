@@ -470,7 +470,7 @@ test('RP focus mode hides action choices in UI, omits choice instructions for AI
   assert.deepEqual(getComposerChoices(state), []);
 
   // Telemetry step label uses 정리 instead of 선택지 in RP Focus Mode
-  const teleRp = replyTelemetry({busy: true, link: {model: 'test'}, elapsedMs: 8300, rpFocus: true});
+  const teleRp = replyTelemetry({busy: true, link: {model: 'test'}, elapsedMs: 8300, stage: 'receiving', rpFocus: true});
   assert.match(teleRp, /정리 ●/);
   assert.doesNotMatch(teleRp, /선택지/);
 

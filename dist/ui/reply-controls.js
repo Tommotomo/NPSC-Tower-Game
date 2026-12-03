@@ -32,37 +32,58 @@ export function formatTelemetryElapsed(elapsedMs = 0) {
   return sec.toFixed(1) + 's';
 }
 
-export function telemetryPhase({changingModel = false, cachedAnswer = false, elapsedMs = 0} = {}) {
+export function telemetryPhase({changingModel = false, cachedAnswer = false, stage = null} = {}) {
   if (changingModel) return 'switch';
-  if (cachedAnswer) return 'save';
-  return (Number(elapsedMs) || 0) >= 7500 ? 'choices' : 'prose';
+  if (cachedAnswer || stage === 'save') return 'save';
+  if (stage === 'receiving' || stage === 'choices') return 'receiving';
+  if (stage === 'streaming') return 'streaming';
+  return 'requesting';
 }
 
-export function replyTelemetry({busy = false, changingModel = false, cachedAnswer = false, link = {}, elapsedMs = 0, rpFocus = false} = {}) {
+export function replyTelemetry({busy = false, changingModel = false, cachedAnswer = false, link = {}, elapsedMs = 0, rpFocus = false, stage = null, telemetry = null, canCancel = true} = {}) {
   if (!busy && !changingModel) return '';
-  const phase = telemetryPhase({changingModel, cachedAnswer, elapsedMs});
+  const phase = telemetryPhase({changingModel, cachedAnswer, stage});
   const statusText = changingModel
     ? '모델 전환 중'
-    : cachedAnswer
+    : phase === 'save'
       ? '받은 장면 저장 중'
-      : '장면 수신 중';
+      : phase === 'receiving'
+        ? '장면 정리 중'
+        : phase === 'streaming'
+          ? '응답 스트림 수신 중'
+          : '모델 응답 대기 중';
   const modelText = link?.model ? ' · ' + link.model : '';
+  const tokens = Number.isFinite(telemetry?.outputTokens) && telemetry.outputTokens > 0
+    ? '<span class="rt-tokens">' + escapeHTML(telemetry.outputTokens + ' tok') + '</span>'
+    : '';
+  const finalStep = rpFocus ? '정리' : '선택지';
   let stepsHTML;
   if (phase === 'switch') {
     stepsHTML = '<span class="rt-step is-done">모델 선택 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
       '<span class="rt-step is-active">연결 확인 ●</span>';
   } else if (phase === 'save') {
     stepsHTML = '<span class="rt-step is-done">선언 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
-      '<span class="rt-step is-done">서술 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-done">응답 수신 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
       '<span class="rt-step is-active">저장 ●</span>';
-  } else {
-    const proseDone = phase === 'choices';
-    const finalStep = rpFocus ? '정리' : '선택지';
+  } else if (phase === 'receiving') {
     stepsHTML = '<span class="rt-step is-done">선언 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
-      '<span class="rt-step ' + (proseDone ? 'is-done' : 'is-active') + '">서술 ' + (proseDone ? '✓' : '●') + '</span>' +
-      '<span class="rt-sep" aria-hidden="true">›</span>' +
-      '<span class="rt-step ' + (proseDone ? 'is-active' : 'is-pending') + '">' + finalStep + (proseDone ? ' ●' : '') + '</span>';
+      '<span class="rt-step is-done">응답 수신 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-active">' + finalStep + ' ●</span>';
+  } else if (phase === 'streaming') {
+    stepsHTML = '<span class="rt-step is-done">선언 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-active">응답 수신 ●</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-pending">' + finalStep + '</span>';
+  } else {
+    stepsHTML = '<span class="rt-step is-done">선언 ✓</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-active">모델 대기 ●</span><span class="rt-sep" aria-hidden="true">›</span>' +
+      '<span class="rt-step is-pending">' + finalStep + '</span>';
   }
+  const cancelBtn = busy && !changingModel && phase !== 'save' && canCancel
+    ? actionButton('요청 중단', 'cancel-ai', '', 'tower-btn secondary rt-cancel-btn', 'aria-label="진행 중인 AI 장면 요청 중단"')
+    : '';
+  const slowHint = busy && !changingModel && phase !== 'save' && (Number(elapsedMs) || 0) >= 20000
+    ? '<p class="rt-slow-hint" role="note">응답이 평소보다 길어지고 있어. <b>요청 중단</b> 후 다시 받거나 기본 서술로 마칠 수 있어.</p>'
+    : '';
   return '<div class="rt-inner">' +
     '<div class="rt-left">' +
       '<span class="rt-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
@@ -71,9 +92,12 @@ export function replyTelemetry({busy = false, changingModel = false, cachedAnswe
     '</div>' +
     '<div class="rt-right dossier-mono">' +
       '<span class="rt-steps" data-rt-steps>' + stepsHTML + '</span>' +
+      tokens +
       '<span class="rt-timer" data-rt-timer>' + escapeHTML(formatTelemetryElapsed(elapsedMs)) + '</span>' +
+      cancelBtn +
     '</div>' +
   '</div>' +
+  slowHint +
   '<div class="rt-scan-rail" aria-hidden="true"></div>';
 }
 
@@ -84,6 +108,7 @@ export function replyControls({practice, pending, busy, link, failure, cachedAns
     text = '모델을 바꾸는 중…';
   } else if (busy) {
     text = cachedAnswer ? '받은 장면 저장 중…' : link.model+' · 장면 작성 중…';
+    if (!cachedAnswer) actions = actionButton('요청 중단','cancel-ai','','tower-btn secondary','aria-label="진행 중인 AI 장면 요청 중단"');
   } else if (pending && cachedAnswer) {
     text = '받은 답변이 이 탭에 남아 있어.';
     actions = actionButton('받은 장면 저장','retry-ai');

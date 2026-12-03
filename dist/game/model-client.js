@@ -65,11 +65,12 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
     return {provider,model,configuredProviders:[...configuredProviders],registeredModels,roleplayInstructions:value.roleplayInstructions ?? ''};
   }
 
-  async function request(path, method, body, timeout, controller = new AbortController(), onTelemetry) {
+  async function request(path, method, body, timeout, controller = new AbortController(), onTelemetry, onStage) {
     const timer = setTimeout(() => controller.abort(),timeout);
     try {
       const generation = path === 'scene' || path === 'guide';
       const accept = generation ? 'application/x-ndjson, application/json' : 'application/json';
+      if (generation) onStage?.('requesting');
       const response = await send('/api/game-model/' + path,{
         method, credentials:'same-origin', mode:'same-origin', cache:'no-store', redirect:'error',
         headers:{'Accept':accept, ...(body ? {'Content-Type':'application/json'} : {}),
@@ -77,8 +78,8 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
         ...(body ? {body:JSON.stringify(body)} : {}), signal:controller.signal,
       });
       const streaming = onTelemetry && response.headers.get('content-type')?.includes('application/x-ndjson');
+      if (generation && response.ok) onStage?.(streaming ? 'streaming' : 'receiving');
       const data = streaming && response.body ? await readGenerationFrames(response, onTelemetry) : await response.json().catch(() => null);
-      if (data?.telemetry) onTelemetry?.(data.telemetry);
       const streamError = generation && response.ok && typeof data?.error === 'string';
       if (!response.ok || !data || streamError) {
         const error = new Error(typeof data?.error === 'string' ? data.error : '게임 모델 서버의 응답을 확인할 수 없어.');
@@ -92,6 +93,9 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
       if (controller.signal.aborted) {
         if (controller.signal.reason === 'cancel-guide' || (path === 'guide' && controller.signal.reason === 'pagehide')) {
           throw Object.assign(new Error('캐릭터 가이드 요청을 중단했어.'),{code:'cancelled'});
+        }
+        if (controller.signal.reason === 'user-cancel') {
+          throw Object.assign(new Error('장면 생성 요청을 중단했어. 같은 턴을 다시 받거나 기본 서술로 마칠 수 있어.'),{code:'cancelled'});
         }
         if (controller.signal.reason === 'pagehide') throw Object.assign(new Error('장면 요청이 중단됐어. 기록에서 같은 턴을 다시 받을 수 있어.'),{code:'cancelled'});
         throw new Error(path === 'scene' || path === 'guide' ? '모델 응답 시간이 지났어. 사용 내역을 확인한 뒤 다시 받아 줘.' : '게임 모델 서버의 응답 시간이 지났어.');
@@ -133,7 +137,7 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
     return pending;
   }
 
-  async function generate(path, {system,prompt} = {}, {signal, onTelemetry, onStart} = {}) {
+  async function generate(path, {system,prompt} = {}, {signal, onTelemetry, onStage, onStart} = {}) {
     const guide = path === 'guide';
     if (generations.has(path)) throw new Error(guide ? '이전 캐릭터 가이드의 응답을 기다리고 있어.' : '이전 장면의 응답을 기다리고 있어.');
     if (status.phase !== 'ready') throw new Error('게임 설정에서 모델과 API 키를 먼저 등록해 줘.');
@@ -147,7 +151,7 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
     generations.set(path,controller);
     try {
       onStart?.();
-      const result = await request(path,'POST',{system,prompt,expectedProvider,expectedModel},190000,controller,onTelemetry);
+      const result = await request(path,'POST',{system,prompt,expectedProvider,expectedModel},190000,controller,onTelemetry,onStage);
       if (typeof result.text !== 'string' || !result.text.trim() || result.text.length > 16000 ||
           typeof result.provider !== 'string' || !result.provider || typeof result.model !== 'string' || !result.model) {
         throw new Error(guide ? '모델이 캐릭터 가이드를 완성하지 못했어. 같은 답변으로 다시 시도해 줘.' : '모델이 완성된 장면을 보내지 못했어. 같은 장면을 다시 받을 수 있어.');
@@ -211,9 +215,16 @@ export function createModelClient({fetch: send = globalThis.fetch.bind(globalThi
       if (!Array.isArray(data.models)) throw new Error('모델 목록을 읽을 수 없어.');
       return data.models;
     },
-    cancelGeneration() {
-      if (local) { local.cancelGeneration(); return; }
-      for (const controller of generations.values()) controller.abort('pagehide');
+    cancelGeneration(reason = 'user-cancel') {
+      if (local) return local.cancelGeneration(reason);
+      let cancelled = false;
+      for (const controller of generations.values()) {
+        if (!controller.signal.aborted) {
+          controller.abort(reason);
+          cancelled = true;
+        }
+      }
+      return cancelled;
     },
     generate:(input,options) => runGeneration('scene',input,options),
     guide:(input,options) => runGeneration('guide',input,options),

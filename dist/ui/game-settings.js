@@ -141,7 +141,7 @@ const settingsTabs = [
 
 export function gameSettingsView({state,records=[],requestHistory=[],editDraft=null,preview=false,busy=false,modelOpen=false,activeTab='general',sfxSettings=sfx.getSettings(),displaySettings=displayPrefs.get(),visualTheme=visualThemePrefs.get()}) {
   if (modelOpen) return modelSettingsPanel(preview);
-  const guideLink = actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true});
+  const guideLink = preview ? actionLink('디자인 가이드','./design-system.html',{className:'tower-btn secondary game-guide-link',glyph:'arrow-up-right',newTab:true}) : '';
   if (editDraft && state) {
     return `<section class="vx-sheet vx-character">
       ${playerEditor({player:editDraft,origin:state.player,mode:'edit',currentLevel:getJobView(state).level})}${guideLink}</section>`;

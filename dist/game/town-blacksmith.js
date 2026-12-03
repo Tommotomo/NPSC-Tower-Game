@@ -45,6 +45,11 @@ export function townBlacksmithView(state,bag = [],equipment) {
       blocked,
     };
   }).sort((a,b) => b.wear-a.wear);
+  const wornOffers = offers.filter(item => item.wear > 0);
+  const repairAllCost = wornOffers.reduce((sum, item) => sum + item.repairCost, 0);
+  const repairAllBlocked = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.'
+    : !wornOffers.length ? '수리할 손상 장비가 없어.'
+    : state.field.coins < repairAllCost ? '일괄 수리에 필요한 보유금이 부족해.' : '';
   return {
     id:'blacksmith',
     service:'repair',
@@ -52,6 +57,9 @@ export function townBlacksmithView(state,bag = [],equipment) {
     place:state.place,
     description:'무기·방어구·장신구의 마모를 완전히 수리한다. 장착하지 않은 장비도 맡길 수 있다.',
     pricePerWear:BLACKSMITH_PRICE_PER_WEAR,
+    wornCount:wornOffers.length,
+    repairAllCost,
+    repairAllBlocked,
     offers,
   };
 }

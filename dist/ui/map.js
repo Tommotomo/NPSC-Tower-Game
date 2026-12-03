@@ -183,8 +183,59 @@ function routes(places, current, visited, selected, points, route) {
   return paths.join('');
 }
 
-function mapList(places, current, visited, selected, target, readonly, regional) {
-  return '<div class="floor-map__list">' + places.map(place => {
+export function mapZonesForPlaces(places) {
+  const zones = [];
+  const seen = new Map();
+  const town = places.find(p => p.id === 'tower0') || places.find(p => p.id === 'bellgate') || places.find(p => !Number.isInteger(p.towerFloor));
+  if (town) zones.push({key: 'town', label: '도시 · 0층 거점', targetId: town.id});
+  for (const place of places) {
+    if (!Number.isInteger(place.towerFloor) || place.towerFloor < 1) continue;
+    const zoneIndex = Math.floor((place.towerFloor - 1) / 10) + 1;
+    const key = 'Z' + String(zoneIndex).padStart(2, '0');
+    const zoneName = place.region?.split(' · ').at(-1) || `${(zoneIndex - 1) * 10 + 1}~${zoneIndex * 10}층`;
+    const existing = seen.get(key);
+    if (!existing) {
+      const entry = {key, label: `${key} ${zoneName} (${place.towerFloor}층)`, minFloor: place.towerFloor, maxFloor: place.towerFloor, targetId: place.id};
+      seen.set(key, entry);
+      zones.push(entry);
+    } else {
+      existing.minFloor = Math.min(existing.minFloor, place.towerFloor);
+      existing.maxFloor = Math.max(existing.maxFloor, place.towerFloor);
+      existing.targetId = place.id;
+      existing.label = `${key} ${zoneName} (${existing.minFloor === existing.maxFloor ? existing.maxFloor + '층' : existing.minFloor + '~' + existing.maxFloor + '층'})`;
+    }
+  }
+  return zones;
+}
+
+export function findMapMatch(places, query) {
+  const raw = String(query ?? '').trim();
+  if (!raw) return null;
+  const floorMatch = /^(\d{1,3})\s*층?$/u.exec(raw);
+  if (floorMatch) {
+    const num = Number(floorMatch[1]);
+    return places.find(p => p.towerFloor === num) || null;
+  }
+  const needle = raw.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, '');
+  return places.find(p => {
+    const hay = `${p.name} ${p.region || ''}`.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, '');
+    return hay.includes(needle);
+  }) || null;
+}
+
+function mapList(places, current, visited, selected, target, readonly, regional, search = '') {
+  const raw = String(search ?? '').trim();
+  const floorMatch = /^(\d{1,3})\s*층?$/u.exec(raw);
+  const needle = raw.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, '');
+  const filtered = !raw ? places : places.filter(place => {
+    if (floorMatch) return place.towerFloor === Number(floorMatch[1]);
+    const hay = `${place.name} ${place.region || ''}`.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, '');
+    return hay.includes(needle);
+  });
+  if (!filtered.length) {
+    return '<div class="floor-map__list"><p class="vx-empty">검색 조건과 일치하는 지점이 없어.</p></div>';
+  }
+  return '<div class="floor-map__list">' + filtered.map(place => {
     const { key } = pinState(place, current, visited, regional);
     const chosen = place.id === selected;
     const isCur = place.id === current;
@@ -211,7 +262,7 @@ function mapControls(zoom) {
     '<span>' + Math.round(zoom * 100) + '%</span>' + change(1, '지도 확대', '+') + '</div>';
 }
 
-export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1, state }) {
+export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1, state, search = '' }) {
   if (state) places = places.map(place=>chartedPlace(state,place));
   const base = readonly ? 'floor-peek' : 'floor-explore';
   const inList = view === 'list';
@@ -233,6 +284,20 @@ export function renderMap({ places, current, visited, selected, target = null, v
     id: base, label: mapName + ' 표시 방식', items: [['map', '지도'], ['list', '목록']],
     value: inList ? 'list' : 'map', action: 'map-view', className: 'floor-map__tabs'
   });
+  const zones = regional ? mapZonesForPlaces(places) : [];
+  const navBar = regional && places.length >= 4
+    ? '<div class="floor-map__nav" role="search" aria-label="지도 빠른 탐색">' +
+      actionButton('현위치', 'map-focus-here', '', 'tower-btn secondary floor-map__here-btn dossier-mono',
+        `data-id="${escape(current)}" title="현재 위치(${escape(at?.name || current)})로 지도 이동"`) +
+      (zones.length > 1
+        ? '<select class="floor-map__zone-select" data-map-zone-jump aria-label="구역 바로가기">' +
+          '<option value="">구역 바로가기…</option>' +
+          zones.map(z => `<option value="${escape(z.targetId)}">${escape(z.label)}</option>`).join('') +
+          '</select>'
+        : '') +
+      '<input type="search" class="floor-map__search" data-map-search placeholder="층수·지점 검색" value="' + escape(search) + '" aria-label="층수 또는 지점명 검색">' +
+      '</div>'
+    : '';
   const section = (key, content, active) => '<div class="floor-map__panel" id="' + base + '-panel-' + key +
     '" role="tabpanel" aria-labelledby="' + base + '-tab-' + key + '"' +
     (active ? '' : ' hidden') + '>' + content + '</div>';
@@ -247,8 +312,8 @@ export function renderMap({ places, current, visited, selected, target = null, v
 
   return '<section class="floor-map' + (regional ? ' floor-map--tower' : '') + '" aria-label="' + mapName + '">' +
     '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub" data-map-zone><span class="sr-only">현재 구역 </span>'+escape(currentZone)+'</strong>' + tabs + '</header>' +
-    directions + section('map', inList ? '' : graphic, !inList) +
-    section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional) : '', inList) +
+    navBar + directions + section('map', inList ? '' : graphic, !inList) +
+    section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional, search) : '', inList) +
     '</section>';
 }
 

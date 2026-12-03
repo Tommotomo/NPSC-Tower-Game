@@ -106,6 +106,98 @@ const ideas = {
   ],
 };
 
+export const CREATION_PRESETS = Object.freeze([
+  Object.freeze({
+    id: 'vanguard',
+    label: '선봉 검사',
+    caption: '앞열 돌파 · 높은 체력',
+    summary: 'STR 14 · VIT 13 · HP 45',
+    job: '수레 정비공',
+    origin: '겨울밀을 외상으로 들인 고향의 빚을 첫 운송 대금으로 갚으려 한다.',
+    skills: '바퀴살을 하나씩 두드려 소리만으로 축이 휜 쪽을 골라낸다. 무거운 공구와 검을 다루는 데 익숙하다.',
+    limits: '종이 울린 뒤에는 작은 소리를 놓쳐 곁에서 신호를 보낼 사람이 필요하다.',
+    stats: Object.freeze({STR: 14, DEX: 10, VIT: 13, INT: 8, WIS: 9, LUK: 10}),
+    resources: Object.freeze({hp: 45, maxHp: 45, mp: 15, maxMp: 15}),
+  }),
+  Object.freeze({
+    id: 'scout',
+    label: '탐사 정찰가',
+    caption: '길찾기 · 회피와 행운',
+    summary: 'DEX 14 · LUK 13 · WIS 12',
+    job: '수문 측량사',
+    origin: '수문이 열리기 전에 물에 잠길 길을 지도에 옮기려 한다.',
+    skills: '발자국과 수문 흔적을 빠르게 판독해 지름길과 함정을 먼저 짚어 낸다.',
+    limits: '돌아오지 못한 동료와 약속했다. 낯선 층에는 혼자 발을 들이지 않는다.',
+    stats: Object.freeze({STR: 9, DEX: 14, VIT: 10, INT: 10, WIS: 12, LUK: 13}),
+    resources: Object.freeze({hp: 36, maxHp: 36, mp: 20, maxMp: 20}),
+  }),
+  Object.freeze({
+    id: 'scholar',
+    label: '탑문 학자',
+    caption: '조사·해독 · 높은 마나',
+    summary: 'INT 15 · WIS 14 · MP 30',
+    job: '기록 복원사',
+    origin: '매년 오던 편지가 올해만 끊겼다. 마지막 봉투의 발송지를 찾아간다.',
+    skills: '젖은 기록지를 옆빛에 비춰 펜촉이 눌린 자국과 옛 문양의 뜻을 읽어 낸다.',
+    limits: '손이 젖으면 손끝으로 읽던 흔적이 한꺼번에 겹쳐 느껴진다.',
+    stats: Object.freeze({STR: 7, DEX: 9, VIT: 9, INT: 15, WIS: 14, LUK: 10}),
+    resources: Object.freeze({hp: 32, maxHp: 32, mp: 30, maxMp: 30}),
+  }),
+  Object.freeze({
+    id: 'healer',
+    label: '야전 치유사',
+    caption: '회복·중재 · 파티 지원',
+    summary: 'WIS 15 · INT 12 · VIT 12',
+    job: '야간 약사',
+    origin: '매년 오던 편지가 올해만 끊겼다. 마지막 봉투의 발송지를 찾아간다.',
+    skills: '응급 처치와 약초 배합에 능하며, 분쟁을 중재할 때는 각자의 말을 따로 듣고 정리한다.',
+    limits: '돌아오지 못한 동료와 약속했다. 낯선 층에는 혼자 발을 들이지 않는다.',
+    stats: Object.freeze({STR: 8, DEX: 10, VIT: 12, INT: 12, WIS: 15, LUK: 10}),
+    resources: Object.freeze({hp: 38, maxHp: 38, mp: 28, maxMp: 28}),
+  }),
+]);
+
+function creationPresetStrip(player) {
+  const buttons = CREATION_PRESETS.map(preset => {
+    const active = player?.presetId === preset.id;
+    return `<button type="button" class="tower-btn secondary creation-preset-btn" data-act="apply-creation-preset" data-preset="${h(preset.id)}" aria-pressed="${active}">` +
+      `<strong>${h(preset.label)}</strong>` +
+      `<span>${h(preset.caption)}</span>` +
+      `<small class="dossier-mono">${h(preset.summary)}</small>` +
+    '</button>';
+  }).join('');
+  return '<section class="creation-presets" aria-label="빠른 시작 프리셋">' +
+    '<div class="creation-presets-head"><strong data-side-type="emphasis">빠른 시작 프리셋</strong>' +
+    '<span data-side-type="helper">한 번 눌러 생업·동기·능력치를 채우고, 필요한 부분만 고쳐 쓸 수 있어.</span></div>' +
+    '<div class="creation-presets-grid" role="group" aria-label="등반자 프리셋 선택">' + buttons + '</div>' +
+  '</section>';
+}
+
+export function applyCreationPreset(form, presetId) {
+  const preset = CREATION_PRESETS.find(item => item.id === presetId);
+  if (!form || !preset) return null;
+  form.dataset.presetId = preset.id;
+  const setVal = (key, value) => {
+    const control = form.elements?.namedItem?.(key);
+    if (!control) return;
+    control.value = value == null ? '' : String(value);
+    if (typeof control.setCustomValidity === 'function') control.setCustomValidity('');
+  };
+  setVal('job', preset.job);
+  setVal('origin', preset.origin);
+  setVal('skills', preset.skills);
+  setVal('limits', preset.limits);
+  for (const [key, value] of Object.entries(preset.stats)) setVal(key, value);
+  setVal('maxHp', preset.resources.maxHp);
+  setVal('hp', preset.resources.hp);
+  setVal('maxMp', preset.resources.maxMp);
+  setVal('mp', preset.resources.mp);
+  for (const btn of form.querySelectorAll?.('[data-act="apply-creation-preset"]') || []) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.preset === preset.id));
+  }
+  return preset;
+}
+
 const multilineFields = new Set([
   'description','origin','appearance','personality','speech',
   'background','relationships','notes','abilityDetail','limits','skills',
@@ -239,7 +331,7 @@ function createForm(player) {
     bodyHTML:'<div class="player-direct-fields">'+content+'</div>'});
   return '<form id="create-form" class="player-editor player-creation" data-player-editor data-edit-mode="direct"'+
     ' data-preset-id="'+h(player.presetId || '')+'" autocomplete="off">'+
-    fields(['name','gender'])+ideaField(player,'job')+ideaField(player,'origin')+openingPreview(player)+
+    fields(['name','gender'])+creationPresetStrip(player)+ideaField(player,'job')+ideaField(player,'origin')+openingPreview(player)+
     '<div class="creation-details">'+
       section('기술·숙련과 약점',ideaField(player,'skills')+ideaField(player,'limits'))+
       section('인물 소개와 인연',fields(['description','appearance','personality','speech','background','relationships','notes'])+avatarField(player))+
@@ -451,6 +543,12 @@ export function bindPlayerEditor(root,{changed}) {
     if (!form || button.disabled) return;
     if (button.dataset.act === 'player-edit-tab') {
       selectPlayerEditTab(form, button.dataset.id);
+    } else if (button.dataset.act === 'apply-creation-preset') {
+      const preset = applyCreationPreset(form, button.dataset.preset);
+      if (preset) {
+        editorFeedback(form, `‘${preset.label}’ 프리셋을 채웠어. 능력치와 설정은 자유롭게 고쳐 쓸 수 있어.`);
+        update(form);
+      }
     } else if (button.dataset.act === 'use-idea') {
       const control = form.elements.namedItem(button.dataset.field);
       control.value = button.dataset.value;

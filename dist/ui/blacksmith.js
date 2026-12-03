@@ -48,6 +48,15 @@ export function blacksmithPane(smith, revision) {
   const worn = offers.filter(item => wearOf(item) > 0);
   const healthy = offers.filter(item => wearOf(item) === 0);
   const rate = Number(smith.pricePerWear) || 2;
+  const repairAllCost = Number(smith.repairAllCost) || worn.reduce((sum, item) => sum + (Number(item.repairCost ?? item.price) || 0), 0);
+  const repairAllReason = smith.repairAllBlocked || '';
+  const repairAllBar = worn.length >= 2
+    ? `<div class="kit-blacksmith-bulk">
+        <span class="kit-blacksmith-bulk-info">손상 장비 <b>${worn.length}종</b> 일괄 수리 · 총 ${renderMoney(repairAllCost)}</span>
+        ${actionButton(`모두 수리 (${repairAllCost}닢)`, 'field-action', '', 'tower-btn kit-action kit-blacksmith-repair-all',
+          `data-command="repair-all-gear" data-id="all" data-revision="${h(revision)}" data-shop-place="${h(smith.place)}" data-shop-id="blacksmith" aria-label="손상 장비 ${worn.length}종 ${repairAllCost}동화로 일괄 수리"${repairAllReason ? ` disabled title="${h(repairAllReason)}"` : ''}`)}
+      </div>`
+    : '';
   const groupHTML = (title, items, note = '') => items.length
     ? `<section class="kit-blacksmith-group">
         <h3 class="kit-section-bar"><span>${title}</span><b class="dossier-mono">${items.length}종</b><span class="kit-section-line" aria-hidden="true"></span>${note ? `<small>${note}</small>` : ''}</h3>
@@ -60,6 +69,7 @@ export function blacksmithPane(smith, revision) {
         <span>마모 1단계당</span>${renderMoney(rate)}<span>· <b>재료 없이 한 번에 완전 수리</b></span>
       </div>
       <span class="kit-blacksmith-note">${h(smith.description || '강화와 장비 효과는 그대로 유지돼.')}</span>
+      ${repairAllBar}
     </header>
     ${offers.length
       ? groupHTML('수리 필요한 장비', worn, '마모 심한 순') + groupHTML('상태 양호', healthy)

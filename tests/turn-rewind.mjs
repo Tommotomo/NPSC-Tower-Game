@@ -175,7 +175,7 @@ test('a missing intermediate checkpoint prevents even partial rewind mutations',
   assert.deepEqual(state,before);
 });
 
-test('sceneReading and journalArchive render inline 지우기 > 확인/취소 controls and reject stale confirmations', () => {
+test('sceneReading and journalArchive render inline 턴 되돌리기 > 상태 복원/취소 controls and reject stale confirmations', () => {
   const state = slot();
   playAI(state, '첫 번째 입력 지문이다.', '첫 번째 서술이다.', '첫 대사예요.');
   advanceScene(state, {kind: 'move', place: 'redforge', expectedTurn: state.turn}, false);
@@ -183,12 +183,14 @@ test('sceneReading and journalArchive render inline 지우기 > 확인/취소 co
 
   const reading = sceneReading(state);
   assert.match(reading, /data-act="request-turn-rewind"[^>]*data-turn="1"/);
+  assert.match(reading, /턴 되돌리기/);
   assert.match(reading, /data-act="request-turn-rewind"[^>]*data-turn="2"/);
   assert.match(reading, /data-act="request-turn-rewind"[^>]*data-turn="3"/);
 
   const target1 = turnRewindTarget(state, 1);
   const confirmingScene = sceneReading(state, {confirmingRewind: {turn: 1, id: target1.id, surface: 'scene'}});
-  assert.match(confirmingScene, /1~3턴 삭제/);
+  assert.match(confirmingScene, /1~3턴 롤백 \(상태 복원\)/);
+  assert.match(confirmingScene, /상태 복원/);
   assert.match(confirmingScene, /data-act="confirm-turn-rewind"[^>]*data-turn="1"/);
   assert.match(confirmingScene, /data-act="cancel-turn-rewind"[^>]*data-turn="1"/);
 

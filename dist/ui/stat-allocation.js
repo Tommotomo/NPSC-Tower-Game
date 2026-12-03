@@ -19,6 +19,14 @@ export function statAllocation(state,attributes) {
     const tipTitle=[finalText,sourceText,previewText].filter(Boolean).join(' · ');
     const command=actionButton('+','stat-invest','','tower-btn sb-stat-invest dossier-mono',
       `data-id="${code}" data-slot="${h(state.id)}" data-revision="${state.field.revision}" aria-label="${h(label)} 1포인트 투자" title="${h(canInvest ? `${label} +1 투자 (${previewText || sourceText})` : tipTitle)}"${canInvest ? '' : ' disabled'}`);
+    const bulk5 = canInvest && growth.available >= 5
+      ? actionButton('+5','stat-invest','','tower-btn secondary sb-stat-invest sb-stat-bulk dossier-mono',
+        `data-id="${code}" data-amount="5" data-slot="${h(state.id)}" data-revision="${state.field.revision}" aria-label="${h(label)} 5포인트 일괄 투자" title="${h(label)} +5 일괄 투자"`)
+      : '';
+    const bulkMax = canInvest && growth.available >= 2
+      ? actionButton('ALL','stat-invest','','tower-btn secondary sb-stat-invest sb-stat-bulk dossier-mono',
+        `data-id="${code}" data-amount="max" data-slot="${h(state.id)}" data-revision="${state.field.revision}" aria-label="${h(label)} 남은 ${growth.available}포인트 모두 투자" title="${h(label)} 남은 ${growth.available}P 전체 투자"`)
+      : '';
     return `<div class="sb-stat-cell sb-growth-cell" data-stat-code="${code}" title="${h(tipTitle)}">
       <div class="sb-stat-mini-left">
         <b class="sb-stat-code dossier-mono">${code}</b>
@@ -26,7 +34,7 @@ export function statAllocation(state,attributes) {
       </div>
       <div class="sb-stat-mini-right">
         <strong class="sb-stat-v dossier-mono${score>=15 ? ' is-high' : ''}">${Number.isFinite(score) ? gameNumber('stat:' + code, score) : '—'}</strong>
-        ${command}
+        ${command}${bulk5}${bulkMax}
       </div>
       <span class="sr-only">${h(finalText)} · ${h(sourceText)}${previewText ? ' · ' + h(previewText) : ''}</span>
       ${previewText ? `<span class="sb-stat-preview" hidden>${h(previewText)}</span>` : ''}
@@ -40,9 +48,9 @@ export function statAllocation(state,attributes) {
   </section>`;
 }
 
-export function applyStatInvestment(state,{id,slot,revision}) {
+export function applyStatInvestment(state,{id,slot,revision,amount}) {
   if (slot!==state.id) throw Error('현재 등반자의 상태창을 다시 열어 주세요.');
-  const result=investStat(state,id,Number(revision));
+  const result=investStat(state,id,Number(revision),amount === 'max' ? 'max' : amount ? Number(amount) : 1);
   if (!result.ok) throw Error(result.reason);
   return result;
 }

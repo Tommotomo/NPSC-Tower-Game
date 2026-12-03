@@ -803,6 +803,7 @@ function computeFieldView(s) {
         || (facInBag ? '이미 가방에 증서가 있어. 가방에서 사용해 개설해 줘.' : '')
         || (s.field.coins<pricing.price ? '보유금이 부족해.'
           : !whole(owned+1) ? '가방 보유 수량이 한도에 도달했어.' : '');
+      const maxBuyable = blocked ? 0 : item.facilityId ? 1 : Math.min(20, pricing.price > 0 ? Math.floor(s.field.coins / pricing.price) : 1);
       return decorateItem({
         ...item,
         ...row,
@@ -816,6 +817,7 @@ function computeFieldView(s) {
         giftKindLabel: giftKindLabel(item),
         icon: item.icon || resolveItemIcon(item),
         owned,
+        maxBuyable,
         action: 'town-buy',
         blocked,
       });
@@ -830,12 +832,13 @@ function computeFieldView(s) {
       const pricing = applyShopBuyDiscount(row.price, perks);
       const specialtyCap = isSpecialtyItem(item.id) ? MAX_DAILY_SPECIALTY_BUY : null;
       const boughtToday = specialtyCap
-        ? s.log.filter(line => line.role === 'system' && line.fieldAction === 'town-buy' && line.fieldId === item.id && line.townTrade?.day === currentTradeDay).length
+        ? s.log.reduce((sum, line) => sum + (line.role === 'system' && line.fieldAction === 'town-buy' && line.fieldId === item.id && line.townTrade?.day === currentTradeDay ? (line.townTrade?.quantity ?? 1) : 0), 0)
         : 0;
       const blocked = pending
         || (specialtyCap && boughtToday >= specialtyCap ? `오늘 이 특산품의 도매 한도(${specialtyCap}개)를 모두 구매했어. 내일 다시 입고돼.` : '')
         || (s.field.coins < pricing.price ? '보유금이 부족해.'
           : !whole(owned + 1) ? '가방 보유 수량이 한도에 도달했어.' : '');
+      const maxBuyable = blocked ? 0 : Math.min(20, pricing.price > 0 ? Math.floor(s.field.coins / pricing.price) : 1, specialtyCap ? Math.max(0, specialtyCap - boughtToday) : 20);
       return decorateItem({
         ...item,
         ...row,
@@ -850,6 +853,7 @@ function computeFieldView(s) {
         ...(specialtyCap ? {dailyBuyLimit: specialtyCap, dailyBought: boughtToday} : {}),
         icon: item.icon || resolveItemIcon(item),
         owned,
+        maxBuyable,
         action: 'town-buy',
         blocked,
       });
@@ -857,7 +861,7 @@ function computeFieldView(s) {
     stores.push({
       id: 'local',
       name: market?.merchant || localExtra.merchant,
-      offers: [...fieldStock.map(item => ({...item, action: 'town-buy'})), ...extraOffers],
+      offers: [...fieldStock.map(item => ({...item, maxBuyable: item.blocked ? 0 : item.key === 'potion' ? Math.min(20, Math.floor(s.field.coins / item.price)) : 1, action: 'town-buy'})), ...extraOffers],
     });
   }
   const atTownShop = stores.length > 0;
@@ -1039,13 +1043,19 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     const item=(buying ? shop.offers : view.sellOffers).find(row=>row.id===id);
     if (!item || item.blocked) throw Error(item?.blocked || '이 매장에서 지금 거래할 수 없는 물품이야.');
     if (buying) {
-      s.items[id]=item.owned+1;
-      s.field.coins-=item.price;
+      const qty = requestedQty == null ? 1 : Number(requestedQty);
+      const maxQty = item.maxBuyable ?? (item.blocked ? 0 : 1);
+      if (!Number.isSafeInteger(qty) || qty < 1 || qty > maxQty) throw Error('구매할 수량을 다시 확인해 줘.');
+      const totalCost = item.price * qty;
+      if (s.field.coins < totalCost) throw Error('보유금이 부족해.');
+      if (!whole(item.owned + qty)) throw Error('가방 보유 수량이 한도에 도달했어.');
+      s.items[id]=item.owned+qty;
+      s.field.coins-=totalCost;
       const discNote = item.priceDiscount > 0 && item.discountBy
         ? ` (${item.discountBy.name} 흥정 -${Math.round(item.discountRate * 100)}%)`
         : '';
-      message=shop.name+' · '+item.name+' ×1 구매 · '+formatMoney(item.price)+' 사용'+discNote+'.';
-      extra={townTrade:{shopId,day:view.tradeDay,price:item.price}};
+      message=shop.name+' · '+item.name+' ×'+qty+' 구매 · '+formatMoney(totalCost)+' 사용'+discNote+'.';
+      extra={townTrade:{shopId,day:view.tradeDay,price:totalCost,...(qty > 1 ? {quantity:qty} : {})}};
     } else {
       const {qty, total} = resolveSellQty(item);
       if (item.dynamic) {
@@ -1069,6 +1079,18 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     s.tower.npcTrail.wear[id] = 0;
     message = smith.name+' · '+item.name+' 수리 완료 · '+item.wearLabel+' → 상태 양호 · '+formatMoney(item.repairCost)+' 사용.';
     extra = {townRepair:{shopId,place:s.place,wearBefore:item.wear,price:item.repairCost}};
+  } else if (type === 'repair-all-gear') {
+    const smith = fieldView(s).blacksmith;
+    if (!smith || shopId !== smith.id || shopPlace !== s.place) throw Error('현재 마을의 대장간을 다시 선택해 줘.');
+    if (smith.repairAllBlocked) throw Error(smith.repairAllBlocked);
+    const worn = smith.offers.filter(row => row.wear > 0);
+    if (!worn.length) throw Error('수리할 손상 장비가 없어.');
+    const totalCost = worn.reduce((sum, row) => sum + row.repairCost, 0);
+    if (s.field.coins < totalCost) throw Error('일괄 수리에 필요한 보유금이 부족해.');
+    s.field.coins -= totalCost;
+    for (const row of worn) s.tower.npcTrail.wear[row.id] = 0;
+    message = smith.name+' · 손상 장비 '+worn.length+'종 일괄 수리 완료 · '+formatMoney(totalCost)+' 사용.';
+    extra = {townRepairAll:{shopId,place:s.place,count:worn.length,price:totalCost}};
   } else if (type === 'sell') {
     const view = fieldView(s);
     if (!view.mago && !at(s, 'prep')) throw Error('현재 위치에 물건을 되팔 상인이 없어.');
@@ -1100,7 +1122,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
   } else if (type === 'rain-zone') {
     message = chooseFirstRain(s,id);
   } else if (type === 'craft') {
-    const {text, ...details} = performCraft(s, id);
+    const {text, ...details} = performCraft(s, id, requestedQty);
     message = text;
     extra = details;
   } else if (type === 'claim-supply') {

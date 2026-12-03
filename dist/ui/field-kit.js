@@ -13,7 +13,7 @@ import {blacksmithPane} from './blacksmith.js';
 const tabs = [['quests','의뢰'], ['shop','상점'], ['bag','가방'], ['craft','제작·강화']];
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용',
-  sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기',
+  sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기', 'repair-gear':'수리하기', 'repair-all-gear':'손상 장비 일괄 수리',
   'deliver-quest':'납품 · 보상 받기', 'work-quest':'현장 수행 · 보상 받기', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', 'claim-supply':'일일 보급 수령', gift:'선물하기', 'heal-companion':'동료 치료'};
 const shopLabels = {general:'잡화점', equipment:'장비점', special:'특화 · 선물', local:'특산품점', blacksmith:'대장간'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
@@ -207,6 +207,43 @@ function sellTradeAttrs(model, shop) {
   return '';
 }
 
+export function filterAndSortItems(entries, {search = '', usableOnly = false, sort = 'default', hasInjured = false, isShop = false} = {}) {
+  const needle = String(search ?? '').normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, '');
+  let out = entries;
+  if (needle) {
+    out = out.filter(item => {
+      const hay = `${item.name || ''} ${item.category || ''} ${item.subcategory || ''} ${item.description || ''}`
+        .normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, '');
+      return hay.includes(needle);
+    });
+  }
+  if (!isShop && usableOnly) {
+    out = out.filter(item => Boolean((item.action === 'use' && !item.blocked) || (hasInjured && item.companionHeal > 0)));
+  }
+  if (sort === 'name') {
+    out = [...out].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
+  } else if (sort === 'qty') {
+    out = [...out].sort((a, b) => (b.quantity ?? b.owned ?? 0) - (a.quantity ?? a.owned ?? 0) || String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
+  } else if (sort === 'price') {
+    out = [...out].sort((a, b) => (a.price ?? 0) - (b.price ?? 0) || String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
+  }
+  return out;
+}
+
+const SORT_LABELS = {default:'기본순', name:'이름순', qty:'수량순', price:'가격순'};
+
+function itemSearchToolbar({search = '', usableOnly = false, sort = 'default', isShop = false, usableCount = 0} = {}) {
+  const sortLabel = SORT_LABELS[sort] || SORT_LABELS.default;
+  const usableToggle = !isShop
+    ? `<button type="button" class="kit-cat-chip kit-usable-toggle" data-act="kit-usable-only" aria-pressed="${Boolean(usableOnly)}" title="현재 층/상태에서 바로 쓸 수 있는 물품만 보기"><span>사용 가능</span><b class="dossier-mono">${h(usableCount)}</b></button>`
+    : '';
+  const sortToggle = `<button type="button" class="kit-cat-chip kit-sort-btn dossier-mono" data-act="kit-sort" data-id="${h(sort)}" title="정렬 방식 전환">정렬 · ${h(sortLabel)}</button>`;
+  return `<div class="kit-search-bar" role="search" aria-label="${isShop ? '상점 물품 검색' : '가방 물품 검색'}">
+    <input type="search" class="kit-search-input" data-kit-search placeholder="${isShop ? '상품명·설명 검색' : '아이템명·분류 검색'}" value="${h(search)}" aria-label="${isShop ? '상품 검색' : '가방 검색'}">
+    <div class="kit-search-controls">${usableToggle}${sortToggle}</div>
+  </div>`;
+}
+
 function itemFilter(entries, categories, selectedCategory, label) {
   const activeCat = selectedCategory !== 'all' && categories.some(cat => cat.id === selectedCategory) ? selectedCategory : 'all';
   const filterBar = '<div class="kit-cat-filters" role="group" aria-label="' + label + ' 카테고리 필터">' +
@@ -258,6 +295,17 @@ function shopBuyInspector(model, item, {tradeAttrs = '', actionLabel = null} = {
   if (!item) return '<aside class="kit-shop-inspector is-empty"><p class="kit-empty">선택할 상품이 없어.</p></aside>';
   const label = actionLabel || commandNames[item.action] || '1개 구매';
   const button = operation({...item, actionLabel: label}, model.revision, item.name + ' · ' + label, tradeAttrs);
+  const maxBuy = item.action === 'town-buy' ? Math.max(0, Number(item.maxBuyable) || 0) : 0;
+  const bulkQty = maxBuy >= 5 ? 5 : maxBuy >= 2 ? maxBuy : 0;
+  const bulkBtn = bulkQty >= 2 && !item.blocked
+    ? actionButton(
+      `${bulkQty}개 구매`,
+      'field-action',
+      '',
+      'tower-btn secondary kit-action kit-buy-bulk',
+      `data-command="town-buy" data-id="${h(item.id)}" data-revision="${h(model.revision)}" data-quantity="${h(bulkQty)}"${tradeAttrs} aria-label="${h(`${item.name} ${bulkQty}개 일괄 구매`)}"`,
+    )
+    : '';
   const canShowReason = item.blocked && (Boolean(tradeAttrs) || model.atShop);
   const metaText = [item.category, item.subcategory].filter(Boolean).join(' · ');
   const daily = item.daily ? '<span class="kit-daily">오늘 입고</span>' : '';
@@ -287,7 +335,7 @@ function shopBuyInspector(model, item, {tradeAttrs = '', actionLabel = null} = {
         <span class="kit-inspector-own">보유 <b>${h(item.owned)}</b>개</span>
         ${item.price > 0 ? `<span class="kit-inspector-price">${origPriceHTML}${renderMoney(item.price)}</span>` : ''}
       </div>
-      <div class="kit-inspector-actions">${button}</div>
+      <div class="kit-inspector-actions">${bulkBtn}${button}</div>
       ${canShowReason ? `<p class="kit-hint">${h(item.blocked)}</p>` : ''}
     </div>
   </aside>`;
@@ -358,7 +406,7 @@ function sellInspector(model, item, tradeAttrs) {
   </aside>`;
 }
 
-function sellGoodsPane(model, {shop = null, selectedCategory = 'all', selectedShopItem = null} = {}) {
+function sellGoodsPane(model, {shop = null, selectedCategory = 'all', selectedShopItem = null, search = '', sort = 'default'} = {}) {
   const entries = model.sellOffers || [];
   const location = placeById[model.shopPlace].name;
   const routeBanner = !model.atShop
@@ -373,15 +421,19 @@ function sellGoodsPane(model, {shop = null, selectedCategory = 'all', selectedSh
     ? `<div class="kit-sell-summary"><span>되팔 수 있는 물품 <b>${sellable.length}</b>종</span>${totalValue > 0 ? `<span class="kit-sell-total"><small>예상 총 매입가</small>${renderMoney(totalValue)}</span>` : ''}</div>`
     : '';
   const categories = summarizeItemCategories(entries);
-  const {filterBar, visible} = itemFilter(entries, categories, selectedCategory, '판매');
+  const {filterBar, visible: byCat} = itemFilter(entries, categories, selectedCategory, '판매');
+  const visible = filterAndSortItems(byCat, {search, sort, isShop: true});
+  const searchBar = itemSearchToolbar({search, sort, isShop: true});
   const tradeAttrs = sellTradeAttrs(model, shop);
   const active = (selectedShopItem && visible.find(item => item.id === selectedShopItem))
     || visible.find(item => !item.blocked && item.sellableQuantity >= 2)
     || visible.find(item => !item.blocked)
     || visible[0]
     || null;
-  const tiles = visible.map(item => shopTile(item, active?.id, {selling: true})).join('');
-  return routeBanner + summary + (categories.length > 1 ? filterBar : '') +
+  const tiles = visible.length
+    ? visible.map(item => shopTile(item, active?.id, {selling: true})).join('')
+    : '<p class="kit-empty">검색 조건과 일치하는 물품이 없어.</p>';
+  return routeBanner + summary + searchBar + (categories.length > 1 ? filterBar : '') +
     `<div class="kit-shop-split"><div class="kit-shop-shelf" role="group" aria-label="되팔 물품 목록">${tiles}</div>${sellInspector(model, active, tradeAttrs)}</div>`;
 }
 
@@ -491,7 +543,7 @@ function magoHistory(entries = []) {
     bodyHTML:'<ol>'+rows+'</ol>'});
 }
 
-function townGoods(model, shop, mode, selectedCategory, selectedShopItem = null) {
+function townGoods(model, shop, mode, selectedCategory, selectedShopItem = null, {search = '', sort = 'default'} = {}) {
   const selling = mode === 'sell';
   const stores = model.townShops.map(store => {
     const damaged = store.service === 'repair'
@@ -510,16 +562,20 @@ function townGoods(model, shop, mode, selectedCategory, selectedShopItem = null)
   </div>`;
   if (shop.service === 'repair') return toolbar + blacksmithPane(shop,model.revision);
   if (selling) {
-    return toolbar + sellGoodsPane(model, {shop, selectedCategory, selectedShopItem});
+    return toolbar + sellGoodsPane(model, {shop, selectedCategory, selectedShopItem, search, sort});
   }
   const entries = shop.offers;
   if (!entries.length) {
     return toolbar + '<p class="kit-empty">오늘은 입고된 물건이 없어.</p>';
   }
+  const visible = filterAndSortItems(entries, {search, sort, isShop: true});
+  const searchBar = itemSearchToolbar({search, sort, isShop: true});
   const tradeAttrs = ` data-shop-id="${h(shop.id)}" data-shop-place="${h(model.shopPlace)}" data-trade-day="${h(model.tradeDay)}"`;
-  const active = (selectedShopItem && entries.find(item => item.id === selectedShopItem)) || entries[0] || null;
-  const tiles = entries.map(item => shopTile(item, active?.id)).join('');
-  return toolbar + `<div class="kit-shop-split"><div class="kit-shop-shelf" role="group" aria-label="${h(shop.name)} 상품 목록">${tiles}</div>${shopBuyInspector(model, active, {tradeAttrs})}</div>`;
+  const active = (selectedShopItem && visible.find(item => item.id === selectedShopItem)) || visible[0] || null;
+  const tiles = visible.length
+    ? visible.map(item => shopTile(item, active?.id)).join('')
+    : '<p class="kit-empty">검색 조건과 일치하는 상품이 없어.</p>';
+  return toolbar + searchBar + `<div class="kit-shop-split"><div class="kit-shop-shelf" role="group" aria-label="${h(shop.name)} 상품 목록">${tiles}</div>${shopBuyInspector(model, active, {tradeAttrs})}</div>`;
 }
 
 function bagSlot(item, selectedItemId, equippedIds, hasInjured = false) {
@@ -536,7 +592,7 @@ function bagSlot(item, selectedItemId, equippedIds, hasInjured = false) {
       : canUseNow ? '<span class="kit-slot-dot" aria-hidden="true"></span>' : '') +
     (item.enhancement ? '<span class="kit-slot-enh dossier-mono" aria-hidden="true">+' + h(item.enhancement.level) + '</span>' : '') +
     pixel(item.icon, 'kit-slot-art') +
-    '<span class="sr-only">' + h(item.name) + '</span>' +
+    '<span class="kit-slot-name">' + h(item.name) + '</span>' +
     '<span class="kit-slot-qty dossier-mono">' + gameNumber('item:' + item.id, item.quantity) + '</span>' +
     '</button>';
 }
@@ -589,11 +645,11 @@ function bagDetailDock(model, item) {
   </article>`;
 }
 
-function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null, tradeMode = 'buy', selectedShopItem = null) {
+function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null, tradeMode = 'buy', selectedShopItem = null, {search = '', usableOnly = false, sort = 'default'} = {}) {
   const shop = tab === 'shop';
   const toolbar = shop ? `<div class="kit-shop-toolbar is-solo">${tradeModeSwitch(tradeMode, model.sellOffers, '물건 구매')}</div>` : '';
   if (shop && tradeMode === 'sell') {
-    return toolbar + sellGoodsPane(model, {selectedCategory, selectedShopItem});
+    return toolbar + sellGoodsPane(model, {selectedCategory, selectedShopItem, search, sort});
   }
   const entries = shop ? model.shop : model.bag;
   const location = placeById[model.shopPlace].name;
@@ -605,26 +661,33 @@ function itemsPane(model, tab, selectedCategory = 'all', selectedItem = null, tr
       (shop ? '현재 판매 중인 물품이 없어.' : '가방이 비었어. ' + h(location) + ' 상점에서 보급품을 살 수 있어.') + '</p>';
   }
   const categories = summarizeItemCategories(entries);
-  const {filterBar, visible} = itemFilter(entries, categories, selectedCategory, shop ? '상점' : '가방');
+  const {filterBar, visible: byCat} = itemFilter(entries, categories, selectedCategory, shop ? '상점' : '가방');
+  const hasInjured = Boolean(model.injuredCompanions?.length);
+  const usableCount = shop ? 0 : entries.filter(item => Boolean((item.action === 'use' && !item.blocked) || (hasInjured && item.companionHeal > 0))).length;
+  const searchBar = itemSearchToolbar({search, usableOnly, sort, isShop: shop, usableCount});
+  const visible = filterAndSortItems(byCat, {search, usableOnly, sort, hasInjured, isShop: shop});
 
   if (!shop) {
     const equippedIds = new Set((model.equipment || []).map(slot => slot.item?.id).filter(Boolean));
     const activeItem = selectedItem ? (visible.find(item => item.id === selectedItem) || null) : null;
     const activeItemId = activeItem?.id || null;
-    const hasInjured = Boolean(model.injuredCompanions?.length);
-    const gridHTML = '<div class="kit-bag-grid" role="group" aria-label="가방 슬롯">' +
-      visible.map(item => bagSlot(item, activeItemId, equippedIds, hasInjured)).join('') + '</div>';
+    const gridHTML = visible.length
+      ? '<div class="kit-bag-grid" role="group" aria-label="가방 슬롯">' +
+        visible.map(item => bagSlot(item, activeItemId, equippedIds, hasInjured)).join('') + '</div>'
+      : '<p class="kit-empty">조건에 맞는 물품이 없어.</p>';
     const inspectorHTML = activeItem
       ? bagDetailDock(model, activeItem)
       : '<aside class="kit-bag-placeholder"><p>아이템 슬롯을 선택하면 상세 정보와 사용·장착·되팔기 메뉴가 표시돼.</p></aside>';
-    return (categories.length > 1 ? filterBar : '') +
+    return searchBar + (categories.length > 1 ? filterBar : '') +
       '<div class="kit-bag-split"><div class="kit-bag-grid-scroll' + (activeItem ? ' has-selection' : '') + '">' + gridHTML + '</div>' +
       inspectorHTML + '</div>';
   }
 
   const active = (selectedShopItem && visible.find(item => item.id === selectedShopItem)) || visible[0] || null;
-  const tiles = visible.map(item => shopTile(item, active?.id)).join('');
-  return toolbar + mapLink + (categories.length > 1 ? filterBar : '') +
+  const tiles = visible.length
+    ? visible.map(item => shopTile(item, active?.id)).join('')
+    : '<p class="kit-empty">조건에 맞는 상품이 없어.</p>';
+  return toolbar + mapLink + searchBar + (categories.length > 1 ? filterBar : '') +
     `<div class="kit-shop-split"><div class="kit-shop-shelf" role="group" aria-label="상점 물품 목록">${tiles}</div>${shopBuyInspector(model, active)}</div>`;
 }
 
@@ -774,8 +837,14 @@ function craftAndEnhancePane(model, selectedSection = 'all') {
       <p class="kit-craft-desc">${h(recipe.result.description)}</p>
       <footer class="kit-craft-foot">
         <div class="kit-ing-list">${ings}</div>
-        ${actionButton(recipe.bonusActive ? '제작 (×2)' : '제작', 'field-action', '', 'tower-btn kit-action kit-craft-btn',
-          `data-command="craft" data-id="${h(recipe.id)}" data-revision="${h(model.revision)}" aria-label="${h(recipe.result.name + ' 제작')}"${recipe.blocked ? ' disabled title="' + h(recipe.blocked) + '"' : ''}`)}
+        <div class="kit-craft-actions">
+          ${recipe.craftable && (recipe.maxCraftable || 0) >= 2
+            ? actionButton(`×${Math.min(5, recipe.maxCraftable)} 제작`, 'field-action', '', 'tower-btn secondary kit-action kit-craft-bulk',
+              `data-command="craft" data-id="${h(recipe.id)}" data-quantity="${h(Math.min(5, recipe.maxCraftable))}" data-revision="${h(model.revision)}" aria-label="${h(`${recipe.result.name} ${Math.min(5, recipe.maxCraftable)}회 일괄 제작`)}"`)
+            : ''}
+          ${actionButton(recipe.bonusActive ? '제작 (×2)' : '제작', 'field-action', '', 'tower-btn kit-action kit-craft-btn',
+            `data-command="craft" data-id="${h(recipe.id)}" data-revision="${h(model.revision)}" aria-label="${h(recipe.result.name + ' 제작')}"${recipe.blocked ? ' disabled title="' + h(recipe.blocked) + '"' : ''}`)}
+        </div>
       </footer>
     </article>`;
   }).join('')}</div>`;
@@ -832,17 +901,18 @@ function kitTabsNav(id, current, model) {
   return `<div class="scene-tabs kit-tabs" role="tablist" aria-label="현장 수첩">${buttons}</div>`;
 }
 
-export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field-kit', category = 'all', selectedItem = null, selectedShopItem = null, shopId = 'general', tradeMode = 'buy'} = {}) {
+export function fieldKitPanel(state, tab = 'quests', {feedback = '', id = 'field-kit', category = 'all', selectedItem = null, selectedShopItem = null, shopId = 'general', tradeMode = 'buy', search = '', usableOnly = false, sort = 'default'} = {}) {
   const current = tabs.some(([key]) => key === tab) ? tab : 'quests';
   const model = fieldView(state);
   const shop = current === 'shop' && (model.townShops?.find(store => store.id === shopId) || model.townShops?.[0]);
   model.busy = Boolean(state.pendingReply);
   const nav = kitTabsNav(id, current, model);
+  const viewOpts = {search, usableOnly, sort};
   const pane = current === 'quests' ? questList(model,state.place,category)
     : current === 'craft' ? craftAndEnhancePane(model,category)
     : current === 'shop' && model.mago ? magoStock(model, tradeMode, category, selectedShopItem)
-    : shop ? townGoods(model,shop,tradeMode,category,selectedShopItem)
-    : itemsPane(model,current,category,current === 'bag' ? selectedItem : null, tradeMode, current === 'shop' ? selectedShopItem : null);
+    : shop ? townGoods(model,shop,tradeMode,category,selectedShopItem,viewOpts)
+    : itemsPane(model,current,category,current === 'bag' ? selectedItem : null, tradeMode, current === 'shop' ? selectedShopItem : null, viewOpts);
   const content = kitBar(state,model,current,shop) + (feedback ? '<p class="kit-feedback" role="status">' + h(feedback) + '</p>' : '') +
     pane + (current === 'shop' ? magoHistory(model.magoHistory) : '');
   return '<div class="field-kit">' + nav + tabs.map(([key]) => '<div id="' + h(id) + '-panel-' + key +

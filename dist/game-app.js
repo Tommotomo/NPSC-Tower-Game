@@ -26,8 +26,8 @@ import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
 import {PLACES, createGame, editLogEntry, isEditableLogEntry, isRpFocusMode, updatePlayerProfile} from './game/engine.js';
 import {changeParty, scenePerson} from './game/party.js';
 import {playerEdits} from './game/player-profile.js';
-import {campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
-import {exitLabel, objective, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
+import {applyStartPartyPick, campaignStartView, focusPartyMember, readPartyStart, readPartyAction, selectedCompanionName, syncPartyPicker} from './ui/party-controls.js';
+import {COMPOSER_STANCES, exitLabel, formatStanceDeclaration, objective, sceneView, createView, characterView, journalView, companionView} from './ui/views.js';
 import {focusPresenceCard, objectiveTargetRoom, renderPresenceIntelPanel, setPresenceConfirmation, showToast} from './ui/tactical-intel.js';
 import {bindPlayerEditor, readPlayerForm, onPlayerResourceInput, validatePlayerForm} from './ui/player-editor.js';
 import {selectStatusTab} from './ui/status-notebook.js';
@@ -36,7 +36,7 @@ import {applyNotebookJobAction} from './ui/job-notebook.js';
 import {applyStatInvestment,focusInvestedStat} from './ui/stat-allocation.js';
 import {bindJournalSearch,confirmTurnAnswerDeletion,refreshOpenJournal,resolveTurnRewindTarget} from './ui/scene-archive.js';
 import {logParagraphRange} from './ui/log-edit.js';
-import {bindMapPanning, chartedPlace, mapTravelPlan, routeButtonLabel, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
+import {bindMapPanning, chartedPlace, findMapMatch, mapTravelPlan, routeButtonLabel, mapPlaces, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './ui/map.js';
 import {bindModelPicker, formatTelemetryElapsed, modelPicker, replyControls, replyTelemetry, telemetryPhase} from './ui/reply-controls.js';
 import {themeButton} from './ui/theme.js';
 import {combatSfxForJob, combatSfxForTurn, looksLikeDiceDeclaration, sfx, sfxHeaderButton} from './ui/sfx.js';
@@ -83,8 +83,20 @@ const playWindows = createPlayWindows(windowLayer,{
 });
 const creationKey = 'npsc:tower:character-creation';
 const preview = {mapPick:'bellgate', mapView:'map', peekZoom:1};
-const stances = ['대화', '관찰', '행동'];
 let stanceIdx = 0;
+
+function syncStanceControl() {
+  const stance = COMPOSER_STANCES[stanceIdx % COMPOSER_STANCES.length];
+  const stanceBtn = $('stance-btn');
+  if (stanceBtn) {
+    stanceBtn.textContent = stance.label;
+    stanceBtn.dataset.stance = stance.id;
+    stanceBtn.title = stance.title;
+    stanceBtn.setAttribute('aria-label', stance.title);
+  }
+  const draft = $('draft');
+  if (draft) draft.placeholder = stance.placeholder;
+}
 
 let state, fault = '', creating = false;
 let creationDraft = {};
@@ -95,7 +107,7 @@ let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = n
 let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
 let closing = false, afterClose = null;
-let activeReplyKind = null, changingModel = false, replyError = '';
+let activeReplyKind = null, activeReplyStage = null, activeReplyTelemetry = null, changingModel = false, replyError = '';
 let regenerationDraft = null, regenerationSubmitPending = false;
 let waitStartedAt = 0, waitTimer = null;
 let shownSlot = null, draftTimer = null, draftDirty = false;
@@ -103,6 +115,7 @@ const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','shop','bag','craft']);
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, fieldBagItem = null, fieldShopItem = null;
+let fieldSearch = {shop:'', bag:''}, fieldUsableOnly = false, fieldSort = {shop:'default', bag:'default'}, mapSearch = '';
 let fieldShopId = 'general', fieldTradeMode = 'buy';
 let editingLog = null, savingLogEdit = false;
 let confirmingRewind = null, pendingRewindUndo = null;
@@ -356,12 +369,17 @@ function syncWaitingTelemetry(link = modelClient.status) {
   }
   if (telemetry) {
     const rpFocus = isRpFocusMode(state);
-    const phase = telemetryPhase({changingModel, cachedAnswer, elapsedMs});
-    const mode = `${phase}:${rpFocus ? 'rp' : 'std'}:${link?.model || ''}`;
+    const phase = telemetryPhase({changingModel, cachedAnswer, stage: activeReplyStage});
+    const slowFlag = elapsedMs >= 20000 ? 'slow' : 'ok';
+    const tok = activeReplyTelemetry?.outputTokens || '';
+    const mode = `${phase}:${rpFocus ? 'rp' : 'std'}:${link?.model || ''}:${slowFlag}:${tok}`;
     if (telemetry.hidden || telemetry.dataset.mode !== mode) {
       telemetry.hidden = false;
       telemetry.dataset.mode = mode;
-      telemetry.innerHTML = replyTelemetry({busy: Boolean(activeReplyKind), changingModel, cachedAnswer, link, elapsedMs, rpFocus});
+      telemetry.innerHTML = replyTelemetry({
+        busy: Boolean(activeReplyKind), changingModel, cachedAnswer, link, elapsedMs, rpFocus,
+        stage: activeReplyStage, telemetry: activeReplyTelemetry, canCancel: !designPreview,
+      });
     } else {
       const timerNode = telemetry.querySelector('[data-rt-timer]');
       if (timerNode) timerNode.textContent = formatTelemetryElapsed(elapsedMs);
@@ -392,6 +410,8 @@ function paintReplyControls() {
   const status = $('reply-controls');
   const picker = content.querySelector('[data-composer-model]');
   if (!state || !status || !picker) {
+    const onboardingNotice = content.querySelector('[data-creation-ai-notice]');
+    if (onboardingNotice) onboardingNotice.hidden = modelClient.status?.phase === 'ready';
     syncWaitingTelemetry();
     return;
   }
@@ -540,7 +560,11 @@ async function fetchSceneReply({basic=false,regenerate=false,instructions=''} = 
   const cached = !basic && answerCache.read(slot,id);
   const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   if (basic) sending = true;
-  else activeReplyKind = cached ? 'save' : regenerate ? 'regenerate' : 'generate';
+  else {
+    activeReplyKind = cached ? 'save' : regenerate ? 'regenerate' : 'generate';
+    activeReplyStage = cached ? 'save' : 'requesting';
+    activeReplyTelemetry = null;
+  }
   editingLog = null;
   replyError = '';
   paintReplyControls();
@@ -570,10 +594,27 @@ async function fetchSceneReply({basic=false,regenerate=false,instructions=''} = 
       const opening=target?.mode==='opening' ? buildRegenerateOpeningRequest(state) : null;
       if (requestModel && !localReplacement) {
         const request=opening || (target ? buildCompletedSceneRequest(state,target) : buildSceneRequest(state,id));
-        reply=await modelClient.generate(withRegenerationGuidance(request,instructions),{context:{...(opening ? {kind:'opening'} : {}),turn,playerName:state.player.name}});
+        reply=await modelClient.generate(withRegenerationGuidance(request,instructions),{
+          context:{...(opening ? {kind:'opening'} : {}),turn,playerName:state.player.name},
+          onStage(stage) {
+            if (!activeReplyKind) return;
+            activeReplyStage = stage;
+            syncWaitingTelemetry();
+          },
+          onTelemetry(frame) {
+            if (!activeReplyKind || !frame) return;
+            const outTok = frame.usage?.output ?? frame.outputTokens;
+            if (frame.phase === 'usage') activeReplyStage = frame.usageFinal ? 'receiving' : 'streaming';
+            if (Number.isFinite(outTok) && outTok > 0) {
+              activeReplyTelemetry = {...activeReplyTelemetry, outputTokens: outTok};
+            }
+            syncWaitingTelemetry();
+          },
+        });
         if (opening) reply={...reply,openingRequest:opening};
       }
       if (!sameTarget()) return;
+      if (activeReplyKind) { activeReplyStage = 'save'; syncWaitingTelemetry(); }
       const commit=(next,replyId,result)=>{
         if (opening) applyRegeneratedOpening(next,result,result.openingRequest ?? opening);
         else if (target) replaceCompletedScene(next,target,result);
@@ -621,10 +662,17 @@ async function fetchSceneReply({basic=false,regenerate=false,instructions=''} = 
     },target ? state.revision : undefined);
   } catch (error) {
     replyError = error.message || '장면을 받지 못했어. 같은 턴으로 다시 시도할 수 있어.';
-    sfx.play('fail');
+    if (error?.code === 'cancelled') {
+      sfx.play('click');
+      showToast('요청 중단', replyError);
+    } else sfx.play('fail');
   } finally {
     if (basic) sending = false;
-    else activeReplyKind = null;
+    else {
+      activeReplyKind = null;
+      activeReplyStage = null;
+      activeReplyTelemetry = null;
+    }
     paintReplyControls();
     if (refocusRegenerate && state?.id===slot && document.activeElement===document.body) {
       $('regenerate-scene')?.focus({preventScroll:true});
@@ -829,14 +877,13 @@ function renderGame() {
   }
   if (!playing()) {
     if (campaignPrompt && !creating) content.innerHTML = campaignStartView(state,{legacy:campaignPrompt.legacy});
-    else content.innerHTML = createView({form:creationDraft}) +
+    else content.innerHTML = createView({form:creationDraft,modelStatus:modelClient.status}) +
       (state ? '<div class="slots">' + btn('진행 중인 등반으로','cancel-new','arrow-left','link-btn') + '</div>' : '');
     if (dialog.open && activePanel === 'settings') renderPanel(peek);
     return;
   }
   showPlay();
-  const stanceBtn = $('stance-btn');
-  if (stanceBtn) stanceBtn.textContent = stances[stanceIdx];
+  syncStanceControl();
   if (sidebarMode()) renderRightHud();
   else $('play-tool')?.replaceChildren();
   if (dialog.open) renderPanel(peek);
@@ -871,7 +918,7 @@ function mapContent() {
   const place = byId.get(ui.mapPick) || byId.get(current);
   const target = playing() ? objectiveTargetRoom(state) : 'redforge';
   const map = renderMap({places:knownPlaces,current,visited,selected:place.id,target,
-    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1,state:record});
+    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1,state:record,search:mapSearch});
   const here = place.id === current;
   const plan = mapTravelPlan(record,knownPlaces,place.id);
   const adjacent = Boolean(plan.adjacent);
@@ -939,7 +986,8 @@ function renderInfoWindow(id,host,selectedCompanion) {
   let body;
   switch (id) {
     case 'field': body = fieldKitPanel(state,fieldTab,{feedback:fieldFeedback,id:'modal-field-kit',category:fieldCategories[fieldTab] || 'all',
-      selectedItem:fieldTab === 'bag' ? fieldBagItem : null,selectedShopItem:fieldTab === 'shop' ? fieldShopItem : null,shopId:fieldShopId,tradeMode:fieldTradeMode}); break;
+      selectedItem:fieldTab === 'bag' ? fieldBagItem : null,selectedShopItem:fieldTab === 'shop' ? fieldShopItem : null,shopId:fieldShopId,tradeMode:fieldTradeMode,
+      search:fieldSearch[fieldTab] || '',usableOnly:fieldUsableOnly,sort:fieldSort[fieldTab] || 'default'}); break;
     case 'journal':
       body = journalView(ctx);
       if (refreshOpenJournal(host,body)) return;
@@ -1094,7 +1142,7 @@ async function transactField(button) {
   const beforeLevel = getJobView(state).level;
   let receipt;
   if (!await update(next => { receipt = performFieldAction(next,command); })) {
-    if ((magoTrade || townTrade || resaleTrade || type === 'repair-gear') && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
+    if ((magoTrade || townTrade || resaleTrade || type === 'repair-gear' || type === 'repair-all-gear') && host?.isConnected) renderInfoWindow(host.dataset.panel,host);
     return;
   }
   if (type === 'use' || type === 'town-sell' || type === 'sell' || type === 'gift' || type === 'heal-companion') {
@@ -1107,7 +1155,7 @@ async function transactField(button) {
   }
   if (type === 'accept') sfx.play('questAccept');
   else if (type === 'cancel') sfx.play('questCancel');
-  else if (type === 'claim' || type === 'deliver-quest' || type === 'work-quest' || type === 'bond-task' || type === 'enhance' || type === 'repair-gear') sfx.play('questClaim');
+  else if (type === 'claim' || type === 'deliver-quest' || type === 'work-quest' || type === 'bond-task' || type === 'enhance' || type === 'repair-gear' || type === 'repair-all-gear') sfx.play('questClaim');
   else if (type === 'buy' || magoTrade || townTrade || type === 'sell' || type === 'craft' || type === 'mine-ore' || type === 'claim-supply') sfx.play('buy');
   else if (type === 'heal-companion') sfx.play('combatHeal');
   else if (type === 'use' || type === 'gift') sfx.play('use', {itemId: id});
@@ -1120,7 +1168,7 @@ async function transactField(button) {
   const retainFocus = host ? host.contains(document.activeElement) : !windowLayer.contains(document.activeElement);
   fieldFeedback = receipt;
   show();
-  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','repair-gear':'장비 수리','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴','claim-supply':'길드 일일 보급',gift:'선물','heal-companion':'동료 치료','deliver-quest':'의뢰 납품 · 완료','work-quest':'의뢰 수행 · 완료','bond-task':'인연 의뢰 · 완료'}[type];
+  const actionLabel = {equip:'장비 장착',unequip:'장비 해제','repair-gear':'장비 수리','repair-all-gear':'장비 일괄 수리','rain-zone':'첫비의 물뿌리개','town-buy':'물품 구매','town-sell':'물품 되팔기',sell:'물품 되팔기',craft:'현장 제작',enhance:'장비 강화','mine-ore':'광맥 채굴','claim-supply':'길드 일일 보급',gift:'선물','heal-companion':'동료 치료','deliver-quest':'의뢰 납품 · 완료','work-quest':'의뢰 수행 · 완료','bond-task':'인연 의뢰 · 완료'}[type];
   showToast(actionLabel || (magoTrade ? '마고 거래' : type === 'use' ? 'ITEM USE' : type === 'buy' ? 'PURCHASED' : type === 'claim' ? 'REWARD' : type === 'cancel' ? 'QUEST CANCEL' : 'QUEST'), receipt);
   if (!retainFocus) return;
   if (host) {
@@ -1132,7 +1180,7 @@ async function transactField(button) {
     (next || questFocus ||
       host.querySelector(`[data-act="kit-shop-item"][data-id="${CSS.escape(id)}"]`) ||
       ((townTrade || resaleTrade) && host.querySelector('[data-act="kit-trade-mode"][aria-pressed="true"]')) ||
-      (type === 'repair-gear' && host.querySelector('[data-act="kit-shop"][data-id="blacksmith"]')) ||
+      ((type === 'repair-gear' || type === 'repair-all-gear') && host.querySelector('[data-act="kit-shop"][data-id="blacksmith"]')) ||
       host.querySelector(`[data-act="kit-item"][data-id="${CSS.escape(id)}"]`) || host.querySelector('[data-act="field-tab"][aria-selected="true"]'))?.focus({preventScroll:true});
   } else focusAfterEquipmentAction($('play-status-rail'),button);
 }
@@ -1230,6 +1278,21 @@ function closePanel(then=null) {
   afterClose = then;
   if (history.state?.trainingPanel || history.state?.trainingMap) {closing = true; history.back();}
   else finishClose();
+}
+
+async function jumpMapToPlace(targetId, {center = true} = {}) {
+  if (!Object.hasOwn(places, targetId) || closing) return;
+  const inModal = dialog.open && activePanel === 'map';
+  if (!inModal && !sidebarMode()) return;
+  readPan();
+  const edit = ui => { ui.mapPick = targetId; ui.peekPan = peekScroll; };
+  if (playing()) { if (!await updateUI(edit)) return; }
+  else edit(preview);
+  sfx.play('ping');
+  if (inModal) renderPanel(peek);
+  else renderRightHud();
+  const host = inModal ? peek : $('play-tool');
+  if (center) revealMapSelection(host?.querySelector('.floor-map__viewport'), true);
 }
 
 async function adjustMap(trigger) {
@@ -1723,6 +1786,7 @@ function setGame(next) {
   clearTimeout(draftTimer); draftTimer=null; draftDirty=false;
   stopWaitingTimer();
   fieldTab = 'quests'; fieldFeedback = ''; fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}; fieldBagItem = null; fieldShopItem = null;
+  fieldSearch = {shop:'', bag:''}; fieldUsableOnly = false; fieldSort = {shop:'default', bag:'default'}; mapSearch = '';
   fieldShopId = 'general'; fieldTradeMode = 'buy';
   statusTab = 'status'; notebookOpen = false; bagCategory = 'all'; bagItem = null; relationFilter = 'all'; relationSort = 'score';
   journalSearch.reset();
@@ -1905,6 +1969,16 @@ document.addEventListener('click',async event => {
     return openPanel(id,button);
   }
   if (action === 'model-settings') {sfx.play('click'); return openModelSettings(button);}
+  if (action === 'open-model-onboarding') {
+    sfx.play('click');
+    settingsTab = 'ai';
+    return openModelSettings(button);
+  }
+  if (action === 'pick-start-party') {
+    sfx.play('click');
+    applyStartPartyPick(button);
+    return;
+  }
   if (action === 'close-model-settings') {
     sfx.play('click');
     modelOpen = false;
@@ -1916,6 +1990,7 @@ document.addEventListener('click',async event => {
   if (action === 'retry') {sfx.play('click'); return start();}
   if (fault || closing) return;
   if (['pick','map-view','zoom'].includes(action)) return adjustMap(button);
+  if (action === 'map-focus-here') return jumpMapToPlace(id || state?.place || 'bellgate', {center:true});
   if (action === 'cancel-campaign-start' && campaignPrompt && !switching) {
     sfx.play('click');
     switching = true;
@@ -2157,9 +2232,8 @@ document.addEventListener('click',async event => {
   }
   if (action === 'cycle-stance') {
     sfx.play('click');
-    stanceIdx = (stanceIdx + 1) % stances.length;
-    const stanceBtn = $('stance-btn');
-    if (stanceBtn) stanceBtn.textContent = stances[stanceIdx];
+    stanceIdx = (stanceIdx + 1) % COMPOSER_STANCES.length;
+    syncStanceControl();
     return;
   }
   if (action === 'inspect-clue') {
@@ -2228,6 +2302,23 @@ document.addEventListener('click',async event => {
   if (fieldHost && action === 'field-tab') return changeFieldTab(id,fieldHost);
   if (fieldHost && (action === 'kit-shop' || action === 'kit-trade-mode')) return changeShopControl(action,id,fieldHost);
   if (fieldHost && action === 'kit-category') return changeFieldCategory(id,fieldHost);
+  if (fieldHost && action === 'kit-usable-only') {
+    sfx.play('click');
+    fieldUsableOnly = !fieldUsableOnly;
+    fieldBagItem = null;
+    renderInfoWindow('field', fieldHost);
+    fieldHost.querySelector('[data-act="kit-usable-only"]')?.focus({preventScroll:true});
+    return;
+  }
+  if (fieldHost && action === 'kit-sort') {
+    sfx.play('click');
+    const order = fieldTab === 'shop' ? ['default','name','price'] : ['default','name','qty'];
+    const cur = fieldSort[fieldTab] || 'default';
+    fieldSort = {...fieldSort, [fieldTab]: order[(order.indexOf(cur) + 1) % order.length]};
+    renderInfoWindow('field', fieldHost);
+    fieldHost.querySelector('[data-act="kit-sort"]')?.focus({preventScroll:true});
+    return;
+  }
   if (fieldHost && (action === 'kit-item' || action === 'kit-item-close')) {
     return selectFieldBagItem(action === 'kit-item' ? id : null,fieldHost);
   }
@@ -2264,6 +2355,14 @@ document.addEventListener('click',async event => {
   if (action === 'confirm-turn-rewind') return confirmTurnRewind(button);
   if (action === 'cancel-turn-rewind') return cancelTurnRewind();
   if (action === 'cancel-log-edit') return cancelLogEdit();
+  if (action === 'cancel-ai') {
+    if (activeReplyKind && !designPreview) {
+      sfx.play('click');
+      modelClient.cancelGeneration('user-cancel');
+      announce('진행 중인 장면 생성 요청을 중단했어.');
+    }
+    return;
+  }
   if (action === 'connect-ai') {sfx.play('click'); return refreshModelSettings();}
   if (action === 'regenerate-scene' || action === 'retry-ai') {
     return void requestRegeneration(button,{regenerate:action==='regenerate-scene' || !state.pendingReply});
@@ -2297,12 +2396,42 @@ document.addEventListener('click',event => {
 document.addEventListener(VISUAL_THEME_EVENT, syncDisplayPrefsUI);
 document.addEventListener('input',event => {
   if (event.target.id === 'draft') { rememberDraft(event.target); updateSendButton(); }
+  if (event.target.matches?.('[data-kit-search]') && !event.isComposing) {
+    const fieldHost = event.target.closest('#window-field');
+    if (fieldHost && (fieldTab === 'bag' || fieldTab === 'shop')) {
+      const val = event.target.value;
+      const pos = event.target.selectionStart ?? val.length;
+      fieldSearch = {...fieldSearch, [fieldTab]: val};
+      renderInfoWindow('field', fieldHost);
+      const nextInput = fieldHost.querySelector('[data-kit-search]');
+      if (nextInput) { nextInput.focus({preventScroll:true}); try { nextInput.setSelectionRange(pos, pos); } catch {} }
+    }
+  }
+  if (event.target.matches?.('[data-map-search]') && !event.isComposing) {
+    const val = event.target.value;
+    const pos = event.target.selectionStart ?? val.length;
+    mapSearch = val;
+    const inModal = dialog.open && activePanel === 'map';
+    if (mapUI().mapView === 'list') {
+      if (inModal) renderPanel(peek);
+      else renderRightHud();
+      const host = inModal ? peek : $('play-tool');
+      const nextInput = host?.querySelector('[data-map-search]');
+      if (nextInput) { nextInput.focus({preventScroll:true}); try { nextInput.setSelectionRange(pos, pos); } catch {} }
+    }
+  }
   if (event.target.matches?.('[data-sfx-volume]')) {
     sfx.setVolume(Number(event.target.value) / 100);
     syncSfxUI();
   }
 });
 document.addEventListener('change',async event => {
+  if (event.target.matches?.('[data-map-zone-jump]')) {
+    const targetId = event.target.value;
+    event.target.value = '';
+    if (targetId) await jumpMapToPlace(targetId, {center:true});
+    return;
+  }
   if (event.target.matches?.('[data-save-import]')) {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -2352,6 +2481,17 @@ document.addEventListener('keydown',event => {
     event.preventDefault();
     return;
   }
+  if (event.target.matches?.('[data-map-search]')) {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      const record = playing() ? state : null;
+      const current = record?.place || 'bellgate';
+      const known = mapPlaces(record, current);
+      const match = findMapMatch(known, event.target.value);
+      if (match) void jumpMapToPlace(match.id, {center: true});
+    }
+    return;
+  }
   if (event.target.id === 'draft') {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
@@ -2360,15 +2500,52 @@ document.addEventListener('keydown',event => {
   }
   if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
   const active = document.activeElement;
+  if (event.key === 'Escape' && playing() && !dialog.open) {
+    const topWin = [...windowLayer.querySelectorAll('.play-window')].at(-1);
+    if (topWin?.dataset.panel) {
+      event.preventDefault();
+      playWindows.close(topWin.dataset.panel);
+      return;
+    }
+  }
   if (active?.closest('.play-window')) return;
   if (active?.matches('input, textarea, select, wa-select, [contenteditable="true"]')) return;
-  if (playing() && !dialog.open && canAct() && (event.key === '1' || event.key === '2')) {
+  if (!playing() || dialog.open) return;
+  if (event.key === '/') {
+    const draft = $('draft');
+    if (draft) {
+      event.preventDefault();
+      draft.focus({preventScroll:true});
+    }
+    return;
+  }
+  if (canAct() && (event.key === '1' || event.key === '2')) {
     const idx = Number(event.key) - 1;
     const button = $('action-form')?.querySelector(`[data-act="choose"][data-id="${idx}"]:enabled`);
     if (button) {
       event.preventDefault();
       button.click();
     }
+    return;
+  }
+  const lower = event.key.toLowerCase();
+  if (lower === 'q') {
+    event.preventDefault();
+    fieldTab = 'quests';
+    openPanel('field');
+  } else if (lower === 'b') {
+    event.preventDefault();
+    fieldTab = 'bag';
+    openPanel('field');
+  } else if (lower === 'm') {
+    event.preventDefault();
+    openPanel('map');
+  } else if (lower === 'j') {
+    event.preventDefault();
+    openPanel('journal');
+  } else if (lower === 'c') {
+    event.preventDefault();
+    openPanel('character');
   }
 });
 document.addEventListener('submit',async event => {
@@ -2386,7 +2563,9 @@ document.addEventListener('submit',async event => {
     event.preventDefault();
     if (!playing() || dialog.open) return;
     const field = $('draft');
-    chooseScene('act',field.value,Number(event.target.dataset.turn));
+    const submitted = formatStanceDeclaration(stanceIdx, field.value);
+    if (!submitted) return;
+    chooseScene('act', submitted, Number(event.target.dataset.turn));
     field.focus({preventScroll:true});
     return;
   }
@@ -2465,7 +2644,7 @@ window.addEventListener('pageshow',event => {
 window.addEventListener('pagehide',() => {
   dismissRegenerationDialog();
   stopWaitingTimer();
-  if (!designPreview) modelClient.cancelGeneration();
+  if (!designPreview) modelClient.cancelGeneration('pagehide');
   saveDraft();
   if (!playing() || activePanel !== 'map' || !panelHost()?.querySelector('.floor-map__viewport')) return;
   readPan();

@@ -204,6 +204,7 @@ export function craftRecipesView(state) {
     });
     const missing = ingredients.find(ing => !ing.ok);
     const blocked = pending || (missing ? `${missing.label} ×${missing.qty} 필요` : '');
+    const maxCraftable = blocked ? 0 : Math.min(20, ...ingredients.map(ing => Math.floor(ing.owned / ing.qty)));
     const bonusEligible = isCraftBonusItem(result);
     const bonusActive = bonusEligible && perks.craftBonusRemaining > 0;
     return {
@@ -211,6 +212,7 @@ export function craftRecipesView(state) {
       result,
       ownedResult: state.items?.[result.id] || 0,
       outputQuantity: bonusActive ? 2 : 1,
+      maxCraftable,
       bonusEligible,
       bonusActive,
       craftDailyBonus: perks.craftDailyBonus,
@@ -223,29 +225,36 @@ export function craftRecipesView(state) {
   });
 }
 
-export function performCraft(state, recipeId) {
+export function performCraft(state, recipeId, requestedQty = 1) {
   const recipe = CRAFT_RECIPES.find(r => r.id === recipeId);
   if (!recipe) throw Error('알 수 없는 제작 레시피야.');
   const view = craftRecipesView(state).find(r => r.id === recipeId);
   if (!view || view.blocked) throw Error(view?.blocked || '재료가 부족해 제작할 수 없어.');
-  for (const spec of recipe.ingredients) {
-    if (!consumeIngredient(state, spec)) throw Error('재료가 부족해 제작할 수 없어.');
+  const count = requestedQty == null ? 1 : Number(requestedQty);
+  if (!Number.isSafeInteger(count) || count < 1 || count > view.maxCraftable) {
+    throw Error('제작할 수량을 다시 확인해 줘.');
+  }
+  for (let i = 0; i < count; i++) {
+    for (const spec of recipe.ingredients) {
+      if (!consumeIngredient(state, spec)) throw Error('재료가 부족해 제작할 수 없어.');
+    }
   }
   const result = view.result;
-  const qty = view.bonusActive ? 2 : 1;
-  state.items[result.id] = (state.items[result.id] || 0) + qty;
-  if (view.bonusActive) {
+  const bonusCount = view.bonusActive ? Math.min(count, view.craftBonusRemaining) : 0;
+  const totalQty = count + bonusCount;
+  state.items[result.id] = (state.items[result.id] || 0) + totalQty;
+  if (bonusCount > 0) {
     const bonusDay = currentPerkDay(state);
     const by = view.craftBy?.name || '동행자';
-    const remainAfter = Math.max(0, view.craftBonusRemaining - 1);
+    const remainAfter = Math.max(0, view.craftBonusRemaining - bonusCount);
     return {
-      text: `현장 제작 완료 · ${result.name} ×${qty} 획득 (${by} 협조 보너스 +1 · 오늘 남은 보너스 ${remainAfter}/${view.craftDailyBonus}회).`,
-      crafted: {recipeId, itemId: result.id, name: result.name, quantity: qty, bonusDay, bonusCount: 1, bonusBy: by},
+      text: `현장 제작 완료 · ${result.name} ×${totalQty} 획득 (${by} 협조 보너스 +${bonusCount} · 오늘 남은 보너스 ${remainAfter}/${view.craftDailyBonus}회).`,
+      crafted: {recipeId, itemId: result.id, name: result.name, quantity: totalQty, bonusDay, bonusCount, bonusBy: by},
     };
   }
   return {
-    text: `현장 제작 완료 · ${result.name} ×1 획득.`,
-    crafted: {recipeId, itemId: result.id, name: result.name, quantity: 1},
+    text: `현장 제작 완료 · ${result.name} ×${totalQty} 획득.`,
+    crafted: {recipeId, itemId: result.id, name: result.name, quantity: totalQty},
   };
 }
 

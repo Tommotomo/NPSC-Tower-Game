@@ -17,7 +17,7 @@ const clean = text => text.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s
 export function turnAnswerDeleteButton(state,turn) {
   const target=turnAnswerTarget(state,turn);
   if (!target) return '';
-  const label = h(turn)+'턴 답변 삭제';
+  const label = h(turn)+'턴 답변 서술만 삭제 (게임 상태 유지)';
   return actionButton('','delete-turn-answer','trash','turn-answer-delete',
     `data-slot="${h(state.id)}" data-turn="${h(turn)}" data-id="${h(target.id)}" data-answer-token="${h(target.token)}" aria-label="${label}" title="${label}"`);
 }
@@ -46,20 +46,22 @@ export function turnRewindControl(state, turn, {confirmingRewind = null, surface
   );
   const attrs = `data-slot="${h(state.id)}" data-turn="${h(target.turn)}" data-id="${h(target.id)}" data-rewind-token="${h(target.token)}" data-surface="${h(surface)}"`;
   if (confirming) {
-    const scope = target.removedTurns === 1 ? `${target.turn}턴 삭제` : `${target.turn}~${target.fromTurn}턴 삭제`;
+    const scope = target.removedTurns === 1
+      ? `${target.turn}턴 롤백 (상태 복원)`
+      : `${target.turn}~${target.fromTurn}턴 롤백 (상태 복원)`;
     const confirmTip = target.removedTurns === 1
-      ? `${target.turn}턴 입력·결과와 메모리를 지우고 ${target.toTurn}턴으로 되돌립니다 (15초간 되돌리기 가능)`
-      : `${target.turn}턴부터 ${target.fromTurn}턴까지(${target.removedTurns}턴) 로그·메모리를 지우고 ${target.toTurn}턴으로 되돌립니다 (15초간 되돌리기 가능)`;
-    return `<span class="turn-rewind-confirm dossier-mono" role="group" aria-label="${h(target.turn)}턴부터 지우기 확인">`
+      ? `${target.turn}턴 입력·결과와 동화·아이템·위치를 모두 ${target.toTurn}턴 상태로 되돌립니다 (15초간 되돌리기 가능)`
+      : `${target.turn}턴부터 ${target.fromTurn}턴까지(${target.removedTurns}턴) 로그와 모든 게임 상태를 ${target.toTurn}턴으로 되돌립니다 (15초간 되돌리기 가능)`;
+    return `<span class="turn-rewind-confirm dossier-mono" role="group" aria-label="${h(target.turn)}턴 이전으로 상태 되돌리기 확인">`
       + `<span class="turn-rewind-scope">${h(scope)}</span>`
-      + `<button type="button" class="turn-rewind-ok" data-act="confirm-turn-rewind" ${attrs} title="${h(confirmTip)}"${busy ? ' disabled' : ''}>확인</button>`
+      + `<button type="button" class="turn-rewind-ok" data-act="confirm-turn-rewind" ${attrs} title="${h(confirmTip)}"${busy ? ' disabled' : ''}>상태 복원</button>`
       + `<button type="button" class="turn-rewind-cancel" data-act="cancel-turn-rewind" data-turn="${h(target.turn)}" data-id="${h(target.id)}" data-surface="${h(surface)}">취소</button>`
       + `</span>`;
   }
   const tip = target.removedTurns === 1
-    ? `${target.turn}턴 입력 지문과 결과를 지우고 ${target.toTurn}턴으로 되돌리기`
-    : `${target.turn}턴부터 최신 ${target.fromTurn}턴까지(${target.removedTurns}턴) 로그와 메모리를 지우고 ${target.toTurn}턴으로 되돌리기`;
-  return `<button type="button" class="turn-rewind-trigger dossier-mono" data-act="request-turn-rewind" ${attrs} aria-label="${h(target.turn)}턴부터 지우기" title="${h(tip)}"${busy ? ' disabled' : ''}>지우기</button>`;
+    ? `${target.turn}턴을 취소하고 게임 전체 상태를 ${target.toTurn}턴으로 되돌리기`
+    : `${target.turn}턴부터 최신 ${target.fromTurn}턴까지(${target.removedTurns}턴)를 취소하고 게임 상태를 ${target.toTurn}턴으로 되돌리기`;
+  return `<button type="button" class="turn-rewind-trigger dossier-mono" data-act="request-turn-rewind" ${attrs} aria-label="${h(target.turn)}턴 이전으로 상태 되돌리기" title="${h(tip)}"${busy ? ' disabled' : ''}>턴 되돌리기</button>`;
 }
 
 function exchange(state, scene, query, {byId = null, editingLogId = null, confirmingRewind = null, busy = false, deleteButton = ''} = {}) {

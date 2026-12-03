@@ -48,7 +48,7 @@ export function effectiveStat(state,key) {
   return Number.isInteger(base) ? base+extra : extra || null;
 }
 
-export function investStat(state,key,expectedRevision) {
+export function investStat(state,key,expectedRevision,amount=1) {
   const reject=reason=>({ok:false,state,reason});
   if (state.pendingReply) return reject('진행 중인 장면을 먼저 마쳐 주세요.');
   if (expectedRevision!==state.field?.revision || !Number.isSafeInteger(expectedRevision)) return reject('능력치 기록이 바뀌었습니다. 현재 수치를 확인해 주세요.');
@@ -56,11 +56,15 @@ export function investStat(state,key,expectedRevision) {
   if (!statNames.has(key)) return reject('배분할 능력치를 선택해 주세요.');
   const {available}=statGrowthView(state);
   if (available<1) return reject('사용할 능력치 포인트가 없습니다.');
+  const spend = amount === 'max' ? available : Number(amount);
+  if (!Number.isSafeInteger(spend) || spend < 1 || spend > available) {
+    return reject('투자할 포인트 수량을 확인해 주세요.');
+  }
   const next=structuredClone(state);
   const before=effectiveStat(state,key);
-  next.career.statGrowth.allocated[key]++;
+  next.career.statGrowth.allocated[key]+=spend;
   next.field.revision++;
-  const text=statNames.get(key)+' ('+key+') '+(before ?? '미기록')+' → '+effectiveStat(next,key)+' · 능력치 포인트 1P 사용 · 잔여 '+(available-1)+'P';
-  next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,text,statInvestment:key});
-  return {ok:true,state:next,text};
+  const text=statNames.get(key)+' ('+key+') '+(before ?? '미기록')+' → '+effectiveStat(next,key)+' · 능력치 포인트 '+spend+'P 사용 · 잔여 '+(available-spend)+'P';
+  next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,text,statInvestment:key,...(spend>1 ? {statAmount:spend} : {})});
+  return {ok:true,state:next,text,amount:spend};
 }

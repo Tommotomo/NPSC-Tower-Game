@@ -544,7 +544,7 @@ function bagSlot(item, bagById, selectedItemId, equippedIds, hasInjured = false)
       : canUseNow ? '<span class="sb-slot-dot" aria-hidden="true"></span>' : ''}
     ${enh ? `<span class="sb-slot-enh dossier-mono" aria-hidden="true">+${h(enh.level)}</span>` : ''}
     <img src="${h(item.icon)}" width="32" height="32" alt="" draggable="false">
-    <span class="sr-only">${h(item.name)}</span>
+    <span class="sb-slot-name">${h(item.name)}</span>
     <span class="sb-slot-qty dossier-mono">${gameNumber('item:' + item.id, item.quantity)}</span>
   </button>`;
 }

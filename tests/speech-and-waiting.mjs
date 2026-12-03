@@ -174,32 +174,40 @@ test('the corrected voices reach local dialogue, the dossier and the selected mo
   assert.match(say(raon,'안녕!'),/안녕하세요!/);
 });
 
-test('Proposal 2 tactical telemetry waiting indicator renders header badge, scanner bar, phases, and elapsed time', () => {
+test('Proposal 2 tactical telemetry waiting indicator renders honest stages, cancel control, slow hint, and elapsed time', () => {
   assert.equal(replyTelemetry({busy: false, changingModel: false}), '');
   assert.equal(formatTelemetryElapsed(0), '0.0s');
   assert.equal(formatTelemetryElapsed(4250), '4.3s');
-  assert.equal(telemetryPhase({elapsedMs: 1000}), 'prose');
-  assert.equal(telemetryPhase({elapsedMs: 8000}), 'choices');
+  assert.equal(telemetryPhase({elapsedMs: 1000}), 'requesting');
+  assert.equal(telemetryPhase({elapsedMs: 8000}), 'requesting');
+  assert.equal(telemetryPhase({stage: 'streaming'}), 'streaming');
+  assert.equal(telemetryPhase({stage: 'receiving'}), 'receiving');
   assert.equal(telemetryPhase({cachedAnswer: true}), 'save');
   assert.equal(telemetryPhase({changingModel: true}), 'switch');
 
-  const early = replyTelemetry({busy: true, link: {model: 'gemini-2.5-pro'}, elapsedMs: 2400});
-  assert.match(early, /장면 수신 중/);
+  const early = replyTelemetry({busy: true, link: {model: 'gemini-2.5-pro'}, elapsedMs: 2400, stage: 'requesting'});
+  assert.match(early, /장면 요청 중/);
   assert.match(early, /gemini-2\.5-pro/);
   assert.match(early, /선언 ✓/);
-  assert.match(early, /서술 ●/);
+  assert.match(early, /모델 대기 ●/);
   assert.match(early, /2\.4s/);
+  assert.match(early, /data-act="cancel-ai"/);
   assert.match(early, /rt-wave/);
   assert.match(early, /rt-scan-rail/);
 
-  const late = replyTelemetry({busy: true, link: {model: 'gemini-2.5-pro'}, elapsedMs: 8300});
-  assert.match(late, /서술 ✓/);
+  const late = replyTelemetry({busy: true, link: {model: 'gemini-2.5-pro'}, elapsedMs: 8300, stage: 'receiving', telemetry: {outputTokens: 320}});
+  assert.match(late, /응답 수신 ✓/);
   assert.match(late, /선택지 ●/);
+  assert.match(late, /320 tok/);
   assert.match(late, /8\.3s/);
+
+  const slow = replyTelemetry({busy: true, link: {model: 'gemini-2.5-pro'}, elapsedMs: 21500, stage: 'requesting'});
+  assert.match(slow, /rt-slow-hint/);
 
   const switching = replyTelemetry({changingModel: true, link: {model: 'claude-sonnet'}, elapsedMs: 600});
   assert.match(switching, /모델 전환 중/);
   assert.match(switching, /연결 확인 ●/);
+  assert.doesNotMatch(switching, /data-act="cancel-ai"/);
 
   const state = createGame({name: '연두'});
   const html = sceneView({state, companion: null});

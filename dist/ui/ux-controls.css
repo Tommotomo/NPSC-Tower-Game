@@ -1,0 +1,353 @@
+/* Scoped styles for UX improvements (#2 AI telemetry/cancel, #3 map/bag/shop/bulk, #4 composer hints, #5 onboarding). */
+
+/* #2 AI waiting telemetry & cancel */
+.rt-tokens {
+  padding: 1px 6px;
+  font-size: 11px;
+  border: 1px solid var(--field-line, rgba(255, 255, 255, 0.14));
+  background: var(--field-faint, rgba(255, 255, 255, 0.05));
+  color: var(--console-accent-text, var(--field-ink));
+}
+.rt-cancel-btn {
+  min-height: 26px !important;
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.rt-slow-hint {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--field-muted);
+  border-inline-start: 2px solid var(--field-accent);
+  background: var(--field-faint);
+}
+
+/* #3 200F map quick navigation */
+.floor-map__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.floor-map__here-btn {
+  min-height: 30px;
+  padding: 3px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.floor-map__zone-select,
+.floor-map__search {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--console-border, var(--field-line));
+  background: var(--field-panel);
+  color: var(--field-ink);
+  font: inherit;
+  font-size: 12px;
+}
+.floor-map__zone-select {
+  flex: 1 1 118px;
+  min-width: 110px;
+}
+.floor-map__search {
+  flex: 1 1 120px;
+  min-width: 110px;
+}
+.floor-map__search::placeholder {
+  color: var(--field-muted);
+  opacity: 1;
+}
+
+/* #3 Bag / shop search, sort, visible slot labels & bulk actions */
+.kit-search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.kit-search-input {
+  flex: 1 1 160px;
+  min-width: 130px;
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid var(--console-border, var(--field-line));
+  background: var(--field-panel);
+  color: var(--field-ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+.kit-search-input::placeholder {
+  color: var(--field-muted);
+  opacity: 1;
+}
+.kit-search-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.kit-slot-name,
+.sb-slot-name {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--field-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-slot-name {
+  font-size: 10px;
+}
+.kit-blacksmith-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--field-line);
+  border-inline-start: 2px solid var(--field-accent);
+  background: var(--field-faint);
+}
+.kit-blacksmith-bulk-info {
+  font-size: 12.5px;
+  color: var(--field-ink);
+}
+.kit-buy-bulk {
+  margin-inline-start: 4px;
+}
+.kit-craft-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.sb-stat-bulk {
+  min-width: 28px;
+  padding-inline: 5px !important;
+  font-size: 10px !important;
+}
+
+/* #4 Composer keyboard shortcut hint */
+.composer-shortcut-hint {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--field-muted);
+}
+
+/* #5 Onboarding AI notice, creation presets, starter companion cards & preview */
+.creation-ai-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  border: 1px solid var(--field-line);
+  border-inline-start: 3px solid var(--field-accent);
+  background: var(--field-faint);
+}
+.creation-ai-notice[hidden] {
+  display: none !important;
+}
+.creation-ai-notice-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.creation-ai-notice-copy strong {
+  font-size: 13px;
+  color: var(--field-ink);
+}
+.creation-ai-notice-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--field-muted);
+}
+
+.creation-presets {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--field-line);
+  background: var(--field-faint);
+}
+.creation-presets-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.creation-presets-head strong {
+  color: var(--console-accent-text);
+  font-size: 13px;
+}
+.creation-presets-head span {
+  font-size: 11.5px;
+  color: var(--field-muted);
+}
+.creation-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 6px;
+}
+.creation-preset-btn {
+  display: grid !important;
+  gap: 2px;
+  text-align: left;
+  align-content: start;
+  padding: 8px 10px !important;
+  min-height: 0 !important;
+}
+.creation-preset-btn strong {
+  font-size: 13px;
+  color: var(--field-ink);
+}
+.creation-preset-btn span {
+  font-size: 11.5px;
+  color: var(--field-muted);
+}
+.creation-preset-btn small {
+  font-size: 10.5px;
+  color: var(--console-accent-text);
+}
+.creation-preset-btn[aria-pressed="true"] {
+  border-color: var(--console-accent-text) !important;
+  box-shadow: inset 0 -2px var(--console-accent-text);
+}
+
+.party-quick-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 6px;
+}
+.party-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 1px solid var(--console-border, var(--field-line));
+  background: var(--field-panel);
+  color: var(--field-ink);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.party-quick-card[hidden] {
+  display: none;
+}
+.party-quick-card[aria-pressed="true"] {
+  border-color: var(--console-accent-text);
+  box-shadow: inset 0 -2px var(--console-accent-text);
+  background: var(--console-selected, var(--field-faint));
+}
+.party-quick-portrait {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid var(--field-line);
+}
+.party-quick-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.party-quick-meta {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.party-quick-meta strong {
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+.party-quick-meta small {
+  font-size: 10.5px;
+  color: var(--field-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.party-start-preview {
+  padding: 9px 11px;
+  border: 1px solid var(--field-line);
+  background: var(--field-panel);
+}
+.party-preview-empty {
+  display: grid;
+  gap: 2px;
+}
+.party-preview-empty strong {
+  font-size: 13px;
+  color: var(--field-ink);
+}
+.party-preview-empty span {
+  font-size: 12px;
+  color: var(--field-muted);
+  line-height: 1.45;
+}
+.party-preview-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.party-preview-portrait {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--field-line);
+}
+.party-preview-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.party-preview-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.party-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.party-preview-head strong {
+  font-size: 13.5px;
+  color: var(--field-ink);
+}
+.party-preview-head span {
+  font-size: 11.5px;
+  color: var(--console-accent-text);
+}
+.party-preview-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--field-muted);
+}
+.party-preview-pair {
+  font-size: 11px;
+  color: var(--console-accent-text);
+}
