@@ -73,6 +73,7 @@ const opponents=new Map(TOWER_FLOORS.filter(floor=>combatFloors.has(floor.floor)
   }));
 
 export function combatOpponent(state,floor) {return encounterOpponent(state,floor);}
+export const isCombatFloor=floor=>opponents.has(floor);
 
 function encounterOpponent(state,floor) {
   const foe=opponents.get(floor);

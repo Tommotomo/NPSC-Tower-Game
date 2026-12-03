@@ -14,6 +14,7 @@ import {playResource} from './play-resources.js';
 import {fieldApproaches} from './field-approaches.js';
 import {investigationActions,investigationLead} from './dungeon-investigation.js';
 import {WORLD_MINUTES,worldTime} from './world-clock.js';
+import {specialRoomDoor,specialRoomScene} from './special-rooms.js';
 
 const outskirts = {
   redforge: {
@@ -419,7 +420,11 @@ export function activeEncounterDetails(state) {
 }
 
 export function floorSceneContext(state) {
+  const room = specialRoomScene(state);
+  if (room) return room;
   const expedition = expeditionScene(state);
+  const door = specialRoomDoor(state);
+  if (expedition && door) expedition.sideDoor = door;
   if (expedition) {
     const lead=expedition.boss?.stage==='signs' && investigationLead(state);
     if (lead) {

@@ -67,6 +67,12 @@ export function emptyRoundRecord(state) {
     statuses:{enemy:{},party:{},allies:{}},companionReady:{},companionUses:{},gauge:0,tactic:'balanced'};
 }
 
+// 곁방 준비실에서 고른 준비. 해당 층의 조우를 끝내기 전까지만 쓴다.
+function roomPrep(state,floor) {
+  const room=state.tower?.specialRooms?.find(row=>row.floor===floor);
+  return room?.type==='prep' && !state.tower.clearedFloors?.includes(floor) ? room.prep || null : null;
+}
+
 function currentRecord(state,floor) {
   const record=encounterRules(state,floor);
   return record?.version===ROUND_COMBAT_VERSION ? record : emptyRoundRecord(state);
@@ -357,6 +363,7 @@ export function roundContext(state,{floor=state.tower?.activeFloor}={}) {
   const enemyHp=target.hp,maxHp=target.maxHp;
   const party=partyMembers(state,record);
   const statuses=cloneStatuses(record.statuses);
+  if (round===1 && roomPrep(state,floor)==='guard' && !statuses.party.shield) statuses.party.shield={pct:30,until:2};
   const intent=roundIntent(state,{floor,round,enemyHp,maxHp,statuses,party});
   const order=[...party].sort((a,b)=>b.speed-a.speed || (a.kind==='player' ? -1 : b.kind==='player' ? 1 : 0)).map(row=>row.name);
   const ctx={state,floor,foe,record,round,enemyHp,maxHp,party,statuses,intent,order,
@@ -396,6 +403,7 @@ export function buildCombatRound(state,player={kind:'attack'},plan=null,{noKill=
   const stageOf=new Map();
   const gain=(amount,reason)=>{const before=gauge;gauge=Math.min(100,gauge+amount);if(gauge>before) events.push({stage:0,actor:'party',kind:'gauge',amount:gauge-before,reason});};
 
+  if (round===1 && roomPrep(state,floor)==='vanguard') gain(25,'준비실 · 선제 진형');
   if (intent.kind==='stunned') gain(20,'기절로 적 행동 무효');
 
   // Personal guard of the player chosen this round.
@@ -712,7 +720,7 @@ export function buildCombatRound(state,player={kind:'attack'},plan=null,{noKill=
   const hpBefore=Object.fromEntries(ctx.party.map(member=>[member.key,member.current]));
   const nextParty=party.map(member=>({...member}));
   const nextIntent=victory ? null : roundIntent(state,{floor,round:round+1,enemyHp,maxHp:ctx.maxHp,statuses,party:nextParty});
-  const reveal=events.some(event=>event.reveal);
+  const reveal=events.some(event=>event.reveal) || (round<=2 && roomPrep(state,floor)==='scout');
   const futureIntent=reveal && !victory ? roundIntent(state,{floor,round:round+2,enemyHp,maxHp:ctx.maxHp,statuses:{enemy:{},party:{},allies:{}},party:nextParty}) : null;
   const playerEvent=events.find(event=>event.actor===state.player.name && (event.kind==='attack' || event.kind==='skill'));
   return {version:ROUND_COMBAT_VERSION,floor,round,phase:intent.phase,enemy:ctx.foe.name,

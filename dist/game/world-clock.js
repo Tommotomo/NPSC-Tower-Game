@@ -524,6 +524,8 @@ export function recordedTurnMinutes(from,lines) {
       Number.isSafeInteger(action.restMinutes) && action.restMinutes>0) return action.restMinutes;
   if (action?.sceneAction==='move' && ['item.dungeon.recall','item.dungeon.knot'].includes(action.dungeonTravel)) return WORLD_MINUTES.action;
   if (lines.some(line=>line.role==='system' && line.fieldAction==='use' && line.fieldId==='item.dungeon.campcloth')) return WORLD_MINUTES.investigation;
+  // 0층과 임시 거점을 잇는 승강 바구니는 층수와 관계없이 1시간이다.
+  if (lines.some(line=>line.role==='system' && line.specialRoom?.basket===true)) return 60;
   const to = action?.place ?? lines[0]?.place;
   if (from && to && from!==to) return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute);
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;

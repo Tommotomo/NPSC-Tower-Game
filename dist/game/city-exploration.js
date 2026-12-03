@@ -15,6 +15,7 @@ import {localPeopleAtDeparture} from './travel-presence.js';
 import {refreshArrivalQuests} from './board-quests.js';
 import {includeScenePeople,scenePerson,travellingParty} from './party.js';
 import {npcGrowthActions} from './npc-activities.js';
+import {inSpecialRoom,specialRoomActions} from './special-rooms.js';
 import {awardNpcXp} from './npc-progression.js';
 import {npcGrowthProfile} from './npc-growth-data.js';
 import {syncCharacterLevel} from './job-system.js';
@@ -257,6 +258,8 @@ export function hasBorrowedBottle(state, seen=discoveredEvents(state)) {
 }
 
 function options(state) {
+  // 곁방 안에서는 그 방의 행동만 고른다. 본길의 조우와 채집은 곁방을 나와서 한다.
+  if (inSpecialRoom(state)) return specialRoomActions(state).map(entry=>[entry.id,entry]);
   const seen = discoveredEvents(state);
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
     && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)));
@@ -269,6 +272,7 @@ function options(state) {
   for (const local of floorEncounters(state)) available.push([local.id,local]);
   for (const route of floorRouteActions(state)) available.push([route.id,route]);
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
+  for (const room of specialRoomActions(state)) available.push([room.id,room]);
   for (const activity of npcGrowthActions(state)) available.push([activity.id,activity]);
   for (const crossing of towerCastEncounters(state)) available.push([crossing.id,crossing]);
   for (const recovery of recoveryActions(state)) available.push([recovery.id,recovery]);
@@ -463,11 +467,12 @@ function settleCityEncounter(state,id,encounter) {
       reason:encounter.receipt || encounter.label,turn:state.turn+1});
   }
   if (encounter.retreatTo) relocateOnRetreat(state, encounter.retreatTo);
+  encounter.afterArrival?.(state);
   const afterResources=playResourceValues(state);
   const settledResources=['hp','mp'].filter(key=>afterResources[key]!==beforeResources[key]);
   state.turn++;
   const elapsed = beforePlace !== state.place
-    ? travelMinutes(beforePlace, state.place, [])
+    ? encounter.travelMinutes ?? travelMinutes(beforePlace, state.place, [])
     : encounter.growthMinutes ?? encounter.scheduleWaitMinutes ?? (encounter.longInvestigation ? WORLD_MINUTES.longInvestigation
     : (encounter.combatHit || encounter.enemyStrike || encounter.combatTactic ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation));
   advanceWorldClock(state, elapsed);
@@ -512,6 +517,7 @@ function settleCityEncounter(state,id,encounter) {
       ...(encounter.surveySupply ? {surveySupply:encounter.surveySupply} : {}),
       ...(settledResources.length ? {settledResources} : {}),
       ...(encounter.npcService ? {npcService:encounter.npcService} : {}),
+      ...(encounter.specialRoom ? {specialRoom:encounter.specialRoom} : {}),
       ...(encounter.rewards ? {towerRewards:encounter.rewards.map(item=>({id:item.id,name:item.name,quantity:1}))} : {})},
   );
   if (encounter.sideFinding) {

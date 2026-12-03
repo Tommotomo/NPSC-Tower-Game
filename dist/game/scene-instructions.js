@@ -88,6 +88,8 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (floor?.boss || floor?.sideEncounter) rules.push('floor.boss는 본길, sideEncounter는 선택할 수 있는 별개 흔적이다. signs에서는 보이는 증거만, sighted에서는 확인된 정체·행동만 묘사하고 처치나 보상을 앞당기지 않는다.');
   if (floor?.boss?.intent || floor?.boss?.pressure) rules.push('floor.boss.intent의 예고와 pressure의 거리를 자세나 발놀림으로 보여 준다. 다음 공방은 등반자의 다음 선언에서 정산한다.');
   if (floor?.roadsideCart || floor?.roadsideNpc) rules.push('현재 층 roadsideCart·roadsideNpc에 공개된 표식·사람만 나타난다. 만나기 전에는 상인의 이름·상품을 밝히지 않는다.');
+  if (floor?.sideDoor) rules.push('floor.sideDoor는 본길 옆 곁문의 징후다. 보이는 징후만 묘사하고, 들어가기 전에는 안에 무엇이 있는지 밝히지 않는다.');
+  if (floor?.specialRoom) rules.push('지금 등반자는 본길 옆 곁방 안에 있다. floor.specialRoom.detail에 공개된 것만 묘사한다. 상자의 정체는 확정 기록이 있을 때만 밝히고, 결과·보상·피해는 이번 영수증대로만 서술한다.');
   if (floor?.roadsideTraveller) rules.push('현재 층 roadsideTraveller는 길목에 머무는 다른 등반자의 기척이다. 직접 마주쳐 통성명하기 전에는 이름을 미리 밝히지 않는다.');
   if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
   if (!rpFocus && turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
