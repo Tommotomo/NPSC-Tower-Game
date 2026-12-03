@@ -12,6 +12,7 @@ import {formatMoney} from './currency.js';
 import {applyInnStay,townInn} from './town-inns.js';
 import {captureStagedScene,rememberCompletedScene} from './completed-scene.js';
 import {captureTurnDomain,recordTurnCheckpoint} from './turn-rewind.js';
+import {catSleepRelief} from './cats.js';
 import {syncCharacterLevel,upgradeLevelCurve} from './job-system.js';
 import {migrateNpcGrowth} from './npc-growth-migration.js';
 import {combatEngaged,initializeCombatRules,usesLegacyCombatRules} from './combat-rules.js';
@@ -233,13 +234,15 @@ function finishRest(state,command,declaration) {
   const camp=command.kind==='camp-wait';
   const turn=state.turn+1, place=state.place, here=placeById[place].name;
   const wake=String(command.hour ?? 8).padStart(2,'0')+':00';
+  if (!camp) state.tower=structuredClone(state.tower);
+  const catNote=camp ? '' : catSleepRelief(state);
   const text=declaration || (camp ? '모닥불 곁에서 '+command.hours+'시간을 보낸다.' : '다음 날 '+wake+'까지 잠든다.');
   const log=state.log.concat(
     {id:crypto.randomUUID(),role:'player',place,turn,text,sceneAction:command.kind,restMinutes:minutes},
     {id:crypto.randomUUID(),role:'gm',place,turn,topic:'rest',text:camp
       ? here+'에 모닥불을 피웠다. 불씨를 돌보며 '+command.hours+'시간을 보낸 뒤 재를 덮었다.'
       : here+'에서 잠을 청했다. 다음 날 '+wake+'에 눈을 떴다.'},
-    {id:crypto.randomUUID(),role:'system',place,turn,text:(camp ? '모닥불 휴식' : '기상')+' · '+formatWorldClock(state)+' → '+label},
+    {id:crypto.randomUUID(),role:'system',place,turn,text:(camp ? '모닥불 휴식' : '기상')+' · '+formatWorldClock(state)+' → '+label+(catNote ? ' · '+catNote : '')},
   );
   advanceWorldClock(state,minutes);
   state.turn=turn;

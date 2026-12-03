@@ -15,6 +15,7 @@ import {fieldApproaches} from './field-approaches.js';
 import {investigationActions,investigationLead} from './dungeon-investigation.js';
 import {WORLD_MINUTES,worldTime} from './world-clock.js';
 import {specialRoomDoor,specialRoomScene} from './special-rooms.js';
+import {catOpeningWarning} from './cats.js';
 
 const outskirts = {
   redforge: {
@@ -359,7 +360,7 @@ function lastContact(state,floor) {
 
 export function floorEncounters(state) {
   const main=floorEncounter(state), side=sideExpeditionEncounter(state);
-  let direct=makeOpeningStrike(state,main);
+  let direct=catOpeningWarning(state,main,makeOpeningStrike(state,main));
   let withdraw;
   const isNight=Boolean(state?.clock && worldTime(state).period==='밤');
   const applyNightCoverFatigue=isNight

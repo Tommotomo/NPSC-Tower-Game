@@ -91,6 +91,7 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (floor?.roadsideCart || floor?.roadsideNpc) rules.push('현재 층 roadsideCart·roadsideNpc에 공개된 표식·사람만 나타난다. 만나기 전에는 상인의 이름·상품을 밝히지 않는다.');
   if (floor?.sideDoor) rules.push('floor.sideDoor는 본길 옆 곁문의 징후다. 보이는 징후만 묘사하고, 들어가기 전에는 안에 무엇이 있는지 밝히지 않는다.');
   if (floor?.specialRoom) rules.push('지금 등반자는 본길 옆 곁방 안에 있다. floor.specialRoom.detail에 공개된 것만 묘사한다. 상자의 정체는 확정 기록이 있을 때만 밝히고, 결과·보상·피해는 이번 영수증대로만 서술한다.');
+  if (scene.cat) rules.push('cat은 등반자를 따라다니는 고양이다. 장면에 어울리면 몸짓 한 가지만 짧게 묘사한다. 말을 시키거나 새 고양이를 등장시키지 않고, 재주 효과·보상·피해는 영수증에 있을 때만 서술한다.');
   if (floor?.roadsideTraveller) rules.push('현재 층 roadsideTraveller는 길목에 머무는 다른 등반자의 기척이다. 직접 마주쳐 통성명하기 전에는 이름을 미리 밝히지 않는다.');
   if (turn.floorInitiative) rules.push('floor의 상황·움직임에서 변화 하나를 골라 현장의 반응을 보여 준다. 조용한 대화나 휴식은 그 리듬을 지킨다.');
   if (!rpFocus && turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');

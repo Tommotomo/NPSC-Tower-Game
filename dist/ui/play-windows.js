@@ -9,6 +9,7 @@ const defaultSizes = {
   character: [560, 580],
   companion: [480, 540],
   atlas: [560, 580],
+  cat: [760, 640],
 };
 
 export function createPlayWindows(root, {panels, render, onSound, onClose, storageKey}) {

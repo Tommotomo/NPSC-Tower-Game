@@ -5,6 +5,7 @@ import {floorByNumber,lootInZone,TOWER_LOOT} from './tower-db.js';
 import {expeditionEncounter,sideExpeditionEncounter,recordExpeditionEncounter,nearestScoutTrace} from './expedition.js';
 import {wearSlot} from './equipment.js';
 import {recoveryAction} from './item-recovery.js';
+import {catMealBonus} from './cats.js';
 import {gatheringSites} from './region-encounters.js';
 import {forestSideScenes} from './forest-encounters.js';
 import {worldWeather} from './world-clock.js';
@@ -131,8 +132,9 @@ export function applyFloorReward(s,item) {
   if (!a || a.blocked || !(s.items[item.id]>0)) throw Error(a?.blocked || '지금 사용할 수 없는 층 보상이야.');
   if (a.kind==='eat') {
     s.items[item.id]--;
-    changePlayResource(s,'hp',a.gain);
-    return {text:campMeal.name+'을 먹었다. HP '+a.gain+' 회복.'};
+    const bonus=catMealBonus(s);
+    const gained=changePlayResource(s,'hp',a.gain+bonus);
+    return {text:campMeal.name+'을 먹었다. HP '+gained+' 회복.'+(bonus && gained>a.gain ? ' 고양이가 곁에서 골골거려 더 푹 쉬었다 (+'+(gained-a.gain)+').' : '')};
   }
   if (a.kind==='craft') {
     s.items[item.id]--;

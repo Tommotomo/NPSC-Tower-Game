@@ -81,6 +81,7 @@ import {floorCraftItems,passiveRewardUses} from './floor-reward-actions.js';
 import {magoBell,magoMarket,performMagoTrade} from './mago-trade.js';
 import {npcServiceItems,npcItemUse,useNpcItem,reservedNpcItem} from './tower-npc-services.js';
 import {specialRoomItems} from './special-room-data.js';
+import {catItems} from './cat-data.js';
 import {bossCraftItems,bossItemUse,useBossItem} from './boss-relics.js';
 import {BOND_STORIES} from './bond-stories.js';
 import {BOND_CHAPTERS} from './bond-chapters.js';
@@ -97,7 +98,7 @@ const prefix = 'item.field.';
 export const MAX_DAILY_SPECIALTY_BUY = 5;
 const dungeonItems = [...dungeonGoods,dungeonKnot];
 const dungeonItemIds = new Set(dungeonItems.map(item=>item.id));
-const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems];
+const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems,...catItems];
 const towerItemsById = new Map(towerBagItems.map(item=>[item.id,item]));
 function decorateItem(item) {
   const meta = itemCategoryMeta(item);

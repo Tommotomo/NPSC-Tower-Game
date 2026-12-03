@@ -55,6 +55,8 @@ import {patchNode} from './ui/hud-patch.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown, themeLabel} from './ui/shared.js';
 import {focusControl} from './ui/select-field.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
+import {catNavBadge, catNavVisible, catWindowView} from './ui/cats.js';
+import {renameCat} from './game/cats.js';
 
 const $ = id => document.getElementById(id);
 bindItemIconFallback(document);
@@ -76,6 +78,7 @@ const infoPanels = {
   character:['등반자 정보','room','OPERATOR FILE'],
   field:['의뢰 · 보급','stack','SUPPLY'],
   atlas:['자료 · 발견 도감','book','ATLAS'],
+  cat:['고양이','star','CAT'],
 };
 const panels = {...infoPanels,map:['탐색 지도','git-branch','PATHWAY'],settings:['게임 설정',GAME_SETTINGS_ICON,'SYSTEM']};
 const playWindows = createPlayWindows(windowLayer,{
@@ -122,6 +125,7 @@ let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','news','shop','bag','craft']);
+let catSelected = null, catTab = 'owned';
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, fieldBagItem = null, fieldShopItem = null;
 let fieldSearch = {shop:'', bag:''}, fieldUsableOnly = false, fieldSort = {shop:'default', bag:'default'}, mapSearch = '', mapSearchOpen = false;
 let fieldShopId = 'general', fieldTradeMode = 'buy';
@@ -710,7 +714,10 @@ function header() {
       </button>`;
 
     navButtons = `
-      <nav class="globalnav dossier-top-nav" aria-label="플레이 도구">
+      <nav class="globalnav dossier-top-nav" aria-label="플레이 도구">${catNavVisible(state) ? `
+        <button type="button" class="topbutton top-drawer-btn top-cat-btn" data-act="open-panel" data-id="cat" aria-haspopup="dialog" aria-controls="window-cat">
+          <span class="dossier-mono top-btn-code">CAT</span><span>고양이</span>${catNavBadge(state)}
+        </button>` : ''}
         <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="journal" aria-haspopup="dialog" aria-controls="window-journal">
           <span class="dossier-mono top-btn-code">LOG</span><span>일지</span>
         </button>
@@ -1026,6 +1033,7 @@ function renderInfoWindow(id,host,selectedCompanion) {
       break;
     }
     case 'atlas': body = atlasWindowView(state); break;
+    case 'cat': body = catWindowView(state,{selected:catSelected,tab:catTab}); break;
     default: return;
   }
   const previous = toolRender.get(host);
@@ -2408,6 +2416,24 @@ document.addEventListener('click',async event => {
   }
   if (fieldHost && action === 'kit-shop-item') return selectFieldShopItem(id,fieldHost);
   if (action === 'field-action') return transactField(button);
+  if (action === 'cat-select' || action === 'cat-tab') {
+    if (action === 'cat-select') catSelected = id;
+    else catTab = id === 'all' ? 'all' : 'owned';
+    sfx.play('click');
+    const host = playWindows.get('cat');
+    if (host) renderInfoWindow('cat',host);
+    return;
+  }
+  if (action === 'cat-rename') {
+    const input = button.closest('form')?.querySelector('input[name="cat-name"]');
+    const name = input?.value ?? '';
+    update(next => {
+      const result = renameCat(next,id,name);
+      if (!result.ok) throw new Error(result.reason);
+    });
+    sfx.play('click');
+    return;
+  }
   if (action === 'discover-city') return chooseScene('discover',id,Number(button.dataset.turn));
   if (action === 'move') {
     const turn=Number(button.dataset.turn), slot=state?.id, from=state?.place;
@@ -2661,6 +2687,11 @@ document.addEventListener('keydown',event => {
   }
 });
 document.addEventListener('submit',async event => {
+  if (event.target.matches?.('[data-cat-rename]')) {
+    event.preventDefault();
+    event.target.querySelector('[data-act="cat-rename"]')?.click();
+    return;
+  }
   if (event.target.id === 'world-clock-form') {
     event.preventDefault();
     await saveWorldClock(event.target);

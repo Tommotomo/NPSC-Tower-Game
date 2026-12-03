@@ -14,6 +14,7 @@ import {validCompanionHealth} from './party-health.js';
 import {gatheringSites, monsterSites} from './region-encounters.js';
 import {createNpcPlacements,validNpcPlacements,createRegionalNpcStops,validRegionalNpcStops} from './tower-npc.js';
 import {createSpecialRooms,validRoomPresence,validSpecialRooms} from './special-rooms.js';
+import {initialCats,restoreCats,validCats} from './cats.js';
 
 export {
   TOWER_DB_META,
@@ -177,6 +178,7 @@ export function initialTower(slotId) {
     npcPlacements: createNpcPlacements(slotId),
     regionalNpcStops: createRegionalNpcStops(slotId),
     specialRooms: createSpecialRooms(slotId),
+    cats: initialCats(slotId),
     hornObserved: false,
     gate100Opened: false,
     firstRainZone: null,
@@ -202,6 +204,8 @@ export function restoreTower(state, slotId = state?.id, priorPlacements) {
   if (!Object.hasOwn(t,'regionalNpcStops')) t.regionalNpcStops = createRegionalNpcStops(slotId);
   // 곁방은 슬롯을 처음 연 순간 한 번 배치한다. 이미 지난 층의 곁방도 다시 찾아가면 열려 있다.
   if (!Object.hasOwn(t,'specialRooms')) t.specialRooms = createSpecialRooms(slotId);
+  // 고양이 둥지는 녹종의 숲을 마치면 열린다. 이미 지난 슬롯도 다음에 0층에 들르면 첫 고양이를 고른다.
+  restoreCats(t, slotId);
   // Earlier slots persisted only the first trail's observation, including in pending turns.
   if (!Object.hasOwn(t, 'observedFloors')) t.observedFloors = t.hornObserved === true ? [1] : [];
   if (!Object.hasOwn(t, 'hornObserved')) t.hornObserved = Array.isArray(t.observedFloors) && t.observedFloors.includes(1);
@@ -231,6 +235,7 @@ export function validTower(state) {
   if (!validRegionalNpcStops(t.regionalNpcStops,exploredSet)) return false;
   if (!validNpcTrail(t.npcTrail)) return false;
   if (!validSpecialRooms(t.specialRooms) || !validRoomPresence(t)) return false;
+  if (!validCats(t.cats)) return false;
   if (!Array.isArray(t.observedFloors) || !t.observedFloors.every(f => f > 0 && exploredSet.has(f))) return false;
   const observedSet = new Set(t.observedFloors);
   if (!validEnemyHealth(t,state.log) || !validCompanionHealth(t,state.field?.companionBonuses,state)) return false;

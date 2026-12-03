@@ -44,7 +44,9 @@ function classifyRoute(place, id, label, hasAttacks) {
   let hero = false;
   let badge = '';
 
-  if(id.endsWith('-route-bypass')) {
+  if(id.includes('-cat-')) {
+    iconHTML=icon('star');kind='고양이';tone='rest';
+  } else if(id.endsWith('-route-bypass')) {
     iconHTML=icon('location-filled');kind='안전 통과';tone='clue';hero=true;badge='45분 · 다른 해법';
   } else if(id.endsWith('-route-evidence')) {
     iconHTML=icon('search');kind='증거 대조';tone='clue';hero=true;badge='원형 보존 준비';

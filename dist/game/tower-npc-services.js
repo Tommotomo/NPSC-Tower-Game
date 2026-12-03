@@ -3,6 +3,7 @@ import {changePlayResource,playResourceValues} from './play-resources.js';
 import {riverFish} from './floor-reward-plans.js';
 import {statBand} from './expedition-stats.js';
 import {worldWeather} from './world-clock.js';
+import {catPassageRelief} from './cats.js';
 
 const entry = (id,name,category,subcategory,description)=>({id:'item.npc.'+id,name,category,subcategory,description});
 const fruit = entry('dry-fruit','마른 과일','식품','보존식·간식','대피소의 앞선 손님이 남긴 간식. 먹으면 체력을 2 회복한다.');
@@ -106,6 +107,7 @@ export function recordNpcFloorPassage(s,floor) {
   if (!f || floor < 1 || f.isNonCombat) return;
   const t=ledger(s);
   const exposure=floorExposure(s,f);
+  const catNote=catPassageRelief(s,exposure);
   t.environmentFloor=exposure.environmentFloor;
   t.hazardFloor=exposure.hazardFloor ?? t.hazardFloor;
   t.fatigue=Math.min(5,(t.fatigue || 0)+exposure.fatigue);
@@ -115,6 +117,7 @@ export function recordNpcFloorPassage(s,floor) {
     if (t.brace === id) t.brace=null;
     else t.wear[id]=Math.min(3,(t.wear[id] || 0)+1);
   }
+  return catNote;
 }
 export function npcReturnShortcut(s) {
   return seen(s,'route-home').some(line=>line.place===s.place);

@@ -2,6 +2,7 @@ import {TOWER_FLOORS, TOWER_LOOT, TOWER_MONSTERS, canCompleteFloor, floorByNumbe
 import {forestScenes, forestSideScenes} from './forest-encounters.js';
 import {gatheringSites, monsterSites} from './region-encounters.js';
 import {recordNpcFloorPassage} from './tower-npc-services.js';
+import {catFloorClear} from './cats.js';
 import {spendJobPreparation} from './job-preparation.js';
 import {luckyHarvest} from './expedition-stats.js';
 import {changePlayResource,playResource} from './play-resources.js';
@@ -323,6 +324,7 @@ export function recordExpeditionEncounter(state, encounter) {
   const participants=state.career.npcGrowth?.battle && state.career.npcGrowth.battle.floor===(encounter.completeFloor ?? battleFloor)
     ? state.career.npcGrowth.battle.names : travellingParty(state);
   let floorXp=0;
+  let catNotes='';
   let earnedCoins=0;
   let combatBonus={xp:0,coins:0};
   if (encounter.observeFloor != null) {
@@ -346,7 +348,7 @@ export function recordExpeditionEncounter(state, encounter) {
     if (earnedCoins>0 && Number.isSafeInteger((state.field?.coins ?? 0)+earnedCoins)) {
       state.field.coins=(state.field.coins ?? 0)+earnedCoins;
     }
-    if (encounter.completeFloor > 0) recordNpcFloorPassage(state,encounter.completeFloor);
+    if (encounter.completeFloor > 0) catNotes=[recordNpcFloorPassage(state,encounter.completeFloor),catFloorClear(state,encounter.completeFloor)].filter(Boolean).join(' · ');
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
     recordFloorRoute(state,encounter);
   }
@@ -381,7 +383,7 @@ export function recordExpeditionEncounter(state, encounter) {
   const xpSummary=baseXp
     ? '원정 +'+baseXp+' XP'+(combatBonus.xp>0 ? ' ('+(encounter.floorRoute?.bonus?'원형 보존':'전투 격퇴')+' +'+combatBonus.xp+' XP)' : '')
     : '';
-  return [xpSummary,coinSummary,preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP'].filter(Boolean).join(' · ');
+  return [xpSummary,coinSummary,preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP',catNotes].filter(Boolean).join(' · ');
 }
 
 export function expeditionScene(state) {

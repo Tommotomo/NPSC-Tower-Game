@@ -1,4 +1,5 @@
 import {effectiveStat} from './stat-growth.js';
+import {catHarvest} from './cats.js';
 
 export function statBand(state,key) {
   const value=effectiveStat(state,key);
@@ -7,6 +8,10 @@ export function statBand(state,key) {
 
 // One result per site and save. Opening the bag or reloading cannot reroll a harvest.
 export function luckyHarvest(state,encounter) {
+  return catHarvest(state,statHarvest(state,encounter));
+}
+
+function statHarvest(state,encounter) {
   const luck=effectiveStat(state,'LUK');
   if (!Number.isInteger(luck) || !encounter.rewards?.length) return encounter;
   let hash=2166136261;

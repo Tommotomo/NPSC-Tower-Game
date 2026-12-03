@@ -16,6 +16,7 @@ import {refreshArrivalQuests} from './board-quests.js';
 import {includeScenePeople,scenePerson,travellingParty} from './party.js';
 import {npcGrowthActions} from './npc-activities.js';
 import {inSpecialRoom,specialRoomActions} from './special-rooms.js';
+import {catActions,noteCatEncounter} from './cats.js';
 import {awardNpcXp} from './npc-progression.js';
 import {npcGrowthProfile} from './npc-growth-data.js';
 import {syncCharacterLevel} from './job-system.js';
@@ -259,7 +260,7 @@ export function hasBorrowedBottle(state, seen=discoveredEvents(state)) {
 
 function options(state) {
   // 곁방 안에서는 그 방의 행동만 고른다. 본길의 조우와 채집은 곁방을 나와서 한다.
-  if (inSpecialRoom(state)) return specialRoomActions(state).map(entry=>[entry.id,entry]);
+  if (inSpecialRoom(state)) return [...specialRoomActions(state),...catActions(state)].map(entry=>[entry.id,entry]);
   const seen = discoveredEvents(state);
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
     && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)));
@@ -273,6 +274,7 @@ function options(state) {
   for (const route of floorRouteActions(state)) available.push([route.id,route]);
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
   for (const room of specialRoomActions(state)) available.push([room.id,room]);
+  for (const cat of catActions(state)) available.push([cat.id,cat]);
   for (const activity of npcGrowthActions(state)) available.push([activity.id,activity]);
   for (const crossing of towerCastEncounters(state)) available.push([crossing.id,crossing]);
   for (const recovery of recoveryActions(state)) available.push([recovery.id,recovery]);
@@ -453,6 +455,7 @@ function settleCityEncounter(state,id,encounter) {
   const participants=[...travellingParty(state)];
   recordTowerNpcAction(state,encounter);
   encounter.applyField?.(state);
+  noteCatEncounter(state,encounter);
   const preparation = recordExpeditionEncounter(state,{...encounter,id});
   applyCombatExchange(state,encounter);
   recordFailureAftermath(state,encounter.combatTactic);

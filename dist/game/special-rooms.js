@@ -10,6 +10,7 @@ import {effectiveStat} from './stat-growth.js';
 import {elapsedWorldDays,worldTime} from './world-clock.js';
 import {travellingParty} from './party.js';
 import {riverFish} from './floor-reward-plans.js';
+import {catDoorHint,catRestBonus,catStopsMimicBite} from './cats.js';
 import {
   BOXNOSE,CAMP_STORIES,CHEST_OUTCOME_LABEL,CHEST_SIGNS,CROP_GROW_MINUTES,CROP_SEASON_MINUTES,DOOR_SIGNS,MEMENTO,
   MIMIC_HINGE,ROOM_CROPS,ROOM_DESCRIPTIONS,ROOM_TYPE_LABEL,ROOM_TYPES,SPRING_MEMORIES,TRAP_PART,ZONE_ROOM_NAMES,cropByZone,
@@ -265,7 +266,7 @@ function enterAction(state,room) {
   const echoLocked=room.type==='echo' && !state.tower.clearedFloors.includes(room.floor);
   return action(state,room,'enter',{
     minutes:10,
-    label:seen ? '곁방 · '+name+'에 들어간다 (10분)' : '곁문을 열고 들어가 본다 (10분)',
+    label:seen ? '곁방 · '+name+'에 들어간다 (10분)' : catDoorHint(state,room) ? '곁문을 열고 들어가 본다 (10분 · '+ROOM_TYPE_LABEL[room.type]+')' : '곁문을 열고 들어가 본다 (10분)',
     aliases:['곁문을 연다','곁방에 들어간다','곁문으로 들어간다'],
     invitation:DOOR_SIGNS[room.type],
     prose:DOOR_SIGNS[room.type]+' 문을 밀고 들어서자 '+ROOM_DESCRIPTIONS[room.type],
@@ -326,7 +327,7 @@ function restAction(state,room,key,label,ratio,minutes,clears) {
     ...(used ? {blocked:'오늘은 이미 쉬었어. 다음 날 다시 쓸 수 있어.'} : {}),
     apply:(s,r)=>{
       markUsed(r,key,s);
-      return [restore(s,ratio),clears && clearExposure(s)].filter(Boolean).join(' · ');
+      return [restore(s,ratio),catRestBonus(s),clears && clearExposure(s)].filter(Boolean).join(' · ');
     }});
 }
 
@@ -483,6 +484,7 @@ function chestActions(state,room) {
       mimic:{receipt:'뚜껑이 저절로 벌어진다. 상자가 아니라 미믹이다!',
         apply:(s,r)=>{
           r.chest.status='awake';r.chest.hp=mimicMaxHp(floor);r.chest.known=true;
+          if (bold && catStopsMimicBite(s)) return '고양이가 먼저 덮쳐 미믹의 선제 물기를 막았다';
           if (bold) return '미믹의 선제 물기 · HP −'+hurtAtLeastOne(s,mimicBite(s,floor));
         }},
     }[c.outcome];
@@ -682,5 +684,6 @@ export function specialRoomScene(state) {
 export function specialRoomDoor(state) {
   const room=specialRoomAt(state);
   if (!room || inSpecialRoom(state) || state.place!=='tower'+room.floor) return null;
-  return room.found ? specialRoomName(room)+'('+ROOM_TYPE_LABEL[room.type]+')로 이어지는 곁문이 있다.' : DOOR_SIGNS[room.type];
+  const hint=catDoorHint(state,room);
+  return room.found ? specialRoomName(room)+'('+ROOM_TYPE_LABEL[room.type]+')로 이어지는 곁문이 있다.' : DOOR_SIGNS[room.type]+(hint ? ' '+hint+'.' : '');
 }

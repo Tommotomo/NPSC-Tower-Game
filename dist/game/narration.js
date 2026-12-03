@@ -50,6 +50,7 @@ import {confirmedEvidence} from './rp-evidence.js';
 import {advanceWorldClock, alignNarratedSceneDate, calendarDayIndex, formatWorldClock, recordedTurnMinutes, resolveNarratedClockAdvance, travelMinutes, WORLD_MINUTES, worldTime, worldWeather} from './world-clock.js';
 import {syncCharacterLevel,getJobView} from './job-system.js';
 import { CAMPAIGN_OPENING, campaignOpeningTitle } from './campaign-opening.js';
+import {catPromptContext} from './cats.js';
 
 
 const narrativeRole = role => role === 'gm' || role === 'companion';
@@ -425,6 +426,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     companion: speakerDossier(scenePerson(state),dossier),
     location: { name: here.name, region:here.region || '선택 연습 · 연습층', description: here.description, adjacent: travelExits(state).map(id => placeById[id].name) },
     ...(!sheetInquiry ? {floor:floorSceneContext(state),...(survey ? {discoveryAtlas:activeTowerPromptContext(state)} : {})} : {}),
+    ...(!sheetInquiry && catPromptContext(state) ? {cat:catPromptContext(state)} : {}),
     ...(mapInquiry ? {knownPlaces:state.discovered.map(id=>({name:placeById[id].name,visited:state.visited.includes(id)}))} : {}),
     progress: expedition ? {activeFloor:state.tower.activeFloor,observed:state.tower.observedFloors.includes(state.tower.activeFloor),
       cleared:state.tower.clearedFloors.includes(state.tower.activeFloor),...(mapInquiry ? {observedFloors:state.tower.observedFloors,clearedFloors:state.tower.clearedFloors} : {})}
