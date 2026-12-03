@@ -385,7 +385,7 @@ function sceneDiscoveries(state, action) {
   const nearby = discoveries.filter(({id}) => !id.endsWith('-meet-mago'));
   if (Number.isInteger(placeById[state.place].towerFloor)) {
     const tools=expeditionActionPad(state,nearby,action);
-    if (state.ui.rpFocus) return {before:'',after:tools||cart?`<details class="rp-tactical-tools" data-notebook-detail="rp-tactical-tools"><summary>공략 도구 · 행동과 예상 결과 확인</summary>${cart}${tools}</details>`:''};
+    if (state.ui.rpFocus) return {before:'',after:cart+tools};
     return {before:cart, after:tools};
   }
   if (!nearby.length) return {before:'',after:''};

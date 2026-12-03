@@ -545,13 +545,6 @@ html[data-theme="day"] .expedition-action-pad {
   font-size: var(--ui-type-label, 12px);
   line-height: 1.6;
 }
-.rp-tactical-tools > summary {
-  padding: 12px 0;
-  cursor: pointer;
-  font-size: var(--ui-type-label, 12px);
-  font-weight: 700;
-  color: var(--sub);
-}
 .expedition-action-pad [data-notebook-detail="combat-directives"] summary {
   font-weight: 700;
   cursor: pointer;
