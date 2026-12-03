@@ -15,7 +15,6 @@ import {statAllocation} from './stat-allocation.js';
 import {bagEquipmentControl, equipmentPanel, itemChoiceControls} from './equipment.js';
 import {bagCompanionHealControl, bagGiftControl, bagResaleControl} from './field-kit.js';
 import {supplyChoiceControls} from './dungeon-supply-controls.js';
-import {catRailRow} from './cats.js';
 
 const tabs = [
   ['status', '능력'],
@@ -695,7 +694,7 @@ export function renderStatusNotebook(state, activeTab = 'status', {id = 'play-st
   ).join('');
 
   return `<aside id="${h(id)}" class="play-rail status-notebook dossier-panel" aria-label="오퍼레이터 도시에 HUD"><div class="sb-book">
-    ${cover(state, model)}${catRailRow(state)}<div class="sb-index">${index}</div><div class="sb-sheets">${sheets}</div>${currencyBar(model)}
+    ${cover(state, model)}<div class="sb-index">${index}</div><div class="sb-sheets">${sheets}</div>${currencyBar(model)}
   </div></aside>`;
 }
 

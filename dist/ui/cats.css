@@ -86,19 +86,10 @@
 .cat-strip[data-mood="rest"] .cat-strip-bubble { color: var(--sub, #3d6d84); }
 @keyframes cat-bubble-in { from { opacity: 0; transform: translate(-50%, 6px) scale(.8); } }
 
-/* ---------------------------------------------------------------- 상태창 한 줄 */
-.cat-rail {
+/* ---------------------------------------------------------------- 정 눈금 */
   padding: 8px 12px 10px;
   border-top: 1px solid var(--border-hair, rgba(24, 30, 36, .12));
 }
-.cat-rail-label { display: block; font-size: var(--ui-type-eyebrow, 10px); font-weight: 700; letter-spacing: .08em; color: var(--ink-muted, #69737e); }
-.cat-rail-body { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-.cat-rail-sprite { background-color: var(--bg-elevated, #e8edf1); }
-.cat-rail-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.cat-rail-name { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: var(--ui-type-label, 12px); }
-.cat-rail-name b { font-size: var(--ui-type-section, 14px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cat-rail-name small { color: var(--ink-muted, #69737e); white-space: nowrap; }
-.cat-rail-open { min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--point, #d63f24); font-size: var(--ui-type-meta, 11px); font-weight: 700; cursor: pointer; }
 
 .cat-pips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
 .cat-pips i { height: 5px; background: var(--border-strong, #d5dce2); }
@@ -179,7 +170,37 @@
 .cat-card small[data-active="true"] { color: var(--point, #d63f24); }
 .cat-empty, .cat-note { margin: 12px 0 0; font-size: var(--ui-type-label, 12px); line-height: 1.6; color: var(--ink-muted, #69737e); }
 
+/* ---------------------------------------------------------------- 0층 둥지 방 */
+.cat-nest { flex: 1 1 100%; min-width: 0; }
+.cat-nest-scroll { width: max-content; max-width: 100%; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: #c99460; }
+.cat-nest-stage {
+  position: relative; width: 1104px; height: 320px;
+  background-color: #c99460; background-repeat: no-repeat; background-position: left top; background-size: 1104px 320px;
+  image-rendering: pixelated;
+}
+.cat-nest-cat {
+  position: absolute; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+}
+.cat-nest-cat .cat-sprite { display: block; }
+.cat-nest-cat:focus-visible { outline: 2px solid var(--point, #d63f24); outline-offset: 2px; }
+.cat-nest-name {
+  position: absolute; left: 50%; top: 33px; transform: translateX(-50%);
+  font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: #3b2f22;
+  text-shadow: 0 1px 0 #f3e6cc, 0 -1px 0 #f3e6cc, 1px 0 0 #f3e6cc, -1px 0 0 #f3e6cc;
+  pointer-events: none;
+}
+.cat-nest-cat.is-selected::before {
+  content: ''; position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
+  border: 5px solid transparent; border-bottom: 0; border-top-color: var(--point, #d63f24);
+  animation: cat-hop 900ms ease-in-out infinite;
+}
+.cat-nest-cat.is-selected .cat-nest-name { color: var(--point, #d63f24); }
+.cat-nest-note {
+  position: absolute; left: 12px; bottom: 8px; z-index: 400; padding: 2px 6px;
+  font-size: 10px; font-weight: 700; color: #5a4128; background: rgba(243, 230, 204, .85);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .cat-sprite, .cat-strip-actor, .cat-strip-bubble { animation: none !important; }
+  .cat-sprite, .cat-strip-actor, .cat-strip-bubble, .cat-nest-cat::before { animation: none !important; }
   .cat-strip-sprite.is-sit { background-position-x: calc(var(--cat-size) * -3); }
 }

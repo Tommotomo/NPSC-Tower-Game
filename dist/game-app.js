@@ -55,7 +55,7 @@ import {patchNode} from './ui/hud-patch.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown, themeLabel} from './ui/shared.js';
 import {focusControl} from './ui/select-field.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
-import {catNavBadge, catNavVisible, catWindowView} from './ui/cats.js';
+import {catNavBadge, catNavVisible, catWindowView, startCatNest} from './ui/cats.js';
 import {renameCat} from './game/cats.js';
 
 const $ = id => document.getElementById(id);
@@ -126,6 +126,7 @@ const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','news','shop','bag','craft']);
 let catSelected = null, catTab = 'owned';
+startCatNest();
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, fieldBagItem = null, fieldShopItem = null;
 let fieldSearch = {shop:'', bag:''}, fieldUsableOnly = false, fieldSort = {shop:'default', bag:'default'}, mapSearch = '', mapSearchOpen = false;
 let fieldShopId = 'general', fieldTradeMode = 'buy';

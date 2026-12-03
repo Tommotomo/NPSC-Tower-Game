@@ -221,7 +221,7 @@ test('every regional material a cat brings home exists in the tower loot table',
 });
 
 test('the CAT menu, scene strip and cat window render from game state without trusting nicknames',async()=>{
-  const {catNavVisible,catSceneStrip,catWindowView,catRailRow} = await import('../dist/ui/cats.js');
+  const {catNavVisible,catSceneStrip,catWindowView} = await import('../dist/ui/cats.js');
   const locked=at(0,{cleared:9});
   assert.equal(catNavVisible(locked),false);
   assert.match(catWindowView(locked),/녹종의 숲/u);
@@ -237,5 +237,12 @@ test('the CAT menu, scene strip and cat window render from game state without tr
   const view=catWindowView(state,{tab:'all'});
   assert.match(view,/data-act="discover-city" data-id="tower0-cat-buy"/u);
   assert.equal((view.match(/class="cat-card/gu) || []).length,18);
-  assert.match(catRailRow(state),/data-act="open-panel"[^>]*data-id="cat"/u);
+  assert.match(view,/class="cat-nest-stage" style="background-image:url\('\.\/assets\/cats\/nest-room\.png'\)"/u);
+  assert.match(view,/data-nest-cat="cheese" data-mover="1"/u,'the companion is in the nest while the climber is on floor 0');
+  for (const cat of CATS) if (!state.tower.cats.owned.some(row=>row.id===cat.id)) state.tower.cats.owned.push({id:cat.id,points:0,fedDay:null,firsts:[],minutes:0});
+  const full=catWindowView(state);
+  assert.equal((full.match(/data-nest-cat=/gu) || []).length,18);
+  assert.equal((full.match(/data-mover="1"/gu) || []).length,6,'at most six cats wander');
+  state.place='tower1';
+  assert.doesNotMatch(catWindowView(state),/data-nest-cat="cheese"/u,'a cat out with the climber is not in the nest');
 });

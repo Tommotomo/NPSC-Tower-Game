@@ -1,4 +1,4 @@
-// 고양이 화면. 장면 띠·상태창 한 줄·고양이 창을 그린다. 그림은 Tiny Cat 시트를 CSS로 잘라 쓴다.
+// 고양이 화면. 장면 띠·고양이 창을 그린다. 그림은 Tiny Cat 시트를 CSS로 잘라 쓴다.
 import {escapeHTML as h, actionButton} from './shared.js';
 import {cityActions} from '../game/city-exploration.js';
 import {
@@ -46,21 +46,6 @@ export function catSceneStrip(state) {
 
 function bondPips(bond) {
   return `<span class="cat-pips" aria-hidden="true">${Array.from({length:BOND_MAX},(_,n)=>`<i${n<bond ? ' class="is-on"' : ''}></i>`).join('')}</span>`;
-}
-
-// 상태창 표지 아래 한 줄.
-export function catRailRow(state) {
-  const cat=activeCat(state);
-  const nest=catNestState(state);
-  if (!nest.open) return '';
-  const body=cat
-    ? `${catSprite(cat.sheet,{size:32,pose:'sit',className:'cat-rail-sprite'})}
-      <span class="cat-rail-text"><span class="cat-rail-name"><b>${h(cat.name)}</b><small>정 · ${h(cat.stage.label)}</small></span>${bondPips(cat.bond)}</span>`
-    : `<span class="cat-rail-text"><span class="cat-rail-name"><b>${nest.owned ? '고양이가 둥지에서 쉰다' : '고양이 둥지가 열렸다'}</b><small>${nest.owned ? '0층 둥지에서 데려갈 수 있다' : '0층에서 첫 고양이를 고른다'}</small></span></span>`;
-  return `<section class="cat-rail" aria-label="고양이">
-    <span class="cat-rail-label dossier-mono">CAT // 고양이</span>
-    <div class="cat-rail-body">${body}${actionButton('자세히 ↗','open-panel','','cat-rail-open dossier-mono','data-id="cat" aria-label="고양이 창 열기"')}</div>
-  </section>`;
 }
 
 // 상단 메뉴 배지: 오늘 쓸 수 있는 재주가 남아 있으면 남은 횟수.
@@ -134,6 +119,121 @@ function listSection(rows,selected,tab) {
   </section>`;
 }
 
+// ---------------------------------------------------------------- 0층 둥지 방
+// 방 그림은 552×160 픽셀아트를 2배(1104×320)로 깐다. 고양이도 2배(32px)라 픽셀 밀도가 같다.
+const NEST_W = 1104, NEST_MOVERS = 6;
+const NEST_SPOTS = [[150,196],[330,160],[520,210],[760,168],[860,236],[880,150],[250,238],[620,244],[960,224],
+  [450,170],[60,232],[690,206],[400,250],[984,170],[560,150],[300,212],[812,206],[1010,250]];
+const NEST_AREA = {x0:40,x1:1040,y0:140,y1:250};
+
+// 함께 나간 고양이는 둥지에 없다. 등반자가 둥지에 있으면 같이 있다.
+function nestRows(rows,nest) {
+  return rows.filter(row=>row.owned && (!row.active || nest.atNest));
+}
+
+function nestRoom(rows,nest,selected) {
+  const list=nestRows(rows,nest);
+  const cats=list.map((row,index)=>{
+    const [x,y]=NEST_SPOTS[index%NEST_SPOTS.length];
+    const mover=index<NEST_MOVERS;
+    return `<button type="button" class="cat-nest-cat${row.id===selected ? ' is-selected' : ''}" data-act="cat-select" data-id="${h(row.id)}" data-nest-cat="${h(row.id)}" data-mover="${mover ? 1 : 0}" aria-pressed="${row.id===selected}" aria-label="${h(row.name)}" style="left:${x}px;top:${y}px;z-index:${y}">
+      ${catSprite(row.sheet,{size:32,pose:'sit',dir:0,className:'cat-nest-sprite'})}<span class="cat-nest-name" aria-hidden="true">${h(row.name)}</span>
+    </button>`;
+  }).join('');
+  const note=list.length ? `움직이는 고양이 최대 ${NEST_MOVERS} · 나머지는 앉아 있다`
+    : nest.owned ? '둥지 고양이는 모두 함께 나가 있다' : '아직 둥지가 비어 있다';
+  return `<section class="cat-nest" aria-label="0층 고양이 둥지">
+    <div class="cat-nest-scroll"><div class="cat-nest-stage" style="background-image:url('${SHEET_PATH}nest-room.png')">
+      ${cats}<span class="cat-nest-note dossier-mono">${h(note)}</span>
+    </div></div>
+  </section>`;
+}
+
+// 둥지 고양이의 걸음은 화면 밖 상태로 기억한다. 창이 다시 그려져도 가던 길을 이어 간다.
+const nestMotion = new Map();
+let nestScroll = null, nestTimer = null;
+
+function nestDir(dx,dy) {
+  const octant=Math.round(Math.atan2(dy,dx)/(Math.PI/4));
+  return {0:6,1:7,2:0,3:1,4:2,'-4':2,'-1':5,'-2':4,'-3':3}[octant] ?? 0;
+}
+
+function nestPose(el,pose,dir) {
+  const sprite=el.querySelector('.cat-sprite');
+  if (!sprite) return;
+  sprite.classList.toggle('is-walk',pose==='walk');
+  sprite.classList.toggle('is-sit',pose!=='walk');
+  sprite.style.setProperty('--cat-row',String(pose==='walk' ? rows.walk(dir) : rows.sit(dir)));
+  sprite.style.setProperty('--cat-col',String(pose==='walk' ? 0 : 3));
+}
+
+function nestMove(el,x,y,ms) {
+  el.style.transition=ms>0 ? `left ${Math.round(ms)}ms linear, top ${Math.round(ms)}ms linear` : 'none';
+  el.style.left=x+'px';
+  el.style.top=y+'px';
+  el.style.zIndex=String(Math.round(y));
+}
+
+function nestTick(doc) {
+  const stage=doc.querySelector('.cat-nest-stage');
+  if (!stage) return;
+  const scroller=stage.parentElement;
+  if (!scroller.dataset.bound) {
+    scroller.dataset.bound='1';
+    scroller.scrollLeft=nestScroll ?? Math.max(0,(NEST_W-scroller.clientWidth)/2);
+    scroller.addEventListener('scroll',()=>{ nestScroll=scroller.scrollLeft; },{passive:true});
+  }
+  const now=performance.now();
+  const still=doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  for (const el of stage.querySelectorAll('[data-nest-cat]')) {
+    const id=el.dataset.nestCat;
+    let m=nestMotion.get(id);
+    if (!m) {
+      const x=parseFloat(el.style.left) || NEST_AREA.x0, y=parseFloat(el.style.top) || NEST_AREA.y0;
+      m={fromX:x,fromY:y,x,y,start:now,dur:0,dir:0,pose:'sit',until:now+400+Math.random()*3000};
+      nestMotion.set(id,m);
+    }
+    if (el.dataset.mover!=='1') {
+      if (!el.dataset.bound) { el.dataset.bound='1'; nestPose(el,'sit',m.dir); }
+      continue;
+    }
+    if (!el.dataset.bound) {
+      // 새로 그려진 칸: 지금 있어야 할 자리에 놓고 남은 길만 걷는다.
+      el.dataset.bound='1';
+      const t=m.dur>0 ? Math.min(1,(now-m.start)/m.dur) : 1;
+      nestMove(el,m.fromX+(m.x-m.fromX)*t,m.fromY+(m.y-m.fromY)*t,0);
+      nestPose(el,m.pose,m.dir);
+      if (t<1) {
+        void el.offsetWidth;
+        nestMove(el,m.x,m.y,m.dur*(1-t));
+      }
+    }
+    if (still || now<m.until) continue;
+    if (m.pose==='walk') {
+      m.pose='sit';
+      m.until=now+2500+Math.random()*5000;
+      nestPose(el,'sit',m.dir);
+    } else if (Math.random()<.6) {
+      const x=NEST_AREA.x0+Math.random()*(NEST_AREA.x1-NEST_AREA.x0);
+      const y=NEST_AREA.y0+Math.random()*(NEST_AREA.y1-NEST_AREA.y0);
+      const dur=Math.hypot(x-m.x,y-m.y)/48*1000;
+      Object.assign(m,{fromX:m.x,fromY:m.y,x,y,start:now,dur,dir:nestDir(x-m.x,y-m.y),pose:'walk',until:now+dur});
+      nestPose(el,'walk',m.dir);
+      nestMove(el,x,y,dur);
+    } else {
+      m.dir=[0,0,1,7,2,6][Math.floor(Math.random()*6)];
+      m.until=now+1500+Math.random()*3500;
+      nestPose(el,'sit',m.dir);
+    }
+  }
+}
+
+// 앱이 한 번 부른다. 고양이 창이 닫혀 있으면 아무것도 하지 않는다.
+export function startCatNest(doc=globalThis.document) {
+  if (!doc || nestTimer) return;
+  nestTimer=setInterval(()=>nestTick(doc),200);
+}
+
 export function catWindowView(state,{selected=null,tab='owned'}={}) {
   const nest=catNestState(state);
   if (!nest.open) {
@@ -142,6 +242,7 @@ export function catWindowView(state,{selected=null,tab='owned'}={}) {
   const rows=catRoster(state);
   const pick=rows.find(row=>row.id===selected) || rows.find(row=>row.active) || rows.find(row=>row.owned) || rows[0];
   return `<div class="cat-window">
+    ${nestRoom(rows,nest,pick.id)}
     ${heroSection(state,pick,nest)}
     <div class="cat-side">${actionsSection(state)}${listSection(rows,pick.id,tab)}</div>
   </div>`;
