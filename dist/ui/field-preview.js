@@ -23,6 +23,7 @@ import {createDemoModelClient, mountModelSettings, unmountModelSettings} from '.
 import {createView, characterView, companionView, journalView, stayButton, townShopButton, dungeonShopButton, cityDiscoveryControls,
   sceneStoryBody, sceneReadingTitle, sceneReadingTools, sceneWriter, sceneExitButtons, sceneArtwork,scenePopupTriggers,scenePopovers} from './views.js';
 import {bindScenePopovers} from './scene-popovers.js';
+import {confirmSceneTravel} from './scene-travel.js';
 import {bindPlayMotion} from './play-motion.js';
 import {bindJournalSearch, confirmTurnAnswerDeletion, refreshOpenJournal, resolveTurnRewindTarget} from './scene-archive.js';
 import {bindMapPanning, chartedPlace, mapPlaces, mapTravelPlan, routeButtonLabel, mapZoomLevels, readMapPosition, renderMap, restoredRouteNote, restoreMapPosition, revealMapSelection} from './map.js';
@@ -293,6 +294,12 @@ async function onClick(event) {
   const button = event.target.closest('button[data-act]');
   if (!button || button.disabled) return;
   const {act,id,command} = button.dataset;
+  if (act==='preview-move') {
+    const turn=state.turn, slot=state.id, from=state.place;
+    if (state.pendingReply || !placeById[id] || (button.dataset.turn!==undefined && Number(button.dataset.turn)!==turn)) return;
+    const confirmed=await confirmSceneTravel(button,chartedPlace(state,placeById[id]).name);
+    if (!confirmed || state.id!==slot || state.place!==from || state.turn!==turn || state.pendingReply) return;
+  }
   if (act==='campfire-open') {
     const turn=Number(button.dataset.turn), slot=state.id;
     try {
@@ -681,7 +688,7 @@ scene.addEventListener('input',event => {
   scene.querySelector('#scene-send').disabled = !state.ui.draft.trim();
 });
 scene.addEventListener('keydown',event => {
-  if (event.repeat && event.key==='Enter' && event.target.closest('[data-act="campfire-open"]')) {
+  if (event.repeat && (event.key==='Enter' || event.key===' ') && event.target.closest('[data-act="campfire-open"], [data-act="preview-move"]')) {
     event.preventDefault();
     return;
   }

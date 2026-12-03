@@ -1,5 +1,6 @@
 import {atlasWindowView,bindAtlas} from './ui/discovery-atlas.js';
 import {bindScenePopovers} from './ui/scene-popovers.js';
+import {confirmSceneTravel} from './ui/scene-travel.js';
 import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
 void import('./ui/scene/vendor/components/select.js');
@@ -2394,7 +2395,14 @@ document.addEventListener('click',async event => {
   if (fieldHost && action === 'kit-shop-item') return selectFieldShopItem(id,fieldHost);
   if (action === 'field-action') return transactField(button);
   if (action === 'discover-city') return chooseScene('discover',id,Number(button.dataset.turn));
-  if (action === 'move' || action === 'inspect') return chooseScene(action,id,Number(button.dataset.turn));
+  if (action === 'move') {
+    const turn=Number(button.dataset.turn), slot=state?.id, from=state?.place;
+    if (!canMove(id) || state.turn!==turn) return;
+    const confirmed=await confirmSceneTravel(button,placeName(id));
+    if (confirmed && state?.id===slot && state.place===from) return chooseScene('move',id,turn);
+    return;
+  }
+  if (action === 'inspect') return chooseScene(action,id,Number(button.dataset.turn));
   if (action === 'choose' && (id === '0' || id === '1')) {
     const words = getComposerChoices(state)[Number(id)];
     if (words) chooseScene('act',words,Number(button.dataset.turn));
@@ -2530,7 +2538,7 @@ document.addEventListener('change',async event => {
   }
 });
 document.addEventListener('keydown',event => {
-  if (event.target.closest?.('.campfire-dialog, .inn-dialog, .regeneration-dialog')) return;
+  if (event.target.closest?.('.campfire-dialog, .inn-dialog, .regeneration-dialog, .scene-travel-dialog')) return;
   if (confirmingRewind && event.key === 'Escape' && !event.isComposing) {
     event.preventDefault();
     cancelTurnRewind();
@@ -2546,7 +2554,7 @@ document.addEventListener('keydown',event => {
     }
     return;
   }
-  if (event.repeat && event.key==='Enter' && event.target.closest?.('[data-act="campfire-open"]')) {
+  if (event.repeat && (event.key==='Enter' || event.key===' ') && event.target.closest?.('[data-act="campfire-open"], [data-act="move"]')) {
     event.preventDefault();
     return;
   }
