@@ -93,6 +93,12 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (!rpFocus && turn.invitation) rules.push('초대의 징후가 드러났을 때만 choices 하나에 invitation.label 원문을 쓰고, 다른 하나로 제안을 지나칠 수 있게 한다.');
   if (combat) rules.push('combatHit.damage와 hp는 등반자가 준 피해와 남은 적 HP다. enemyStrike.target은 적에게 맞은 등반자(player) 또는 동료(companion)이며 name은 그 인물의 이름이다. 이전 기록에서 target이 생략된 경우 피격자는 등반자다. enemyStrike.damage와 hp는 그 인물이 받은 피해와 직후 남은 HP다. 두 기록이 있으면 적 HP가 0이 된 일격에도 양쪽 공격이 동시에 적중했다. 이 공방 직후의 반응을 쓰고 추가 공격·전리품·능력치·의뢰 변경을 처리하지 않는다.');
   if (combat && events.some(e => e.combatHit?.assistDamage || e.combatTactic)) rules.push('combatHit.assistDamage·assistBy는 동행자의 협공 피해와 참여 인물이다. combatTactic은 방어 태세(defend)·긴급 철수(retreat) 등 확정된 전술 결과다.');
+  if (scene.combatEngaged) rules.push('현재 교전 중이다. 기술·물품·동료 지시는 전투 행동으로만 정산한다. 대화나 자유 서술만으로 HP·MP·경험치·재화·소지품·재사용 대기를 바꾸지 않는다. 준비된 행동이 아니면 의도와 주변 반응까지만 묘사하고 결과를 앞당기지 않는다.');
+  if (events.some(event=>event.recoveryAction)) rules.push('이번은 이미 정산한 공공 응급처치 또는 전투 복기다. 기록된 회복과 시간만 따르며 경험치·동전·물품·신뢰·추가 회복 보상은 없다. 현장과 동행자를 유지하고 변경 배열은 모두 비운다.');
+  if (events.some(event=>event.scheduleEvent)) rules.push('scheduleEvent는 시작 시각에 참여 자격을 확인하고 정산을 마친 일정이다. 기록된 분기·회복·보급·시간을 따르며 다른 분기 보상을 더하지 않는다. 대기는 참여나 보상을 뜻하지 않는다.');
+  if (scene.learnedRouteReports?.length) rules.push('learnedRouteReports는 등반자가 화덕이나 소식배에서 실제로 얻은 해당 층 보고다. 현장 단서와 비교할 수 있지만 조사 완료·격퇴·보상 수령으로 대신 처리하지 않는다.');
+  if (scene.floorRoute) rules.push('floorRoute는 현재 층에서 확인한 대체 해법·보존 증거 또는 완료한 공략의 후속 결과다. 공개되지 않은 증거를 먼저 알려 주거나 미완료 목표를 달성한 것으로 쓰지 않는다.');
+  if (events.some(event=>event.floorRoute || event.routeEvidence || event.routeSupport)) rules.push('이번 공략의 증거·소모·보상·구역 지원은 이미 정산했다. 확정된 결과와 이후 환경을 묘사하고 추가 물품·경험치·재화·회복을 지급하지 않는다.');
   if (threshold) rules.push(THRESHOLD_WISDOM_HELP+' 이미 굴린 주사위는 confirmedEvents의 결과와 여파를 따른다.');
   if (scene.player?.statGrowth) rules.push('sheet.stats는 기본값, statGrowth.effective·effectiveStats는 투자와 장비 강화를 합한 실효 판정값이다. 포인트 투자는 상태창에서 확정한다.');
   else if (scene.player?.effectiveStats) rules.push('player.effectiveStats는 기본값과 장비 강화 보너스를 합한 실효 능력치다.');
@@ -100,6 +106,6 @@ export function buildSceneInstructions(scene,{chosenOpening=false}={}) {
   if (scene.player?.sheet?.stats || scene.player?.sheet?.resources) rules.push('능력치는 기록된 수치를 쓴다. 현재 HP·MP는 player.vitals가 있으면 그 값을 쓰고, 미기록된 상한은 추정하지 않는다.');
   if (scene.player?.career) rules.push('player.career의 직업·장비·기술과 확정 발동 기록을 따른다. 전직으로 생체 형질·이능을 바꾸지 않는다.');
   partyRules(scene,rules);
-  if (!combat) ledgerRules(scene,rules);
+  if (!combat && !scene.combatEngaged) ledgerRules(scene,rules);
   return rules.join('\n');
 }

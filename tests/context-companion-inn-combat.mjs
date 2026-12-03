@@ -19,16 +19,21 @@ import {expeditionActionPad} from '../dist/ui/expedition-action-pad.js';
 import {sceneView, townInnButton} from '../dist/ui/views.js';
 import {combatSfxForTurn} from '../dist/ui/sfx.js';
 import {statusData} from '../dist/ui/status-data.js';
+import {useLegacyCombatFixture} from './helpers/legacy-combat.mjs';
 
 const reload = state => restoreRecord(JSON.parse(JSON.stringify(state)));
 const step = (state, command, wait = false) => advanceScene(state, {...command, expectedTurn: state.turn}, wait);
 
 function enterFloor1(profile = {}, party = []) {
   const s = createGame({name: '서연', ...profile});
+  useLegacyCombatFixture(s);
   for (const name of party) changeParty(s, 'join', name);
   moveTo(s, 'tower0');
   stageCityEncounter(s, 'tower0-register');
   moveTo(s, 'tower1');
+  // These historical integration scenarios verify the preserved v3 encounter.
+  // New prepared-skill combat is covered by the tactical combat tests.
+  s.tower.combatRules.encounters[1]={version:3,round:0,skillReady:{},commandReady:{},healed:[],participants:[],engaged:true};
   return s;
 }
 
@@ -308,7 +313,8 @@ test('System 3B: combat defend, MP combat skill, and HP-0 crisis emergency retre
   const retreat = crisisActions.find(a => a.id === 'tower1-combat-retreat');
   assert.ok(retreat && retreat.combatTactic.crisis === true);
   const crisisPad = expeditionActionPad(crisis, crisisActions, 'discover-city');
-  assert.match(crisisPad, /체력 0 · 전투 위기/);
+  assert.match(crisisPad, /체력 0 · 구조 필요/);
+  assert.match(crisisPad, /공공 응급처치/);
   assert.match(crisisPad, /긴급 철수/);
 
   // Execute emergency retreat (via pending AI reload to verify validStagedCombat + clock + reload).

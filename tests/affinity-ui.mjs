@@ -14,14 +14,14 @@ test('player affinity follows each person across the field card, profile, and re
     return [renderPresenceIntelPanel(state),companionView({state,places:PLACES}),renderStatusNotebook(state)];
   }
   for (const html of screens()) {
-    assert.ok(html.includes('얼굴만 아는 사이') && html.includes('호감도 0점'));
+    assert.ok(html.includes('얼굴만 아는 사이') && html.includes('신뢰 0 / 100'));
   }
   changeParty(state,'join','남라온');
   for (const html of screens()) assert.ok(html.includes('얼굴만 아는 사이'));
   applyConfirmedUpdates(state,{id:crypto.randomUUID(),declaration:'나와 남라온은 원수가 되었다.'});
   for (const html of screens()) {
     assert.match(html,/<strong>원수<\/strong>/);
-    assert.match(html,/호감도 -\d+점/);
+    assert.match(html,/신뢰 0 \/ 100/);
   }
   applyConfirmedUpdates(state,{id:crypto.randomUUID(),declaration:'나와 남라온은 연인이 되었다.'});
   state=restoreRecord(structuredClone(state));
@@ -73,14 +73,14 @@ test('status notebook renders a compact affinity leaderboard with filtering, sor
   assert.match(allByScore,/전체 3/);
   assert.match(allByScore,/현재 2/);
   assert.match(allByScore,/이전 1/);
-  assert.match(allByScore,/호감도순 ↓/);
+  assert.match(allByScore,/신뢰순 ↓/);
   assert.match(allByScore,/class="sb-rel-badge is-sub">동행<\/span>/);
   assert.match(allByScore,/class="sb-rel-badge">협력<\/span>/);
   assert.match(allByScore,/class="sb-rel-badge is-here">현장<\/span>/);
-  assert.match(allByScore,/class="sb-rel-score dossier-mono is-pos">\+10<\/b>/);
-  assert.match(allByScore,/class="sb-rel-score dossier-mono is-neg">-30<\/b>/);
-  assert.match(allByScore,/class="sb-rel-bar-fill is-pos" style="width:10%"/);
-  assert.match(allByScore,/class="sb-rel-target dossier-mono">10\/60<\/span>/);
+  assert.match(allByScore,/class="sb-rel-score dossier-mono is-zero">신뢰 0<\/b>/);
+  assert.match(allByScore,/class="sb-rel-score dossier-mono is-neg">신뢰 0<\/b>/);
+  assert.match(allByScore,/class="sb-rel-bar-fill is-pos" style="width:0%"/);
+  assert.match(allByScore,/class="sb-rel-target dossier-mono">0\/100<\/span>/);
   assert.match(allByScore,/data-notebook-detail="rel:사현서"/);
 
   const currentOnly=renderStatusNotebook(state,'status',{relationFilter:'current',relationSort:'score'});
@@ -92,5 +92,5 @@ test('status notebook renders a compact affinity leaderboard with filtering, sor
 
   const byRecent=renderStatusNotebook(state,'status',{relationFilter:'all',relationSort:'recent'});
   assert.match(byRecent,/최근순 ↓/);
-  assert.deepEqual(order(byRecent).slice(0,2),['사현서','하나']);
+  assert.deepEqual(order(byRecent).slice(0,2),['하나','사현서']);
 });

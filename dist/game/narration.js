@@ -30,6 +30,9 @@ import {dossierSubjects,fieldPrompt,speakerDossier} from './scene-projection.js'
 import { fieldView } from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
 import {environmentalCombatModifiers} from './expedition-combat.js';
+import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
+import {learnedScheduleIntel} from './event-schedules.js';
+import {floorRouteContext} from './floor-routes.js';
 import {travelExits} from './travel-exits.js';
 import {permitsMagoPresence} from './tower-npc.js';
 import {allowsSceneInitiative, sceneInvitation} from './scene-initiative.js';
@@ -346,6 +349,11 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
         ...(entry.combatHit ? {combatHit:entry.combatHit} : {}),
         ...(entry.enemyStrike ? {enemyStrike:entry.enemyStrike} : {}),
         ...(entry.combatTactic ? {combatTactic:entry.combatTactic} : {}),
+        ...(entry.recoveryAction ? {recoveryAction:entry.recoveryAction} : {}),
+        ...(entry.scheduleEvent ? {scheduleEvent:entry.scheduleEvent} : {}),
+        ...(entry.floorRoute ? {floorRoute:entry.floorRoute} : {}),
+        ...(entry.routeEvidence ? {routeEvidence:entry.routeEvidence} : {}),
+        ...(entry.routeSupport ? {routeSupport:entry.routeSupport} : {}),
         ...(entry.cityEvent ? {people:entry.people} : {}), ...(entry.campaignStart ? {campaignStart:true} : {}) });
   // A staged turn locks controls until save. Its ledger still describes the
   // shop and quest rules at the destination once the reply is committed.
@@ -388,6 +396,9 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     ...(Object.hasOwn(state.clock,'calendarOffsetMinutes') ? {worldYear:worldTime(state).year} : {}),
     ...(weather ? {weather: {id: weather.id, label: weather.label, indoor: weather.indoor}} : {}),
     ...(combatEnv?.notes?.length ? {combatEnvironment: combatEnv.notes} : {}),
+    ...(learnedScheduleIntel(state).length ? {learnedRouteReports:learnedScheduleIntel(state)} : {}),
+    ...(floorRouteContext(state) ? {floorRoute:floorRouteContext(state)} : {}),
+    ...(combatEngaged(state) && !usesLegacyCombatRules(state) ? {combatEngaged:true} : {}),
     journey: journeyContext(state,current),
     stay: state.ui.stay === true,
     ...(isRpFocusMode(state) ? {rpFocus: true} : {}),
@@ -622,6 +633,7 @@ export function parseReply(text) {
 // Evaluate only this turn's declaration and committed GM text. A copy keeps a
 // malformed reply or a failed validation from touching the visible save.
 function commitTurnUpdates(state, current, log, source, {updates,questUpdates,itemUpdates,coinUpdates,discoveries,structured=false} = {}) {
+  if (current.aftermath.some(line=>line.recoveryAction || line.scheduleEvent || line.floorRoute || line.routeEvidence || line.routeSupport)) return;
   const player = current.player;
   const confirmed = {...state, log, career:structuredClone(state.career), field: structuredClone(state.field), items: {...state.items}};
   delete confirmed.pendingReply;
@@ -631,12 +643,13 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
   if (!gm.some(line=>line.topic==='player.sheet') && !current.aftermath.some(line=>line.combatHit || line.enemyStrike || line.combatTactic)) {
     const gmText = gm.map(line=>line.text).join('\n\n');
     const freeAction = (!player.sceneAction || player.sceneAction==='act') && !current.aftermath.some(line=>isCastRecordLookup(player,line));
+    const lockedCombat=combatEngaged(confirmed) && !usesLegacyCombatRules(confirmed);
     recordAffinityAction(confirmed,player,current.aftermath.find(line=>line.affinityAction)?.affinityAction);
     applyConfirmedUpdates(confirmed,{
       declaration:player.text, gm:gmText, updates,structured,
-      turn:player.turn, id:player.id, source,
+      turn:player.turn, id:player.id, source,lockCombatNumbers:lockedCombat,
     });
-    if (freeAction) {
+    if (freeAction && !lockedCombat) {
       const outcome={player,aftermath:current.aftermath,gm:gmText,source,discoveries,structured};
       if (!structured) applyRpResources(confirmed,outcome);
       recordRpDiscovery(confirmed,outcome);
@@ -646,17 +659,17 @@ function commitTurnUpdates(state, current, log, source, {updates,questUpdates,it
           reason:line.rpDiscovery.name+' 공동 발견',kind:'research'});
       }
     }
-    applyQuestProgress(confirmed,{
+    if (!lockedCombat) applyQuestProgress(confirmed,{
       declaration:player.text, gm:gmText, dialogue, questUpdates,structured,
       turn:player.turn, id:player.id, source,
     });
-    const coinChanges = freeAction
+    const coinChanges = freeAction && !lockedCombat
       ? applyRpCurrency(confirmed,{
           declaration:player.text, gm:gmText, coinUpdates, aftermath:current.aftermath,structured,
           turn:player.turn, id:player.id, source,
         })
       : {spent:0, gained:0, changes:[]};
-    applyItemUpdates(confirmed,{
+    if (!lockedCombat) applyItemUpdates(confirmed,{
       declaration:player.text, gm:gmText, itemUpdates, coinChanges, aftermath:current.aftermath, freeAction,structured,
       turn:player.turn, id:player.id, source,
     });
@@ -809,7 +822,7 @@ function commitProjection(state,next) {
 export function commitLocalTurnUpdates(state, id) {
   const current = activeTurn(state,id);
   if (!current) return;
-  if (current.aftermath.some(line=>line.localDetail || line.expeditionBackground || line.topic==='atlas.record')) return;
+  if (current.aftermath.some(line=>line.localDetail || line.expeditionBackground || line.topic==='atlas.record' || line.recoveryAction || line.scheduleEvent || line.floorRoute || line.routeEvidence || line.routeSupport)) return;
   const gm = current.aftermath.filter(line=>line.role==='gm').map(line=>line.text).join('\n\n');
   const next = projectParty(state,current,gm,[],'local');
   const limits=next.log.slice(state.log.length).filter(line=>line.partyFullFor);
@@ -869,6 +882,7 @@ function needsCanonicalCombatSummary(gmText, combatSys) {
 export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixedLocation=false}={}) {
   const current = activeTurn(state, playerEntryId, proseOnly);
   if (!current) return false;
+  if (current.aftermath.some(line=>line.recoveryAction || line.scheduleEvent || line.floorRoute || line.routeEvidence || line.routeSupport)) {proseOnly=true;fixedLocation=true;}
   if (current.aftermath.some(line=>line.expeditionBackground)) return true;
   if (current.aftermath.some(line=>line.topic==='atlas.record')) return true;
   const parsed = parseReply(text);
@@ -880,12 +894,14 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   const rpFocus = isRpFocusMode(state);
   const initialBefore = partyRoster(state);
   let gmLines=parsed.lines.filter(line=>line.role==='gm');
+  const recoveryReceipt=current.aftermath.find(line=>line.recoveryAction);
+  if (recoveryReceipt && gmLines.length) gmLines.at(-1).text+='\n\n[재정비 정산] '+recoveryReceipt.text+' · 추가 보상 없음';
   const combatSys=current.aftermath.find(line=>line.role==='system' && (line.combatHit || line.enemyStrike || line.combatTactic));
   const combatGm=combatSys && current.aftermath.find(line=>line.role==='gm');
   if (gmLines.length && combatGm) {
     const combined=gmLines.map(line=>line.text).join('\n');
     if (needsCanonicalCombatSummary(combined, combatSys)) {
-      gmLines.at(-1).text += '\n\n[전투 정산] ' + combatGm.text;
+      gmLines.at(-1).text += '\n\n[전투 정산] ' + combatGm.text+'\n'+combatSys.text;
     }
   }
   if ((!initialBefore.present.length || sheetInquiry || current.player.sceneAction) && !gmLines.length) {

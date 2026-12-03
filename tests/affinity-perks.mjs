@@ -43,6 +43,8 @@ function setAffinity(state, scores, romantic = []) {
       rpChange: {field: 'relationship', person, value: '연인'},
     });
   }
+  state.career.relationshipTrust={version:1,throughTurn:state.turn,anchorId:state.log.at(-1)?.id ?? null,
+    baselines:Object.entries(scores).map(([name,score])=>({name,trust:Math.max(0,Math.min(100,score))}))};
 }
 
 test('perkSpecForRecord accurately maps negative, neutral, score tiers, and confirmed romance', () => {
@@ -130,33 +132,32 @@ test('multi-companion aggregation sums combat support while capping economy perk
   setAffinity(s, {'남라온': 95, '사현서': 65}, ['사현서']);
 
   const perks = partyAffinityPerks(s);
-  // Combat sums: 절친(4/3) + 연인(5/3) = 9 assist, 6 guard
-  assert.equal(perks.assistDamage, 9);
-  assert.equal(perks.guard, 6);
-  // Economy takes highest single tier (NOT 0.15 + 0.10 = 0.25)
-  assert.equal(perks.shopBuyDiscountRate, 0.15);
+  // Trust 90+ and 60+ support add, while economy uses one best contributor.
+  assert.equal(perks.assistDamage, 11);
+  assert.equal(perks.guard, 7);
+  assert.equal(perks.shopBuyDiscountRate, 0.20);
   assert.equal(perks.shopBuyBy.name, '남라온');
-  assert.equal(perks.shopSellBonusRate, 0.15);
-  assert.equal(perks.enhanceDiscountRate, 0.25);
+  assert.equal(perks.shopSellBonusRate, 0.20);
+  assert.equal(perks.enhanceDiscountRate, 0.30);
   assert.equal(perks.miningPrimaryBonus, 1);
   assert.equal(perks.craftDailyBonus, 2);
   assert.equal(perks.innDiscount, 2);
-  // Lover exclusive comes from 사현서
+  // Non-romantic high trust provides the same common support.
   assert.equal(perks.combatSkillMpDiscount, 1);
-  assert.equal(perks.combatSkillMpBy.name, '사현서');
-  assert.equal(perks.companionHealBonusRate, 0.25);
+  assert.equal(perks.combatSkillMpBy.name, '남라온');
+  assert.equal(perks.companionHealBonusRate, 0.35);
   assert.equal(perks.innMorningFocus, true);
 
-  // Knocking out 사현서 disables lover exclusives and drops combat support to 남라온 alone
+  // The downed member contributes nothing; the other companion keeps their support.
   changeCompanionHp(s, '사현서', -200);
   assert.equal(companionHealth(s, '사현서').current, 0);
   const afterDown = partyAffinityPerks(s);
-  assert.equal(afterDown.assistDamage, 4);
-  assert.equal(afterDown.guard, 3);
-  assert.equal(afterDown.combatSkillMpDiscount, 0);
-  assert.equal(afterDown.companionHealBonusRate, 0);
-  assert.equal(afterDown.innMorningFocus, false);
-  assert.equal(afterDown.shopBuyDiscountRate, 0.15);
+  assert.equal(afterDown.assistDamage, 6);
+  assert.equal(afterDown.guard, 4);
+  assert.equal(afterDown.combatSkillMpDiscount, 1);
+  assert.equal(afterDown.companionHealBonusRate, 0.35);
+  assert.equal(afterDown.innMorningFocus, true);
+  assert.equal(afterDown.shopBuyDiscountRate, 0.20);
   const downProfile = companionPerkProfile(s, '사현서');
   assert.equal(downProfile.active, false);
   assert.match(downProfile.inactiveReason, /행동 불능/);
@@ -172,9 +173,9 @@ test('shop haggling discounts purchases and boosts resales while strictly preven
   const perks = partyAffinityPerks(s);
   assert.equal(applyShopBuyDiscount(2, perks).price, 2);
   assert.equal(applyShopBuyDiscount(10, perks).price, 8);
-  assert.equal(applyShopBuyDiscount(20, perks).price, 17);
-  assert.equal(applyEnhanceCoinDiscount(20, perks).coins, 15);
-  assert.equal(applyInnDiscount(5, perks).price, 3);
+  assert.equal(applyShopBuyDiscount(20, perks).price, 16);
+  assert.equal(applyEnhanceCoinDiscount(20, perks).coins, 14);
+  assert.equal(applyInnDiscount(5, perks).price, 0);
 
   // Exhaustive arbitrage check across every town & every store offer at max perks
   for (const town of towns) {
@@ -202,7 +203,7 @@ test('shop haggling discounts purchases and boosts resales while strictly preven
   const equipStore = viewBefore.townShops.find(st => st.id === 'equipment');
   const mailOffer = equipStore.offers.find(o => o.id === 'item.town.gate-mail');
   assert.equal(mailOffer.basePrice, 12);
-  assert.equal(mailOffer.price, 10); // 15% off floor(10.2) = 10
+  assert.equal(mailOffer.price, 9); // 20% off, rounded down.
   const coinsBefore = s.field.coins;
   const buyMsg = performFieldAction(s, {
     type: 'town-buy',
@@ -212,8 +213,8 @@ test('shop haggling discounts purchases and boosts resales while strictly preven
     tradeDay: viewBefore.tradeDay,
     expectedRevision: s.field.revision,
   });
-  assert.equal(s.field.coins, coinsBefore - 10);
-  assert.match(buyMsg, /남라온 흥정 -15%/);
+  assert.equal(s.field.coins, coinsBefore - 9);
+  assert.match(buyMsg, /남라온 흥정 -20%/);
 
   // Selling same-town gives boosted sell price (6 -> 7) which is still strictly < 10
   const sellView = fieldView(s);
@@ -284,7 +285,7 @@ test('mining perks guarantee secondary ore at 동료(30+) and add +1 primary ore
     expectedRevision: s.field.revision,
   });
   assert.equal(s.field.coins, 14);
-  assert.match(enhMsg, /남라온 공임 -25%/);
+  assert.match(enhMsg, /남라온 공임 -30%/);
 });
 
 test('crafting daily bonus produces x2 for consumables/food up to daily cap, skips non-consumables, persists across reload, and resets at midnight', () => {
@@ -329,12 +330,13 @@ test('crafting daily bonus produces x2 for consumables/food up to daily cap, ski
   assert.equal(partyAffinityPerks(reloaded).craftBonusRemaining, 2);
 });
 
-test('romantic companion grants combat skill MP -1 (validated in staged combat), companion heal +25%, inn discount + morning focus, and narrator partyPerks', () => {
+test('trust 60 supports skill MP, companion healing, inn rest and narrator perks across a legacy combat reload', () => {
   const s = createGame({
     name: '민서',
     sheet: {stats: {STR: 10, VIT: 10}, resources: {hp: 80, maxHp: 100, mp: 2, maxMp: 20}},
   }, {firstMeeting: '남라온', travelTogether: true});
-  setAffinity(s, {'남라온': 80}, ['남라온']);
+  setAffinity(s, {'남라온': 65}, ['남라온']);
+  s.tower.combatRules.encounters[1]={version:3,round:0,skillReady:{},commandReady:{},healed:[],participants:[],engaged:true};
 
   // Enter tower1 and observe boss
   moveTo(s, 'tower0');
@@ -378,7 +380,7 @@ test('romantic companion grants combat skill MP -1 (validated in staged combat),
   });
   assert.equal(companionHealth(reloadedCombat, '남라온').current, hpBeforeHeal + 15);
   assert.match(healMsg, /HP \+15/);
-  assert.match(healMsg, /연인 시너지 \+3/);
+  assert.match(healMsg, /동행 치료 지원 \+3/);
 
   // Town inn: discount (tower0 5 -> 3) + morning focus granted!
   moveTo(reloadedCombat, 'tower0');
@@ -431,7 +433,7 @@ test('UI components render affinity passive badges, companion roadmap, status no
   // Companion view includes roadmap disclosure
   const compHTML = companionView({state: s, places: PLACES});
   assert.match(compHTML, /동행 단계별 패시브 혜택/);
-  assert.match(compHTML, /협공 \+5/);
+  assert.match(compHTML, /협공 \+6/);
 
   // Status notebook includes BOND buff chips
   const notebookHTML = renderStatusNotebook(s, 'status');
@@ -441,23 +443,24 @@ test('UI components render affinity passive badges, companion roadmap, status no
   // Town shop & craft panels display discounts and x2 craft bonus
   const shopHTML = fieldKitPanel(s, 'shop');
   assert.match(shopHTML, /kit-price-orig/);
-  assert.match(shopHTML, /남라온 흥정 −15%/);
+  assert.match(shopHTML, /남라온 흥정 −20%/);
 
   const craftHTML = fieldKitPanel(s, 'craft');
   assert.match(craftHTML, /×2 보너스/);
   assert.match(craftHTML, /2\/2회 남음/);
-  assert.match(craftHTML, /남라온 공임 −25%/);
+  assert.match(craftHTML, /남라온 공임 −30%/);
 
   // Town inn button reflects discounted price (bellgate 4 -> 2)
   const innBtn = townInnButton(s);
-  assert.match(innBtn, /여관 · 2닢/);
+  assert.match(innBtn, /여관.*무료/);
 
   // Combat action pad displays lover MP discount
   moveTo(s, 'tower0');
   stageCityEncounter(s, 'tower0-register');
+  s.tower.combatRules.encounters[1]={version:3,round:0,skillReady:{},commandReady:{},healed:[],participants:[],engaged:true};
   moveTo(s, 'tower1');
   stageCityEncounter(s, 'tower1-trace');
   const padHTML = expeditionActionPad(s, cityActions(s), 'discover-city');
   assert.match(padHTML, /MP −2/);
-  assert.match(padHTML, /연인 시너지 · 전투 스킬 MP −1/);
+  assert.match(padHTML, /신뢰 지원 · 전투 스킬 MP −1/);
 });

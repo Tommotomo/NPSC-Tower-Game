@@ -1,4 +1,4 @@
-import {validateRecord} from './engine.js';
+import {validateRecord,restoreRecord} from './engine.js';
 
 const DOMAIN_FIELDS = [
   'player', 'career', 'place', 'clock', 'encounter', 'companion',
@@ -225,6 +225,7 @@ export function rewindToBeforeTurn(state, target) {
     state.ui.scrollTop = 0;
   }
 
+  if (!state.tower?.routeBook || !state.field?.scheduleBook || !state.tower?.combatRules || !state.career?.relationshipTrust) restoreRecord(state);
   validateRecord(state);
 
   return {

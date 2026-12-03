@@ -53,7 +53,7 @@ test('ordinary and model replies to an atlas question use the same player discov
 });
 
 test('invited travellers can be met through the standard expedition and city action lists once',()=>{
-  const s=createGame({name:'방문자'});begin(s);
+  const s=createGame({name:'방문자',sheet:{resources:{hp:1000,maxHp:1000}}});begin(s);
   for(let n=1;n<38;n++){discover(s,'tower'+n+'-trace');discover(s,'tower'+n+'-response');move(s,'tower'+(n+1));}
   for(const [id,person] of [['visit-sanatorium','해원결'],['visit-ward','권파도'],['visit-numbered-door','명이한']]){
     assert.ok(cityActions(s).some(e=>e.id===id));discover(s,id);

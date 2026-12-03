@@ -379,7 +379,7 @@ html[data-theme="day"] .expedition-action-pad {
 @container (max-width: 540px) {
   .expedition-util-grid { grid-template-columns: minmax(0, 1fr); }
   .expedition-attack-name { flex-wrap: wrap; gap: 4px; }
-  .expedition-tactic-grid { grid-template-columns: minmax(0, 1fr); }
+  .expedition-action-pad .expedition-tactic-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 340px) {
   .expedition-attack-grid { grid-auto-flow: row; }
@@ -538,4 +538,40 @@ html[data-theme="day"] .expedition-action-pad {
 .expedition-tactic.is-retreat.is-crisis:enabled:hover {
   border-color: var(--expedition-accent);
   background: color-mix(in srgb, var(--expedition-accent) 15%, var(--bg-elevated));
+}
+
+.expedition-action-pad [data-notebook-detail="combat-directives"] {
+  padding: 10px 0;
+  font-size: var(--ui-type-label, 12px);
+  line-height: 1.6;
+}
+.rp-tactical-tools > summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: var(--ui-type-label, 12px);
+  font-weight: 700;
+  color: var(--sub);
+}
+.expedition-action-pad [data-notebook-detail="combat-directives"] summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.expedition-action-pad [data-notebook-detail="combat-directives"] .sb-job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.expedition-action-pad [data-act="combat-directive"] {
+  min-height: 36px;
+  padding: 7px 10px;
+  white-space: normal;
+  text-align: left;
+}
+.expedition-action-pad [data-act="combat-directive"][aria-pressed="true"] {
+  border-color: var(--sub);
+  background: var(--sub-soft);
+  color: var(--sub);
+}
+@media (max-width: 600px) {
+  .expedition-action-pad [data-act="combat-directive"] { min-height: 44px; }
 }

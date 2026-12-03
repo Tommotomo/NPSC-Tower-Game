@@ -10,8 +10,8 @@ import {changeCompanionHp,companionHealth} from '../dist/game/party-health.js';
 import {recordedTurnMinutes} from '../dist/game/world-clock.js';
 import {rewindToBeforeTurn,turnRewindTarget} from '../dist/game/turn-rewind.js';
 
-function reach(floor) {
-  const state=createGame({name:'윤별',sheet:{resources:{hp:100,maxHp:100}}});
+function reach(floor,{hp=100}={}) {
+  const state=createGame({name:'윤별',sheet:{resources:{hp,maxHp:hp}}});
   moveTo(state,'tower0');
   stageCityEncounter(state,'tower0-register');
   moveTo(state,'forestEntrance');
@@ -33,7 +33,7 @@ const reload=s=>restoreRecord(structuredClone(s));
 test('도구갑은 층에 맞는 도구로 실제 단서를 한 번 확인하고 개인 도구를 보존한다',()=>{
   const id='item.dungeon.toolbox';
   for (const [floor,tool,name] of [[5,'bell','신호 방울'],[13,'scroll','탁본 두루마리'],[32,'candle','밀랍 양초']]) {
-    const s=reach(floor);
+    const s=reach(floor,{hp:1000});
     buy(s,id,2);
     s.items['item.field.'+tool]=1;
     const {turn,field:{revision},clock:{elapsedMinutes}}=s;

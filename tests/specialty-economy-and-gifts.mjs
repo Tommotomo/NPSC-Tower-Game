@@ -57,6 +57,8 @@ function setAffinity(state, scores, relations = {}) {
       rpChange: {field: 'relationship', person, value: relation},
     });
   }
+  state.career.relationshipTrust={version:1,throughTurn:state.turn,anchorId:state.log.at(-1)?.id ?? null,
+    baselines:Object.entries(scores).map(([name,score])=>({name,trust:Math.max(0,Math.min(100,score))}))};
 }
 
 test('all 5 towns expose a 4th specialty store with unique high-tier items and zero buy-sell arbitrage even at spouse perks', () => {
@@ -191,7 +193,7 @@ test('hidden character gift tastes produce love/dislike reactions, record discov
   assert.ok(postHtml.includes('✕ 노을쇠 숙성 증류주'));
 });
 
-test('handmade ceremony crafting, confession -> engagement -> marriage progression, differentiated perks, reconciliation, HP charm, date gift, and AI prompt tokens', () => {
+test('ceremony crafting preserves explicit relationships while common trust controls perks, recovery gifts and AI tokens', () => {
   const s = makeTownGame('bellgate', {party: ['남라온']});
 
   // Craft handmade confession pendant & engagement ring from mined ores
@@ -233,9 +235,12 @@ test('handmade ceremony crafting, confession -> engagement -> marriage progressi
   assert.equal(characterAffinities(s).get('남라온').stage, '약혼자');
   const engagedPerks = partyAffinityPerks(s);
   assert.equal(engagedPerks.guard, 4);
-  assert.equal(engagedPerks.shopBuyDiscountRate, 0.18);
-  assert.equal(engagedPerks.enhanceDiscountRate, 0.28);
-  assert.equal(engagedPerks.companionHealBonusRate, 0.30);
+  // The gift's earned trust crosses 90; marriage is not required for this tier.
+  assert.ok(characterAffinities(s).get('남라온').trust>=90);
+  assert.equal(engagedPerks.shopBuyDiscountRate, 0.20);
+  assert.equal(engagedPerks.enhanceDiscountRate, 0.30);
+  assert.equal(engagedPerks.companionHealBonusRate, 0.35);
+  assert.equal(engagedPerks.innFree,true);
 
   // Next day: marriage -> 부부 with top perks + free inn!
   advanceWorldClock(s, 24 * 60);

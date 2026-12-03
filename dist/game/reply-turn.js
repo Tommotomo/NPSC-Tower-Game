@@ -14,6 +14,10 @@ import {captureStagedScene,rememberCompletedScene} from './completed-scene.js';
 import {captureTurnDomain,recordTurnCheckpoint} from './turn-rewind.js';
 import {syncCharacterLevel,upgradeLevelCurve} from './job-system.js';
 import {migrateNpcGrowth} from './npc-growth-migration.js';
+import {combatEngaged,initializeCombatRules,usesLegacyCombatRules} from './combat-rules.js';
+import {migrateRelationshipTrust} from './relationship-trust.js';
+import {restoreSchedules} from './event-schedules.js';
+import {restoreFloorRoutes} from './floor-routes.js';
 
 export { needsOpeningChoice };
 export {completedSceneTarget,buildCompletedSceneRequest,replaceCompletedScene} from './completed-scene.js';
@@ -259,7 +263,10 @@ export function advanceScene(state, command, useAI) {
 
   const declaration = command.kind === 'act' && typeof command.text === 'string' ? command.text.trim() : undefined;
   const rest = ['camp-wait','rest-until-morning','inn-rest'].includes(command.kind) ? command : restFromDeclaration(declaration, state.place);
-  if (rest) return rest.kind === 'inn-rest' ? finishInnRest(state,rest,declaration) : finishRest(state,rest,declaration);
+  if (rest) {
+    if (combatEngaged(state) && !usesLegacyCombatRules(state)) throw Error('교전 중에는 쉴 수 없어. 전투를 마치거나 안전한 곳으로 철수해 줘.');
+    return rest.kind === 'inn-rest' ? finishInnRest(state,rest,declaration) : finishRest(state,rest,declaration);
+  }
 
   const next = {
     ...state, log:state.log.slice(), ui:{...state.ui}, visited:[...state.visited], discovered:[...state.discovered],
@@ -273,7 +280,8 @@ export function advanceScene(state, command, useAI) {
   }
   const destination = command.kind === 'move' ? command.place : requested;
   const typedMove = Boolean(requested && requested !== state.place);
-  const offered = declaration && (!state.ui.stay || state.ui.rpFocus) && !typedMove ? matchCityAction(state,declaration,{includeBlocked:true}) : null;
+  const offeredCandidate = declaration && !typedMove ? matchCityAction(state,declaration,{includeBlocked:true}) : null;
+  const offered = offeredCandidate && (!state.ui.stay || state.ui.rpFocus || offeredCandidate.combatHit || offeredCandidate.combatTactic) ? offeredCandidate : null;
   if (offered?.blocked) throw Error(offered.blocked);
   const entersFromHall = destination === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate';
   if (command.kind === 'start-campaign' || entersFromHall) {
@@ -384,6 +392,23 @@ export function finishScene(state, id, result) {
     migrateNpcGrowth(state);
     if (stage) migrateNpcGrowth(stage.before);
   }
+  if (!state.tower.routeBook || !state.field.scheduleBook || !state.tower.combatRules || !state.career.relationshipTrust) {
+    initializeCombatRules(state,{preserveLegacy:true});
+    migrateRelationshipTrust(state);
+    restoreSchedules(state);
+    restoreFloorRoutes(state);
+    if (stage) {
+      const previous={...state,...stage.before,log:state.log.slice(0,stage.index).concat(stage.log)};
+      initializeCombatRules(previous,{preserveLegacy:true});
+      migrateRelationshipTrust(previous);
+      restoreSchedules(previous);
+      restoreFloorRoutes(previous);
+      stage.before.tower=previous.tower;
+      stage.before.career=previous.career;
+      stage.before.field=previous.field;
+    }
+  }
+  delete state.ui.combatDirective;
   if (beforeDomain) recordTurnCheckpoint(state, beforeDomain, state.turn);
   // A v21 arrival recovered from the first answer has no staged destination to replay.
   rememberCompletedScene(state,stage?.log[0].place===state.place ? stage : null);

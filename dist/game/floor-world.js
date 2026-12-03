@@ -5,7 +5,8 @@ import {placeById} from './data.js';
 import {floorNpcScene,magoAtFloor} from './tower-npc.js';
 import {towerCastScene} from './tower-cast-encounters.js';
 import {activeExpeditionDetails, expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
-import {activeCombatTarget,makeOpeningStrike} from './expedition-combat.js';
+import {activeCombatTarget,makeOpeningStrike,wrapCombatFieldAction} from './expedition-combat.js';
+import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
 import {openingAttacks} from './expedition-ambushes.js';
 import {playResource} from './play-resources.js';
 import {fieldApproaches} from './field-approaches.js';
@@ -170,7 +171,20 @@ export function floorEncounters(state) {
       ...(applyNightCoverFatigue ? {applyField:applyNightCoverFatigue} : {})};
     if (playResource(state,'hp').current===0) direct={...direct,blocked:'HP가 0이다. 엄폐해서 관찰하거나 먼저 회복해야 한다.'};
   }
-  return [...investigationActions(state,direct),cover,withdraw,side,...gatheringEncounters(state),...fieldApproaches(state,main,side)].filter(Boolean);
+  const actions=[...investigationActions(state,direct),cover,withdraw,side,...gatheringEncounters(state),...fieldApproaches(state,main,side)].filter(Boolean);
+  if(!usesLegacyCombatRules(state)&&combatEngaged(state)) {
+    return actions.map(action=>{
+      if(action.combatHit||action.combatTactic)return action;
+      if(action.id===main?.id&&action.completeFloor&&!action.longInvestigation) {
+        const response=wrapCombatFieldAction(state,action);
+        return {...response,label:action.label+' (1공방 · 반격)',
+          invitation:action.invitation+' 준비한 단서를 즉시 실행하며 적의 반격을 받는다.',
+          ...(playResource(state,'hp').current<=0?{blocked:'HP가 0이면 대응할 수 없어. 먼저 긴급 철수해 줘.'}:{})};
+      }
+      return {...action,blocked:action.blocked||'교전 중에는 긴 조사·채집·휴식을 할 수 없어. 먼저 철수해 줘.'};
+    });
+  }
+  return actions;
 }
 
 export function floorActions(state) {

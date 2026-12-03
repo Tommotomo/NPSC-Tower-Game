@@ -152,7 +152,7 @@ export function applyInnStay(state, {hour = 8} = {}) {
     notes.push(`동료 완전 회복 (${healedCompanions.map(c => `${c.name} +${c.amount}`).join(', ')})`);
   }
   if (innPerks.innMorningFocus) {
-    const byName = innPerks.innBy?.name ? `${innPerks.innBy.name} ${innPerks.innBy.stage || '연인'}` : '연인';
+    const byName = innPerks.innBy?.name ? `${innPerks.innBy.name} ${innPerks.innBy.stage || '동료'}` : '동행';
     notes.push(focusGranted ? `${byName} 기상 보너스 · 다음 판정 집중(+1)` : `${byName} 기상 · 집중 유지`);
   }
   if (!notes.length) notes.push('컨디션 양호 · 완전 휴식');

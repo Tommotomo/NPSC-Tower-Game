@@ -15,11 +15,13 @@ import {getSceneChoices} from '../dist/game/choices.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {renderStatusNotebook} from '../dist/ui/status-notebook.js';
 import {expeditionActionPad} from '../dist/ui/expedition-action-pad.js';
+import {useLegacyCombatFixture} from './helpers/legacy-combat.mjs';
 
 const attack=(s,mode='melee',wait=false)=>advanceScene(s,{kind:'discover',discovery:s.place+'-attack-'+mode,expectedTurn:s.turn},wait);
 const playerHp=s=>statusData(s).vitals.find(row=>row.key==='hp').current;
 function entered(profile={}) {
   const s=createGame({name:'아람',...profile});
+  useLegacyCombatFixture(s,[1,3,10,176]);
   moveTo(s,'tower0');
   stageCityEncounter(s,'tower0-register');
   moveTo(s,'tower1');
@@ -465,7 +467,10 @@ test('peaceful encounters and the token gate remain authored, and malformed enem
     assert.equal(activeCombatTarget(state),null);
   }
   const upper={...s,place:'tower176',tower:{...s.tower,activeFloor:176,observedFloors:[176],clearedFloors:[]}};
-  assert.equal(activeCombatTarget(upper).maxHp,1227);
+  assert.equal(activeCombatTarget(upper).maxHp,397);
+  const freshUpper=structuredClone(upper);
+  delete freshUpper.tower.combatRules.encounters[176];
+  assert.equal(activeCombatTarget(freshUpper).maxHp,1227);
   const inherited=structuredClone(s);
   delete inherited.tower.enemyHp;
   assert.deepEqual(restoreRecord(inherited).tower.enemyHp,{});

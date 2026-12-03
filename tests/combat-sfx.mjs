@@ -116,7 +116,12 @@ test('combatSfxForTurn maps observation, attacks, counterattacks, ambushes, defe
   const ambushSteps = combatSfxForTurn(f3.log.slice(len3), {beforeEncounters: [], afterEncounters: activeEncounterDetails(f3), phase: 'local'});
   assert.deepEqual(ambushSteps.map(step => step.id), ['enemyAmbush', 'playerHit']);
 
-  // 4) Safe rest triggers combatHeal, and clue response triggers enemyDefeat.
+  // 4) Safe rest is unavailable during combat; after retreat and re-entry it
+  // triggers combatHeal, and the peaceful clue response triggers enemyDefeat.
+  assert.match(cityActions(f3).find(row=>row.id==='tower3-safe-rest').blocked,/교전/);
+  assert.throws(()=>stageCityEncounter(f3,'tower3-safe-rest'),/교전/);
+  advanceScene(f3, {kind:'discover',discovery:'tower3-combat-retreat',expectedTurn:f3.turn},false);
+  moveTo(f3,'tower3');
   const lenRest = f3.log.length;
   advanceScene(f3, {kind: 'discover', discovery: 'tower3-safe-rest', expectedTurn: f3.turn}, false);
   assert.deepEqual(combatSfxForTurn(f3.log.slice(lenRest), {phase: 'local'}).map(step => step.id), ['combatHeal']);

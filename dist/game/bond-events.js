@@ -30,6 +30,7 @@ function nextEvent(story, pair) {
 export function settleBondEvent(state, actionId) {
   const action = state.log.findLast(line => line.id === actionId && line.role === 'player');
   if (!action || action.turn !== state.turn || !['move','discover','inspect','act'].includes(action.sceneAction)) return;
+  if (state.log.some(line=>line.turn===action.turn && line.recoveryAction)) return;
   if (isNonSceneLookup(action) || /[?？]|말을?\s*걸|물어|묻는다/u.test(action.text)) return;
   const present = new Set(partyRoster(state).present);
   if (present.size < 2) return;

@@ -30,6 +30,7 @@ test('a pre-expedition slot can depart, reclaim a staged reply after reopening, 
   globalThis.localStorage = storage();
   const original = createGame({name:'마루'});
   delete original.tower;
+  delete original.career.combatLoadout;
   original.discovered = original.discovered.filter(id => id !== 'tower0');
   const prefix = 'npsc:tower:training:';
   localStorage.setItem(prefix + 'active', original.id);
@@ -108,6 +109,8 @@ test('restoring a pending city scene from an earlier save preserves the original
   const id = state.pendingReply.id;
   delete state.tower;
   delete state.pendingReply.scene.tower;
+  delete state.career.combatLoadout;
+  delete state.pendingReply.scene.career.combatLoadout;
   const loaded = restoreRecord(structuredClone(state));
   finishScene(loaded, id);
   assert.equal(loaded.place, 'redforge');

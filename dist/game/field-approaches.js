@@ -2,6 +2,7 @@ import {expeditionEncounter} from './expedition.js';
 import {floorByNumber} from './tower-db.js';
 import {changePlayResource,playResourceValues} from './play-resources.js';
 import {combatActions} from './expedition-combat.js';
+import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
 import {statBand} from './expedition-stats.js';
 import {effectiveStat} from './stat-growth.js';
 import {castPerson,castProgression} from './cast-library.js';
@@ -124,6 +125,9 @@ export function fieldApproaches(state,main,side) {
         if (playerRest) changeHp(s,playerRestAmount);
         restCompanions(s);
       }});
+  }
+  if(!usesLegacyCombatRules(state)&&combatEngaged(state)) {
+    return rows.map(row=>row.combatHit||row.combatTactic ? row : {...row,blocked:'교전 중에는 휴식·조사·정비를 할 수 없어. 전투에서 철수한 뒤 준비해 줘.'});
   }
   return rows;
 }

@@ -19,11 +19,8 @@ test('the same newly observed floor spends prepared XP and HP once through scene
   moveTo(s,'tower0');stageCityEncounter(s,'tower0-register');
   for (let n=1;n<=3;n++) {
     moveTo(s,'tower'+n);
-    stageCityEncounter(s,s.place+'-trace');
-    if (n===3) {
-      assert.equal(s.player.sheet.resources.hp,0);
-      stageCityEncounter(s,'tower3-take-cover');
-    }
+    // This fixture isolates preparation payments from the new crisis rules.
+    stageCityEncounter(s,safeTraceId(s));
     stageCityEncounter(s,s.place+'-response');
   }
   moveTo(s,'tower4');stageCityEncounter(s,'tower4-monster-trace');stageCityEncounter(s,'tower4-monster-response');

@@ -39,7 +39,7 @@ test('the two oven choices create different reunions even after resting and retr
     move(resumed,'redforge');
     visit(resumed,'workshop');
     move(resumed,'bellgate');
-    assert.equal(options(resumed).length,0);
+    assert.deepEqual(options(resumed),['bellgate-wait-shift']);
     move(resumed,'redforge');
     move(resumed,'sailport');
     assert.ok(options(resumed).includes(follow));

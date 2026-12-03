@@ -1,5 +1,6 @@
 import {loadGame, listGames, selectGame, saveGame, readLegacyGame, restoreRecord, validateRecord, validateUI} from './engine.js';
 import {exportGameBackup, importGameBackup} from './save-backup.js';
+import {gameplayBackupKey,needsGameplayBackup,originalGameplayBackup} from './gameplay-backup.js';
 
 const DB='npsc:tower:chronicle';
 const USED='npsc:tower:chronicle:used';
@@ -106,7 +107,7 @@ function checkReplyTarget(state,id,completedRevision) {
 }
 async function withReplyLock(slot,run,fallback) {
   if (!globalThis.navigator?.locks) return fallback();
-  return navigator.locks.request('npsc:tower:reply:'+slot,{ifAvailable:true},lock=>{
+  return navigator.locks.request('npsc:tower:reply:'+slot,{ifAvailable:true},async lock=>{
     if (!lock) throw busyReply();
     return run();
   });
@@ -162,6 +163,7 @@ function makeStore(db) {
       slots.delete(id);tx.objectStore('pages').delete(pageRange(id));
       if (await request(prefs.get('active'))===id) prefs.delete('active');
       prefs.delete('reply:'+id);
+      prefs.delete(gameplayBackupKey(id));
       // A surviving legacy mirror must never resurrect the deleted slot.
       prefs.put(true,'deleted:'+id);
     });
@@ -191,6 +193,22 @@ function makeStore(db) {
       const state=importGameBackup(text);
       await store.save(state);
       return state;
+    },
+    async exportMigrationBackup(id) {
+      return transaction(db,['slots','pages','prefs'],'readonly',async tx=>{
+        const saved=await request(tx.objectStore('prefs').get(gameplayBackupKey(id)));
+        if (saved) return saved;
+        const record=await request(tx.objectStore('slots').get(id));
+        if (record && !record.state.tower?.combatRules) {
+          const pages=await request(tx.objectStore('pages').getAll(pageRange(id)));
+          return originalGameplayBackup({...record.state,log:pages.flatMap(page=>page.entries)});
+        }
+        try {
+          const raw=globalThis.localStorage?.getItem(LEGACY_PREFIX+id);
+          const original=raw && JSON.parse(raw);
+          return original && !original.tower?.combatRules ? originalGameplayBackup(original) : null;
+        } catch { return null; }
+      });
     },
     async deleteSlot(id,{expectedRevision}={}) {
       const remove=()=>removeSlot(id,expectedRevision);
@@ -229,6 +247,14 @@ function makeStore(db) {
         const old=await request(tx.objectStore('slots').get(state.id));
         if (await request(tx.objectStore('prefs').get('deleted:'+state.id))) throw conflict();
         if (old ? old.state.revision!==state.revision : state.revision!==0) throw conflict();
+        if (needsGameplayBackup(old?.state,state)) {
+          const prefs=tx.objectStore('prefs'),key=gameplayBackupKey(state.id);
+          if (!await request(prefs.get(key))) {
+            const pages=await request(tx.objectStore('pages').getAll(pageRange(state.id)));
+            if (pages.reduce((count,page)=>count+page.entries.length,0)!==old.count) throw damaged();
+            prefs.put(originalGameplayBackup({...old.state,log:pages.flatMap(page=>page.entries)}),key);
+          }
+        }
         writePages(tx,state,old,revision,updatedAt,changedLogIndex);
         if (!old) tx.objectStore('prefs').put(state.id,'active');
       });} catch (error) {throw saveError(error,state);}
@@ -286,6 +312,14 @@ export async function openGameStore() {
       return withReplyLock(slot,checked,checked);
     };
     return {load:loadGame,save,list:listGames,select:selectGame,refresh:listGames,reply,close(){},
+      exportMigrationBackup:async id=>{
+        const storage=globalThis.localStorage;
+        const saved=storage?.getItem(gameplayBackupKey(id));
+        if (saved) return saved;
+        const raw=storage?.getItem(LEGACY_PREFIX+id);
+        const original=raw && JSON.parse(raw);
+        return original && !original.tower?.combatRules ? originalGameplayBackup(original) : null;
+      },
       exportSlot:async(id,{state}={})=>{
         if (state && state.id!==id) throw conflict();
         return exportGameBackup(state || readLegacyGame(id));

@@ -24,6 +24,15 @@ import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldCloc
 import {FIRST_VISIT_XP} from './rp-exploration.js';
 import {shareNpcExperience,validStagedNpcGrowth} from './npc-rewards.js';
 import {migrateNpcGrowth} from './npc-growth-migration.js';
+import {gameplayBackupKey,needsGameplayBackup,originalGameplayBackup} from './gameplay-backup.js';
+import {initializeCombatRules,validCombatRules} from './combat-rules.js';
+import {migrateRelationshipTrust,validRelationshipTrust} from './relationship-trust.js';
+import {validRecoveryState,validRecoveryReceipt,validStagedRecovery} from './recovery.js';
+import {captureTurnDomain,mergeTurnCheckpoint} from './turn-rewind.js';
+import {restoreSchedules,discoverSchedules,validSchedules,validStagedSchedule} from './event-schedules.js';
+import {validCombatSupplyReceipt} from './combat-supplies.js';
+import {restoreFloorRoutes,validFloorRoutes,validStagedFloorRoutes} from './floor-routes.js';
+import {stageCityEncounter} from './city-exploration.js';
 export { PRESETS, PLACES, COMPANION, PRACTICE };
 
 const VERSION = 1;
@@ -80,6 +89,10 @@ function newSlot(profile, place, discovered, explorePick=place) {
     },
   };
   syncCharacterLevel(state);
+  initializeCombatRules(state,{preserveLegacy:false});
+  migrateRelationshipTrust(state);
+  restoreSchedules(state);
+  restoreFloorRoutes(state);
   return state;
 }
 
@@ -158,11 +171,11 @@ function isValidState(s) {
     && hasPlace(s.place) && Array.isArray(s.visited) && s.visited.every(hasPlace) && s.visited.includes(s.place)
     && Array.isArray(s.discovered) && s.discovered.every(hasPlace) && s.visited.every(id => s.discovered.includes(id))
     && validPartyName(s.companion) && validPartyName(s.encounter) && validPartyRoster(s) && whole(s.items?.[PRACTICE.rewardId])
-    && validField(s) && validCareer(s) && validTower(s) && s.tower.activeFloor === (placeById[s.place].towerFloor ?? null)
+    && validField(s) && validCareer(s) && validTower(s) && validCombatRules(s) && validRelationshipTrust(s) && validRecoveryState(s) && validSchedules(s) && validFloorRoutes(s) && s.tower.activeFloor === (placeById[s.place].towerFloor ?? null)
     && PLACES.every(p => p.towerFloor == null || s.visited.includes(p.id) === s.tower.exploredFloors.includes(p.towerFloor))
     && whole(s.turn) && typeof s.completed === 'boolean' && s.practice?.id === PRACTICE.id
     && typeof s.practice.prepared === 'boolean' && whole(s.practice.attempts)
-    && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn) && validNpcActivityClock(l) && (l.edited === undefined || typeof l.edited === 'boolean'))
+    && Array.isArray(s.log) && s.log.every(l => l && goodId(l.id) && roles.has(l.role) && isText(l.text) && hasPlace(l.place) && whole(l.turn) && validNpcActivityClock(l) && validRecoveryReceipt(l) && (l.edited === undefined || typeof l.edited === 'boolean'))
     && isValidUI(s.ui);
 }
 
@@ -237,6 +250,10 @@ function isValidPending(state) {
     && validStagedGrowth(state,scene)
     && validStagedNpcGrowth(state,scene)
     && validStagedCombat(state,scene)
+    && validStagedRecovery(state,scene)
+    && validStagedSchedule(state,scene)
+    && validStagedFloorRoutes(state,scene,stageCityEncounter)
+    && validCombatSupplyReceipt(state,scene)
     && validStagedNpcPlacements(state,scene)
     && scene.log.length > 1 && scene.log.every(line => line.turn === pending.turn && line.place === scene.place);
 }
@@ -244,7 +261,7 @@ function isValidPending(state) {
 export function restoreRecord(state,{mutableLogStart=0}={}) {
   const trail=state?.tower?.npcTrail;
   if (state?.version===VERSION && state.completedScene && !state.pendingReply &&
-      (!state.career?.npcGrowth || state.career?.xpCurve!==growingCurve.version || trail && !Object.hasOwn(trail,'environmentFloor'))) {
+      (!state.tower?.routeBook || !state.field?.scheduleBook || !state.tower?.combatRules || !state.career?.relationshipTrust || !state.career?.npcGrowth || state.career?.xpCurve!==growingCurve.version || trail && !Object.hasOwn(trail,'environmentFloor'))) {
     state=restoreCompletedSceneState(state,restoreState);
   } else state=restoreState(state);
   recoverRpCalendar(state,mutableLogStart);
@@ -336,7 +353,15 @@ function restoreState(state) {
     if (staged.player !== state.player) pendingScene.player = staged.player;
   } else {
     upgradeLevelCurve(state);
-    if (!state.pendingReply) migrateNpcGrowth(state);
+    if (!state.pendingReply) {
+      migrateNpcGrowth(state);
+      const beforeGameplay=(!state.tower.routeBook || !state.field.scheduleBook || !state.tower.combatRules || !state.career.relationshipTrust) ? captureTurnDomain(state) : null;
+      initializeCombatRules(state,{preserveLegacy:true});
+      migrateRelationshipTrust(state);
+      restoreSchedules(state);
+      restoreFloorRoutes(state);
+      if (beforeGameplay) mergeTurnCheckpoint(state,beforeGameplay);
+    }
   }
   // Old saves could already be higher in the forest with both ends of the gate mapped.
   for (const record of [state,pendingScene].filter(Boolean)) {
@@ -436,6 +461,10 @@ export function saveGame(state) {
   }
   const next = { ...state, revision: state.revision + 1, updatedAt: new Date().toISOString() };
   try {
+    if (existing !== null && needsGameplayBackup(JSON.parse(existing),state)) {
+      const backupKey=gameplayBackupKey(state.id);
+      if (storage.getItem(backupKey)===null) storage.setItem(backupKey,originalGameplayBackup(JSON.parse(existing)));
+    }
     storage.setItem(key, JSON.stringify(next));
     // Existing tabs keep writing to their own adventure; creation switches the active slot.
     if (existing === null) storage.setItem(ACTIVE_KEY, state.id);
@@ -476,6 +505,7 @@ export function setLocation(state, placeId, {arriving=false,via=null}={}) {
   state.discovered = [...new Set([...state.discovered, placeId, ...placeById[placeId].exits])];
   if (via && !state.visited.includes(via)) state.visited.push(via);
   if (!state.visited.includes(placeId)) state.visited.push(placeId);
+  discoverSchedules(state);
   state.ui.target = state.ui.explorePick = state.ui.mapPick = placeId;
   if (arriving && state.field && placeById[placeId]?.region) {
     refreshArrivalQuests(state, placeId);

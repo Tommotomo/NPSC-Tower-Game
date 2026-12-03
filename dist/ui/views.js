@@ -23,6 +23,7 @@ import { magoAtFloor } from '../game/tower-npc.js';
 import { deletedAnswerNote, journalArchive, turnAnswerDeleteButton, turnRewindControl } from './scene-archive.js';
 import { playerEditor, playerAnswers } from './player-editor.js';
 import { GAME_SETTINGS_ICON } from './game-settings.js';
+import {scheduleNotebook} from './event-schedules.js';
 import { companionProfilePicker, partyControls, partySizeText } from './party-controls.js';
 import { castIdentityKnown, partyPerson, partyRoster, storyIntroduction } from '../game/party.js';
 import {metTowerNpcs} from '../game/tower-npc.js';
@@ -377,7 +378,9 @@ function sceneDiscoveries(state, action) {
   }
   const nearby = discoveries.filter(({id}) => !id.endsWith('-meet-mago'));
   if (Number.isInteger(placeById[state.place].towerFloor)) {
-    return {before:cart, after:expeditionActionPad(state,nearby,action)};
+    const tools=expeditionActionPad(state,nearby,action);
+    if (state.ui.rpFocus) return {before:'',after:tools||cart?`<details class="rp-tactical-tools" data-notebook-detail="rp-tactical-tools"><summary>공략 도구 · 행동과 예상 결과 확인</summary>${cart}${tools}</details>`:''};
+    return {before:cart, after:tools};
   }
   if (!nearby.length) return {before:'',after:''};
   const options = nearby.map(({id,label}) => actionButton((id.includes('-monster-') ? '선택 조우 · ' : '')+label,action,'','tower-btn secondary',
@@ -393,7 +396,7 @@ export function cityDiscoveryControls(state, action = 'discover-city') {
 
 export function sceneStoryBody(state,companion,discoveryAction='discover-city',options={}) {
   const {before,after} = sceneDiscoveries(state,discoveryAction);
-  return before+sceneReading(state,options)+after;
+  return scheduleNotebook(state,discoveryAction)+before+sceneReading(state,options)+after;
 }
 
 export function sceneReadingTitle(state) {

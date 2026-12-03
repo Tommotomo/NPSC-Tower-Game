@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {useLegacyCombatFixture} from './helpers/legacy-combat.mjs';
 import test from 'node:test';
 import {createGame,createTrainingGame,loadGame,restoreRecord,saveGame,updatePlayerProfile} from '../dist/game/engine.js';
 import {advanceScene,beginReplyTurn,buildSceneRequest,finishScene} from '../dist/game/reply-turn.js';
@@ -69,8 +70,8 @@ test('old slots reconstruct their committed turns and stage a pending multi-leg 
   assert.equal(minutes(waiting),5);
 });
 
-test('menus, field investigations, combat, job actions and rejected moves spend their own durations',()=>{
-  const s=createGame({name:'한별',sheet:{level:'15',resources:{mp:1,maxMp:10}}});
+test('legacy menus, investigations, combat and job actions preserve their original durations',()=>{
+  const s=useLegacyCombatFixture(createGame({name:'한별',sheet:{level:'15',resources:{mp:1,maxMp:10}}}));
   updatePlayerProfile(s,{name:'샛별'});
   assert.equal(minutes(s),0);
   assert.throws(()=>move(s,'floodgarden'));
@@ -135,8 +136,8 @@ test('camp waits use fixed hours across midnight and wake times always use the n
   assert.deepEqual(restPlan(state,{kind:'rest-until-morning'}),{minutes:1440,label:'1월 1일 · 08:00'});
 });
 
-test('all six choices commit locally for one turn, retaining a live fight, the party, resources and quest ledger',()=>{
-  const before=createGame({name:'샛별',sheet:{resources:{hp:4,maxHp:12,mp:2,maxMp:8}}},{firstMeeting:'남라온',travelTogether:true});
+test('all six legacy camp choices retain the original fight, party, resources and quest ledger',()=>{
+  const before=useLegacyCombatFixture(createGame({name:'샛별',sheet:{resources:{hp:4,maxHp:12,mp:2,maxMp:8}}},{firstMeeting:'남라온',travelTogether:true}));
   move(before,'tower0');discover(before,'tower0-register');
   move(before,'tower1');discover(before,'tower1-trace');discover(before,'tower1-attack-melee');
   before.ui.draft='말을 걸기 전에 적어 둔 메모';

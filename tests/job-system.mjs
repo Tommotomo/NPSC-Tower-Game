@@ -63,6 +63,7 @@ test('every specialization provides real weapons, two unique skills and three se
 test('an existing character keeps their life, affinities and save; qualifications and skill modes are checked',()=>{
   const state=createGame({presetId:'yeon-woojin',sheet:{job:'짐꾼',level:'Lv.15'}});
   delete state.career;
+  delete state.tower.combatRules; // This fixture represents a save predating careers and tactical combat.
   const restored=restoreRecord(state), job=JOB_CATALOG[0];
   const selected=choose(restored,job.id);
   const view=getJobView(selected), skill=view.skills[0];

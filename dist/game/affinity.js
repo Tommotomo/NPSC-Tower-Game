@@ -48,11 +48,12 @@ function replyName(line,state) {
   return null;
 }
 
-function addScore(record,points) {
+function addScore(record,points,trust=true) {
   record.score = Math.max(-100,Math.min(record.ceiling,record.score+points));
+  if (trust && record.trust!==undefined) record.trust=Math.max(0,Math.min(100,record.trust+points));
 }
 
-function awardGain(record,points,day,communication) {
+function awardGain(record,points,day,communication,trust=true) {
   if (record.gainDay !== day) {
     record.gainDay = day;
     record.gainedToday = 0;
@@ -61,11 +62,22 @@ function awardGain(record,points,day,communication) {
   const remaining = dailyGainLimit-record.gainedToday;
   const allowance = communication ? remaining : Math.min(remaining,naturalDailyLimit-record.naturalToday);
   const before = record.score;
-  addScore(record,Math.min(points,allowance));
+  addScore(record,Math.min(points,allowance),false);
   const gained = record.score-before;
   record.gainedToday += gained;
   if (!communication) record.naturalToday += gained;
-  return gained;
+  let trustGain=0;
+  if (trust && record.trust!==undefined) {
+    if (record.trustGainDay!==day) {
+      record.trustGainDay=day;record.trustGainedToday=0;record.trustNaturalToday=0;
+    }
+    const available=communication ? dailyGainLimit-record.trustGainedToday
+      : Math.min(dailyGainLimit-record.trustGainedToday,naturalDailyLimit-record.trustNaturalToday);
+    trustGain=Math.max(0,Math.min(points,available,100-record.trust));
+    record.trust+=trustGain;record.trustGainedToday+=trustGain;
+    if (!communication) record.trustNaturalToday+=trustGain;
+  }
+  return Math.max(gained,trustGain);
 }
 
 function awardOnce(record,key,points,day,communication=false) {
@@ -95,6 +107,7 @@ function dialoguePartner(state,action,lines) {
 
 function turnDialogue(state,action,lines) {
   if (!action) return null;
+  if (lines.some(line=>line.recoveryAction)) return null;
   if (action.answerDeleted || Object.hasOwn(action,'dialogueAffinity')) {
     const credit=action.dialogueAffinity;
     if (!credit || !validPartyName(credit.person) || ![1,2].includes(credit.points)) return null;
@@ -153,7 +166,7 @@ function confirm(record,value,day) {
   }
   if (tierAt(record.score) === tierAt(target)) return;
   if (target>record.score) {
-    awardGain(record,target-record.score,day,true);
+    awardGain(record,target-record.score,day,true,false);
     // An agreement takes effect even when today's remaining points cannot reach the tier.
     if (target>=0 && record.score<target) record.agreedAt = record.score;
   } else record.score = target;
@@ -167,11 +180,28 @@ export function characterAffinities(state) {
 function computeCharacterAffinities(state) {
   const records = new Map();
   const nextCompanionBonus = new Map();
+  const trustLedger=state.career?.relationshipTrust;
+  let trustActive=false;
+  function activateTrust() {
+    if (!trustLedger || trustActive) return;
+    trustActive=true;
+    for (const entry of trustLedger.baselines) {
+      const record=person(entry.name);
+      if (record) record.trust=entry.trust;
+    }
+    for (const record of records.values()) {
+      record.trust ??= 0;
+      record.trustGainDay=record.gainDay;
+      record.trustGainedToday=record.gainedToday;
+      record.trustNaturalToday=record.naturalToday;
+    }
+  }
   let elapsedMinutes=0, previousTurn=0, previousPlace;
   function person(name) {
     if (!name || !validPartyName(name) || name === state.player?.name) return null;
     if (!records.has(name)) records.set(name,{
       name, score:0, confirmed:null, agreedAt:null, ceiling:100, repairLimit:null, apologized:false, seen:new Set(), gainDay:null, gainedToday:0, naturalToday:0,
+      ...(trustActive ? {trust:0,trustGainDay:null,trustGainedToday:0,trustNaturalToday:0} : {}),
     });
     return records.get(name);
   }
@@ -183,7 +213,7 @@ function computeCharacterAffinities(state) {
     for (const [record,due] of nextCompanionBonus) {
       if (due>elapsedMinutes) continue;
       const periods = Math.floor((elapsedMinutes-due)/companionshipMinutes)+1;
-      for (let i=0; i<periods && record.score<record.ceiling; i++) {
+      for (let i=0; i<periods && (record.score<record.ceiling || record.trust!==undefined && record.trust<100); i++) {
         awardGain(record,2,adventureDay(state.clock,due+i*companionshipMinutes),false);
       }
       nextCompanionBonus.set(record,due+periods*companionshipMinutes);
@@ -191,12 +221,16 @@ function computeCharacterAffinities(state) {
   }
   const pendingTurn = state.pendingReply?.turn ?? Infinity;
   const log = state.log || [];
+  const missingTrustAnchor=trustLedger?.anchorId && !log.some(line=>line.id===trustLedger.anchorId);
+  const baselineIds=trustLedger?.baselineIds ? new Set(trustLedger.baselineIds) : null;
+  if (trustLedger?.anchorId===null) activateTrust();
   for (let start=0; start<log.length;) {
     const turn = log[start].turn;
     let end=start+1;
     while (end<log.length && log[end].turn===turn) end++;
     if (turn>=pendingTurn) { start=end; continue; }
     const lines = log.slice(start,end);
+    const recoveryTurn=lines.some(line=>line.recoveryAction);
     const action = lines.find(line=>line.role==='player');
     if (turn>previousTurn) {
       const skipped = turn-previousTurn-1;
@@ -207,7 +241,15 @@ function computeCharacterAffinities(state) {
         for (const record of nextCompanionBonus.keys()) if (!party.has(record)) nextCompanionBonus.delete(record);
         for (const record of party) join(record);
       }
-      advanceTime(recordedTurnMinutes(previousPlace,lines));
+      // New combat, recovery and failure spend time without farming companionship.
+      const combatTime=trustActive && lines.some(line=>line.combatTactic?.crisis ||
+        line.combatHit?.exchangeVersion===4 || line.combatTactic?.exchangeVersion===4);
+      if (!recoveryTurn && !combatTime) advanceTime(recordedTurnMinutes(previousPlace,lines));
+      else {
+        const minutes=recordedTurnMinutes(previousPlace,lines);
+        elapsedMinutes+=minutes;
+        for (const [record,due] of nextCompanionBonus) nextCompanionBonus.set(record,due+minutes);
+      }
     } else if (turn===0 && !lines.some(line=>line.openingChoice) && lines.some(line=>line.role==='gm' &&
         (line.place==='hall' || line.place==='bellgate' && line.topic==='campaign.opening')) &&
         lines.some(line=>line.role==='companion' && sceneSpeaker(line,state)==='남라온')) {
@@ -226,18 +268,21 @@ function computeCharacterAffinities(state) {
           line.replyTo===action?.id && !interactions.has(line.person)) interactions.set(line.person,line);
     }
     for (const line of lines) {
+      // Deleting old prose must not absorb later zero-turn gifts into its baseline.
+      if (missingTrustAnchor && baselineIds && turn===trustLedger.throughTurn &&
+          line.role==='system' && !baselineIds.has(line.id)) activateTrust();
       if ((line.role==='system' && line.partyAction) || (line.role==='gm' && line.openingChoice && line.partyAction==='meet')) {
         const record = person(line.person);
         if (line.partyAction==='join') join(record);
         if (line.partyAction==='leave') nextCompanionBonus.delete(record);
-        if (line.partyAction==='cooperate' && ['local','ai'].includes(line.source) && line.replyTo===action?.id && action) {
+        if (!recoveryTurn && line.partyAction==='cooperate' && ['local','ai'].includes(line.source) && line.replyTo===action?.id && action) {
           awardOnce(record,'cooperate:'+line.place,2,day);
         }
       }
       if (line.role==='companion') person(sceneSpeaker(line,state));
-      if (line.role==='system') {
+      if (!recoveryTurn && line.role==='system') {
         if (Array.isArray(line.ascentParty)) line.ascentParty.forEach(person);
-        if (line.cityEvent && Array.isArray(line.people)) {
+        if (line.cityEvent && Array.isArray(line.people) && !line.recoveryAction) {
           for (const name of line.people) awardOnce(person(name),'event:'+line.cityEvent,2,day);
         }
         if (line.giftAction?.person) {
@@ -287,6 +332,7 @@ function computeCharacterAffinities(state) {
       if (line===respondent?.reply && !interactions.has(respondent.name)) {
         awardOnce(person(respondent.name),'talk:'+words,respondent.points,day,true);
       }
+      if (line.id===trustLedger?.anchorId) activateTrust();
     }
     if (turn===state.affinityCheckpoint?.throughTurn) {
       for (const [name,score] of Object.entries(state.affinityCheckpoint.scores)) {
@@ -297,6 +343,7 @@ function computeCharacterAffinities(state) {
         record.score=score;
       }
     }
+    if (missingTrustAnchor && turn===trustLedger.throughTurn) activateTrust();
     start=end;
   }
   // Legacy training slots sometimes only record the current companion. A
@@ -312,6 +359,7 @@ function computeCharacterAffinities(state) {
     const special = confirmed && !confirmedScores.has(confirmed);
     const next = special ? null : tiers[index+1];
     summaries.set(name,{name,score,confirmed,stage:special ? confirmed : tiers[index].stage,
+      ...(record.trust!==undefined ? {trust:record.trust} : {}),
       nextStage:next?.stage ?? null,nextScore:next?.min ?? null,
       canApologize:record.repairLimit!==null && !record.apologized,canReconcile:record.repairLimit!==null});
   }

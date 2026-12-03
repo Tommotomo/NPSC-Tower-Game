@@ -13,6 +13,8 @@ import {validNpcGrowth} from './npc-progression.js';
 import {settleNpcActivities,validNpcActivities} from './npc-activities.js';
 import {shareNpcExperience} from './npc-rewards.js';
 import {travellingParty} from './party.js';
+import {combatEngaged,combatSkillRemaining,usesLegacyCombatRules} from './combat-rules.js';
+import {combatSkillProfile} from './expedition-combat.js';
 export {getCharacterLevel,initialCareer} from './character-progression.js';
 
 const byId = new Map(JOB_CATALOG.map(job=>[job.id,job]));
@@ -85,7 +87,10 @@ function recordGrowth(state,progress,{announce=true,grantVitals=true}) {
   let vitals={};
   if (milestones.length) {
     growth.vitalMilestones=[...(growth.vitalMilestones ?? []),...milestones].sort((a,b)=>a-b);
+    const defeatedInCombat=playResource(state,'hp').current===0 && state.log.some(row=>row.turn===state.turn && row.role==='system' &&
+      (row.combatHit?.exchangeVersion===4||row.combatTactic?.exchangeVersion===4));
     vitals=growPlayResources(state,VITAL_GAIN_PER_MILESTONE*milestones.length);
+    if(defeatedInCombat) changePlayResource(state,'hp',-playResource(state,'hp').current);
   }
   if (announce) appendGrowthReceipt(state,from,to,gain,vitals);
 }
@@ -103,7 +108,7 @@ function appendGrowthReceipt(state,from,to,gain,vitals) {
   if (increases.length) entry.vitalGrowth={...entry.vitalGrowth};
   for (const [key,amount] of increases) {
     entry.vitalGrowth[key]=(entry.vitalGrowth[key] ?? 0)+amount;
-    const values=playResource(state,key).maximum===null ? '현재' : '현재·최대';
+    const values=key==='hp'&&playResource(state,key).current===0 ? '최대만 · 전투 불능 유지' : playResource(state,key).maximum===null ? '현재' : '현재·최대';
     notice.push(key.toUpperCase()+' +'+amount+' ('+values+')');
   }
   entry.text=[entry.text,...notice].filter(Boolean).join(' · ');
@@ -225,7 +230,8 @@ export function getJobView(state) {
   const masteryBonus=c.masteredId ? Math.min(2,Math.floor(surplusXp/masteryStep)) : 0;
   const skills = acquired(job,branch,c.stage).map(skill=>{
     const remaining = Math.max(0,(c.readyAt[skill.id] || 0)-state.turn);
-    let reason = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 주세요.' : remaining ? remaining+'턴 뒤에 다시 쓸 수 있습니다.' : '';
+    const combatRemaining=combatSkillRemaining(state,skill.id);
+    let reason = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 주세요.' : combatRemaining ? combatRemaining+'공방의 전투 대기가 남았습니다.' : remaining ? remaining+'턴 뒤에 다시 쓸 수 있습니다.' : '';
     if (!reason && !equipped) reason='캐릭터 인포에서 무기를 장착해 주세요.';
     if (!reason && skill.effect==='recover') {
       const hp=playResource(state,'hp');
@@ -240,7 +246,7 @@ export function getJobView(state) {
     const baseCooldown=skill.kind==='각성기' ? levels.indexOf(skill.level) : 1;
     const cooldown=Math.max(0,baseCooldown-Number(activeWeaponSlot==='side' && skill.kind==='각성기'));
     return {...skill,canUse:!reason && mana.current>=cost,reason:reason || (mana.current<cost ? 'MP가 부족합니다. 호흡 정비로 회복하세요.' : ''),
-      mastered,cost,abilityCost,cooldown,effectivePower:skill.power+(mastered ? c.stage-5+masteryBonus : 0),
+      mastered,cost,abilityCost,cooldown,remaining,combatRemaining,effectivePower:skill.power+(mastered ? c.stage-5+masteryBonus : 0),
       ...matchSkillProfile(skill,state.player,available,traits)};
   });
   let options = [];
@@ -270,6 +276,7 @@ function receipt(state,text,extra={}) {
 const rejected = (state,reason) => ({ok:false,state,reason});
 
 export function restJobMana(state) {
+  if(combatEngaged(state)&&!usesLegacyCombatRules(state)) return rejected(state,'교전 중에는 방어 태세로 MP를 회복하거나 먼저 철수해 주세요.');
   const pool=playResource(state,'mp');
   if (state.pendingReply || pool.maximum===null || pool.current>=pool.maximum) return rejected(state,'최대 MP를 기록하고 마나가 부족할 때 호흡을 정비할 수 있습니다.');
   const next=structuredClone(state),gain=changePlayResource(next,'mp',4);
@@ -280,6 +287,7 @@ export function restJobMana(state) {
 }
 
 export function advanceJob(state,id) {
+  if(combatEngaged(state)&&!usesLegacyCombatRules(state)) return rejected(state,'교전을 마친 뒤 전직해 주세요.');
   const view = getJobView(state);
   if (!view.canAdvance) return rejected(state,view.reason);
   const option = view.options.find(o=>o.id===id);
@@ -298,6 +306,7 @@ export function advanceJob(state,id) {
     }
   }
   if (c.stage===6) c.masteredId=id;
+  if(c.stage===1&&Array.isArray(c.combatLoadout)&&!c.combatLoadout.length) c.combatLoadout=[byId.get(id).skill.id];
   next.field.revision++;
   const result = getJobView(next);
   const note = c.stage<=2 ? '전직 · '+result.title+' · 주무기 '+result.weapon+' / 교체 무기 '+result.sidearm+' · 습득 '+result.skills.at(-1).name
@@ -307,6 +316,7 @@ export function advanceJob(state,id) {
 }
 
 export function equipJobWeapon(state,slot) {
+  if(combatEngaged(state)&&!usesLegacyCombatRules(state)) return rejected(state,'교전 중에는 무기를 교체할 수 없습니다. 먼저 철수하거나 조우를 마쳐 주세요.');
   const view=getJobView(state);
   if (state.pendingReply || !['main','side'].includes(slot) || view.activeWeaponSlot === slot) return rejected(state,'지금 교체할 수 있는 무기를 선택해 주세요.');
   const next = structuredClone(state);
@@ -322,6 +332,11 @@ export function equipJobWeapon(state,slot) {
 }
 
 export function useJobSkill(state,id,mode='standard') {
+  if(combatEngaged(state)&&!usesLegacyCombatRules(state)) {
+    const skill=combatSkillProfile(state,id,mode);
+    if(!skill.canUse) return rejected(state,skill.blocked);
+    return {ok:true,state,combatCommand:{kind:'discover',discovery:state.place+'-combat-skill-'+id+'-'+mode,expectedTurn:state.turn}};
+  }
   const view = getJobView(state);
   const skill = view.skills.find(s=>s.id===id);
   if (!skill || !skill.canUse) return rejected(state,skill?.reason || '먼저 이 기술을 배워야 합니다.');

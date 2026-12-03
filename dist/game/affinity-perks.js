@@ -2,6 +2,7 @@ import {characterAffinities} from './affinity.js';
 import {travellingParty} from './party.js';
 import {companionHealth} from './party-health.js';
 import {adventureDay} from './world-clock.js';
+import {usesLegacyCombatRules} from './combat-rules.js';
 
 const NEGATIVE_STAGES = new Set(['원수', '적대 관계', '경계하는 사이', '서먹한 사이', '헤어진 사이']);
 export const ROMANTIC_RELATIONS = Object.freeze(['연인', '약혼자', '부부']);
@@ -104,6 +105,20 @@ export const AFFINITY_PERK_TIERS = Object.freeze([
   }),
 ]);
 
+export const TRUST_PERK_TIERS=Object.freeze([
+  {...AFFINITY_PERK_TIERS[0],stage:'신뢰 10'},
+  {...AFFINITY_PERK_TIERS[1],stage:'신뢰 30'},
+  {...AFFINITY_PERK_TIERS[2],id:'trust60',stage:'신뢰 60',assist:5,guard:3,combatSkillMpDiscount:1,
+    companionHealBonusRate:0.25,innDiscount:2,innMorningFocus:true,
+    summary:'협공 +5 · 방어 +3 · 스킬 MP -1 · 치료 +25% · 제작 추가 1일 1회 · 상점 -10%/매각 +10% · 강화 -20% · 여관 -2닢+집중'},
+  {...AFFINITY_PERK_TIERS[2],id:'trust80',stage:'신뢰 80',minScore:80,assist:5,guard:4,combatSkillMpDiscount:1,
+    companionHealBonusRate:0.30,innDiscount:2,innMorningFocus:true,shopBuyDiscountRate:0.18,shopSellBonusRate:0.18,enhanceDiscountRate:0.28,
+    summary:'협공 +5 · 방어 +4 · 스킬 MP -1 · 치료 +30% · 제작 추가 1일 1회 · 상점 -18%/매각 +18% · 강화 -28% · 여관 -2닢+집중'},
+  {...AFFINITY_PERK_TIERS[3],id:'trust90',stage:'신뢰 90',assist:6,guard:4,combatSkillMpDiscount:1,
+    companionHealBonusRate:0.35,innDiscount:2,innFree:true,innMorningFocus:true,shopBuyDiscountRate:0.20,shopSellBonusRate:0.20,enhanceDiscountRate:0.30,
+    summary:'협공 +6 · 방어 +4 · 스킬 MP -1 · 치료 +35% · 주광석 +1 · 제작 추가 1일 2회 · 상점 -20%/매각 +20% · 강화 -30% · 여관 무료+집중'},
+].map(tier=>Object.freeze({...tier,romantic:false,shortLabel:tier.summary})));
+
 export function isRomanticStage(stage) {
   return typeof stage === 'string' && ROMANTIC_SET.has(stage);
 }
@@ -176,6 +191,22 @@ export function perkSpecForRecord(record) {
     };
   }
 
+  if (Number.isInteger(record?.trust) && record.trust>=0 && record.trust<=100) {
+    const effectiveScore=record.trust;
+    const tier=TRUST_PERK_TIERS.findLast(entry=>effectiveScore>=entry.minScore);
+    const next=TRUST_PERK_TIERS.find(entry=>effectiveScore<entry.minScore);
+    const spec={tierId:tier?.id ?? 'neutral',scoreTierId:tier?.id ?? 'neutral',stage,confirmed,rawScore,effectiveScore,
+      trust:effectiveScore,isNegative:false,isRomantic,isEngaged,isMarried,
+      assist:0,guard:1,combatSkillMpDiscount:0,miningSecondaryGuaranteed:false,miningPrimaryBonus:0,craftDailyBonus:0,
+      enhanceDiscountRate:0,shopBuyDiscountRate:0,shopSellBonusRate:0,innDiscount:0,innFree:false,innMorningFocus:false,companionHealBonusRate:0,
+      ...Object.fromEntries(['assist','guard','combatSkillMpDiscount','miningSecondaryGuaranteed','miningPrimaryBonus','craftDailyBonus',
+        'enhanceDiscountRate','shopBuyDiscountRate','shopSellBonusRate','innDiscount','innFree','innMorningFocus','companionHealBonusRate']
+        .filter(key=>tier?.[key]!==undefined).map(key=>[key,tier[key]])),
+      nextUnlock:next ? {stage:next.stage,minScore:next.minScore,summary:next.shortLabel} : null};
+    spec.activeBadges=buildActiveBadges(spec);spec.summary=spec.activeBadges.join(' · ');
+    return spec;
+  }
+
   const stageFloor = STAGE_MIN_SCORE.get(stage) ?? 0;
   const confirmedFloor = isMarried ? 90 : isEngaged ? 80 : isRomantic ? 60 : warmConfirmed ? 30 : 0;
   const effectiveScore = Math.max(rawScore, stageFloor, confirmedFloor);
@@ -246,7 +277,10 @@ export function perkSpecForRecord(record) {
 export function companionPerkProfile(state, name, affinitiesMap = null) {
   const affinities = affinitiesMap || characterAffinities(state);
   const record = affinities.get(name) || {name, score: 0, confirmed: null, stage: '얼굴만 아는 사이'};
-  const spec = perkSpecForRecord(record);
+  const {trust,...legacy}=record;
+  const legacyCombat=state.tower?.activeFloor>0 && state.place==='tower'+state.tower.activeFloor &&
+    !state.tower.clearedFloors?.includes(state.tower.activeFloor) && usesLegacyCombatRules(state);
+  const spec = perkSpecForRecord(legacyCombat ? legacy : record);
   const travelling = travellingParty(state).includes(name);
   const health = travelling ? companionHealth(state, name) : null;
   const hp = health?.current ?? 0;
@@ -296,7 +330,7 @@ function betterCandidate(candidate, currentBest, metric) {
   if (metric !== currentBest.metric) return metric > currentBest.metric;
   if (candidate.effectiveScore !== currentBest.effectiveScore) return candidate.effectiveScore > currentBest.effectiveScore;
   if (candidate.rawScore !== currentBest.rawScore) return candidate.rawScore > currentBest.rawScore;
-  return Boolean(candidate.isRomantic) && !currentBest.isRomantic;
+  return false;
 }
 
 function sourceTag(member) {

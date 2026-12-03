@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {useLegacyCombatFixture} from './helpers/legacy-combat.mjs';
 import {createGame, moveTo, restoreRecord, validateRecord} from '../dist/game/engine.js';
 import {cityActions, stageCityEncounter} from '../dist/game/city-exploration.js';
 import {advanceScene, finishScene} from '../dist/game/reply-turn.js';
@@ -212,6 +213,8 @@ test('Gameplay #3: 5 differentiated job skill archetypes + stage scaling, regula
     const {jobId, branchId, level} = specByEffect.get(eff);
     let st = enterTowerFloor(10, {sheet: {level: String(level), stats: {STR: 12, DEX: 12, INT: 12, VIT: 12, WIS: 12, LUK: 12}, resources: {hp: 60, maxHp: 100, mp: 20, maxMp: 20}}}, {firstMeeting: '남라온', travelTogether: true});
     stageCityEncounter(st, 'tower10-trace');
+    // The old single-skill archetype regression remains a v3 battle fixture.
+    useLegacyCombatFixture(st,[10]);
     st = advanceJob(st, jobId).state;
     if (branchId) st = advanceJob(st, branchId).state;
     return st;

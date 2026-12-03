@@ -15,6 +15,7 @@ import {bindItemIconFallback,fieldCommand,fieldKitPanel} from './field-kit.js';
 import {updateCargoSelection} from './dungeon-supply-controls.js';
 import {renderStatusNotebook, selectStatusTab} from './status-notebook.js';
 import {applyNotebookJobAction} from './job-notebook.js';
+import {combatEngaged,combatLoadout,setCombatLoadout,setCombatDirectiveDraft,usesLegacyCombatRules} from '../game/combat-rules.js';
 import {applyStatInvestment,focusInvestedStat} from './stat-allocation.js';
 import {gameSettingsView} from './game-settings.js';
 import {createDemoModelClient, mountModelSettings, unmountModelSettings} from './model-settings.js';
@@ -387,7 +388,7 @@ async function onClick(event) {
     showToast('TARGET', `지도에서 [${chartedPlace(state,placeById[target]).name}] 지점을 표시했습니다.`);
     return;
   }
-  if (!['toggle-rp-focus','toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','relation-filter','relation-sort','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','kit-shop-item','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer','request-turn-rewind','confirm-turn-rewind','cancel-turn-rewind'].includes(act)) return;
+  if (!['combat-loadout','combat-directive','toggle-rp-focus','toggle-stay','preview-discover','status-tab','job-advance','job-use','job-equip','job-rest','stat-invest','relation-filter','relation-sort','bag-category','bag-item','bag-item-close','open-panel','field-tab','kit-category','kit-shop','kit-trade-mode','kit-item','kit-item-close','kit-shop-item','field-action','preview-move','preview-inspect','show-place','pick','map-view','zoom','preview-close-map','delete-turn-answer','request-turn-rewind','confirm-turn-rewind','cancel-turn-rewind'].includes(act)) return;
   errorBox.hidden = true;
   try {
     if (act === 'request-turn-rewind') {
@@ -449,8 +450,16 @@ async function onClick(event) {
       renderNotebook();
       return;
     }
+    if (act==='combat-loadout'||act==='combat-directive') {
+      const ids=combatLoadout(state);
+      const result=act==='combat-loadout'?setCombatLoadout(state,ids.includes(id)?ids.filter(skill=>skill!==id):[...ids,id]):
+        setCombatDirectiveDraft(state,button.dataset.kind==='clear'?null:{kind:button.dataset.kind,name:button.dataset.name,...(button.dataset.target?{target:button.dataset.target}:{})});
+      if(!result.ok)throw Error(result.reason);
+      state=result.state;records.set(state.id,state);renderScene();renderNotebook();return;
+    }
     if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(act)) {
       const result = act==='stat-invest' ? applyStatInvestment(state,button.dataset) : applyNotebookJobAction(state, button.dataset);
+      if(result.combatCommand) {explore('discover',state.place,{discovery:result.combatCommand.discovery});renderScene();renderNotebook();return;}
       state = result.state;
       records.set(state.id, state);
       sceneNote = result.text;
@@ -580,7 +589,10 @@ async function onClick(event) {
       renderKit();
     } else if (act === 'field-action') {
       const source = notebook.contains(button) ? notebook : kit;
-      feedback = performFieldAction(state,fieldCommand(button.dataset,button));
+      if(command==='use'&&combatEngaged(state)&&!usesLegacyCombatRules(state)) {
+        explore('discover',state.place,{discovery:state.place+'-combat-item-'+encodeURIComponent(id)});
+        feedback='회복 물품 사용과 반격을 정산했어.';
+      } else feedback = performFieldAction(state,fieldCommand(button.dataset,button));
       if ((command === 'use' || command === 'town-sell' || command === 'sell') && !fieldView(state).bag.some(item => item.id === id)) {
         if (bagItem === id) bagItem = null;
         if (kitBagItem === id) kitBagItem = null;

@@ -16,6 +16,7 @@ import {changeCompanionHp,companionHealth} from '../dist/game/party-health.js';
 import {buildTurnRequest} from '../dist/game/narration.js';
 import {advanceScene,buildSceneRequest,completedSceneTarget,finishScene,replaceCompletedScene} from '../dist/game/reply-turn.js';
 import {statusData} from '../dist/ui/status-data.js';
+import {useLegacyCombatFixture} from './helpers/legacy-combat.mjs';
 
 const reload=state=>restoreRecord(JSON.parse(JSON.stringify(state)));
 const step=(state,command,waiting=false)=>advanceScene(state,{...command,expectedTurn:state.turn},waiting);
@@ -114,11 +115,11 @@ test('NPC cap and HP follow earned NPC levels without player edits healing injur
   assert.equal(getCharacterLevel(state),1);
 });
 
-function entered({legacy=false,level='43',party=['남라온']}={}) {
-  const state=createGame({name:'별',sheet:{level,resources:{hp:100,maxHp:100}}},
+function entered({legacy=false,level='43',party=['남라온'],hp=100}={}) {
+  const state=createGame({name:'별',sheet:{level,resources:{hp,maxHp:hp}}},
     {firstMeeting:party[0],travelTogether:true});
   for (const name of party.slice(1)) changeParty(state,'join',name);
-  if (legacy) delete state.career.npcGrowth;
+  if (legacy) {delete state.career.npcGrowth;useLegacyCombatFixture(state);}
   moveTo(state,'tower0');
   stageCityEncounter(state,'tower0-register');
   moveTo(state,'tower1');
@@ -210,7 +211,7 @@ test('shared first-visit XP stages independent thresholds and remains single-pay
 });
 
 test('a 46th-floor completion shares all 550 XP including the floor bonus without adding it twice to the player',()=>{
-  let state=entered({party:['사현서','남라온']});
+  let state=entered({party:['사현서','남라온'],hp:1000});
   for (let floor=1;floor<=46;floor++) {
     if (floor>1) moveTo(state,'tower'+floor);
     stageCityEncounter(state,'tower'+floor+'-trace');

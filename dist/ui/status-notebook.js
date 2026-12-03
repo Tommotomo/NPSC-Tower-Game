@@ -218,7 +218,7 @@ function buildRelationEntries(model) {
       name,
       index,
       record,
-      score: record?.score ?? 0,
+      score: record?.trust ?? record?.score ?? 0,
       hasAffinity: Boolean(record),
       isCurrent,
       isParty: partySet.has(name),
@@ -232,7 +232,7 @@ function buildRelationEntries(model) {
 function relationRowHTML(entry, state) {
   const {name, record, score, hasAffinity, isCurrent, isParty, isHelper, history} = entry;
   const isSpecial = Boolean(record && record.nextScore === null && record.stage !== '절친');
-  const isNegative = hasAffinity && score < 0;
+  const isNegative = hasAffinity && (record.score < 0 || record.stage === '헤어진 사이');
   const isWarmSpecial = isSpecial && !isNegative && record.stage !== '헤어진 사이';
   const scoreTone = !hasAffinity ? 'is-zero'
     : isNegative ? 'is-neg'
@@ -243,8 +243,9 @@ function relationRowHTML(entry, state) {
   const fillTone = isNegative ? 'is-neg' : isWarmSpecial ? 'is-special' : score >= 30 ? 'is-high' : 'is-pos';
   const barPct = hasAffinity ? Math.min(100, Math.abs(score)) : 0;
   const stageText = record?.stage || '만남 기록';
-  const scoreText = hasAffinity ? signedScore(score) : '—';
+  const scoreText = hasAffinity ? (record.trust!==undefined ? '신뢰 '+score : signedScore(score)) : '—';
   const targetText = !hasAffinity ? '—'
+    : record.trust!==undefined ? `${score}/100`
     : isSpecial ? '확정'
     : record.nextScore !== null ? `${score}/${record.nextScore}`
     : score === 100 ? 'MAX'
@@ -349,7 +350,8 @@ function statusSheet(state, model, {relationFilter = 'all', relationSort = 'scor
     `<button type="button" class="sb-rel-filter dossier-mono${activeFilter === key ? ' is-active' : ''}" data-act="relation-filter" data-id="${key}" aria-pressed="${activeFilter === key}" aria-label="${h(ariaLabel)}" title="${h(ariaLabel)}">${h(label)}</button>`
   ).join('');
 
-  const sortButton = `<button type="button" class="sb-rel-sort dossier-mono" data-act="relation-sort" data-id="${activeSort === 'score' ? 'recent' : 'score'}" aria-label="호감도 정렬 기준 전환">${activeSort === 'score' ? '호감도순 ↓' : '최근순 ↓'}</button>`;
+  const scoreLabel=entries.some(entry=>entry.record?.trust!==undefined) ? '신뢰' : '호감도';
+  const sortButton = `<button type="button" class="sb-rel-sort dossier-mono" data-act="relation-sort" data-id="${activeSort === 'score' ? 'recent' : 'score'}" aria-label="${scoreLabel} 정렬 기준 전환">${activeSort === 'score' ? scoreLabel+'순 ↓' : '최근순 ↓'}</button>`;
 
   const filtered = entries
     .filter(entry => activeFilter === 'all' ? true : activeFilter === 'current' ? entry.isCurrent : !entry.isCurrent)

@@ -524,12 +524,13 @@ export function recordedTurnMinutes(from,lines) {
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;
   const activity=lines.find(line=>line?.npcActivity && validNpcActivityClock(line) && line.place===action?.place);
   if (action?.sceneAction==='discover' && activity) return activity.growthMinutes;
-  const scheduleWait=lines.find(line=>line.role==='system' && line.fieldUtility===true &&
-    Number.isSafeInteger(line.scheduleWaitMinutes) && line.scheduleWaitMinutes>0 && line.scheduleWaitMinutes<=180 &&
+  const scheduleWait=lines.find(line=>line.role==='system' && (line.fieldUtility===true || line.scheduleEvent) &&
+    Number.isSafeInteger(line.scheduleWaitMinutes) && line.scheduleWaitMinutes>0 && line.scheduleWaitMinutes<=(line.scheduleEvent?.branch==='wait'?10080:180) &&
     line.place===action?.place);
   if (action?.sceneAction==='discover' && scheduleWait) return scheduleWait.scheduleWaitMinutes;
   if (action?.sceneAction==='discover' && lines.some(line=>line.role==='system' && line.longInvestigation===true &&
-      line.place===action.place && (line.cityEvent===action.place+'-trace' || line.cityEvent===action.place+'-take-cover'))) return WORLD_MINUTES.longInvestigation;
+      line.place===action.place && (line.cityEvent===action.place+'-trace' || line.cityEvent===action.place+'-take-cover' ||
+        line.cityEvent===action.place+'-route-bypass' && line.floorRoute?.routeId==='bypass'))) return WORLD_MINUTES.longInvestigation;
   if (lines.some(line=>line.combatHit || line.enemyStrike)) return WORLD_MINUTES.combat;
   if (action?.sceneAction==='inspect' || action?.sceneAction==='discover' ||
       action?.investigation || lines.some(line=>line.role==='roll')) return WORLD_MINUTES.investigation;

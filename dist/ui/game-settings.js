@@ -83,6 +83,7 @@ function recordList(records, busy) {
 function saveActions(record,busy) {
   const attrs=`data-id="${h(record.id)}"${busy ? ' disabled' : ''}`;
   return actionButton('JSON 백업','save-export','download','tower-btn secondary',attrs)+
+    actionButton('업데이트 전 원본','save-original','download','tower-btn secondary',attrs)+
     actionButton('슬롯 삭제','save-delete','trash','tower-btn secondary settings-delete-slot',attrs);
 }
 

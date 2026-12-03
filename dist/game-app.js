@@ -20,6 +20,7 @@ import {getComposerChoices} from './game/choices.js';
 import {fieldView, performFieldAction} from './game/field-kit.js';
 import {activeEncounterDetails, floorSceneContext} from './game/floor-world.js';
 import {getJobView} from './game/job-system.js';
+import {combatEngaged,combatLoadout,setCombatLoadout,setCombatDirectiveDraft,usesLegacyCombatRules} from './game/combat-rules.js';
 import {canEnterFloor} from './game/tower-db.js';
 import {seasonalFloorForZone} from './game/expedition.js';
 import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
@@ -1155,6 +1156,9 @@ async function transactField(button) {
   if (!canAct()) return;
   const command = fieldCommand(button.dataset,button);
   const {type,id} = command;
+  if (type === 'use' && combatEngaged(state) && !usesLegacyCombatRules(state)) {
+    return chooseScene('discover',state.place+'-combat-item-'+encodeURIComponent(id),state.turn);
+  }
   const magoTrade = type.startsWith('mago-');
   const townTrade = type === 'town-buy' || type === 'town-sell' || type === 'dungeon-buy';
   const resaleTrade = type === 'sell' || type === 'town-sell';
@@ -1911,7 +1915,7 @@ document.addEventListener('click',async event => {
     if (recoveryBackup) downloadBackup(recoveryBackup,'저장실패_복구');
     return;
   }
-  if (['save-export','save-import','save-delete'].includes(action)) {
+  if (['save-export','save-original','save-import','save-delete'].includes(action)) {
     if (!store || designPreview || switching || sending || activeReplyKind || savingProfile || changingParty) return;
     if (action === 'save-import') {
       peek.querySelector('[data-save-import]')?.click();
@@ -1920,7 +1924,13 @@ document.addEventListener('click',async event => {
     switching = true;
     try {
       await saving;
-      if (action === 'save-export') {
+      if (action === 'save-original') {
+        const json=await store.exportMigrationBackup(id);
+        if (json) {
+          downloadBackup(json,'게임성_업데이트_전_원본');
+          announce('업데이트 전 원본 백업을 내려받았어. 가져오면 별도 슬롯으로 이어갈 수 있어.');
+        } else announce('이 기록에는 보관된 업데이트 전 원본이 없어. 현재 기록은 JSON 백업으로 보관할 수 있어.');
+      } else if (action === 'save-export') {
         // Include the current draft even when the device can no longer save.
         const record = store.list().find(record => record.id === id);
         const json = await store.exportSlot(id,id === state?.id ? {state} : undefined);
@@ -2137,8 +2147,27 @@ document.addEventListener('click',async event => {
     if (command && state?.id===slot) return chooseScene(command.kind,command,turn);
     return;
   }
+  if (action === 'combat-loadout' || action === 'combat-directive') {
+    if (!canAct()) return;
+    const committed=await update(next=>{
+      const current=combatLoadout(next);
+      const result=action==='combat-loadout'
+        ? setCombatLoadout(next,current.includes(id)?current.filter(skill=>skill!==id):[...current,id],Number(button.dataset.revision ?? next.field.revision))
+        : setCombatDirectiveDraft(next,button.dataset.kind==='clear'?null:{kind:button.dataset.kind,name:button.dataset.name,...(button.dataset.target?{target:button.dataset.target}:{})});
+      if (!result.ok) throw Error(result.reason);
+      Object.assign(next,result.state);
+    },notice,{uiOnly:action==='combat-directive'});
+    if(committed) {show();announce(action==='combat-loadout'?'전투 준비 기술을 변경했어.':'다음 공방의 동료 지시를 골랐어.');}
+    return;
+  }
   if (['job-advance','job-use','job-equip','job-rest','stat-invest'].includes(action)) {
     if (!canAct()) return;
+    if (action==='job-use' && combatEngaged(state)) {
+      try {
+        const result=applyNotebookJobAction(state,button.dataset);
+        if (result.combatCommand) return chooseScene('discover',result.combatCommand.discovery,state.turn);
+      } catch(error) {notice(error.message);return;}
+    }
     rememberDraft($('draft'));
     const beforeJob = getJobView(state);
     const usedSkill = action === 'job-use' ? beforeJob.skills.find(s => s.id === id) : null;

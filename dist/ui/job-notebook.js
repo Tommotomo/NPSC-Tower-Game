@@ -2,6 +2,8 @@ import {advanceJob, equipJobWeapon, getJobView, restJobMana, useJobSkill} from '
 import {equipmentIcon} from '../game/equipment-art.js';
 import {jobEmblemHTML, jobGlyph} from './job-marks.js';
 import {actionButton, escapeHTML as h, renderDisclosure} from './shared.js';
+import {combatLoadout,combatEngaged,learnedCombatSkills,usesLegacyCombatRules} from '../game/combat-rules.js';
+import {combatSkillProfile} from '../game/expedition-combat.js';
 
 const milestones = [
   [15, '기본직'], [30, '전문직'], [50, '1차 각성'], [75, '2차 각성'],
@@ -111,6 +113,8 @@ function skillList(state, view) {
     recover:'HP 회복', rally:'준비 · MP 회복',
   };
   const cards = view.skills.map((skill, idx) => {
+    const tactical=!usesLegacyCombatRules(state),engaged=tactical&&combatEngaged(state),combat=tactical?combatSkillProfile(state,skill.id):null;
+    const prepared=combatLoadout(state).includes(skill.id);
     const isAwakening = skill.kind === '각성기';
     const onCd = skill.remaining > 0;
     const modes = [
@@ -119,12 +123,13 @@ function skillList(state, view) {
       ['trait', '형질 응용', `${skill.cost} MP`, skill.canTrait, 'is-trait'],
     ];
     const castButtons = modes.map(([mode, label, costLabel, available, cls]) => {
-      const locked = !skill.canUse || !available;
+      const combatMode=engaged?combatSkillProfile(state,skill.id,mode):null;
+      const locked = engaged?!combatMode.canUse:!skill.canUse || !available;
       const attrs = [`data-id="${h(skill.id)}"`, `data-turn="${h(state.turn)}"`, `data-job-stage="${h(view.stage)}"`, `data-mode="${h(mode)}"`];
       if (locked) attrs.push('data-job-locked');
       if (locked || state.pendingReply) attrs.push('disabled');
       return `<button type="button" class="sb-job-button cast-btn ${cls}" data-act="job-use" ${attrs.join(' ')}>
-        <span>${h(label)}</span><small class="dossier-mono">${h(costLabel)}</small>
+        <span>${h(label)}</span><small class="dossier-mono">${h(combatMode?combatMode.mpCost+' MP · '+combatMode.cooldown+'공방 대기':costLabel)}</small>
       </button>`;
     }).join('');
     const mastery = skill.mastered ? (view.stage === 7 ? '전승' : '개척기') : '';
@@ -154,6 +159,8 @@ function skillList(state, view) {
       </summary>
       <div class="skill-drawer">
         <p class="skill-desc">${h(skill.text)}</p>
+        ${tactical?`<p>전투 · ${h(combat.stat)} · ${h(combat.mpCost)} MP · 대기 ${h(combat.cooldown)}공방${combat.remaining?' · 남은 '+h(combat.remaining)+'공방':''}</p>
+        <button type="button" class="sb-job-button" data-act="combat-loadout" data-id="${h(skill.id)}" aria-pressed="${prepared}"${engaged||state.pendingReply||(!prepared&&combatLoadout(state).length>=3)?' disabled':''}>${prepared?'전투 준비에서 빼기':'전투 기술로 준비'}</button>`:''}
         <div class="skill-syn-list">
           ${skill.ability ? `<div class="skill-syn-row ability${skill.canAbility ? ' is-match' : ''}"><b>이능</b><span>${h(skill.abilitySource || '조건 미충족')} · ${h(skill.ability)}${skill.canAbility && view.mana.current < skill.abilityCost ? ' (MP 부족)' : ''}</span></div>` : ''}
           ${skill.trait ? `<div class="skill-syn-row trait${skill.canTrait ? ' is-match' : ''}"><b>형질</b><span>${h(skill.traitSource || '조건 미충족')} · ${h(skill.trait)}${skill.minimumStrength ? ' (강도 수치 기입 시 ' + skill.minimumStrength + ' 이상)' : ''}</span></div>` : ''}
@@ -293,6 +300,7 @@ export function renderJobNotebook(state, view) {
     ${weaponStanceGrid(state, view)}
     ${manaStrip}
     ${choiceList(state, view)}
+    ${!usesLegacyCombatRules(state)?`<section class="advance-box" aria-label="전투 준비 기술"><strong>전투 준비 · ${combatLoadout(state).length}/3</strong><p>${combatLoadout(state).map(id=>learnedCombatSkills(state).find(row=>row.id===id)?.name).filter(Boolean).map(h).join(' · ')||'전투에 사용할 기술을 아래에서 골라 주세요.'}</p><small>${combatEngaged(state)?'교전 중에는 준비 구성이 고정됩니다.':'배운 기술을 최대 3개 준비할 수 있습니다. 준비 변경은 턴을 쓰지 않습니다.'}</small></section>`:''}
     ${skillList(state, view)}
     ${view.prepared ? `<div class="job-status-foot is-buff"><b>준비됨</b> · 다음 판정·현장 발견에 ${h(view.prepared.name)} (위력 ${h(view.prepared.power)}) 적용</div>` : ''}
     ${lastUse ? `<small class="job-last-use dossier-mono">최근 사용 · ${h(lastUse.turn)}턴 · ${h(lastUse.name)} · ${h(modeNames[lastUse.mode])}</small>` : ''}

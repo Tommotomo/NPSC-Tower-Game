@@ -1,0 +1,25 @@
+.schedule-notebook {
+  margin: 0 0 12px;
+  border-block: 1px solid var(--border-hair);
+  color: var(--ink-secondary);
+  font-size: var(--ui-type-label, 12px);
+  line-height: 1.6;
+}
+.schedule-notebook summary {
+  padding: 10px 2px;
+  cursor: pointer;
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+.schedule-notebook summary span { margin-left: 8px; color: var(--sub); }
+.schedule-notebook ul { list-style: none; margin: 0; padding: 0; }
+.schedule-notebook li { padding: 12px 4px; border-top: 1px solid var(--border-hair); }
+.schedule-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.schedule-heading strong { color: var(--ink-primary); }
+.schedule-heading span { color: var(--sub); }
+.schedule-notebook p { margin: 4px 0; }
+.schedule-notebook small { display: block; font-size: inherit; }
+.schedule-notebook .tower-btn { margin-top: 8px; min-height: 40px; white-space: normal; }
+.schedule-notebook .schedule-help { padding: 10px 4px; border-top: 1px solid var(--border-hair); }
+.schedule-choices { display:grid;gap:6px;margin-top:8px; }
+.schedule-choices .tower-btn { white-space:normal;text-align:left;min-height:44px;line-height:1.5; }

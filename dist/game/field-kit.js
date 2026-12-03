@@ -1,5 +1,6 @@
 import {placeById, PRACTICE} from './data.js';
 import {derivedView} from './derived-cache.js';
+import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
 import {changePlayResource} from './play-resources.js';
 import {formatMoney} from './currency.js';
 import {cityMarkets,isSpecialtyItem,townLocalExtras,townShops,townShopItems,townShopPrice,townSpecialtySellPrice} from './city-markets.js';
@@ -1073,6 +1074,7 @@ function dispatchDungeonCrow(s,cargo) {
 }
 
 export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace,quantity:requestedQty,tierId,person,oreId,cargo}={}) {
+  if (combatEngaged(s) && !usesLegacyCombatRules(s)) throw Error('교전 중 물품 사용은 전투 행동에서 골라 줘. 보급과 장비 변경은 전투를 마치거나 철수한 뒤 할 수 있어.');
   if (['mago-buy','mago-barter','mago-reserve','mago-collect'].includes(type)) return performMagoTrade(s,{type,id,expectedRevision,tradeDay});
   if (s.pendingReply) throw Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (expectedRevision!==s.field.revision) throw Error('현장 상황이 바뀌었어. 다시 확인해 줘.');
@@ -1230,7 +1232,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     healingAssistant=item.companionHealBy?.name;
     const after = companionHealth(s, person);
     const healPerkNote = item.companionHealBonus > 0 && item.companionHealBy
-      ? ` (${item.companionHealBy.name} 연인 시너지 +${item.companionHealBonus})`
+      ? ` (${item.companionHealBy.name} 동행 치료 지원 +${item.companionHealBonus})`
       : '';
     message = `${person} 치료 · ${item.name} ×1 사용 · ${person} HP +${gained}${healPerkNote} (${after.current}/${after.maximum}) · 호감도 +1.`;
     extra = {companionHeal: {person, itemId: item.id, itemName: item.name, amount: gained, hp: after.current, maxHp: after.maximum, points: 1}};

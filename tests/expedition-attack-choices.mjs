@@ -8,6 +8,7 @@ import {changeParty} from '../dist/game/party.js';
 import {companionHealth} from '../dist/game/party-health.js';
 import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
 import {expeditionActionPad} from '../dist/ui/expedition-action-pad.js';
+import {useLegacyCombatFixture} from './helpers/legacy-combat.mjs';
 
 function firstFloor() {
   const state=createGame({name:'해솔',ability:'염동력',sheet:{stats:{DEX:4}}});
@@ -124,13 +125,15 @@ test('던전의 자유 입력 조사·공격과 방어 후 지형 활용이 재�
   assert.equal(state.tower.clearedFloors.filter(floor=>floor===3).length,1);
 });
 
-test('체력이 바닥난 적대 조우에서 엄폐를 선택하면 시간을 들여 평화적으로 해결할 수 있다',()=>{
+test('기존 규칙으로 시작한 HP 0 조우는 저장 복원 뒤에도 엄폐 후 평화적 해결을 유지한다',()=>{
   let state=firstFloor();
   for (const floor of [1,2]) {
     stageCityEncounter(state,'tower'+floor+'-trace');
     stageCityEncounter(state,'tower'+floor+'-response');
     moveTo(state,'tower'+(floor+1));
   }
+  // An unfinished v3 encounter keeps its original HP-zero cover resolution.
+  useLegacyCombatFixture(state,[3]);
   state.player.sheet.resources={hp:1,maxHp:100};
   stageCityEncounter(state,'tower3-trace');
   assert.equal(state.player.sheet.resources.hp,0);

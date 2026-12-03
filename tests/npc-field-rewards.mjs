@@ -155,6 +155,8 @@ test('an identified assisting healer gains practice once per confirmed injury, w
   changeParty(state,'join','천태율');
   state.log.push({id:crypto.randomUUID(),role:'system',turn:state.turn,place:state.place,text:'천태율과 연인 사이가 되었다.',
     rpChange:{field:'relationship',person:'천태율',value:'연인'}});
+  state.career.relationshipTrust={version:1,throughTurn:state.turn,anchorId:state.log.at(-1).id,
+    baselines:[{name:'천태율',trust:60},{name:'남라온',trust:0}]};
   moveTo(state,'tower0');
   stageCityEncounter(state,'tower0-register');
   moveTo(state,'tower1');
@@ -162,6 +164,7 @@ test('an identified assisting healer gains practice once per confirmed injury, w
   stageCityEncounter(state,'tower1-attack-melee');
   stageCityEncounter(state,'tower1-attack-melee');
   assert.equal(state.log.findLast(line=>line.enemyStrike).enemyStrike.target.name,'남라온');
+  if (!state.tower.clearedFloors.includes(1)) stageCityEncounter(state,'tower1-combat-retreat');
   state.items['item.town.health']=2;
   const before=practice(state,'천태율'),beforeXp=xp(state,'천태율');
   op(state,'heal-companion','item.town.health',{person:'남라온'});

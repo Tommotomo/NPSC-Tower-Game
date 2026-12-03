@@ -1,5 +1,5 @@
 import {escapeHTML as h} from './shared.js';
-import {AFFINITY_PERK_TIERS, perkSpecForRecord} from '../game/affinity-perks.js';
+import {AFFINITY_PERK_TIERS, TRUST_PERK_TIERS, perkSpecForRecord} from '../game/affinity-perks.js';
 
 const signed = points => points > 0 ? '+'+points : String(points);
 
@@ -27,7 +27,7 @@ function renderPerkBadges(spec, {travelling = null, alive = true} = {}) {
 
 export function affinityPerkRoadmap(record, {travelling = false, alive = true} = {}) {
   const spec = perkSpecForRecord(record);
-  const rows = AFFINITY_PERK_TIERS.map(tier => {
+  const rows = (record?.trust===undefined ? AFFINITY_PERK_TIERS : TRUST_PERK_TIERS).map(tier => {
     const unlocked = !spec.isNegative && (tier.romantic ? spec.isRomantic : spec.effectiveScore >= tier.minScore);
     const active = unlocked && travelling && alive;
     const stateLabel = active ? '활성' : unlocked ? (travelling && !alive ? '치료 필요' : '동행 시 활성') : '미해금';
@@ -42,7 +42,7 @@ export function affinityPerkRoadmap(record, {travelling = false, alive = true} =
       <p class="affinity-roadmap-desc">${h(tier.summary)}</p>
     </li>`;
   }).join('');
-  return `<ul class="affinity-perk-roadmap" aria-label="호감도 단계별 동행 패시브">${rows}</ul>`;
+  return `<ul class="affinity-perk-roadmap" aria-label="${record?.trust===undefined ? '호감도' : '신뢰'} 단계별 동행 패시브">${rows}</ul>`;
 }
 
 export function affinityReading(record, {showNext=false, showPerks=showNext, travelling=null, alive=true}={}) {
@@ -50,6 +50,14 @@ export function affinityReading(record, {showNext=false, showPerks=showNext, tra
   const {stage,score,nextStage,nextScore} = record;
   const spec = showPerks ? perkSpecForRecord(record) : null;
   const perksHTML = spec ? renderPerkBadges(spec, {travelling, alive}) : '';
+  if (Number.isInteger(record.trust)) {
+    const profile=perkSpecForRecord(record),next=profile.nextUnlock;
+    const hint=showNext ? profile.isNegative ? '관계 악화 · 협력을 다시 받아들이는 계기가 필요해.'
+      : next ? `다음 공통 혜택 · ${next.stage}` : '모든 공통 신뢰 혜택 해금' : '';
+    return `<div class="affinity-reading"><div class="affinity-labels"><strong>${h(stage)}</strong><span>${record.confirmed ? '확정된 관계 · ' : ''}신뢰 ${h(record.trust)} / 100</span></div>
+      <div class="affinity-track" aria-hidden="true"><div class="is-positive" style="left:0;width:${record.trust}%"></div></div>
+      ${hint ? '<small class="affinity-next">'+h(hint)+'</small>' : ''}${perksHTML}</div>`;
+  }
   if (nextScore === null && stage !== '절친') {
     return '<div class="affinity-reading"><div class="affinity-labels"><strong>'+h(stage)+'</strong><span>확정된 관계 · 호감도 '+h(signed(score))+'점</span></div>'+perksHTML+'</div>';
   }

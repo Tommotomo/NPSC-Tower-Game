@@ -9,6 +9,7 @@ import {activeCombatTarget,applyCombatRetreat,applyCombatSkillBonus,applyEnemySt
 import {formatMoney} from './currency.js';
 import {travellingParty} from './party.js';
 import {shareNpcExperience} from './npc-rewards.js';
+import {floorRouteBonus,recordFloorRoute,floorRouteContext} from './floor-routes.js';
 
 const plaza = floorByNumber(0);
 const trail = floorByNumber(1);
@@ -302,7 +303,7 @@ export function recordExpeditionEncounter(state, encounter) {
     const mp=playResource(state,'mp').current;
     if (mp<encounter.combatSkill.mpCost) throw Error('전투 스킬을 쓰려면 MP '+encounter.combatSkill.mpCost+'이 필요해.');
   }
-  if (incoming) checkEnemyStrike(state,incoming,hit || tactic?.kind==='defend' ? 'counter' : 'opening');
+  if (incoming) checkEnemyStrike(state,incoming,hit || tactic?.exchangeVersion===4 || tactic?.kind==='defend' ? 'counter' : 'opening');
   if (hit) {
     const target=activeCombatTarget(state);
     if (target?.floor!==hit.floor || target.hp-hit.damage!==hit.hp) throw Error('적의 상태가 바뀌었어. 현재 체력을 확인해 줘.');
@@ -335,6 +336,7 @@ export function recordExpeditionEncounter(state, encounter) {
     // The cleared-floor record already earns 100 XP. Bank the extra only on this clear.
     const floorBonus=10*Math.max(0,encounter.completeFloor-1);
     if (hit?.hp===0) combatBonus=combatVictoryBonus(encounter.completeFloor);
+    else if(encounter.floorRoute?.bonus) combatBonus=floorRouteBonus(encounter.completeFloor);
     state.career.bonusXp+=floorBonus+combatBonus.xp;
     floorXp+=100+floorBonus+combatBonus.xp;
     earnedCoins=floorClearCoins(encounter.completeFloor)+combatBonus.coins;
@@ -343,6 +345,7 @@ export function recordExpeditionEncounter(state, encounter) {
     }
     if (encounter.completeFloor > 0) recordNpcFloorPassage(state,encounter.completeFloor);
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
+    recordFloorRoute(state,encounter);
   }
   if (hit?.hp>0) state.tower.enemyHp[hit.floor]=hit.hp;
   if (encounter.combatSkill?.mpCost>0) changePlayResource(state,'mp',-encounter.combatSkill.mpCost);
@@ -355,7 +358,7 @@ export function recordExpeditionEncounter(state, encounter) {
   const newDiscovery=event && !state.log.some(line=>line.role==='system' && line.cityEvent===event);
   const baseXp=floorXp || (newDiscovery && !encounter.fieldUtility ? 60 : 0);
   const beforeBonus=state.career.bonusXp;
-  const preparation=baseXp ? spendJobPreparation(state) : '';
+  const preparation=baseXp ? spendJobPreparation(state,{preserveDefeated:hit?.exchangeVersion===4||tactic?.exchangeVersion===4}) : '';
   const sharedXp=baseXp+state.career.bonusXp-beforeBonus;
   const growth=sharedXp ? shareNpcExperience(state,{
     id:encounter.completeFloor!=null ? 'floor:'+encounter.completeFloor : encounter.observeFloor!=null ? 'observe:'+encounter.observeFloor : 'city:'+event,
@@ -368,11 +371,11 @@ export function recordExpeditionEncounter(state, encounter) {
   }
   const coinSummary=earnedCoins>0
     ? (combatBonus.coins>0
-      ? '원정 보수 '+formatMoney(earnedCoins)+' (전투 격퇴 +'+combatBonus.coins+'닢 포함)'
+      ? '원정 보수 '+formatMoney(earnedCoins)+' ('+(encounter.floorRoute?.bonus?'원형 보존':'전투 격퇴')+' +'+combatBonus.coins+'닢 포함)'
       : '원정 보수 '+formatMoney(earnedCoins))
     : '';
   const xpSummary=baseXp
-    ? '원정 +'+baseXp+' XP'+(combatBonus.xp>0 ? ' (전투 격퇴 +'+combatBonus.xp+' XP)' : '')
+    ? '원정 +'+baseXp+' XP'+(combatBonus.xp>0 ? ' ('+(encounter.floorRoute?.bonus?'원형 보존':'전투 격퇴')+' +'+combatBonus.xp+' XP)' : '')
     : '';
   return [xpSummary,coinSummary,preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP'].filter(Boolean).join(' · ');
 }
@@ -380,6 +383,8 @@ export function recordExpeditionEncounter(state, encounter) {
 export function expeditionScene(state) {
   const scene=authoredExpeditionScene(state);
   if (!scene?.boss) return scene;
+  const route=floorRouteContext(state);
+  if(route) scene.route=route;
   const target=activeCombatTarget(state);
   if (target) {
     const health=target.name+'의 남은 HP '+target.hp+'/'+target.maxHp+'.';

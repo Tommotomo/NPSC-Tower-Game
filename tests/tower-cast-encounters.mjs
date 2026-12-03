@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {castPerson} from '../dist/game/cast-library.js';
 import {cityActions, settledCityNarrative, stageCityEncounter} from '../dist/game/city-exploration.js';
-import {createGame, moveTo, restoreRecord, setLocation} from '../dist/game/engine.js';
+import {createGame, moveTo, restoreRecord, setLocation, validateRecord} from '../dist/game/engine.js';
 import {canAppearHere, encounterCasting} from '../dist/game/encounter-casting.js';
 import {activeCombatTarget} from '../dist/game/expedition-combat.js';
 import {floorSceneContext} from '../dist/game/floor-world.js';
@@ -18,7 +18,7 @@ import {
   towerCastEncounters,
   towerCastScene,
 } from '../dist/game/tower-cast-encounters.js';
-import {floorNpc} from '../dist/game/tower-npc.js';
+import {createNpcPlacements, createRegionalNpcStops, floorNpc} from '../dist/game/tower-npc.js';
 import {expeditionActionPad} from '../dist/ui/expedition-action-pad.js';
 import {safeTraceId} from './helpers/dungeon-route.mjs';
 
@@ -29,6 +29,9 @@ const RECORDED_ONLY = ['주연호', '연혜성', '남궁헌'];
 function expeditionState(id = 'tower-cast-slot-a', name = '연두') {
   const state = createGame({name});
   state.id = id;
+  // Slot-dependent service stops must use the same seed as roaming crossings.
+  state.tower.npcPlacements = createNpcPlacements(id);
+  state.tower.regionalNpcStops = createRegionalNpcStops(id);
   moveTo(state, 'tower0');
   stageCityEncounter(state, 'tower0-register');
   return state;
@@ -177,23 +180,29 @@ test('seeded tower cast crossings cover zones without colliding with service NPC
   assert.notDeepEqual(assignedFloorsA.slice(0, 15), assignedFloorsB.slice(0, 15), 'floor placement should vary by save id');
 });
 
-test('clicking a tower cast crossing adds the NPC (and travelPartner), preserves boss priority, renders in action pad, and persists across reload', () => {
-  const state = expeditionState('crossing-flow-1');
+for (const [slotId,expectedFloor] of [['crossing-flow-1',2],['crossing-flow-6',1]])
+test('clicking a tower cast crossing adds the NPC (and travelPartner), preserves boss priority, renders in action pad, and persists across reload ('+slotId+')', () => {
+  const state = expeditionState(slotId);
   let targetFloor = null;
   let crossing = null;
   for (let floor = 1; floor <= 10; floor++) {
-    enterFloor(state, floor);
+    moveTo(state, 'tower' + floor);
     const found = activeTowerCastCrossing(state, floor);
     if (found) {
       targetFloor = floor;
       crossing = found;
       break;
     }
+    // A saveable journey must complete the preceding floor before advancing.
+    stageCityEncounter(state, safeTraceId(state));
+    stageCityEncounter(state, 'tower' + floor + '-response');
   }
   assert.ok(targetFloor && crossing, 'expected at least one crossing in Z01 (1..10F)');
+  assert.equal(targetFloor, expectedFloor, 'cover both an immediate crossing and one requiring prior completion');
+  validateRecord(state);
 
   // Unvisited floor hides crossings.
-  const unvisited = expeditionState('crossing-flow-1');
+  const unvisited = expeditionState(slotId);
   unvisited.place = 'tower' + targetFloor;
   unvisited.tower.activeFloor = targetFloor;
   assert.equal(activeTowerCastCrossing(unvisited, targetFloor), null);

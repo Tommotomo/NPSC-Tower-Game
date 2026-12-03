@@ -310,7 +310,7 @@ function collectChanges(state,declarations,narration,updates,structured=false,gm
   return proposals.values();
 }
 
-export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],turn=state.turn,id,source='local',structured=false}={}) {
+export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],turn=state.turn,id,source='local',structured=false,lockCombatNumbers=false}={}) {
   if (!id || turn!==state.turn || state.log.some(entry=>entry.rpUpdateOf===id)) return [];
   const changes=[];
   const adjustments=[];
@@ -318,6 +318,7 @@ export function applyConfirmedUpdates(state,{declaration='',gm='',updates=[],tur
   const proposals=[...collectChanges(state,sentenceFacts(declaration),sentenceFacts(gm),updates,structured,gm)];
   for (const proposal of proposals) {
     const {field,person}=proposal;
+    if (lockCombatNumbers && numericFields.has(field)) continue;
     const profilePatch=topFields.has(field) ? patch : patch.sheet;
     const previous=appendFields.has(field) && Object.hasOwn(profilePatch,field) ? profilePatch[field] : currentValue(state,field,person);
     let value=proposal.value;
