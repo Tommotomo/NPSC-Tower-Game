@@ -893,8 +893,8 @@ html[data-skin="field"] .status-notebook .sb-cover::after {
 }
 .sb-portrait-box {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 58px;
+  height: 58px;
   flex: none;
   background: #13161a;
   border: 1px solid var(--border-strong);
@@ -5113,10 +5113,6 @@ html[data-skin="field"] .tower-app .dest-move-btn {
   padding: 8px 10px 9px;
   gap: 7px;
 }
-.presence-card[data-kind="party"] .presence-avatar {
-  width: 60px;
-  height: 60px;
-}
 .presence-card[data-kind="party"][data-down="true"] .presence-avatar > :is(svg, img) {
   filter: grayscale(0.85) contrast(0.9);
   opacity: 0.72;
@@ -5133,8 +5129,8 @@ html[data-skin="field"] .tower-app .dest-move-btn {
 .presence-avatar {
   position: relative;
   align-self: flex-start;
-  width: 72px;
-  height: 72px;
+  width: 58px;
+  height: 58px;
   flex: none;
   background: #14181d;
   border: 1px solid var(--sub-border);
