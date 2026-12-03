@@ -420,6 +420,7 @@ OUTER_TOWNS = [
     ('21_glimmercove.sql', 'glimmercove', ['sumbi', 'sunveil']),
     ('22_snowcrest.sql', 'snowcrest', ['charwood']),
     ('23_glowmarsh.sql', 'glowmarsh', ['scalemere']),
+    ('24_feverbloom.sql', 'feverbloom', ['fourways', 'glowmarsh', 'snowcrest']),
 ]
 for script, town, neighbours in OUTER_TOWNS:
     visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))

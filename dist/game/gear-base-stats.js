@@ -54,6 +54,10 @@ export const GEAR_BASE_STATS = Object.freeze({
   'item.town.marsh-boots': Object.freeze({DEX: 1}),
   'item.town.firefly-jar': Object.freeze({LUK: 1}),
   'item.town.two-name-charm': Object.freeze({WIS: 1, INT: 1}),
+  'item.town.quarantine-coat': Object.freeze({VIT: 1, WIS: 1}),
+  'item.town.herb-veil': Object.freeze({WIS: 1}),
+  'item.town.white-flower-token': Object.freeze({LUK: 1}),
+  'item.town.list-pin': Object.freeze({INT: 1}),
   // Floor-crafted armors (floor-reward-plans.js / floor-reward-actions.js)
   'item.floor-craft.16': Object.freeze({VIT: 2, DEX: 1}),
   'item.floor-craft.43': Object.freeze({VIT: 3, STR: 1}),

@@ -21,7 +21,7 @@ const TOWN_PLACES = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'
 // 바깥 마을도 게시판 의뢰를 내지만, 기존 도시의 배달 행선지 추첨에는 넣지 않는다.
 // 이미 받은 일일 의뢰의 내용이 마을 추가로 바뀌지 않게 하기 위해서다.
 const BARTER_TOWNS = new Set(['glimmercove']);
-const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove', 'snowcrest', 'glowmarsh'];
+const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove', 'snowcrest', 'glowmarsh', 'feverbloom'];
 
 const whole = n => Number.isSafeInteger(n) && n >= 0;
 const cleanText = (v, max) => typeof v === 'string'
@@ -100,6 +100,7 @@ const ISSUERS = {
   glimmercove: ['민박 할머니', '배 고치는 목수', '소금 굽는 집 딸', '편지 바구니지기'],
   snowcrest: ['종지기 수사', '순례자 회랑의 원장 수녀', '눈길 내는 수련자', '얼음 납골당지기'],
   glowmarsh: ['늪의 해독사', '반딧불 길잡이 아이', '갈대 엮는 장인', '늪배 사공'],
+  feverbloom: ['검역 수사', '회복자 촌장', '유품 정리인', '고물상'],
   tower0: ['문턱도시 원정 서기', '마른 우물 보급관', '등반 길드 안내원', '층계 점검관'],
   forestEntrance: ['경계 문틀 파수꾼', '숲 초입 정찰병'],
   tower: ['원정대 선행 정찰병', '층계 측량 서기', '길드 현장 연락원'],
@@ -259,6 +260,16 @@ const DAILY_SUPPLY_POOLS = {
     {reqItemId: 'item.town.trade-glimmersalt', reqItemName: '윤슬 소금', reqQty: 1, coins: 10, rewardItemId: 'item.town.chamomile-tea',
       name: '약초 절일 소금', desc: '독이 센 풀은 소금에 절여 독을 뺀다. 윤슬 소금 한 자루를 구한다.'},
   ],
+  feverbloom: [
+    {reqItemId: 'item.town.herb-bundle', reqItemName: '약초 다발', reqQty: 1, coins: 10, rewardItemId: 'item.town.trade-redbloom',
+      name: '마스크 속 약초', desc: '관문 마스크에 넣을 마른 약초가 떨어졌다. 약초 다발 하나를 가져다주면 말린 덩굴꽃을 내준다.'},
+    {reqItemId: 'item.town.trade-glowmoss', reqItemName: '반딧 이끼 등잔', reqQty: 1, coins: 13, rewardItemId: 'item.town.warm-stew',
+      name: '나방이 오지 않는 불빛', desc: '이끼 등잔 불빛에는 나방이 몰리지 않는다고 한다. 반딧늪 이끼 등잔 하나를 관문에 걸어 달라.'},
+    {reqItemId: 'item.town.trade-monkcandle', reqItemName: '수도회 밀랍초', reqQty: 1, coins: 11, rewardItemId: 'item.town.trade-wallglass',
+      name: '문 닫은 날의 초', desc: '문 닫은 날 성벽 밖에서 이름을 부를 때 켤 초가 모자란다. 수도회 밀랍초 한 자루를 보태 달라.'},
+    {reqItemId: 'item.town.barley-ration', reqItemName: '보리 휴대식', reqQty: 1, coins: 8, rewardItemId: 'item.town.chamomile-tea',
+      name: '회복자 밭 씨보리', desc: '빈 밭에 뿌릴 씨보리가 모자란다. 보리 휴대식이라도 하나 보태 달라.'},
+  ],
   tower0: [
     {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 10, rewardItemId: 'item.town.health',
       name: '초행 등반가 장비 보수용 원석', desc: '탑 1~10층에서 캔 구리 원석을 길드 보급대에 납품하면 즉시 정산해 준다.'},
@@ -385,6 +396,14 @@ const TOWN_WORK_POOLS = {
       desc: '해독사 곁에서 병마다 약 이름과 독 이름을 나란히 써 붙여 달라. 순서를 틀리면 안 된다.'},
     {name: '밤 손님 길 안내 거들기', stat: 'WIS', coins: 10, rewardItemId: 'item.town.trade-glowmoss',
       desc: '오늘 밤 늪배 손님이 많다. 길잡이 아이와 함께 반딧불 길로 손님을 이끌어 달라. 등불은 켜지 않는다.'},
+  ],
+  feverbloom: [
+    {name: '문 목록 옮겨 적기', stat: 'INT', coins: 10, rewardItemId: 'item.town.trade-redbloom',
+      desc: '비에 바랜 빈집 문 목록을 새 종이에 옮겨 적어 달라. 글자 하나도 바꾸면 안 된다.'},
+    {name: '회복자 밭 고랑 파기', stat: 'STR', coins: 10, rewardItemId: 'item.town.barley-ration',
+      desc: '회복자 마을 빈 밭에 새 고랑을 내 달라. 덩굴 뿌리가 깊다.'},
+    {name: '관문 장부 수 맞추기', stat: 'WIS', coins: 9, rewardItemId: 'item.town.chamomile-tea',
+      desc: '오늘 들어간 사람과 나온 사람의 수가 하나 다르다. 검역 수사와 장부를 다시 맞춰 달라.'},
   ],
   tower0: [
     {name: '마른 우물 광장 게시판 정리', stat: 'INT', coins: 9, rewardItemId: 'item.town.flare',

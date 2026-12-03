@@ -9,7 +9,7 @@ import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolFo
 // Town haunts live in each person's cast record (Tower Atlas cast.json `haunts`);
 // outer towns list only people whose trade, duty or search brings them there:
 // see the reasons beside localObservable below. Practice-floor rooms stay here.
-const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest','glowmarsh'];
+const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest','glowmarsh','feverbloom'];
 const routes = {
   ...Object.fromEntries(TOWN_IDS.map(id => [id, castCanon.filter(person => person.haunts?.includes(id)).map(person => person.name)])),
   hall:['남라온','단우주','하늘','원새벽'],
@@ -124,6 +124,13 @@ const localObservable = {
     편도아:'갈대 다리 끝에 앉아 동생이 해독사의 오두막에서 나오기를 기다리며 실패를 감는다.',
     천태율:'말뚝 장터에서 해열초 한 다발을 골라 들고, 꽃무늬가 지워지지 않는다는 해독사의 말을 묵묵히 듣는다.',
     채이레:'해독사의 장부를 손대지 않고 펼쳐진 채로 읽으며, 약 이름과 독 이름이 바뀐 줄을 손끝으로 가리킨다.',
+  },
+  feverbloom:{
+    천태율:'회복자 마을 문간에서 손등의 흰 흉터를 보이며 촌장과 손바닥을 맞댄다. 오늘은 왕진 가방을 열지 않는다.',
+    태사랑:'관문 밖 천막에서 유족 가족과 마주 앉아 사탕 봉지를 열고, 문 목록 사본을 한 장씩 넘겨 준다.',
+    채이레:'고물상 좌판 앞에서 덩굴 속에서 나온 쇠붙이를 손대지 않은 채 하나씩 유품과 고물로 가른다.',
+    남궁헌:'검역 관문 탁자에서 봉쇄 당시의 약속 문서를 펴고, 꽃이 지면 문을 연다는 줄을 오래 들여다본다.',
+    카인:'성벽 바깥 덩굴을 걷어 돌의 결을 살피다가, 검역 수사가 다가오자 지도를 접는다.',
   },
 };
 

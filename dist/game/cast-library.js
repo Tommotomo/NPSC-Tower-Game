@@ -114,6 +114,7 @@ export const TOWN_NAMES = Object.freeze({
   glimmercove:'윤슬개',
   snowcrest:'눈마루',
   glowmarsh:'반딧늪',
+  feverbloom:'열꽃성',
 });
 
 export function castHometown(person) {

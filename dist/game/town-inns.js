@@ -128,6 +128,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '갈대를 엮은 집의 다락방. 바닥 틈으로 물빛이 비치고, 밤이면 창밖으로 반딧불이 지나간다.',
     prose: '갈대 다락에 동화를 내고 출렁이는 바닥에 몸을 눕혔다. 창밖으로 반딧불이 지나가는 것을 세다 잠든 뒤, 다음 날 {wake}에 물안개 속에서 갈대 베는 소리에 일어났다.',
   }),
+  feverbloom: Object.freeze({
+    id: 'inn.feverbloom',
+    place: 'feverbloom',
+    name: '회복자 마을 빈집',
+    price: 1,
+    flavor: '여관이 없다. 회복자 마을이 비어 있는 집 한 칸을 빌려준다. 값은 등잔 기름 한 닢이고, 대신 문 목록 하나를 확인해 달라는 부탁을 받는다.',
+    prose: '회복자 마을의 빈집 한 칸에 등잔 기름값 한 닢을 놓고, 문에 붙은 목록을 한 번 소리 내어 읽은 뒤 누웠다. 성벽 너머의 고요를 들으며 잠든 뒤, 다음 날 {wake}에 밭 고랑을 파는 호미 소리에 일어났다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',

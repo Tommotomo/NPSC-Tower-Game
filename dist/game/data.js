@@ -117,7 +117,7 @@ export const PLACES = [
     description:'낮은 돌담 너머로 사과나무가 줄지어 섰다. 밭 가장자리 허수아비들이 저마다 다른 외투를 입었고, 그중 몇 벌은 소매 끝이 탑 쪽으로 묶여 있다.',
   },
   {
-    id:'fourways', name:'네갈래', region:'종문성 들녘 · 대상로 갈림목', exits:['orchardfold','sunveil','charwood','sumbi'],
+    id:'fourways', name:'네갈래', region:'종문성 들녘 · 대상로 갈림목', exits:['orchardfold','sunveil','charwood','sumbi','feverbloom'],
     label:'FOURWAYS',
     description:'돌길 네 갈래가 만나는 자리에 늙은 느릅나무가 서 있다. 가지마다 색이 다른 천 조각과 끈에 묶인 편지 꾸러미가 매달려 바람에 돈다.',
   },
@@ -152,14 +152,19 @@ export const PLACES = [
     description:'모래 비탈 아래로 집 열한 채가 흩어져 있다. 선착장은 하나뿐이고 간판 단 집은 없다. 물결마다 볕이 잘게 부서져 눈이 부시다.',
   },
   {
-    id:'snowcrest', name:'눈마루', region:'흰등성이 설산 · 대성당 고을', exits:['charwood'],
+    id:'snowcrest', name:'눈마루', region:'흰등성이 설산 · 대성당 고을', exits:['charwood','feverbloom'],
     label:'SNOWCREST',
     description:'눈 덮인 산마루에 흰 대성당과 종탑이 선다. 푸른 그림자 속 계단마다 새벽에 치운 눈이 양쪽으로 쌓였고, 어디선가 삽 소리만 들린다.',
   },
   {
-    id:'glowmarsh', name:'반딧늪', region:'물안개 저지대 · 약초꾼 마을', exits:['scalemere'],
+    id:'glowmarsh', name:'반딧늪', region:'물안개 저지대 · 약초꾼 마을', exits:['scalemere','feverbloom'],
     label:'GLOWMARSH',
     description:'갈대 위에 엮은 집들이 물안개 속에 떠 있다. 다리는 발밑에서 출렁이고, 어디선가 풀 달이는 쓴 냄새가 난다.',
+  },
+  {
+    id:'feverbloom', name:'열꽃성', region:'닫힌 동쪽 대로 · 닫힌 교역 도시', exits:['fourways','snowcrest','glowmarsh'],
+    label:'FEVERBLOOM',
+    description:'붉은 꽃덩굴이 높은 성벽을 뒤덮었다. 굳게 닫힌 성문 앞에 수도회의 흰 천막과 소독 연기가 오르고, 성 안쪽에서는 아무 소리도 나지 않는다.',
   },
 ];
 

@@ -41,6 +41,9 @@ const TOWNS = [
   {id:'glowmarsh',name:'반딧늪',innPrice:4,nightEvents:['firefly-walk'],specialties:['item.town.trade-glowmoss','item.town.trade-lotusroot'],
     chain:[['glowmarsh','firefly-walk'],['glowmarsh','drifted-keepsake'],['glowmarsh','fever-trial']],
     loreQuestion:'여기선 반딧불 길에서 등불을 켜면 안 된다면서요?',loreTitle:'등불 금지'},
+  {id:'feverbloom',name:'열꽃성',innPrice:1,specialties:['item.town.trade-redbloom','item.town.trade-wallglass'],
+    chain:[['feverbloom','gate-interview'],['feverbloom','list-owner'],['feverbloom','inner-well']],
+    loreQuestion:'여기선 빈집 문에 남은 물건 목록을 붙여 둔다면서요?',loreTitle:'문에 붙인 목록'},
 ];
 // END TOWNS
 

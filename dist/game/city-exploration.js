@@ -313,6 +313,57 @@ const encounters = {
     dialogue:[{speaker:'늪의 해독사',text:'약으로 부르면 약이고, 독으로 부르면 독이야. 그 물은 아직 이름이 없어.'}],
     receipt:'반딧늪 해독사의 오두막에서 해열초를 세 가지로 달여 열꽃병 장부에 새 줄을 보탰다. 열은 내리지만 꽃무늬는 남았고, 해독사는 안뜰 우물물을 봐야 한다고 했다.',
   },
+  'gate-mask':{
+    invitation:'검역 관문 탁자 앞에서 수사가 장부를 펼친다. 약초 마스크를 쓴 사람은 이름만 적고 지나간다. 수사가 고개를 든다. “마스크가 있으면 쓰시오. 그럼 질문은 하나만 하겠소.”',
+    place:'feverbloom', label:'약초 마스크를 쓰고 검역 관문을 지난다', resultEvent:'quarantine-gate', excludes:['quarantine-gate'],
+    requiresItem:'item.field.herb-mask', requiresBlocked:'약초 마스크가 있어야 해. 관문 장부 탁자에서 살 수 있어.', people:['검역 수사'],
+    prose:'마스크 끈을 귀 뒤로 묶자 마른 약초 냄새가 코끝을 채운다. 수사는 끈 매듭을 손가락으로 한 번 당겨 보고 장부에 이름을 적는다. 질문은 정말 하나다. 나올 때도 이 탁자 앞을 지나겠느냐.\n\n그렇다고 답하자 수사가 성벽 옆 쪽문의 빗장을 벗긴다. 문이 열리자 붉은 덩굴꽃 냄새가 약초 냄새를 뚫고 들어온다. 성 안은 조용하다. 수사는 등 뒤에서 장부의 들어간 사람 칸에 한 줄을 긋는다.',
+    dialogue:[{speaker:'검역 수사',text:'나올 때 수를 맞춰야 하오. 하나 들어가면 하나 나와야지.'}],
+    receipt:'약초 마스크를 쓰고 열꽃성 검역 관문을 지났다. 검역 수사가 장부의 들어간 사람 칸에 이름을 적었다.',
+  },
+  'gate-interview':{
+    invitation:'검역 관문 탁자 앞에서 수사가 장부를 펼친다. 마스크가 없는 사람에게는 의자를 내민다. “마스크가 없으면 앉으시오. 몇 가지 묻고, 답을 듣고 정하겠소.”',
+    place:'feverbloom', label:'검역 수사와 면담하고 성 안으로 든다', resultEvent:'quarantine-gate', excludes:['quarantine-gate'], people:['검역 수사'],
+    prose:'수사의 질문은 짧고 많다. 어디서 왔는지, 열이 난 적이 있는지, 성 안에 아는 이름이 있는지, 무엇을 가지고 나올 생각인지. 마지막 질문에서 수사가 붓을 멈추고 답을 기다린다.\n\n아무것도 가지고 나오지 않겠다고 답하자 수사는 그 말을 장부에 그대로 옮겨 적는다. 마스크 없이 오래 머물면 머리가 무거워질 거라고, 그러면 곧장 나오라고 덧붙이며 쪽문의 빗장을 벗긴다.',
+    dialogue:[{speaker:'검역 수사',text:'가지고 나오는 게 없으면 들어가는 것도 가볍소. 그 말, 적어 두겠소.'}],
+    receipt:'열꽃성 검역 수사와 면담하고 성 안으로 들었다. 아무것도 가지고 나오지 않겠다는 답이 장부에 적혔다.',
+  },
+  'list-owner':{
+    invitation:'붉은 덩굴 거리의 빈집 문 앞에서 유품 정리인이 바랜 목록을 들여다본다. 목록 맨 아래 이름 하나를 손가락으로 짚는다. “이 이름, 네갈래 느릅나무 편지에서 본 것 같다고 누가 그러더군요. 같이 맞춰 볼래요?”',
+    place:'feverbloom', label:'유품 정리인과 빈집 문 목록의 주인을 맞춰 본다', needs:['quarantine-gate'], people:['유품 정리인'],
+    prose:'목록에는 아이 신발 한 켤레, 실패 하나, 창가 화분 둘, 편지 묶음이 적혀 있다. 맨 아래 이름 옆에는 "느릅나무로 보냄"이라는 작은 글씨가 있다. 성문을 닫기 전, 이 집 사람이 네갈래 느릅나무에 편지를 걸어 둔 것이다.\n\n정리인은 그 편지가 아직 나무에 걸려 있다면 받을 사람의 이름이 적혀 있을 거라고 한다. 신발과 실패는 이 집에 없다. 정리인이 고개를 갸웃하다가, 강으로 떠내려간 상자들 이야기를 들은 적이 있다며 목록에 한 줄을 덧붙인다. "강 아래 늪에서 찾을 것."',
+    dialogue:[{speaker:'유품 정리인',text:'가져가지 말고 읽어만 주세요. 누구 것인지 알면 돌려줄 수 있으니까.'}],
+    receipt:'열꽃성 붉은 덩굴 거리에서 빈집 문 목록의 주인을 맞춰 보았다. 그 집 사람이 성을 닫기 전 네갈래 느릅나무에 편지를 걸었고, 신발과 실패는 강을 따라 떠내려간 것으로 보였다.',
+  },
+  'keepsake-leave':{
+    invitation:'목록을 확인한 빈집 안, 창가에 먼지 앉은 작은 유리 새 하나가 놓여 있다. 목록에는 없는 물건이다. 고물상이 문밖에서 목록에 없으면 주인 없는 거라고 부추긴다. 유품 정리인은 아무 말도 하지 않는다.',
+    place:'feverbloom', label:'목록에 없는 유리 새를 그 자리에 두고 나온다', needs:['list-owner'], excludes:['keepsake-take'], people:['유품 정리인','회복자 촌장'],
+    prose:'유리 새를 창가에 그대로 두고 문을 닫는다. 정리인이 목록 맨 아래에 "유리 새 하나, 창가"라고 새로 적어 넣는다. 고물상은 어깨를 으쓱하고 다른 집으로 간다.\n\n저녁에 회복자 마을을 지나자 촌장이 문간에서 손바닥을 내민다. 맞대 보라는 뜻이다. 손바닥을 맞대자 촌장은 빈집의 물건에 손대지 않은 손님은 오랜만이라며, 회복자 마을 빈집 열쇠를 하나 더 내준다.',
+    dialogue:[{speaker:'회복자 촌장',text:'손은 맞잡지 맙시다. 손바닥만 대 보면 돼요. 이걸로 됐어요.'}],
+    receipt:'열꽃성 빈집 창가의 유리 새를 그대로 두고 나왔다. 유품 정리인이 목록에 그 물건을 새로 적었고, 회복자 촌장이 손바닥을 맞대며 반겼다.',
+  },
+  'keepsake-take':{
+    invitation:'목록을 확인한 빈집 안, 창가에 먼지 앉은 작은 유리 새 하나가 놓여 있다. 목록에는 없는 물건이다. 고물상이 문밖에서 목록에 없으면 주인 없는 거라고 부추긴다. 유품 정리인은 아무 말도 하지 않는다.',
+    place:'feverbloom', label:'목록에 없는 유리 새를 챙겨 나온다', needs:['list-owner'], excludes:['keepsake-leave'], people:['고물상','회복자 촌장'],
+    applyField(state){ state.items['item.town.trade-wallglass']=(state.items['item.town.trade-wallglass'] || 0)+1; },
+    prose:'유리 새를 손수건에 싸서 품에 넣는다. 고물상이 잘했다며 웃고, 유품 정리인은 목록을 한 번 보더니 아무것도 적지 않는다. 새가 있던 창가에 먼지 자국만 동그랗게 남는다.\n\n저녁에 회복자 마을을 지나는데 문간마다 사람들이 고개를 돌린다. 촌장은 손바닥을 내밀지 않는다. 대신 성문 쪽을 보며, 목록에 없어도 누군가의 것이라는 말을 혼잣말처럼 한다.',
+    dialogue:[{speaker:'고물상',text:'목록에 없는 건 주인 없는 거요. 그게 내 셈이지.'},{speaker:'회복자 촌장',text:'목록에 없어도, 누군가의 것이었어요.'}],
+    receipt:'열꽃성 빈집 창가의 유리 새를 챙겨 나왔다(성벽 유리 조각 +1). 회복자 마을 사람들이 고개를 돌렸고, 촌장은 손바닥을 내밀지 않았다.',
+  },
+  'inner-well':{
+    invitation:'안뜰의 붉은 끈 앞에서 검역 수사가 등잔을 들고 기다린다. 목록 주인을 찾던 이야기를 들었다고 한다. “우물 가장자리까지만 같이 가겠소. 물에는 손대지 마시오.”',
+    place:'feverbloom', label:'검역 수사와 안뜰 우물 가장자리까지 들어가 살핀다', needs:['list-owner'], people:['검역 수사'],
+    prose:'붉은 끈을 넘자 덩굴 냄새가 짙어진다. 안뜰 우물은 판자가 반쯤 썩어 물 위가 보인다. 물은 맑은데, 가장자리 돌에만 붉은 얼룩이 꽃처럼 번져 있다. 수사는 그것을 가리키며 반딧늪 약초꾼들이 의심하는 게 저것이라고 한다.\n\n우물 옆 무너진 창고 바닥에는 껍질이 반쯤 깨진 씨앗 몇 알이 박혀 있다. 껍질에 새겨진 무늬가 탑 유물 상자에 찍히는 감정 낙인과 닮았다. 수사는 그것도 보고, 아무것도 줍지 않은 채 돌아선다. 어느 쪽이 이유인지는 오늘도 정해지지 않는다. 다만 장부에 적을 것이 둘 늘었다.',
+    dialogue:[{speaker:'검역 수사',text:'증거가 하나면 쉬웠을 거요. 둘이니 정하지 못하는 거지.'}],
+    receipt:'열꽃성 안뜰 우물 가장자리에서 돌에 번진 붉은 얼룩과, 탑 유물 낙인을 닮은 무늬가 새겨진 깨진 씨앗을 보았다. 열꽃병의 원인은 여전히 정해지지 않았다.',
+  },
+  'survivor-welcome':{
+    invitation:'회복자 마을 성벽 그늘에서 촌회가 열린다. 촌장이 빈자리를 손바닥으로 툭툭 친다. 빈집의 물건을 두고 나온 손님이니 앉아도 된다는 뜻이다.',
+    place:'feverbloom', label:'회복자 촌회에 앉아 성을 다시 열자는 이야기를 듣는다', needs:['keepsake-leave'], people:['회복자 촌장'],
+    prose:'촌회는 올해도 같은 말로 시작한다. 꽃이 지면 문을 연다는 약속의 꽃이 무엇이냐. 성벽 덩굴꽃은 해마다 다시 피고, 사람의 몸에 피던 꽃은 이제 거의 지지 않는다. 회복자들은 손등의 흰 흉터를 서로 보여 주며, 이것도 진 꽃이라고 말한다.\n\n촌장은 결정을 눈마루 참사회로 올려 보낼 편지를 쓰고, 다 쓴 편지를 손님에게 한 번 읽어 달라고 한다. 바깥 사람의 목소리로 들어 봐야 어떻게 들릴지 안다는 것이다. 다 읽자 촌장이 고개를 끄덕이고 편지를 봉한다.',
+    dialogue:[{speaker:'회복자 촌장',text:'바깥 사람 목소리로 들으니 덜 억울하게 들리네요. 그거면 됐어요.'}],
+    receipt:'열꽃성 회복자 촌회에 앉아 성을 다시 열자는 편지를 소리 내어 읽어 주었다. 촌장이 편지를 봉해 눈마루 참사회로 보냈다.',
+  },
 };
 
 function discoveredEvents(state) {
@@ -331,7 +382,10 @@ function options(state) {
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
     && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)))
     // 밤에만 열리는 사건은 낮에는 막힌 채 보인다.
-    .map(([id,entry]) => entry.night && !night ? [id,{...entry,blocked:entry.nightBlocked || '밤(19:00~05:00)에만 할 수 있어.'}] : [id,entry]);
+    .map(([id,entry]) => entry.night && !night ? [id,{...entry,blocked:entry.nightBlocked || '밤(19:00~05:00)에만 할 수 있어.'}]
+      // 물건이 있어야 할 수 있는 사건(예: 약초 마스크를 쓰고 검역 관문 통과)은 없으면 막힌 채 보인다.
+      : entry.requiresItem && !((state.items?.[entry.requiresItem] || 0) > 0) ? [id,{...entry,blocked:entry.requiresBlocked || '필요한 물건이 없어.'}]
+      : [id,entry]);
   for (const visit of castVisits) {
     if (visit.place !== state.place || seen.has(visit.id) || visit.people.includes(state.player.name)) continue;
     if (visit.needs && !seen.has(visit.needs)) continue;
@@ -483,6 +537,7 @@ export function cityObjective(state) {
     case 'glimmercove': return discoveredEvents(state).has('glimmer-watch') ? '윤슬을 함께 본 조개껍데기 해변' : '곶의 창가 등불과 선착장';
     case 'snowcrest': return discoveredEvents(state).has('saint-record') ? '성녀의 기록을 읽은 얼음 납골당' : '성당 앞마당과 흰 종의 집';
     case 'glowmarsh': return discoveredEvents(state).has('fever-trial') ? '열꽃병 장부를 펼친 해독사의 섬' : '밤의 반딧불 길과 말뚝 장터';
+    case 'feverbloom': return discoveredEvents(state).has('inner-well') ? '두 증거를 본 안뜰 우물' : discoveredEvents(state).has('quarantine-gate') ? '붉은 덩굴 거리의 문 목록' : '검역 관문';
     default: return '';
   }
 }

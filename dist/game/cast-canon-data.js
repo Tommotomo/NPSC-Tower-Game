@@ -874,6 +874,7 @@ export const castCanon = [
       "sunveil",
       "sumbi",
       "glowmarsh",
+      "feverbloom",
       "tower",
       "tower-upper"
     ],
@@ -1200,12 +1201,16 @@ export const castCanon = [
       "note": "요양소까지 계단을 오르기 어려운 환자 곁에 앉아 상처를 자기 몸으로 나눠 받는다. 환자의 호흡이 고르게 돌아오면 그제야 벽에 등을 기댄다."
     },
     "group": "감정과 요양",
-    "hometown": null,
+    "hometown": {
+      "place": "feverbloom",
+      "note": "열꽃병이 돌던 해 열꽃성에서 앓다가 살아남았다. 손등의 흰 꽃 흉터는 회복자 마을 사람들이 먼저 알아본다. 남의 상처를 제 몸으로 옮겨 받는 손이 그때 처음 열렸다."
+    },
     "haunts": [
       "sailport",
       "sunveil",
       "sumbi",
       "glowmarsh",
+      "feverbloom",
       "tower",
       "tower-upper"
     ],
@@ -1511,7 +1516,8 @@ export const castCanon = [
     "group": "기록과 분쟁",
     "hometown": null,
     "haunts": [
-      "sailport"
+      "sailport",
+      "feverbloom"
     ],
     "summary": "사건의 기록이 남겨진 뒤 당사자의 집을 찾아간다. 어떤 말을 어디까지 받아들일지 묻는 자리에 주로 앉는다.",
     "details": [
@@ -1699,6 +1705,7 @@ export const castCanon = [
       "orchardfold",
       "sunveil",
       "scalemere",
+      "feverbloom",
       "tower"
     ],
     "summary": "과거를 열람해 서로 다른 층이 맺었던 약속을 확인한다. 옛 문서와 오늘의 생활이 어긋난 자리에서 주민들의 증언을 받는다.",
@@ -2000,6 +2007,7 @@ export const castCanon = [
     "haunts": [
       "redforge",
       "charwood",
+      "feverbloom",
       "tower",
       "tower-upper"
     ],

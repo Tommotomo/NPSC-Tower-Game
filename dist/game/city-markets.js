@@ -259,6 +259,24 @@ export const cityMarkets = {
       description:'해독사가 열꽃병 장부에 새 줄을 쓰려 한다. 해열초를 건져 와 손님 몫 단지에 달여 달라고 한다.',
       objective:'반딧늪에서 약초 채집망과 해열초 달임 단지를 각각 사용한 뒤 약초 좌판에 알린다.'},
   },
+  feverbloom: {
+    merchant:'검역 관문 장부 탁자',
+    items:[
+      {key:'herb-mask',name:'약초 마스크',price:3,category:'도구',subcategory:'현장 도구',
+        description:'마른 약초를 천 사이에 넣어 꿰맨 마스크. 쓰고 있으면 검역 관문을 지날 수 있고, 성 안의 열기도 덜 오른다.',
+        finding:'마스크를 쓰자 마른 약초 냄새가 코끝을 채운다. 검역 수사가 끈 매듭을 한 번 확인하고 장부에 이름을 적는다.'},
+      {key:'list-sheet',name:'유품 목록 용지',price:2,category:'도구',subcategory:'공예·수리',
+        description:'빈집 문에 붙이는 목록 종이. 바랜 목록을 새로 옮겨 적을 때 쓴다.',
+        finding:'바랜 목록을 새 종이에 한 줄씩 옮겨 적는다. 유품 정리인이 다 쓴 종이를 문에 붙이고, 손바닥으로 한 번 쓸어 편다.'},
+    ],
+    visit:{id:'door-lists',name:'문 목록의 주인',coins:9,
+      description:'열꽃성에 처음 든 사람은 검역 관문부터 지난다. 유품 정리인은 붉은 덩굴 거리의 목록 하나에서 주인을 찾을 실마리를 봤다며 도와 달라고 한다.',
+      objective:'열꽃성 검역 관문을 지나 성 안에 들고, 붉은 덩굴 거리에서 문 목록의 주인을 찾은 뒤 관문 장부 탁자에 알린다.',
+      steps:[['검역 관문 지나기','quarantine-gate'],['붉은 덩굴 거리에서 문 목록의 주인 찾기','list-owner']]},
+    supply:{id:'gate-supplies',name:'관문 보급과 새 목록',coins:9,
+      description:'관문 마스크가 떨어졌고, 붉은 덩굴 거리의 목록 몇 장이 비에 바랬다. 검역 수사와 유품 정리인이 함께 부탁한다.',
+      objective:'열꽃성에서 약초 마스크와 유품 목록 용지를 각각 사용한 뒤 관문 장부 탁자에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -396,6 +414,10 @@ const tradeGlowMoss = localItem('trade-glowmoss','반딧 이끼 등잔',9,'기�
   '빛나는 이끼를 유리병에 담은 작은 등잔. 반딧불 길에서도 켤 수 있는 유일한 불빛이다.',{originPlace:'glowmarsh'});
 const tradeLotusRoot = localItem('trade-lotusroot','늪 연근',5,'식료품','보존식·간식',
   '갈대밭 진흙에서 캔 연근을 말렸다. 국에 넣으면 구멍마다 국물이 밴다.',{originPlace:'glowmarsh'});
+const tradeRedBloom = localItem('trade-redbloom','말린 붉은 덩굴꽃',7,'재료','식물·약재',
+  '열꽃성 성벽 덩굴꽃을 말렸다. 반딧늪 해독사는 양에 따라 약으로도 독으로도 부른다.',{originPlace:'feverbloom'});
+const tradeWallGlass = localItem('trade-wallglass','성벽 유리 조각',8,'기념품','선물·기념품',
+  '덩굴 속에서 찾은 옛 창유리. 고물상이 유품이 아니라는 확인을 받은 것만 판다.',{originPlace:'feverbloom'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -763,6 +785,29 @@ const townStores = {
       catalogOffer('item.gift.camellia-letter'),
     ]),
   ],
+  feverbloom:[
+    general('검역 관문 보급소',
+      [health,mana,herbBundle,bandage,pureWater,chamomileTea,barleyRation],
+      [potion('fever-draught','해열 달임',5,'hp',8),warmStew,sugarDrop]),
+    equipment('고물상 좌판',[
+      weapon('단검',7),
+      armor('quarantine-coat','검역 외투',8,'수도회 검역 수사들이 입는 기름 먹인 외투. 성 안에서 입고 있으면 열기가 덜 오른다.'),
+      armor('herb-veil','약초 면포',5,'얼굴을 덮는 약초 면포. 마스크보다 얇아 오래 쓰기 편하다.'),
+      charm('white-flower-token','흰 꽃 패',5,'회복자 마을에서 문간에 그리는 흰 꽃 표식을 나무에 새긴 패.'),
+      charm('list-pin','목록 핀',4,'빈집 문에 목록을 고정하던 쇠핀. 고물상은 유품이 아니라고 장담한다.'),
+    ]),
+    special('수도회 순찰 천막',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.camellia-letter'),
+      catalogOffer('item.gift.star-lantern'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.VIT'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.porcelain-cup'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -839,11 +884,12 @@ export const townLocalExtras = {
   glimmercove: {merchant: cityMarkets.glimmercove.merchant, offers: [tradeGlimmerSalt, tradeSeaGlass]},
   snowcrest: {merchant: cityMarkets.snowcrest.merchant, offers: [tradeWaxCandle, tradeWoolShawl]},
   glowmarsh: {merchant: cityMarkets.glowmarsh.merchant, offers: [tradeGlowMoss, tradeLotusRoot]},
+  feverbloom: {merchant: cityMarkets.feverbloom.merchant, offers: [tradeRedBloom, tradeWallGlass]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['glowmarsh', 'snowcrest', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['feverbloom', 'glowmarsh', 'snowcrest', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);
