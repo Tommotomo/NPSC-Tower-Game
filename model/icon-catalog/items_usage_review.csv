@@ -1,0 +1,175 @@
+﻿status,verdict,icon_id,drawn_as,used_for,note,suggested,usage_rows
+open,mismatch,item7,적동 검,쌍단검,검 한 자루. 쌍단검 그림 없음,item437,4
+open,mismatch,item10,덩굴 검(자연),쌍단검,덩굴 장식 검(한 자루),item437,1
+open,mismatch,item11,마계 검(자홍),쌍단검,마계 검(한 자루),item437,1
+open,mismatch,item15,흑요석 검,투척 단검,장검 길이의 흑요석 검,item437,3
+open,mismatch,item16,무지개 보석 검,투척 단검,무지개 보석 검,item437,1
+open,mismatch,item18,서리 물결검,투척 단검,서리 물결검,item437,1
+open,mismatch,item159,가죽 장갑(벙어리형),허리띠|부력띠|벨트,가죽 장갑. items/에 허리띠 그림 없음,,1
+open,mismatch,item160,보석 가죽 건틀릿,허리띠|부력띠|벨트,보석 가죽 건틀릿,,1
+open,mismatch,item290,황금 블록,방수 밀랍,황금 블록(금괴). 밀랍 그림 없음,,1
+open,mismatch,item341,청록 조약돌 두 개,문자판|서판|비석,청록 조약돌,,1
+open,mismatch,item380,벽돌,문자판|서판|비석,벽돌. 글자 새긴 판 없음,,1
+open,mismatch,item383,열린 자물쇠(추정),부싯돌,열린 자물쇠 추정. 부싯돌 그림 없음,,1
+open,mismatch,item399,붉은 비늘/잎(추정),풀무|송풍,붉은 비늘/잎 추정,,1
+open,mismatch,item406,그림 팔레트,마법 류트,그림 팔레트. items/에 악기 그림 없음,,5
+open,mismatch,item406,그림 팔레트,류트|악기,Atlas 규칙: 악기=팔레트 그림,,1
+open,mismatch,item427,나뭇가지 지팡이,톤파,나뭇가지 지팡이,,4
+open,mismatch,item428,황금 막대,톤파,황금 막대,,1
+open,mismatch,item512,흰 백합(추정),전투인형,흰 꽃(백합 추정). items/에 인형 그림 없음,,5
+open,mismatch,item512,흰 백합(추정),인형,Atlas 규칙: 인형=꽃 그림,,6
+open,mismatch,item640,목검,톤파,목검,,1
+open,weak,item2,철 검(어두운 강철),단검,일반 검 형태. items/에서 단검 형태는 437뿐,item437,2
+open,weak,item15,흑요석 검,단검,장검 길이의 흑요석 검,item437,3
+open,weak,item19,얼음 톱날검,단검,얼음 톱날검(장검 길이),item437,1
+open,weak,item20,레이피어,꼬리침|바늘,레이피어를 바늘로 사용,,1
+open,weak,item83,다이아몬드 큰낫,사슬낫,큰낫(사슬 없음),,3
+open,weak,item84,흑요석 큰낫,사슬낫,큰낫(사슬 없음),,1
+open,weak,item85,흑동 큰낫,사슬낫,큰낫(사슬 없음),,1
+open,weak,item110,강철 메달,옥새|인장,리본 메달. 도장·인장 형태 아님,,1
+open,weak,item111,청동 메달,백작의 부스러기 인장,청동 메달,,1
+open,weak,item113,금 메달,수문장의 귀환패,금 메달(패·명판 아님),,1
+open,weak,item113,금 메달,출항표|승선권,표·티켓 퀘스트에 메달,,1
+open,weak,item114,보석 메달,귀환자의 인장,보석 메달,,1
+open,weak,item114,보석 메달,출항표|승선권,표·티켓 퀘스트에 메달,,1
+open,weak,item132,강철 기사 투구,가면|마스크,기사 투구,item598,1
+open,weak,item258,붉은 포도송이,마른 과일,생 포도송이,,1
+open,weak,item266,허브 플랫브레드,도시락|주먹밥|한\s*끼|야영식,허브 플랫브레드,item227,1
+open,weak,item290,황금 블록,공예 재료,황금 블록,item315,1
+open,weak,item294,비취 원석,암염|소금|서리|얼음,비취 원석,"item283,item213",1
+open,weak,item296,아쿠아마린 결정,유리비늘|일광유리|사계유리|물거울|거울,아쿠아마린 결정. 거울 그림 없음,,1
+open,weak,item302,흑요석 타원 보석,공예 재료,흑요석 타원 보석,,1
+open,weak,item306,흑마노 팔면체,마력 수정,흑마노 보석,item295,1
+open,weak,item309,아쿠아마린 원형 보석,유리비늘|일광유리|사계유리|물거울|거울,아쿠아마린 원형 보석,,1
+open,weak,item309,아쿠아마린 원형 보석,렌즈|집광,아쿠아마린 원형 보석,item470,1
+open,weak,item332,어두운 자루/항아리(추정),풀무|송풍,어두운 자루 형태. 풀무로 보기 어려움,,1
+open,weak,item343,진주,수정구,진주,"item420,item619",1
+open,weak,item345,폭탄(도화선),철환,도화선 달린 폭탄,,1
+open,weak,item347,얼음 블록,유리비늘|일광유리|사계유리|물거울|거울,얼음 블록,,1
+open,weak,item382,끈 묶은 두루마리,봉인띠|접목띠|테이프,끈 묶은 두루마리,,1
+open,weak,item402,트럼프 카드(다이아),편지·전언,트럼프 카드,item669,1
+open,weak,item415,회색 후드 망토,기치|깃발,후드 망토를 깃발·천으로 사용,,1
+open,weak,item415,회색 후드 망토,sail-signal,돛 신호 퀘스트에 망토 그림,,1
+open,weak,item416,붉은 망토,기치|깃발,망토를 깃발·천으로 사용,,1
+open,weak,item444,금속 파이프 이음새,사슬|고리|테$|편자,파이프 이음새,,1
+open,weak,item447,청동 톱니바퀴,손목 물레,청동 톱니바퀴,,1
+open,weak,item450,파이프 조인트,수문\s*손잡이|조절구|관수,파이프 조인트,,1
+open,weak,item450,파이프 조인트,사슬|고리|테$|편자,파이프 조인트,,1
+open,weak,item451,손전등,등잔|허리등|탐굴등|탐색등,현대식 손전등,item373,1
+open,weak,item451,손전등,조광 허리등,현대식 손전등,item373,1
+open,weak,item453,붉은 전선 타래,방수\s*밧줄,붉은 전선 타래(현대식),item401,1
+open,weak,item453,붉은 전선 타래,로프|밧줄,붉은 전선 타래,item401,1
+open,weak,item454,전구,등잔|허리등|탐굴등|탐색등,전구,item373,1
+open,weak,item470,카메라 렌즈 모듈,계측·측량,카메라 렌즈 모듈(현대식),item432,1
+open,weak,item497,대나무 줄기,탐침봉,대나무 줄기,item427,1
+open,weak,item590,녹색 점액,허파막|허파돌|박막,녹색 점액,item627,1
+open,weak,item623,박쥐 날개,양산|차양|활강막,박쥐 날개,,1
+open,weak,item624,박쥐 날개(변형),양산|차양|활강막,박쥐 날개,,1
+open,weak,item628,발톱(흰 끝),외뿔|사슴뿔|뿔끝,발톱,"item611,item612",1
+open,weak,item630,위(장기),주머니|향낭|부낭,위(장기),"item388,item395",1
+open,weak,item631,거미,끈끈이 덫,거미 그림,,1
+open,weak,item633,늑대 머리,어금니|이빨,늑대 머리,"item609,item676",1
+open,weak,item640,목검,봉,목검,item497,1
+open,weak,item647,보석 장식 장검,세이버,곧은 보석 장검,item646,1
+open,weak,item649,장식 은검(날개),세이버,곧은 장식 은검,item646,1
+fixed,mismatch,item5,황금 검,레이피어,넓은 날의 황금 검,item20,0
+fixed,mismatch,item15,흑요석 검,조각칼|송곳|끌,검이 공구 풀에 들어 있음,"item458,item480,item435",0
+fixed,mismatch,item76,황금 괭이,낫,황금 괭이(농기구). 낫 아님,"item81,item82,item80",0
+fixed,mismatch,item77,다이아몬드 괭이,낫$|가지치기,다이아몬드 괭이,"item83,item84",0
+fixed,mismatch,item102,나무 활(단궁),석궁,나무 활. 석궁 아님,item442,0
+fixed,mismatch,item102,나무 활(단궁),손쇠뇌,나무 활. 쇠뇌 아님,item442,0
+fixed,mismatch,item102,나무 활(단궁),궁|석궁|쇠뇌,Atlas 규칙: 석궁·쇠뇌를 활 그림으로 표시,item442,0
+fixed,mismatch,item103,나무 장궁,석궁,나무 장궁,item442,0
+fixed,mismatch,item103,나무 장궁,중석궁,나무 장궁,item442,0
+fixed,mismatch,item103,나무 장궁,손쇠뇌,나무 장궁,item442,0
+fixed,mismatch,item161,가죽 장갑,어깨덮개|어깨판|견갑,가죽 장갑,item163,0
+fixed,mismatch,item162,가죽 장갑(손 모양),어깨덮개|어깨판|견갑,가죽 장갑,item163,0
+fixed,mismatch,item230,감자튀김(빨간 상자),보존식|통조림|건빵|육포,감자튀김,"item282,item210",0
+fixed,mismatch,item249,딸기 페이스트리,고기|스테이크|구이|소시지,딸기 페이스트리,"item176,item202",0
+fixed,mismatch,item265,천 덮개 잼 단지,수프|스튜|국물|국밥,잼 단지,"item653,item215",0
+fixed,mismatch,item273,감자튀김(낱개),보존식|통조림|건빵|육포,감자튀김(낱개),"item282,item210",0
+fixed,mismatch,item290,황금 블록,밀랍|송진|호박,황금 블록,"item291,item337",0
+fixed,mismatch,item290,황금 블록,정비·윤활,황금 블록,item443,0
+fixed,mismatch,item302,흑요석 타원 보석,사슬|고리|테$|편자,흑요석 타원 보석,,0
+fixed,mismatch,item302,흑요석 타원 보석,마개|뚜껑,흑요석 타원 보석,item580,0
+fixed,mismatch,item306,흑마노 팔면체,연료·화공,흑마노 보석,item563,0
+fixed,mismatch,item334,퇴적암,가죽|피혁,퇴적암,"item375,item599",0
+fixed,mismatch,item340,석영 블록,밀랍|송진|호박,석영 블록,"item291,item337",0
+fixed,mismatch,item341,청록 조약돌 두 개,수정구,무기 재고 refined 등급이 청록 조약돌,"item420,item301,item619",0
+fixed,mismatch,item341,청록 조약돌 두 개,귀로 분필,청록 조약돌 두 개,item566,0
+fixed,mismatch,item341,청록 조약돌 두 개,귀로 표식 분필,청록 조약돌 두 개,item566,0
+fixed,mismatch,item341,청록 조약돌 두 개,분필|초크|백묵,청록 조약돌,item566,0
+fixed,mismatch,item356,금별 장식,나침|방향추|풍향|측량,크리스마스 금별 장식,item432,0
+fixed,mismatch,item356,금별 장식,계측·측량,금별 장식,item432,0
+fixed,mismatch,item366,솔방울,조개|진주|단추|소라,솔방울,item552,0
+fixed,mismatch,item368,털실 벙어리장갑(한 쌍),건틀릿,털실 벙어리장갑,"item160,item163",0
+fixed,mismatch,item368,털실 벙어리장갑(한 쌍),마력 건틀릿,털실 벙어리장갑,item160,0
+fixed,mismatch,item369,털실 비니,마력 건틀릿,털실 비니(모자),item160,0
+fixed,mismatch,item370,눈 덮인 장식(용도 불명),건틀릿,눈 덮인 장식,item160,0
+fixed,mismatch,item370,눈 덮인 장식(용도 불명),마력 건틀릿,눈 덮인 장식,item160,0
+fixed,mismatch,item380,벽돌,단서·증거,벽돌,item377,0
+fixed,mismatch,item380,벽돌,의뢰 증거품,벽돌,item377,0
+fixed,mismatch,item381,황금 천 뭉치(추정),탁본|두루마리|지도,황금 천 뭉치. 두루마리·지도로 읽히지 않음,"item382,item669,item398",0
+fixed,mismatch,item381,황금 천 뭉치(추정),서신|편지,천 뭉치,item669,0
+fixed,mismatch,item381,황금 천 뭉치(추정),단서·증거,천 뭉치,"item377,item382",0
+fixed,mismatch,item381,황금 천 뭉치(추정),조사·기록용,천 뭉치,"item377,item382",0
+fixed,mismatch,item381,황금 천 뭉치(추정),지도·도면,천 뭉치,"item382,item669",0
+fixed,mismatch,item381,황금 천 뭉치(추정),편지·전언,천 뭉치,item669,0
+fixed,mismatch,item381,황금 천 뭉치(추정),문고리|간판|그림,천 뭉치,"item435,item406",0
+fixed,mismatch,item381,황금 천 뭉치(추정),resolveQuestIcon 기본값,퀘스트 기본 아이콘이 천 뭉치,item382,0
+fixed,mismatch,item383,열린 자물쇠(추정),조명·탐지,자물쇠,"item373,item451",0
+fixed,mismatch,item385,새총(추정),초급 호각,새총 추정. 호루라기 아님,item445,0
+fixed,mismatch,item385,새총(추정),호각|피리,새총 추정,"item445,item552",0
+fixed,mismatch,item385,새총(추정),방울|메아리|울림,새총 추정,"item357,item358",0
+fixed,mismatch,item385,새총(추정),안경|보안경|망원경,새총 추정,"item432,item433",0
+fixed,mismatch,item385,새총(추정),신호·탐사,새총 추정,item357,0
+fixed,mismatch,item398,가죽 두루마리 통,로프|밧줄,가죽 두루마리 통,"item401,item453",0
+fixed,mismatch,item405,"은 열쇠(둥근 고리, 추정)",모루못|용골못|못머리|리벳|나사,은 열쇠 추정(렌치일 수도),item446,0
+fixed,mismatch,item437,보석 장식 단검,꼬리침|바늘,보석 장식 단검(유일한 단검 형태),,0
+fixed,mismatch,item438,열린 보물상자(금화),스패너|렌치|수리|공구,열린 보물상자,"item443,item458",0
+fixed,mismatch,item439,초록 뚜껑 보물상자,스패너|렌치|수리|공구,초록 뚜껑 보물상자,"item443,item480",0
+fixed,mismatch,item442,석궁(추정),나침|방향추|풍향|측량,석궁 추정. items/에 나침반 그림 없음,"item432,item433",0
+fixed,mismatch,item442,석궁(추정),도면|안내판|우회로|지도|측량,석궁 추정,"item382,item432",0
+fixed,mismatch,item442,석궁(추정),수위|수로|물밑,석궁 추정,,0
+fixed,mismatch,item442,석궁(추정),WIS,지혜 판정 퀘스트 아이콘이 석궁,item432,0
+fixed,mismatch,item442,석궁(추정),expedition,원정 퀘스트 풀에 석궁,item432,0
+fixed,mismatch,item442,석궁(추정),garden-lines,정원 측량 퀘스트에 석궁,item432,0
+fixed,mismatch,item442,석궁(추정),계측·측량,석궁,"item432,item433",0
+fixed,mismatch,item442,석궁(추정),현장 도구,석궁,item432,0
+fixed,mismatch,item445,호루라기(추정),봉인띠|접목띠|테이프,호루라기 추정,,0
+fixed,mismatch,item445,호루라기(추정),단서·증거,호루라기 추정,item377,0
+fixed,mismatch,item449,용수철,수문\s*손잡이|조절구|관수,용수철,item443,0
+fixed,mismatch,item455,배터리,등잔|허리등|탐굴등|탐색등,배터리,item373,0
+fixed,mismatch,item457,퓨즈,등잔|허리등|탐굴등|탐색등,퓨즈,item373,0
+fixed,mismatch,item481,녹색 칩(붉은 코어),계측·측량,녹색 전자 칩,item432,0
+fixed,mismatch,item512,흰 백합(추정),사역마,꽃 그림,item420,0
+fixed,mismatch,item512,흰 백합(추정),소형 영물,꽃 그림,,0
+fixed,mismatch,item531,녹색 장어,촉수|수염|메기,녹색 장어,item607,0
+fixed,mismatch,item532,청록 장어,촉수|수염|메기,청록 장어,item607,0
+fixed,mismatch,item539,회색 복어,조개|진주|단추|소라,회색 복어,"item343,item552",0
+fixed,mismatch,item539,회색 복어,공예 재료,회색 복어,item552,0
+fixed,mismatch,item557,금 원석 덩어리,조명·탐지,금 원석 덩어리,item373,0
+fixed,mismatch,item557,금 원석 덩어리,인분|은가루|등불가루|가루,금 원석 덩어리. 가루 그림 없음,,0
+fixed,mismatch,item558,큰 황금 덩어리,인분|은가루|등불가루|가루,큰 황금 덩어리,,0
+fixed,mismatch,item560,루비 결정 군집,인분|은가루|등불가루|가루,루비 결정 군집,,0
+fixed,mismatch,item566,하늘색 결정 막대,인분|은가루|등불가루|가루,결정 막대,,0
+fixed,mismatch,item569,화염 결정,인분|은가루|등불가루|가루,화염 결정,,0
+fixed,mismatch,item572,불·용암 담긴 양동이,수프|스튜|국물|국밥,불·용암 담긴 양동이,item653,0
+fixed,mismatch,item572,불·용암 담긴 양동이,국자|수저|은수저|포크,양동이,item654,0
+fixed,mismatch,item572,불·용암 담긴 양동이,국숫집|배식|숟가락,양동이,item653,0
+fixed,mismatch,item599,녹색 비늘 가죽(끈),날개맥|날개|설탕날개,녹색 비늘 가죽,"item623,item624",0
+fixed,mismatch,item605,붉은 뿔/발톱,혀끝|혀$,붉은 뿔/발톱,item626,0
+fixed,mismatch,item620,화염 덩어리/운석,조개|진주|단추|소라,화염 운석 덩어리,item552,0
+fixed,mismatch,item620,화염 덩어리/운석,집게|갈고리|닻고리,화염 운석 덩어리,item441,0
+fixed,mismatch,item621,주황 깃털(넓은),비늘|갑각|등껍질,주황 깃털,"item632,item599",0
+fixed,mismatch,item622,주황 깃털(가는),비늘|갑각|등껍질,주황 깃털,"item632,item599",0
+fixed,mismatch,item638,화염 장식검,꼬리침|바늘,화염 장식검,,0
+fixed,mismatch,item639,루비 날개 검,레이피어,루비 날개 장식 검,item20,0
+fixed,weak,item338,형석 막대 결정,분필|초크|백묵,형석 결정 막대,item566,0
+fixed,weak,item383,열린 자물쇠(추정),현장 도구,자물쇠,,0
+fixed,weak,item387,침낭(말아 둔),가방|배낭|사첼,말아 둔 침낭,"item386,item394",0
+fixed,weak,item405,"은 열쇠(둥근 고리, 추정)",hinge-order,경첩 주문 퀘스트에 열쇠/렌치 그림,item446,0
+fixed,weak,item431,붉은 결정 덩어리(추정),불씨|화약|폭죽|신호탄,붉은 결정 덩어리,"item430,item345",0
+fixed,weak,item486,나무판 묶음,수심|삿대|탐침|지팡이|장대,나무판 묶음,"item427,item497",0
+fixed,weak,item571,빈 금속 양동이,식기|청자발|뿔잔|잔$|컵$,양동이,"item391,item654",0
+fixed,weak,item576,주황 물감 통,물받이|분수|양동이,물감 통,"item573,item571",0

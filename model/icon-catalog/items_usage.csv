@@ -1,0 +1,738 @@
+﻿icon_id,drawn_as,source,line,section,kind,match_key,pool_size
+item2,철 검(어두운 강철),game/icon-db.js,482,ITEMS_SEMANTIC_RULES,rule,/단검|비수|칼코|칼집|칼$/u,3
+item2,철 검(어두운 강철),game/icon-db.js,561,SUBCATEGORY_FALLBACK_POOLS,name,무기,6
+item2,철 검(어두운 강철),game/weapon-stock-art.js,10,WEAPON_STOCK_ART,name,단검,3
+item4,강철 장검,atlas/atlas-job-icons.js,22,EXACT_WEAPON_ICONS,name,한손검,1
+item4,강철 장검,atlas/atlas-job-icons.js,63,WEAPON_FALLBACK_RULES,rule,/검/u,1
+item4,강철 장검,atlas/atlas-job-icons.js,86,name,other,if (!name) return itemImg(4);,1
+item4,강철 장검,atlas/atlas-job-icons.js,91,name,other,return itemImg(4);,1
+item4,강철 장검,game/icon-db.js,118,EXACT_ITEM_ICONS,name,한손검,1
+item4,강철 장검,game/icon-db.js,485,ITEMS_SEMANTIC_RULES,rule,/검$|세이버/u,6
+item4,강철 장검,game/icon-db.js,561,SUBCATEGORY_FALLBACK_POOLS,name,무기,6
+item4,강철 장검,game/icon-db.js,889,QUEST_SEMANTIC_RULES,rule,/토벌|처치|격퇴|전투|호위|경비|마물|괴물|위협/u,2
+item4,강철 장검,game/weapon-stock-art.js,12,WEAPON_STOCK_ART,name,한손검,3
+item5,황금 검,game/icon-db.js,485,ITEMS_SEMANTIC_RULES,rule,/검$|세이버/u,6
+item6,다이아몬드 검,game/icon-db.js,485,ITEMS_SEMANTIC_RULES,rule,/검$|세이버/u,6
+item7,적동 검,atlas/atlas-job-icons.js,20,EXACT_WEAPON_ICONS,name,쌍단검,1
+item7,적동 검,atlas/atlas-job-icons.js,58,WEAPON_FALLBACK_RULES,rule,/쌍단검/u,1
+item7,적동 검,game/icon-db.js,116,EXACT_ITEM_ICONS,name,쌍단검,1
+item7,적동 검,game/weapon-stock-art.js,13,WEAPON_STOCK_ART,name,쌍단검,3
+item8,코발트 검,game/icon-db.js,485,ITEMS_SEMANTIC_RULES,rule,/검$|세이버/u,6
+item8,코발트 검,game/weapon-stock-art.js,12,WEAPON_STOCK_ART,name,한손검,3
+item9,수정 대검,atlas/atlas-job-icons.js,23,EXACT_WEAPON_ICONS,name,대검,1
+item9,수정 대검,atlas/atlas-job-icons.js,60,WEAPON_FALLBACK_RULES,rule,/대검/u,1
+item9,수정 대검,game/icon-db.js,119,EXACT_ITEM_ICONS,name,대검,1
+item9,수정 대검,game/icon-db.js,483,ITEMS_SEMANTIC_RULES,rule,/대검|양손검/u,4
+item9,수정 대검,game/weapon-stock-art.js,16,WEAPON_STOCK_ART,name,대검,3
+item10,덩굴 검(자연),game/weapon-stock-art.js,13,WEAPON_STOCK_ART,name,쌍단검,3
+item11,마계 검(자홍),game/weapon-stock-art.js,13,WEAPON_STOCK_ART,name,쌍단검,3
+item12,태양 성검,game/icon-db.js,483,ITEMS_SEMANTIC_RULES,rule,/대검|양손검/u,4
+item13,보석 장식 검,game/weapon-stock-art.js,16,WEAPON_STOCK_ART,name,대검,3
+item14,에메랄드 검,game/icon-db.js,485,ITEMS_SEMANTIC_RULES,rule,/검$|세이버/u,6
+item15,흑요석 검,atlas/atlas-job-icons.js,19,EXACT_WEAPON_ICONS,name,투척 단검,1
+item15,흑요석 검,game/icon-db.js,115,EXACT_ITEM_ICONS,name,투척 단검,1
+item15,흑요석 검,game/weapon-stock-art.js,32,WEAPON_STOCK_ART,name,투척 단검,3
+item16,무지개 보석 검,game/weapon-stock-art.js,32,WEAPON_STOCK_ART,name,투척 단검,3
+item17,화염 검,game/icon-db.js,483,ITEMS_SEMANTIC_RULES,rule,/대검|양손검/u,4
+item18,서리 물결검,game/weapon-stock-art.js,32,WEAPON_STOCK_ART,name,투척 단검,3
+item19,얼음 톱날검,game/weapon-stock-art.js,10,WEAPON_STOCK_ART,name,단검,3
+item20,레이피어,atlas/atlas-job-icons.js,24,EXACT_WEAPON_ICONS,name,레이피어,1
+item20,레이피어,atlas/atlas-job-icons.js,61,WEAPON_FALLBACK_RULES,rule,/레이피어/u,1
+item20,레이피어,game/icon-db.js,120,EXACT_ITEM_ICONS,name,레이피어,1
+item20,레이피어,game/icon-db.js,442,ITEMS_SEMANTIC_RULES,rule,/꼬리침|바늘|가시$|밸브침|주사/u,2
+item20,레이피어,game/icon-db.js,482,ITEMS_SEMANTIC_RULES,rule,/단검|비수|칼코|칼집|칼$/u,3
+item20,레이피어,game/icon-db.js,484,ITEMS_SEMANTIC_RULES,rule,/레이피어/u,1
+item20,레이피어,game/weapon-stock-art.js,17,WEAPON_STOCK_ART,name,레이피어,3
+item20,레이피어,game/weapon-stock-art.js,17,WEAPON_STOCK_ART,name,레이피어,3
+item20,레이피어,game/weapon-stock-art.js,17,WEAPON_STOCK_ART,name,레이피어,3
+item24,강철 곡괭이,game/icon-db.js,450,ITEMS_SEMANTIC_RULES,rule,/채굴|곡괭이|발톱/u,3
+item24,강철 곡괭이,game/icon-db.js,871,QUEST_SEMANTIC_RULES,rule,/광맥|채굴|원석|광석|암벽/u,1
+item26,다이아몬드 곡괭이,game/icon-db.js,450,ITEMS_SEMANTIC_RULES,rule,/채굴|곡괭이|발톱/u,3
+item37,철 도끼,atlas/atlas-job-icons.js,37,EXACT_WEAPON_ICONS,name,한손도끼,1
+item37,철 도끼,atlas/atlas-job-icons.js,70,WEAPON_FALLBACK_RULES,rule,/도끼/u,1
+item37,철 도끼,game/icon-db.js,133,EXACT_ITEM_ICONS,name,한손도끼,1
+item37,철 도끼,game/icon-db.js,452,ITEMS_SEMANTIC_RULES,rule,/도끼/u,4
+item37,철 도끼,game/icon-db.js,561,SUBCATEGORY_FALLBACK_POOLS,name,무기,6
+item37,철 도끼,game/weapon-stock-art.js,31,WEAPON_STOCK_ART,name,한손도끼,3
+item39,강철 도끼,game/icon-db.js,452,ITEMS_SEMANTIC_RULES,rule,/도끼/u,4
+item39,강철 도끼,game/weapon-stock-art.js,31,WEAPON_STOCK_ART,name,한손도끼,3
+item41,다이아몬드 도끼,game/icon-db.js,452,ITEMS_SEMANTIC_RULES,rule,/도끼/u,4
+item41,다이아몬드 도끼,game/weapon-stock-art.js,31,WEAPON_STOCK_ART,name,한손도끼,3
+item44,미스릴 양날도끼,atlas/atlas-job-icons.js,38,EXACT_WEAPON_ICONS,name,양손도끼,1
+item44,미스릴 양날도끼,game/icon-db.js,134,EXACT_ITEM_ICONS,name,양손도끼,1
+item44,미스릴 양날도끼,game/icon-db.js,452,ITEMS_SEMANTIC_RULES,rule,/도끼/u,4
+item44,미스릴 양날도끼,game/weapon-stock-art.js,24,WEAPON_STOCK_ART,name,양손도끼,3
+item45,덩굴 도끼(자연),game/weapon-stock-art.js,24,WEAPON_STOCK_ART,name,양손도끼,3
+item49,화염 대도끼,game/weapon-stock-art.js,24,WEAPON_STOCK_ART,name,양손도끼,3
+item52,철 망치,game/icon-db.js,451,ITEMS_SEMANTIC_RULES,rule,/망치|해머|모루/u,4
+item54,강철 망치,atlas/atlas-job-icons.js,36,EXACT_WEAPON_ICONS,name,전투망치,1
+item54,강철 망치,atlas/atlas-job-icons.js,68,WEAPON_FALLBACK_RULES,rule,/망치/u,1
+item54,강철 망치,game/icon-db.js,132,EXACT_ITEM_ICONS,name,전투망치,1
+item54,강철 망치,game/icon-db.js,451,ITEMS_SEMANTIC_RULES,rule,/망치|해머|모루/u,4
+item54,강철 망치,game/weapon-stock-art.js,29,WEAPON_STOCK_ART,name,전투망치,3
+item55,황금 망치,game/icon-db.js,451,ITEMS_SEMANTIC_RULES,rule,/망치|해머|모루/u,4
+item56,다이아몬드 망치,game/weapon-stock-art.js,29,WEAPON_STOCK_ART,name,전투망치,3
+item58,흑동 망치,game/icon-db.js,451,ITEMS_SEMANTIC_RULES,rule,/망치|해머|모루/u,4
+item59,미스릴 전투망치,atlas/atlas-job-icons.js,35,EXACT_WEAPON_ICONS,name,양손망치,1
+item59,미스릴 전투망치,game/icon-db.js,131,EXACT_ITEM_ICONS,name,양손망치,1
+item59,미스릴 전투망치,game/weapon-stock-art.js,23,WEAPON_STOCK_ART,name,양손망치,3
+item60,덩굴 망치(자연),game/weapon-stock-art.js,23,WEAPON_STOCK_ART,name,양손망치,3
+item61,마계 망치,game/weapon-stock-art.js,29,WEAPON_STOCK_ART,name,전투망치,3
+item62,태양 망치,game/weapon-stock-art.js,23,WEAPON_STOCK_ART,name,양손망치,3
+item65,철 삽,game/icon-db.js,449,ITEMS_SEMANTIC_RULES,rule,/주걱|굴착|삽$/u,3
+item67,강철 삽,game/icon-db.js,449,ITEMS_SEMANTIC_RULES,rule,/주걱|굴착|삽$/u,3
+item70,흑요석 삽,game/icon-db.js,449,ITEMS_SEMANTIC_RULES,rule,/주걱|굴착|삽$/u,3
+item80,루비 큰낫,game/icon-db.js,453,ITEMS_SEMANTIC_RULES,rule,/낫$|가지치기/u,3
+item80,루비 큰낫,game/weapon-stock-art.js,38,WEAPON_STOCK_ART,name,낫,3
+item81,강철 큰낫,atlas/atlas-job-icons.js,39,EXACT_WEAPON_ICONS,name,낫,1
+item81,강철 큰낫,atlas/atlas-job-icons.js,71,WEAPON_FALLBACK_RULES,rule,/낫/u,1
+item81,강철 큰낫,game/icon-db.js,135,EXACT_ITEM_ICONS,name,낫,1
+item81,강철 큰낫,game/icon-db.js,453,ITEMS_SEMANTIC_RULES,rule,/낫$|가지치기/u,3
+item81,강철 큰낫,game/weapon-stock-art.js,38,WEAPON_STOCK_ART,name,낫,3
+item82,황금 큰낫,game/icon-db.js,453,ITEMS_SEMANTIC_RULES,rule,/낫$|가지치기/u,3
+item82,황금 큰낫,game/weapon-stock-art.js,38,WEAPON_STOCK_ART,name,낫,3
+item83,다이아몬드 큰낫,atlas/atlas-job-icons.js,40,EXACT_WEAPON_ICONS,name,사슬낫,1
+item83,다이아몬드 큰낫,game/icon-db.js,136,EXACT_ITEM_ICONS,name,사슬낫,1
+item83,다이아몬드 큰낫,game/weapon-stock-art.js,20,WEAPON_STOCK_ART,name,사슬낫,3
+item84,흑요석 큰낫,game/weapon-stock-art.js,20,WEAPON_STOCK_ART,name,사슬낫,3
+item85,흑동 큰낫,game/weapon-stock-art.js,20,WEAPON_STOCK_ART,name,사슬낫,3
+item86,구리 창,game/weapon-stock-art.js,47,WEAPON_STOCK_ART,name,창,3
+item87,철 창,atlas/atlas-job-icons.js,27,EXACT_WEAPON_ICONS,name,창,1
+item87,철 창,game/icon-db.js,123,EXACT_ITEM_ICONS,name,창,1
+item87,철 창,game/icon-db.js,481,ITEMS_SEMANTIC_RULES,rule,/창$|장창|작살|삼지창/u,4
+item87,철 창,game/weapon-stock-art.js,47,WEAPON_STOCK_ART,name,창,3
+item88,루비 창,game/weapon-stock-art.js,47,WEAPON_STOCK_ART,name,창,3
+item89,강철 창,atlas/atlas-job-icons.js,26,EXACT_WEAPON_ICONS,name,장창,1
+item89,강철 창,atlas/atlas-job-icons.js,64,WEAPON_FALLBACK_RULES,rule,/장창|창/u,1
+item89,강철 창,game/icon-db.js,122,EXACT_ITEM_ICONS,name,장창,1
+item89,강철 창,game/icon-db.js,481,ITEMS_SEMANTIC_RULES,rule,/창$|장창|작살|삼지창/u,4
+item89,강철 창,game/icon-db.js,561,SUBCATEGORY_FALLBACK_POOLS,name,무기,6
+item89,강철 창,game/weapon-stock-art.js,11,WEAPON_STOCK_ART,name,장창,3
+item90,황금 창,game/weapon-stock-art.js,11,WEAPON_STOCK_ART,name,장창,3
+item91,다이아몬드 창,game/icon-db.js,481,ITEMS_SEMANTIC_RULES,rule,/창$|장창|작살|삼지창/u,4
+item91,다이아몬드 창,game/weapon-stock-art.js,11,WEAPON_STOCK_ART,name,장창,3
+item94,구리 곤봉(둥근 머리),atlas/atlas-job-icons.js,34,EXACT_WEAPON_ICONS,name,곤봉,1
+item94,구리 곤봉(둥근 머리),game/icon-db.js,130,EXACT_ITEM_ICONS,name,곤봉,1
+item94,구리 곤봉(둥근 머리),game/icon-db.js,486,ITEMS_SEMANTIC_RULES,rule,/철퇴|곤봉|메이스|몽둥이/u,4
+item94,구리 곤봉(둥근 머리),game/weapon-stock-art.js,44,WEAPON_STOCK_ART,name,곤봉,3
+item96,루비 철퇴,game/weapon-stock-art.js,44,WEAPON_STOCK_ART,name,곤봉,3
+item97,강철 모닝스타,atlas/atlas-job-icons.js,33,EXACT_WEAPON_ICONS,name,철퇴,1
+item97,강철 모닝스타,atlas/atlas-job-icons.js,69,WEAPON_FALLBACK_RULES,rule,/철퇴|곤봉/u,1
+item97,강철 모닝스타,game/icon-db.js,129,EXACT_ITEM_ICONS,name,철퇴,1
+item97,강철 모닝스타,game/icon-db.js,486,ITEMS_SEMANTIC_RULES,rule,/철퇴|곤봉|메이스|몽둥이/u,4
+item97,강철 모닝스타,game/icon-db.js,561,SUBCATEGORY_FALLBACK_POOLS,name,무기,6
+item97,강철 모닝스타,game/weapon-stock-art.js,19,WEAPON_STOCK_ART,name,철퇴,3
+item98,태양 철퇴,game/icon-db.js,486,ITEMS_SEMANTIC_RULES,rule,/철퇴|곤봉|메이스|몽둥이/u,4
+item98,태양 철퇴,game/weapon-stock-art.js,19,WEAPON_STOCK_ART,name,철퇴,3
+item99,다이아몬드 별 철퇴,game/weapon-stock-art.js,19,WEAPON_STOCK_ART,name,철퇴,3
+item100,흑철 가시 철퇴,game/icon-db.js,486,ITEMS_SEMANTIC_RULES,rule,/철퇴|곤봉|메이스|몽둥이/u,4
+item100,흑철 가시 철퇴,game/weapon-stock-art.js,44,WEAPON_STOCK_ART,name,곤봉,3
+item102,나무 활(단궁),atlas/atlas-job-icons.js,13,EXACT_WEAPON_ICONS,name,단궁,1
+item102,나무 활(단궁),atlas/atlas-job-icons.js,57,WEAPON_FALLBACK_RULES,rule,/궁/u,1
+item102,나무 활(단궁),game/icon-db.js,109,EXACT_ITEM_ICONS,name,단궁,1
+item102,나무 활(단궁),game/icon-db.js,479,ITEMS_SEMANTIC_RULES,rule,/활$|장궁|단궁|활시위/u,3
+item102,나무 활(단궁),game/icon-db.js,561,SUBCATEGORY_FALLBACK_POOLS,name,무기,6
+item102,나무 활(단궁),game/weapon-stock-art.js,9,WEAPON_STOCK_ART,name,단궁,3
+item103,나무 장궁,atlas/atlas-job-icons.js,14,EXACT_WEAPON_ICONS,name,장궁,1
+item103,나무 장궁,atlas/atlas-job-icons.js,56,WEAPON_FALLBACK_RULES,rule,/장궁/u,1
+item103,나무 장궁,game/icon-db.js,110,EXACT_ITEM_ICONS,name,장궁,1
+item103,나무 장궁,game/icon-db.js,479,ITEMS_SEMANTIC_RULES,rule,/활$|장궁|단궁|활시위/u,3
+item103,나무 장궁,game/weapon-stock-art.js,9,WEAPON_STOCK_ART,name,단궁,3
+item103,나무 장궁,game/weapon-stock-art.js,9,WEAPON_STOCK_ART,name,단궁,3
+item103,나무 장궁,game/weapon-stock-art.js,26,WEAPON_STOCK_ART,name,장궁,3
+item103,나무 장궁,game/weapon-stock-art.js,26,WEAPON_STOCK_ART,name,장궁,3
+item103,나무 장궁,game/weapon-stock-art.js,26,WEAPON_STOCK_ART,name,장궁,3
+item104,철촉 화살,game/icon-db.js,479,ITEMS_SEMANTIC_RULES,rule,/활$|장궁|단궁|활시위/u,3
+item104,철촉 화살,game/icon-db.js,480,ITEMS_SEMANTIC_RULES,rule,/화살|화살깃/u,3
+item106,강철 화살,game/icon-db.js,480,ITEMS_SEMANTIC_RULES,rule,/화살|화살깃/u,3
+item108,다이아몬드 화살,game/icon-db.js,480,ITEMS_SEMANTIC_RULES,rule,/화살|화살깃/u,3
+item110,강철 메달,game/icon-db.js,422,ITEMS_SEMANTIC_RULES,rule,/옥새|인장|귀환패|교역패|출무패|증표|통행패|배지|메달/u,5
+item110,강철 메달,game/icon-db.js,578,SUBCATEGORY_FALLBACK_POOLS,name,단서·증거,5
+item110,강철 메달,game/icon-db.js,583,SUBCATEGORY_FALLBACK_POOLS,name,의뢰 증거품,4
+item111,청동 메달,game/icon-db.js,173,EXACT_ITEM_ICONS,name,백작의 부스러기 인장,1
+item111,청동 메달,game/icon-db.js,422,ITEMS_SEMANTIC_RULES,rule,/옥새|인장|귀환패|교역패|출무패|증표|통행패|배지|메달/u,5
+item111,청동 메달,game/icon-db.js,582,SUBCATEGORY_FALLBACK_POOLS,name,통행·증표,3
+item112,은 메달,game/icon-db.js,422,ITEMS_SEMANTIC_RULES,rule,/옥새|인장|귀환패|교역패|출무패|증표|통행패|배지|메달/u,5
+item113,금 메달,game/icon-db.js,171,EXACT_ITEM_ICONS,name,수문장의 귀환패,1
+item113,금 메달,game/icon-db.js,422,ITEMS_SEMANTIC_RULES,rule,/옥새|인장|귀환패|교역패|출무패|증표|통행패|배지|메달/u,5
+item113,금 메달,game/icon-db.js,582,SUBCATEGORY_FALLBACK_POOLS,name,통행·증표,3
+item113,금 메달,game/icon-db.js,875,QUEST_SEMANTIC_RULES,rule,/출항표|승선권|당번판|티켓|통행패|수령\s*표|이름패/u,2
+item114,보석 메달,game/icon-db.js,172,EXACT_ITEM_ICONS,name,귀환자의 인장,1
+item114,보석 메달,game/icon-db.js,422,ITEMS_SEMANTIC_RULES,rule,/옥새|인장|귀환패|교역패|출무패|증표|통행패|배지|메달/u,5
+item114,보석 메달,game/icon-db.js,582,SUBCATEGORY_FALLBACK_POOLS,name,통행·증표,3
+item114,보석 메달,game/icon-db.js,875,QUEST_SEMANTIC_RULES,rule,/출항표|승선권|당번판|티켓|통행패|수령\s*표|이름패/u,2
+item118,황금 삼지창,game/icon-db.js,481,ITEMS_SEMANTIC_RULES,rule,/창$|장창|작살|삼지창/u,4
+item126,나무 방패(철테),game/icon-db.js,477,ITEMS_SEMANTIC_RULES,rule,/방패|버클러|방패틀/u,3
+item126,나무 방패(철테),game/icon-db.js,562,SUBCATEGORY_FALLBACK_POOLS,name,방어구,7
+item126,나무 방패(철테),game/icon-db.js,889,QUEST_SEMANTIC_RULES,rule,/토벌|처치|격퇴|전투|호위|경비|마물|괴물|위협/u,2
+item127,루비 원형 방패,game/icon-db.js,477,ITEMS_SEMANTIC_RULES,rule,/방패|버클러|방패틀/u,3
+item128,강철 카이트 방패,game/icon-db.js,477,ITEMS_SEMANTIC_RULES,rule,/방패|버클러|방패틀/u,3
+item129,가죽 모자(귀덮개),game/icon-db.js,492,ITEMS_SEMANTIC_RULES,rule,/투구|헬멧|머리받이|머리띠|모자|두건|후드/u,7
+item130,철 투구,game/icon-db.js,492,ITEMS_SEMANTIC_RULES,rule,/투구|헬멧|머리받이|머리띠|모자|두건|후드/u,7
+item130,철 투구,game/icon-db.js,562,SUBCATEGORY_FALLBACK_POOLS,name,방어구,7
+item131,화염 볏 투구,game/icon-db.js,492,ITEMS_SEMANTIC_RULES,rule,/투구|헬멧|머리받이|머리띠|모자|두건|후드/u,7
+item132,강철 기사 투구,game/icon-db.js,466,ITEMS_SEMANTIC_RULES,rule,/가면|마스크|해골/u,3
+item132,강철 기사 투구,game/icon-db.js,492,ITEMS_SEMANTIC_RULES,rule,/투구|헬멧|머리받이|머리띠|모자|두건|후드/u,7
+item133,황금 왕관(보석),game/icon-db.js,491,ITEMS_SEMANTIC_RULES,rule,/왕관|티아라/u,2
+item136,챙 넓은 갈색 모자,game/icon-db.js,492,ITEMS_SEMANTIC_RULES,rule,/투구|헬멧|머리받이|머리띠|모자|두건|후드/u,7
+item137,가죽 갑옷,game/icon-db.js,498,ITEMS_SEMANTIC_RULES,rule,/경갑|갑옷|갑주|흉갑|등판|칠갑|덮개/u,6
+item137,가죽 갑옷,game/icon-db.js,562,SUBCATEGORY_FALLBACK_POOLS,name,방어구,7
+item138,강철 사슬 갑옷,game/icon-db.js,498,ITEMS_SEMANTIC_RULES,rule,/경갑|갑옷|갑주|흉갑|등판|칠갑|덮개/u,6
+item138,강철 사슬 갑옷,game/icon-db.js,562,SUBCATEGORY_FALLBACK_POOLS,name,방어구,7
+item139,화염 갑옷,game/icon-db.js,498,ITEMS_SEMANTIC_RULES,rule,/경갑|갑옷|갑주|흉갑|등판|칠갑|덮개/u,6
+item140,강철 판금 흉갑,game/icon-db.js,498,ITEMS_SEMANTIC_RULES,rule,/경갑|갑옷|갑주|흉갑|등판|칠갑|덮개/u,6
+item141,황금 갑옷,game/icon-db.js,498,ITEMS_SEMANTIC_RULES,rule,/경갑|갑옷|갑주|흉갑|등판|칠갑|덮개/u,6
+item142,다이아몬드 갑옷,game/icon-db.js,498,ITEMS_SEMANTIC_RULES,rule,/경갑|갑옷|갑주|흉갑|등판|칠갑|덮개/u,6
+item143,남색 천 외투,game/icon-db.js,495,ITEMS_SEMANTIC_RULES,rule,/망토|외투|코트|안감|내피|잠수복|의복/u,5
+item144,가죽 재킷(징 박힘),game/icon-db.js,495,ITEMS_SEMANTIC_RULES,rule,/망토|외투|코트|안감|내피|잠수복|의복/u,5
+item153,가죽 장화,game/icon-db.js,494,ITEMS_SEMANTIC_RULES,rule,/등반화|장화|신발|구두|덧신|발뒤축|발목추|굽쇠|굽편|굽본/u,5
+item154,철 앞코 가죽 장화,game/icon-db.js,494,ITEMS_SEMANTIC_RULES,rule,/등반화|장화|신발|구두|덧신|발뒤축|발목추|굽쇠|굽편|굽본/u,5
+item154,철 앞코 가죽 장화,game/icon-db.js,562,SUBCATEGORY_FALLBACK_POOLS,name,방어구,7
+item156,강철 장화,game/icon-db.js,494,ITEMS_SEMANTIC_RULES,rule,/등반화|장화|신발|구두|덧신|발뒤축|발목추|굽쇠|굽편|굽본/u,5
+item158,다이아몬드 장화,game/icon-db.js,494,ITEMS_SEMANTIC_RULES,rule,/등반화|장화|신발|구두|덧신|발뒤축|발목추|굽쇠|굽편|굽본/u,5
+item159,가죽 장갑(벙어리형),game/icon-db.js,497,ITEMS_SEMANTIC_RULES,rule,/허리띠|부력띠|벨트/u,2
+item160,보석 가죽 건틀릿,atlas/atlas-job-icons.js,42,EXACT_WEAPON_ICONS,name,마력 건틀릿,1
+item160,보석 가죽 건틀릿,game/icon-db.js,138,EXACT_ITEM_ICONS,name,마력 건틀릿,1
+item160,보석 가죽 건틀릿,game/icon-db.js,493,ITEMS_SEMANTIC_RULES,rule,/장갑|건틀릿|손등|골무/u,2
+item160,보석 가죽 건틀릿,game/icon-db.js,497,ITEMS_SEMANTIC_RULES,rule,/허리띠|부력띠|벨트/u,2
+item160,보석 가죽 건틀릿,game/weapon-stock-art.js,21,WEAPON_STOCK_ART,name,건틀릿,3
+item160,보석 가죽 건틀릿,game/weapon-stock-art.js,40,WEAPON_STOCK_ART,name,마력 건틀릿,3
+item160,보석 가죽 건틀릿,game/weapon-stock-art.js,40,WEAPON_STOCK_ART,name,마력 건틀릿,3
+item160,보석 가죽 건틀릿,game/weapon-stock-art.js,40,WEAPON_STOCK_ART,name,마력 건틀릿,3
+item161,가죽 장갑,game/icon-db.js,562,SUBCATEGORY_FALLBACK_POOLS,name,방어구,7
+item161,가죽 장갑,game/weapon-stock-art.js,21,WEAPON_STOCK_ART,name,건틀릿,3
+item163,가죽 팔보호대,atlas/atlas-job-icons.js,41,EXACT_WEAPON_ICONS,name,건틀릿,1
+item163,가죽 팔보호대,atlas/atlas-job-icons.js,72,WEAPON_FALLBACK_RULES,rule,/건틀릿/u,1
+item163,가죽 팔보호대,game/icon-db.js,137,EXACT_ITEM_ICONS,name,건틀릿,1
+item163,가죽 팔보호대,game/icon-db.js,493,ITEMS_SEMANTIC_RULES,rule,/장갑|건틀릿|손등|골무/u,2
+item163,가죽 팔보호대,game/icon-db.js,496,ITEMS_SEMANTIC_RULES,rule,/어깨덮개|어깨판|견갑|보호대|보호구|팔찌/u,1
+item163,가죽 팔보호대,game/weapon-stock-art.js,21,WEAPON_STOCK_ART,name,건틀릿,3
+item164,가죽 구두(한 짝),game/icon-db.js,494,ITEMS_SEMANTIC_RULES,rule,/등반화|장화|신발|구두|덧신|발뒤축|발목추|굽쇠|굽편|굽본/u,5
+item165,사과,game/icon-db.js,531,ITEMS_SEMANTIC_RULES,rule,/사과|복숭아|수박|포도|체리|레몬|바나나|키위|귤|과일/u,7
+item167,치즈 조각,game/icon-db.js,570,SUBCATEGORY_FALLBACK_POOLS,name,식재료·곡물,2
+item174,식빵,game/icon-db.js,549,SUBCATEGORY_FALLBACK_POOLS,name,빵·조리식,4
+item176,생고기(스테이크),game/icon-db.js,532,ITEMS_SEMANTIC_RULES,rule,/고기|스테이크|구이|소시지/u,4
+item177,닭다리 구이,game/icon-db.js,532,ITEMS_SEMANTIC_RULES,rule,/고기|스테이크|구이|소시지/u,4
+item179,수박 조각(반달),game/icon-db.js,531,ITEMS_SEMANTIC_RULES,rule,/사과|복숭아|수박|포도|체리|레몬|바나나|키위|귤|과일/u,7
+item193,베리 파이 조각,game/icon-db.js,530,ITEMS_SEMANTIC_RULES,rule,/각설탕|설탕|사탕|과자|쿠키|케이크|파이|도넛|푸딩/u,6
+item193,베리 파이 조각,game/icon-db.js,552,SUBCATEGORY_FALLBACK_POOLS,name,특산 요리,5
+item198,컵케이크,game/icon-db.js,530,ITEMS_SEMANTIC_RULES,rule,/각설탕|설탕|사탕|과자|쿠키|케이크|파이|도넛|푸딩/u,6
+item201,초코칩 쿠키,game/icon-db.js,529,ITEMS_SEMANTIC_RULES,rule,/보존식|통조림|건빵|육포/u,4
+item201,초코칩 쿠키,game/icon-db.js,530,ITEMS_SEMANTIC_RULES,rule,/각설탕|설탕|사탕|과자|쿠키|케이크|파이|도넛|푸딩/u,6
+item201,초코칩 쿠키,game/icon-db.js,551,SUBCATEGORY_FALLBACK_POOLS,name,보존식·간식,4
+item202,소시지,game/icon-db.js,532,ITEMS_SEMANTIC_RULES,rule,/고기|스테이크|구이|소시지/u,4
+item208,블루베리,game/icon-db.js,163,EXACT_ITEM_ICONS,name,냉기 열매,1
+item209,로스트 고기 덩어리,game/icon-db.js,159,EXACT_ITEM_ICONS,name,원정 야영식,1
+item209,로스트 고기 덩어리,game/icon-db.js,528,ITEMS_SEMANTIC_RULES,rule,/도시락|주먹밥|한\s*끼|야영식/u,4
+item209,로스트 고기 덩어리,game/icon-db.js,549,SUBCATEGORY_FALLBACK_POOLS,name,빵·조리식,4
+item211,닭다리 구이(밝은),game/icon-db.js,532,ITEMS_SEMANTIC_RULES,rule,/고기|스테이크|구이|소시지/u,4
+item215,커피 머그,game/icon-db.js,533,ITEMS_SEMANTIC_RULES,rule,/수프|스튜|국물|국밥|차$|커피/u,2
+item215,커피 머그,game/icon-db.js,550,SUBCATEGORY_FALLBACK_POOLS,name,차·음료,1
+item218,복숭아,game/icon-db.js,164,EXACT_ITEM_ICONS,name,온기 열매,1
+item218,복숭아,game/icon-db.js,531,ITEMS_SEMANTIC_RULES,rule,/사과|복숭아|수박|포도|체리|레몬|바나나|키위|귤|과일/u,7
+item225,체리(잎),game/icon-db.js,531,ITEMS_SEMANTIC_RULES,rule,/사과|복숭아|수박|포도|체리|레몬|바나나|키위|귤|과일/u,7
+item226,레몬,game/icon-db.js,531,ITEMS_SEMANTIC_RULES,rule,/사과|복숭아|수박|포도|체리|레몬|바나나|키위|귤|과일/u,7
+item227,주먹밥,game/icon-db.js,158,EXACT_ITEM_ICONS,name,두 수저 도시락,1
+item227,주먹밥,game/icon-db.js,528,ITEMS_SEMANTIC_RULES,rule,/도시락|주먹밥|한\s*끼|야영식/u,4
+item227,주먹밥,game/icon-db.js,551,SUBCATEGORY_FALLBACK_POOLS,name,보존식·간식,4
+item245,햄버거,game/icon-db.js,552,SUBCATEGORY_FALLBACK_POOLS,name,특산 요리,5
+item246,푸딩,game/icon-db.js,530,ITEMS_SEMANTIC_RULES,rule,/각설탕|설탕|사탕|과자|쿠키|케이크|파이|도넛|푸딩/u,6
+item249,딸기 페이스트리,game/icon-db.js,552,SUBCATEGORY_FALLBACK_POOLS,name,특산 요리,5
+item250,클럽 샌드위치,game/icon-db.js,160,EXACT_ITEM_ICONS,name,동료 몫의 야영식,1
+item250,클럽 샌드위치,game/icon-db.js,528,ITEMS_SEMANTIC_RULES,rule,/도시락|주먹밥|한\s*끼|야영식/u,4
+item250,클럽 샌드위치,game/icon-db.js,549,SUBCATEGORY_FALLBACK_POOLS,name,빵·조리식,4
+item251,딸기잼 병,game/icon-db.js,529,ITEMS_SEMANTIC_RULES,rule,/보존식|통조림|건빵|육포/u,4
+item252,블루베리잼 병,game/icon-db.js,529,ITEMS_SEMANTIC_RULES,rule,/보존식|통조림|건빵|육포/u,4
+item258,붉은 포도송이,game/icon-db.js,162,EXACT_ITEM_ICONS,name,마른 과일,1
+item258,붉은 포도송이,game/icon-db.js,551,SUBCATEGORY_FALLBACK_POOLS,name,보존식·간식,4
+item260,보라 포도송이,game/icon-db.js,531,ITEMS_SEMANTIC_RULES,rule,/사과|복숭아|수박|포도|체리|레몬|바나나|키위|귤|과일/u,7
+item263,복숭아(잎),game/icon-db.js,531,ITEMS_SEMANTIC_RULES,rule,/사과|복숭아|수박|포도|체리|레몬|바나나|키위|귤|과일/u,7
+item264,김밥/마키,game/icon-db.js,552,SUBCATEGORY_FALLBACK_POOLS,name,특산 요리,5
+item266,허브 플랫브레드,game/icon-db.js,528,ITEMS_SEMANTIC_RULES,rule,/도시락|주먹밥|한\s*끼|야영식/u,4
+item268,크루아상,game/icon-db.js,549,SUBCATEGORY_FALLBACK_POOLS,name,빵·조리식,4
+item277,통닭구이(추정),game/icon-db.js,552,SUBCATEGORY_FALLBACK_POOLS,name,특산 요리,5
+item282,보존식 병조림,game/icon-db.js,161,EXACT_ITEM_ICONS,name,소금 절임 보존식,1
+item282,보존식 병조림,game/icon-db.js,529,ITEMS_SEMANTIC_RULES,rule,/보존식|통조림|건빵|육포/u,4
+item282,보존식 병조림,game/icon-db.js,551,SUBCATEGORY_FALLBACK_POOLS,name,보존식·간식,4
+item283,각설탕 더미,game/icon-db.js,156,EXACT_ITEM_ICONS,name,기사단 각설탕,1
+item283,각설탕 더미,game/icon-db.js,530,ITEMS_SEMANTIC_RULES,rule,/각설탕|설탕|사탕|과자|쿠키|케이크|파이|도넛|푸딩/u,6
+item283,각설탕 더미,game/icon-db.js,547,SUBCATEGORY_FALLBACK_POOLS,name,일반 소모품,3
+item283,각설탕 더미,game/icon-db.js,570,SUBCATEGORY_FALLBACK_POOLS,name,식재료·곡물,2
+item284,장밋빛 수정 원석,game/icon-db.js,525,ITEMS_SEMANTIC_RULES,rule,/보석|귀중품|오팔|진주/u,6
+item289,루비 막대 결정,game/icon-db.js,525,ITEMS_SEMANTIC_RULES,rule,/보석|귀중품|오팔|진주/u,6
+item290,황금 블록,game/icon-db.js,191,EXACT_ITEM_ICONS,name,방수 밀랍,1
+item290,황금 블록,game/icon-db.js,573,SUBCATEGORY_FALLBACK_POOLS,name,공예 재료,7
+item291,호박(앰버) 컷,game/icon-db.js,427,ITEMS_SEMANTIC_RULES,rule,/밀랍|송진|호박(?!빛\s*거미실)|지방/u,2
+item293,에메랄드(사각 컷),game/icon-db.js,525,ITEMS_SEMANTIC_RULES,rule,/보석|귀중품|오팔|진주/u,6
+item293,에메랄드(사각 컷),game/icon-db.js,564,SUBCATEGORY_FALLBACK_POOLS,name,아티팩트,5
+item294,비취 원석,game/icon-db.js,520,ITEMS_SEMANTIC_RULES,rule,/암염|소금|서리|얼음|빙심|수정|파편|결정/u,6
+item295,녹색 수정 조각,atlas/atlas-job-icons.js,49,EXACT_WEAPON_ICONS,name,마력 수정,1
+item295,녹색 수정 조각,atlas/atlas-job-icons.js,78,WEAPON_FALLBACK_RULES,rule,/수정/u,1
+item295,녹색 수정 조각,game/icon-db.js,145,EXACT_ITEM_ICONS,name,마력 수정,1
+item295,녹색 수정 조각,game/icon-db.js,520,ITEMS_SEMANTIC_RULES,rule,/암염|소금|서리|얼음|빙심|수정|파편|결정/u,6
+item295,녹색 수정 조각,game/icon-db.js,546,SUBCATEGORY_FALLBACK_POOLS,name,부적·마도 소모품,2
+item295,녹색 수정 조각,game/weapon-stock-art.js,39,WEAPON_STOCK_ART,name,마력 수정,3
+item296,아쿠아마린 결정,game/icon-db.js,433,ITEMS_SEMANTIC_RULES,rule,/유리비늘|일광유리|사계유리|물거울|거울/u,3
+item297,다이아몬드(라운드 컷),game/icon-db.js,525,ITEMS_SEMANTIC_RULES,rule,/보석|귀중품|오팔|진주/u,6
+item299,다이아몬드 원석 군집,game/icon-db.js,520,ITEMS_SEMANTIC_RULES,rule,/암염|소금|서리|얼음|빙심|수정|파편|결정/u,6
+item299,다이아몬드 원석 군집,game/weapon-stock-art.js,39,WEAPON_STOCK_ART,name,마력 수정,3
+item300,가는 수정 바늘,game/icon-db.js,442,ITEMS_SEMANTIC_RULES,rule,/꼬리침|바늘|가시$|밸브침|주사/u,2
+item301,흑진주(어두운 구슬),game/icon-db.js,487,ITEMS_SEMANTIC_RULES,rule,/수정구|보주|구슬/u,4
+item301,흑진주(어두운 구슬),game/weapon-stock-art.js,34,WEAPON_STOCK_ART,name,수정구,3
+item302,흑요석 타원 보석,game/icon-db.js,573,SUBCATEGORY_FALLBACK_POOLS,name,공예 재료,7
+item304,다이아몬드(위에서 본 컷),game/icon-db.js,525,ITEMS_SEMANTIC_RULES,rule,/보석|귀중품|오팔|진주/u,6
+item305,석영/은 원석,game/icon-db.js,520,ITEMS_SEMANTIC_RULES,rule,/암염|소금|서리|얼음|빙심|수정|파편|결정/u,6
+item306,흑마노 팔면체,game/weapon-stock-art.js,39,WEAPON_STOCK_ART,name,마력 수정,3
+item308,오팔(무지개 컷),game/icon-db.js,525,ITEMS_SEMANTIC_RULES,rule,/보석|귀중품|오팔|진주/u,6
+item308,오팔(무지개 컷),game/icon-db.js,564,SUBCATEGORY_FALLBACK_POOLS,name,아티팩트,5
+item308,오팔(무지개 컷),game/icon-db.js,590,SUBCATEGORY_FALLBACK_POOLS,name,귀중품·보석,2
+item309,아쿠아마린 원형 보석,game/icon-db.js,432,ITEMS_SEMANTIC_RULES,rule,/렌즈|집광/u,2
+item309,아쿠아마린 원형 보석,game/icon-db.js,433,ITEMS_SEMANTIC_RULES,rule,/유리비늘|일광유리|사계유리|물거울|거울/u,3
+item310,철 주괴,game/icon-db.js,566,SUBCATEGORY_FALLBACK_POOLS,name,광물·금속,3
+item314,은 주괴,game/icon-db.js,566,SUBCATEGORY_FALLBACK_POOLS,name,광물·금속,3
+item325,자수정 광석,game/icon-db.js,566,SUBCATEGORY_FALLBACK_POOLS,name,광물·금속,3
+item332,어두운 자루/항아리(추정),game/icon-db.js,448,ITEMS_SEMANTIC_RULES,rule,/풀무|송풍/u,2
+item333,용암석,game/icon-db.js,568,SUBCATEGORY_FALLBACK_POOLS,name,연료·화공,4
+item337,호박/금 덩어리,game/icon-db.js,427,ITEMS_SEMANTIC_RULES,rule,/밀랍|송진|호박(?!빛\s*거미실)|지방/u,2
+item341,청록 조약돌 두 개,game/icon-db.js,471,ITEMS_SEMANTIC_RULES,rule,/문자판|서판|비석|석판|명판|석회패|물레패|상아패/u,2
+item341,청록 조약돌 두 개,game/icon-db.js,571,SUBCATEGORY_FALLBACK_POOLS,name,점토·석재,2
+item341,청록 조약돌 두 개,game/icon-db.js,573,SUBCATEGORY_FALLBACK_POOLS,name,공예 재료,7
+item343,진주,game/icon-db.js,487,ITEMS_SEMANTIC_RULES,rule,/수정구|보주|구슬/u,4
+item343,진주,game/icon-db.js,514,ITEMS_SEMANTIC_RULES,rule,/조개|진주|단추|소라|고둥|부리집|부리깍지|껍질/u,2
+item343,진주,game/icon-db.js,564,SUBCATEGORY_FALLBACK_POOLS,name,아티팩트,5
+item344,얼음 결정 조각,game/icon-db.js,520,ITEMS_SEMANTIC_RULES,rule,/암염|소금|서리|얼음|빙심|수정|파편|결정/u,6
+item345,폭탄(도화선),game/icon-db.js,429,ITEMS_SEMANTIC_RULES,rule,/불씨|화약|폭죽|신호탄/u,3
+item345,폭탄(도화선),game/icon-db.js,446,ITEMS_SEMANTIC_RULES,rule,/철환/u,1
+item346,눈송이,game/icon-db.js,520,ITEMS_SEMANTIC_RULES,rule,/암염|소금|서리|얼음|빙심|수정|파편|결정/u,6
+item347,얼음 블록,game/icon-db.js,433,ITEMS_SEMANTIC_RULES,rule,/유리비늘|일광유리|사계유리|물거울|거울/u,3
+item348,선물상자(분홍·흰),game/icon-db.js,524,ITEMS_SEMANTIC_RULES,rule,/선물|기념품|상자/u,4
+item348,선물상자(분홍·흰),game/icon-db.js,580,SUBCATEGORY_FALLBACK_POOLS,name,맡은 물건,3
+item348,선물상자(분홍·흰),game/icon-db.js,589,SUBCATEGORY_FALLBACK_POOLS,name,선물·기념품,5
+item350,선물상자(금·파랑),game/icon-db.js,524,ITEMS_SEMANTIC_RULES,rule,/선물|기념품|상자/u,4
+item350,선물상자(금·파랑),game/icon-db.js,581,SUBCATEGORY_FALLBACK_POOLS,name,전달·위탁품,2
+item350,선물상자(금·파랑),game/icon-db.js,589,SUBCATEGORY_FALLBACK_POOLS,name,선물·기념품,5
+item350,선물상자(금·파랑),game/icon-db.js,591,SUBCATEGORY_FALLBACK_POOLS,name,장면 소지품,5
+item350,선물상자(금·파랑),game/icon-db.js,905,QUEST_KIND_POOLS,name,social,2
+item350,선물상자(금·파랑),game/icon-db.js,907,QUEST_KIND_POOLS,name,bond,4
+item351,선물상자(보라·금),game/icon-db.js,524,ITEMS_SEMANTIC_RULES,rule,/선물|기념품|상자/u,4
+item352,선물상자(청록·주황),game/icon-db.js,524,ITEMS_SEMANTIC_RULES,rule,/선물|기념품|상자/u,4
+item357,금방울(구형),game/icon-db.js,180,EXACT_ITEM_ICONS,name,유인 방울,1
+item357,금방울(구형),game/icon-db.js,459,ITEMS_SEMANTIC_RULES,rule,/방울|종껍질|종뿔|종$/u,3
+item357,금방울(구형),game/icon-db.js,556,SUBCATEGORY_FALLBACK_POOLS,name,신호·탐사,4
+item357,금방울(구형),game/icon-db.js,891,QUEST_SEMANTIC_RULES,rule,/방울|메아리|울림|풍경\s*종/u,2
+item357,금방울(구형),game/icon-db.js,908,QUEST_KIND_POOLS,name,rp,5
+item358,금종(손종),game/icon-db.js,459,ITEMS_SEMANTIC_RULES,rule,/방울|종껍질|종뿔|종$/u,3
+item358,금종(손종),game/icon-db.js,556,SUBCATEGORY_FALLBACK_POOLS,name,신호·탐사,4
+item358,금종(손종),game/icon-db.js,891,QUEST_SEMANTIC_RULES,rule,/방울|메아리|울림|풍경\s*종/u,2
+item359,리본 달린 쌍종,game/icon-db.js,459,ITEMS_SEMANTIC_RULES,rule,/방울|종껍질|종뿔|종$/u,3
+item366,솔방울,game/icon-db.js,535,ITEMS_SEMANTIC_RULES,rule,/월계잎|잎$|나무|뿌리|솔방울/u,5
+item373,횃불,game/icon-db.js,430,ITEMS_SEMANTIC_RULES,rule,/등잔|허리등|탐굴등|탐색등|신호등|등불|랜턴|유인등|등대볏/u,3
+item373,횃불,game/icon-db.js,542,SUBCATEGORY_FALLBACK_POOLS,name,조명·탐지,4
+item373,횃불,game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item374,흰 천(손수건),game/icon-db.js,157,EXACT_ITEM_ICONS,name,붕대,1
+item374,흰 천(손수건),game/icon-db.js,473,ITEMS_SEMANTIC_RULES,rule,/기치|깃발|군기|천$|수건|손수건|고름|비단/u,3
+item374,흰 천(손수건),game/icon-db.js,534,ITEMS_SEMANTIC_RULES,rule,/붕대|구급|응급/u,2
+item374,흰 천(손수건),game/icon-db.js,545,SUBCATEGORY_FALLBACK_POOLS,name,응급·치료,2
+item374,흰 천(손수건),game/icon-db.js,547,SUBCATEGORY_FALLBACK_POOLS,name,일반 소모품,3
+item374,흰 천(손수건),game/icon-db.js,569,SUBCATEGORY_FALLBACK_POOLS,name,섬유·부자재,2
+item374,흰 천(손수건),game/icon-db.js,880,QUEST_SEMANTIC_RULES,rule,/밧줄|장력|매듭|삼줄|묶음|손수건/u,2
+item374,흰 천(손수건),game/icon-db.js,890,QUEST_SEMANTIC_RULES,rule,/치료|구호|약품|포션|간호|회복/u,1
+item375,짐승 가죽,game/icon-db.js,507,ITEMS_SEMANTIC_RULES,rule,/가죽|피혁/u,2
+item375,짐승 가죽,game/icon-db.js,572,SUBCATEGORY_FALLBACK_POOLS,name,마수·부산물,6
+item375,짐승 가죽,game/icon-db.js,573,SUBCATEGORY_FALLBACK_POOLS,name,공예 재료,7
+item376,갈색 책,game/icon-db.js,472,ITEMS_SEMANTIC_RULES,rule,/명부|장부|책|서적|일지|수첩|고서|교본|마도서|소환서|제본|책껍질|벼루/u,5
+item376,갈색 책,game/icon-db.js,577,SUBCATEGORY_FALLBACK_POOLS,name,장부·서적,4
+item376,갈색 책,game/icon-db.js,874,QUEST_SEMANTIC_RULES,rule,/장부|송장|게시판|기록\s*해독|서고|일지|증언|명부|서명/u,2
+item376,갈색 책,game/weapon-stock-art.js,42,WEAPON_STOCK_ART,name,소환서,3
+item377,노트(일지),game/icon-db.js,472,ITEMS_SEMANTIC_RULES,rule,/명부|장부|책|서적|일지|수첩|고서|교본|마도서|소환서|제본|책껍질|벼루/u,5
+item377,노트(일지),game/icon-db.js,543,SUBCATEGORY_FALLBACK_POOLS,name,조사·기록용,5
+item377,노트(일지),game/icon-db.js,577,SUBCATEGORY_FALLBACK_POOLS,name,장부·서적,4
+item377,노트(일지),game/icon-db.js,578,SUBCATEGORY_FALLBACK_POOLS,name,단서·증거,5
+item377,노트(일지),game/icon-db.js,583,SUBCATEGORY_FALLBACK_POOLS,name,의뢰 증거품,4
+item377,노트(일지),game/icon-db.js,874,QUEST_SEMANTIC_RULES,rule,/장부|송장|게시판|기록\s*해독|서고|일지|증언|명부|서명/u,2
+item377,노트(일지),game/icon-db.js,909,QUEST_KIND_POOLS,name,general,3
+item377,노트(일지),game/weapon-stock-art.js,33,WEAPON_STOCK_ART,name,마도서,3
+item378,붉은 마도서,atlas/atlas-job-icons.js,44,EXACT_WEAPON_ICONS,name,마도서,1
+item378,붉은 마도서,atlas/atlas-job-icons.js,75,WEAPON_FALLBACK_RULES,rule,/도서|책/u,1
+item378,붉은 마도서,game/icon-db.js,140,EXACT_ITEM_ICONS,name,마도서,1
+item378,붉은 마도서,game/icon-db.js,472,ITEMS_SEMANTIC_RULES,rule,/명부|장부|책|서적|일지|수첩|고서|교본|마도서|소환서|제본|책껍질|벼루/u,5
+item378,붉은 마도서,game/weapon-stock-art.js,33,WEAPON_STOCK_ART,name,마도서,3
+item378,붉은 마도서,game/weapon-stock-art.js,42,WEAPON_STOCK_ART,name,소환서,3
+item379,붉은 표지 책(측면),atlas/atlas-job-icons.js,45,EXACT_WEAPON_ICONS,name,소환서,1
+item379,붉은 표지 책(측면),atlas/atlas-job-icons.js,74,WEAPON_FALLBACK_RULES,rule,/소환서/u,1
+item379,붉은 표지 책(측면),game/icon-db.js,141,EXACT_ITEM_ICONS,name,소환서,1
+item379,붉은 표지 책(측면),game/icon-db.js,472,ITEMS_SEMANTIC_RULES,rule,/명부|장부|책|서적|일지|수첩|고서|교본|마도서|소환서|제본|책껍질|벼루/u,5
+item379,붉은 표지 책(측면),game/icon-db.js,577,SUBCATEGORY_FALLBACK_POOLS,name,장부·서적,4
+item379,붉은 표지 책(측면),game/weapon-stock-art.js,42,WEAPON_STOCK_ART,name,소환서,3
+item380,벽돌,game/icon-db.js,471,ITEMS_SEMANTIC_RULES,rule,/문자판|서판|비석|석판|명판|석회패|물레패|상아패/u,2
+item382,끈 묶은 두루마리,game/icon-db.js,423,ITEMS_SEMANTIC_RULES,rule,/봉인띠|접목띠|테이프/u,1
+item382,끈 묶은 두루마리,game/icon-db.js,470,ITEMS_SEMANTIC_RULES,rule,/탁본|두루마리|지도|접지도|약도|도면|여백|피지|선표/u,3
+item382,끈 묶은 두루마리,game/icon-db.js,543,SUBCATEGORY_FALLBACK_POOLS,name,조사·기록용,5
+item382,끈 묶은 두루마리,game/icon-db.js,575,SUBCATEGORY_FALLBACK_POOLS,name,지도·도면,3
+item382,끈 묶은 두루마리,game/icon-db.js,578,SUBCATEGORY_FALLBACK_POOLS,name,단서·증거,5
+item382,끈 묶은 두루마리,game/icon-db.js,583,SUBCATEGORY_FALLBACK_POOLS,name,의뢰 증거품,4
+item382,끈 묶은 두루마리,game/icon-db.js,591,SUBCATEGORY_FALLBACK_POOLS,name,장면 소지품,5
+item382,끈 묶은 두루마리,game/icon-db.js,836,EXACT_QUEST_ICONS,name,tracing,1
+item382,끈 묶은 두루마리,game/icon-db.js,876,QUEST_SEMANTIC_RULES,rule,/도면|안내판|우회로|지도|측량|경로\s*정찰|경계\s*표식|좌표/u,3
+item382,끈 묶은 두루마리,game/icon-db.js,904,QUEST_KIND_POOLS,name,courier,2
+item382,끈 묶은 두루마리,game/icon-db.js,906,QUEST_KIND_POOLS,name,expedition,4
+item382,끈 묶은 두루마리,game/icon-db.js,907,QUEST_KIND_POOLS,name,bond,4
+item382,끈 묶은 두루마리,game/icon-db.js,908,QUEST_KIND_POOLS,name,rp,5
+item382,끈 묶은 두루마리,game/icon-db.js,909,QUEST_KIND_POOLS,name,general,3
+item382,끈 묶은 두루마리,game/icon-db.js,913,QUEST_KIND_POOLS,other,if (!quest || typeof quest !== 'object') return itemImg(382),1
+item382,끈 묶은 두루마리,game/icon-db.js,930,objective,other,if (/도면|지도/u.test(name + ' ' + objective)) return itemImg(38,1
+item383,열린 자물쇠(추정),game/icon-db.js,426,ITEMS_SEMANTIC_RULES,rule,/부싯돌/u,1
+item384,가위,game/icon-db.js,443,ITEMS_SEMANTIC_RULES,rule,/가위|재단/u,1
+item386,가죽 배낭,game/icon-db.js,465,ITEMS_SEMANTIC_RULES,rule,/가방|배낭|사첼|서류함|책갑/u,3
+item388,가죽 주머니,game/icon-db.js,464,ITEMS_SEMANTIC_RULES,rule,/주머니|향낭|부낭|호흡낭|부레막|자루|씨앗집/u,4
+item388,가죽 주머니,game/icon-db.js,547,SUBCATEGORY_FALLBACK_POOLS,name,일반 소모품,3
+item388,가죽 주머니,game/icon-db.js,557,SUBCATEGORY_FALLBACK_POOLS,name,운반·수납,2
+item388,가죽 주머니,game/icon-db.js,580,SUBCATEGORY_FALLBACK_POOLS,name,맡은 물건,3
+item388,가죽 주머니,game/icon-db.js,591,SUBCATEGORY_FALLBACK_POOLS,name,장면 소지품,5
+item388,가죽 주머니,game/icon-db.js,887,QUEST_SEMANTIC_RULES,rule,/유실|수색|분실|주머니|찾기|회수/u,2
+item388,가죽 주머니,game/icon-db.js,908,QUEST_KIND_POOLS,name,rp,5
+item390,벌집,game/icon-db.js,517,ITEMS_SEMANTIC_RULES,rule,/벌집|곤충/u,2
+item391,양철 컵,game/icon-db.js,169,EXACT_ITEM_ICONS,name,그을린 귀로잔,1
+item391,양철 컵,game/icon-db.js,456,ITEMS_SEMANTIC_RULES,rule,/식기|청자발|뿔잔|잔$|컵$|그릇/u,3
+item391,양철 컵,game/icon-db.js,589,SUBCATEGORY_FALLBACK_POOLS,name,선물·기념품,5
+item391,양철 컵,game/icon-db.js,591,SUBCATEGORY_FALLBACK_POOLS,name,장면 소지품,5
+item392,토기 항아리,game/icon-db.js,456,ITEMS_SEMANTIC_RULES,rule,/식기|청자발|뿔잔|잔$|컵$|그릇/u,3
+item392,토기 항아리,game/icon-db.js,580,SUBCATEGORY_FALLBACK_POOLS,name,맡은 물건,3
+item393,가죽 손가방,game/icon-db.js,464,ITEMS_SEMANTIC_RULES,rule,/주머니|향낭|부낭|호흡낭|부레막|자루|씨앗집/u,4
+item393,가죽 손가방,game/icon-db.js,465,ITEMS_SEMANTIC_RULES,rule,/가방|배낭|사첼|서류함|책갑/u,3
+item394,가죽 서류가방,game/icon-db.js,465,ITEMS_SEMANTIC_RULES,rule,/가방|배낭|사첼|서류함|책갑/u,3
+item394,가죽 서류가방,game/icon-db.js,557,SUBCATEGORY_FALLBACK_POOLS,name,운반·수납,2
+item394,가죽 서류가방,game/icon-db.js,581,SUBCATEGORY_FALLBACK_POOLS,name,전달·위탁품,2
+item394,가죽 서류가방,game/icon-db.js,883,QUEST_SEMANTIC_RULES,rule,/밀자루|자재\s*운반|운반|하역|꾸러미|상자|소포/u,1
+item394,가죽 서류가방,game/icon-db.js,904,QUEST_KIND_POOLS,name,courier,2
+item395,흰 자루,game/icon-db.js,464,ITEMS_SEMANTIC_RULES,rule,/주머니|향낭|부낭|호흡낭|부레막|자루|씨앗집/u,4
+item398,가죽 두루마리 통,game/icon-db.js,470,ITEMS_SEMANTIC_RULES,rule,/탁본|두루마리|지도|접지도|약도|도면|여백|피지|선표/u,3
+item398,가죽 두루마리 통,game/icon-db.js,575,SUBCATEGORY_FALLBACK_POOLS,name,지도·도면,3
+item398,가죽 두루마리 통,game/icon-db.js,578,SUBCATEGORY_FALLBACK_POOLS,name,단서·증거,5
+item399,붉은 비늘/잎(추정),game/icon-db.js,448,ITEMS_SEMANTIC_RULES,rule,/풀무|송풍/u,2
+item400,하트,game/icon-db.js,589,SUBCATEGORY_FALLBACK_POOLS,name,선물·기념품,5
+item401,흰 밧줄 타래,game/icon-db.js,150,EXACT_ITEM_ICONS,name,로프,1
+item401,흰 밧줄 타래,game/icon-db.js,187,EXACT_ITEM_ICONS,name,질긴 삼줄,1
+item401,흰 밧줄 타래,game/icon-db.js,417,ITEMS_SEMANTIC_RULES,rule,/방수\s*밧줄|충격\s*흡수\s*밧줄|산호\s*밧줄/u,2
+item401,흰 밧줄 타래,game/icon-db.js,418,ITEMS_SEMANTIC_RULES,rule,/로프|밧줄|등반\s*줄|구조\s*밧줄|매듭|멍에끈|덩굴끈|짐끈|가름끈|목줄/u,2
+item401,흰 밧줄 타래,game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item401,흰 밧줄 타래,game/icon-db.js,569,SUBCATEGORY_FALLBACK_POOLS,name,섬유·부자재,2
+item401,흰 밧줄 타래,game/icon-db.js,880,QUEST_SEMANTIC_RULES,rule,/밧줄|장력|매듭|삼줄|묶음|손수건/u,2
+item402,트럼프 카드(다이아),atlas/atlas-job-icons.js,46,EXACT_WEAPON_ICONS,name,마법 카드,1
+item402,트럼프 카드(다이아),atlas/atlas-job-icons.js,76,WEAPON_FALLBACK_RULES,rule,/카드/u,1
+item402,트럼프 카드(다이아),game/icon-db.js,142,EXACT_ITEM_ICONS,name,마법 카드,1
+item402,트럼프 카드(다이아),game/icon-db.js,474,ITEMS_SEMANTIC_RULES,rule,/카드/u,1
+item402,트럼프 카드(다이아),game/icon-db.js,546,SUBCATEGORY_FALLBACK_POOLS,name,부적·마도 소모품,2
+item402,트럼프 카드(다이아),game/icon-db.js,576,SUBCATEGORY_FALLBACK_POOLS,name,편지·전언,2
+item402,트럼프 카드(다이아),game/weapon-stock-art.js,43,WEAPON_STOCK_ART,name,마법 카드,3
+item402,트럼프 카드(다이아),game/weapon-stock-art.js,43,WEAPON_STOCK_ART,name,마법 카드,3
+item402,트럼프 카드(다이아),game/weapon-stock-art.js,43,WEAPON_STOCK_ART,name,마법 카드,3
+item403,황금 열쇠(장식),game/icon-db.js,421,ITEMS_SEMANTIC_RULES,rule,/자물쇠|열쇠|키$/u,5
+item403,황금 열쇠(장식),game/icon-db.js,558,SUBCATEGORY_FALLBACK_POOLS,name,열쇠·해제,4
+item404,황금 열쇠(붉은 장식),game/icon-db.js,421,ITEMS_SEMANTIC_RULES,rule,/자물쇠|열쇠|키$/u,5
+item404,황금 열쇠(붉은 장식),game/icon-db.js,558,SUBCATEGORY_FALLBACK_POOLS,name,열쇠·해제,4
+item405,"은 열쇠(둥근 고리, 추정)",game/icon-db.js,554,SUBCATEGORY_FALLBACK_POOLS,name,공예·수리,4
+item406,그림 팔레트,atlas/atlas-job-icons.js,50,EXACT_WEAPON_ICONS,name,마법 류트,1
+item406,그림 팔레트,atlas/atlas-job-icons.js,80,WEAPON_FALLBACK_RULES,rule,/류트|악기/u,1
+item406,그림 팔레트,game/icon-db.js,146,EXACT_ITEM_ICONS,name,마법 류트,1
+item406,그림 팔레트,game/icon-db.js,886,QUEST_SEMANTIC_RULES,rule,/문고리|간판|그림|견본|표식|분필|쪽지/u,3
+item406,그림 팔레트,game/weapon-stock-art.js,41,WEAPON_STOCK_ART,name,마법 류트,3
+item406,그림 팔레트,game/weapon-stock-art.js,41,WEAPON_STOCK_ART,name,마법 류트,3
+item406,그림 팔레트,game/weapon-stock-art.js,41,WEAPON_STOCK_ART,name,마법 류트,3
+item407,별 수정 목걸이,game/icon-db.js,499,ITEMS_SEMANTIC_RULES,rule,/목걸이|펜던트|목장식|부적/u,4
+item407,별 수정 목걸이,game/icon-db.js,501,ITEMS_SEMANTIC_RULES,rule,/귀걸이|귀고리|브로치|장신구|은박|장식/u,3
+item407,별 수정 목걸이,game/icon-db.js,563,SUBCATEGORY_FALLBACK_POOLS,name,장신구·부적,6
+item407,별 수정 목걸이,game/icon-db.js,589,SUBCATEGORY_FALLBACK_POOLS,name,선물·기념품,5
+item408,은 펜던트,game/icon-db.js,499,ITEMS_SEMANTIC_RULES,rule,/목걸이|펜던트|목장식|부적/u,4
+item408,은 펜던트,game/icon-db.js,501,ITEMS_SEMANTIC_RULES,rule,/귀걸이|귀고리|브로치|장신구|은박|장식/u,3
+item408,은 펜던트,game/icon-db.js,563,SUBCATEGORY_FALLBACK_POOLS,name,장신구·부적,6
+item408,은 펜던트,game/icon-db.js,591,SUBCATEGORY_FALLBACK_POOLS,name,장면 소지품,5
+item408,은 펜던트,game/icon-db.js,905,QUEST_KIND_POOLS,name,social,2
+item408,은 펜던트,game/icon-db.js,907,QUEST_KIND_POOLS,name,bond,4
+item409,화염 펜던트,game/icon-db.js,499,ITEMS_SEMANTIC_RULES,rule,/목걸이|펜던트|목장식|부적/u,4
+item410,루비 구슬 목걸이,game/icon-db.js,499,ITEMS_SEMANTIC_RULES,rule,/목걸이|펜던트|목장식|부적/u,4
+item410,루비 구슬 목걸이,game/icon-db.js,563,SUBCATEGORY_FALLBACK_POOLS,name,장신구·부적,6
+item411,황금 고리 돋보기(추정),game/icon-db.js,563,SUBCATEGORY_FALLBACK_POOLS,name,장신구·부적,6
+item412,금반지,game/icon-db.js,500,ITEMS_SEMANTIC_RULES,rule,/반지|가락지/u,2
+item412,금반지,game/icon-db.js,563,SUBCATEGORY_FALLBACK_POOLS,name,장신구·부적,6
+item413,보석 금반지,game/icon-db.js,500,ITEMS_SEMANTIC_RULES,rule,/반지|가락지/u,2
+item413,보석 금반지,game/icon-db.js,501,ITEMS_SEMANTIC_RULES,rule,/귀걸이|귀고리|브로치|장신구|은박|장식/u,3
+item413,보석 금반지,game/icon-db.js,563,SUBCATEGORY_FALLBACK_POOLS,name,장신구·부적,6
+item414,황금 왕관(뾰족),game/icon-db.js,491,ITEMS_SEMANTIC_RULES,rule,/왕관|티아라/u,2
+item415,회색 후드 망토,game/icon-db.js,467,ITEMS_SEMANTIC_RULES,rule,/양산|차양|활강막|활강복|날개막|돛$|꼬리연/u,4
+item415,회색 후드 망토,game/icon-db.js,473,ITEMS_SEMANTIC_RULES,rule,/기치|깃발|군기|천$|수건|손수건|고름|비단/u,3
+item415,회색 후드 망토,game/icon-db.js,495,ITEMS_SEMANTIC_RULES,rule,/망토|외투|코트|안감|내피|잠수복|의복/u,5
+item415,회색 후드 망토,game/icon-db.js,846,EXACT_QUEST_ICONS,name,sail-signal,1
+item416,붉은 망토,game/icon-db.js,467,ITEMS_SEMANTIC_RULES,rule,/양산|차양|활강막|활강복|날개막|돛$|꼬리연/u,4
+item416,붉은 망토,game/icon-db.js,473,ITEMS_SEMANTIC_RULES,rule,/기치|깃발|군기|천$|수건|손수건|고름|비단/u,3
+item416,붉은 망토,game/icon-db.js,495,ITEMS_SEMANTIC_RULES,rule,/망토|외투|코트|안감|내피|잠수복|의복/u,5
+item416,붉은 망토,game/icon-db.js,562,SUBCATEGORY_FALLBACK_POOLS,name,방어구,7
+item417,남색 망토,game/icon-db.js,495,ITEMS_SEMANTIC_RULES,rule,/망토|외투|코트|안감|내피|잠수복|의복/u,5
+item418,갈색 마법사 모자,game/icon-db.js,492,ITEMS_SEMANTIC_RULES,rule,/투구|헬멧|머리받이|머리띠|모자|두건|후드/u,7
+item419,푸른 마법사 모자,game/icon-db.js,492,ITEMS_SEMANTIC_RULES,rule,/투구|헬멧|머리받이|머리띠|모자|두건|후드/u,7
+item420,수정구(받침),atlas/atlas-job-icons.js,47,EXACT_WEAPON_ICONS,name,수정구,1
+item420,수정구(받침),atlas/atlas-job-icons.js,77,WEAPON_FALLBACK_RULES,rule,/수정구/u,1
+item420,수정구(받침),game/icon-db.js,143,EXACT_ITEM_ICONS,name,수정구,1
+item420,수정구(받침),game/icon-db.js,487,ITEMS_SEMANTIC_RULES,rule,/수정구|보주|구슬/u,4
+item420,수정구(받침),game/icon-db.js,564,SUBCATEGORY_FALLBACK_POOLS,name,아티팩트,5
+item420,수정구(받침),game/icon-db.js,587,SUBCATEGORY_FALLBACK_POOLS,name,사역마,1
+item420,수정구(받침),game/icon-db.js,872,QUEST_SEMANTIC_RULES,rule,/이능\s*협력|이능\s*맞춤|마력|주문|결계/u,1
+item420,수정구(받침),game/weapon-stock-art.js,34,WEAPON_STOCK_ART,name,수정구,3
+item421,청록 수정 완드,game/icon-db.js,488,ITEMS_SEMANTIC_RULES,rule,/마법봉|완드|홀$/u,4
+item421,청록 수정 완드,game/weapon-stock-art.js,14,WEAPON_STOCK_ART,name,지팡이,3
+item421,청록 수정 완드,game/weapon-stock-art.js,36,WEAPON_STOCK_ART,name,치유 지팡이,3
+item422,루비 완드,game/icon-db.js,488,ITEMS_SEMANTIC_RULES,rule,/마법봉|완드|홀$/u,4
+item422,루비 완드,game/weapon-stock-art.js,15,WEAPON_STOCK_ART,name,마법봉,3
+item423,덩굴 지팡이(분홍 수정),atlas/atlas-job-icons.js,29,EXACT_WEAPON_ICONS,name,치유 지팡이,1
+item423,덩굴 지팡이(분홍 수정),atlas/atlas-job-icons.js,65,WEAPON_FALLBACK_RULES,rule,/치유.*지팡이/u,1
+item423,덩굴 지팡이(분홍 수정),game/icon-db.js,125,EXACT_ITEM_ICONS,name,치유 지팡이,1
+item423,덩굴 지팡이(분홍 수정),game/weapon-stock-art.js,36,WEAPON_STOCK_ART,name,치유 지팡이,3
+item424,황금 장식 홀,game/icon-db.js,488,ITEMS_SEMANTIC_RULES,rule,/마법봉|완드|홀$/u,4
+item424,황금 장식 홀,game/weapon-stock-art.js,14,WEAPON_STOCK_ART,name,지팡이,3
+item425,마계 지팡이,game/weapon-stock-art.js,15,WEAPON_STOCK_ART,name,마법봉,3
+item426,태양 홀,atlas/atlas-job-icons.js,30,EXACT_WEAPON_ICONS,name,마법봉,1
+item426,태양 홀,atlas/atlas-job-icons.js,66,WEAPON_FALLBACK_RULES,rule,/마법봉|완드/u,1
+item426,태양 홀,game/icon-db.js,126,EXACT_ITEM_ICONS,name,마법봉,1
+item426,태양 홀,game/icon-db.js,488,ITEMS_SEMANTIC_RULES,rule,/마법봉|완드|홀$/u,4
+item426,태양 홀,game/weapon-stock-art.js,15,WEAPON_STOCK_ART,name,마법봉,3
+item426,태양 홀,game/weapon-stock-art.js,36,WEAPON_STOCK_ART,name,치유 지팡이,3
+item427,나뭇가지 지팡이,atlas/atlas-job-icons.js,28,EXACT_WEAPON_ICONS,name,지팡이,1
+item427,나뭇가지 지팡이,atlas/atlas-job-icons.js,32,EXACT_WEAPON_ICONS,name,톤파,1
+item427,나뭇가지 지팡이,atlas/atlas-job-icons.js,67,WEAPON_FALLBACK_RULES,rule,/지팡이|봉|톤파/u,1
+item427,나뭇가지 지팡이,game/icon-db.js,124,EXACT_ITEM_ICONS,name,지팡이,1
+item427,나뭇가지 지팡이,game/icon-db.js,128,EXACT_ITEM_ICONS,name,톤파,1
+item427,나뭇가지 지팡이,game/icon-db.js,178,EXACT_ITEM_ICONS,name,지반 감지 지팡이,1
+item427,나뭇가지 지팡이,game/icon-db.js,435,ITEMS_SEMANTIC_RULES,rule,/수심|삿대|탐침|지팡이|장대|깃대|막대/u,3
+item427,나뭇가지 지팡이,game/weapon-stock-art.js,14,WEAPON_STOCK_ART,name,지팡이,3
+item427,나뭇가지 지팡이,game/weapon-stock-art.js,22,WEAPON_STOCK_ART,name,톤파,3
+item427,나뭇가지 지팡이,game/weapon-stock-art.js,35,WEAPON_STOCK_ART,name,봉,3
+item428,황금 막대,game/icon-db.js,435,ITEMS_SEMANTIC_RULES,rule,/수심|삿대|탐침|지팡이|장대|깃대|막대/u,3
+item428,황금 막대,game/weapon-stock-art.js,22,WEAPON_STOCK_ART,name,톤파,3
+item430,다이너마이트,game/icon-db.js,429,ITEMS_SEMANTIC_RULES,rule,/불씨|화약|폭죽|신호탄/u,3
+item430,다이너마이트,game/icon-db.js,568,SUBCATEGORY_FALLBACK_POOLS,name,연료·화공,4
+item432,망원경,game/icon-db.js,431,ITEMS_SEMANTIC_RULES,rule,/안경|보안경|망원경|눈막|잠수경/u,3
+item432,망원경,game/icon-db.js,434,ITEMS_SEMANTIC_RULES,rule,/나침|방향추|풍향|측량|눈금추|수온|수위계|부표|해그림자\s*자|탐사\s*자/u,2
+item432,망원경,game/icon-db.js,542,SUBCATEGORY_FALLBACK_POOLS,name,조명·탐지,4
+item432,망원경,game/icon-db.js,555,SUBCATEGORY_FALLBACK_POOLS,name,계측·측량,3
+item432,망원경,game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item432,망원경,game/icon-db.js,848,EXACT_QUEST_ICONS,name,garden-lines,1
+item432,망원경,game/icon-db.js,876,QUEST_SEMANTIC_RULES,rule,/도면|안내판|우회로|지도|측량|경로\s*정찰|경계\s*표식|좌표/u,3
+item432,망원경,game/icon-db.js,899,QUEST_STAT_ICONS,name,WIS,1
+item432,망원경,game/icon-db.js,906,QUEST_KIND_POOLS,name,expedition,4
+item432,망원경,game/icon-db.js,908,QUEST_KIND_POOLS,name,rp,5
+item432,망원경,game/icon-db.js,909,QUEST_KIND_POOLS,name,general,3
+item433,쌍안경(추정),game/icon-db.js,431,ITEMS_SEMANTIC_RULES,rule,/안경|보안경|망원경|눈막|잠수경/u,3
+item433,쌍안경(추정),game/icon-db.js,434,ITEMS_SEMANTIC_RULES,rule,/나침|방향추|풍향|측량|눈금추|수온|수위계|부표|해그림자\s*자|탐사\s*자/u,2
+item433,쌍안경(추정),game/icon-db.js,555,SUBCATEGORY_FALLBACK_POOLS,name,계측·측량,3
+item433,쌍안경(추정),game/icon-db.js,876,QUEST_SEMANTIC_RULES,rule,/도면|안내판|우회로|지도|측량|경로\s*정찰|경계\s*표식|좌표/u,3
+item433,쌍안경(추정),game/icon-db.js,887,QUEST_SEMANTIC_RULES,rule,/유실|수색|분실|주머니|찾기|회수/u,2
+item433,쌍안경(추정),game/icon-db.js,906,QUEST_KIND_POOLS,name,expedition,4
+item434,구급상자,game/icon-db.js,534,ITEMS_SEMANTIC_RULES,rule,/붕대|구급|응급/u,2
+item434,구급상자,game/icon-db.js,545,SUBCATEGORY_FALLBACK_POOLS,name,응급·치료,2
+item435,붓,game/icon-db.js,441,ITEMS_SEMANTIC_RULES,rule,/조각칼|송곳|끌$|드라이버|철필|펜촉|필기구/u,3
+item435,붓,game/icon-db.js,543,SUBCATEGORY_FALLBACK_POOLS,name,조사·기록용,5
+item435,붓,game/icon-db.js,886,QUEST_SEMANTIC_RULES,rule,/문고리|간판|그림|견본|표식|분필|쪽지/u,3
+item436,은 원반(단추/접시),game/icon-db.js,170,EXACT_ITEM_ICONS,name,양철 단추,1
+item436,은 원반(단추/접시),game/icon-db.js,522,ITEMS_SEMANTIC_RULES,rule,/마개|뚜껑/u,2
+item437,보석 장식 단검,atlas/atlas-job-icons.js,18,EXACT_WEAPON_ICONS,name,단검,1
+item437,보석 장식 단검,atlas/atlas-job-icons.js,59,WEAPON_FALLBACK_RULES,rule,/단검|칼/u,1
+item437,보석 장식 단검,game/icon-db.js,114,EXACT_ITEM_ICONS,name,단검,1
+item437,보석 장식 단검,game/icon-db.js,482,ITEMS_SEMANTIC_RULES,rule,/단검|비수|칼코|칼집|칼$/u,3
+item437,보석 장식 단검,game/weapon-stock-art.js,10,WEAPON_STOCK_ART,name,단검,3
+item441,집게(추정),game/icon-db.js,445,ITEMS_SEMANTIC_RULES,rule,/집게|갈고리|닻고리|닻$/u,2
+item442,석궁(추정),atlas/atlas-job-icons.js,15,EXACT_WEAPON_ICONS,name,석궁,1
+item442,석궁(추정),atlas/atlas-job-icons.js,16,EXACT_WEAPON_ICONS,name,중석궁,1
+item442,석궁(추정),atlas/atlas-job-icons.js,17,EXACT_WEAPON_ICONS,name,손쇠뇌,1
+item442,석궁(추정),atlas/atlas-job-icons.js,55,WEAPON_FALLBACK_RULES,rule,/석궁|쇠뇌/u,1
+item442,석궁(추정),game/icon-db.js,111,EXACT_ITEM_ICONS,name,석궁,1
+item442,석궁(추정),game/icon-db.js,112,EXACT_ITEM_ICONS,name,중석궁,1
+item442,석궁(추정),game/icon-db.js,113,EXACT_ITEM_ICONS,name,손쇠뇌,1
+item442,석궁(추정),game/icon-db.js,478,ITEMS_SEMANTIC_RULES,rule,/석궁|쇠뇌/u,1
+item442,석궁(추정),game/weapon-stock-art.js,25,WEAPON_STOCK_ART,name,석궁,3
+item442,석궁(추정),game/weapon-stock-art.js,25,WEAPON_STOCK_ART,name,석궁,3
+item442,석궁(추정),game/weapon-stock-art.js,25,WEAPON_STOCK_ART,name,석궁,3
+item442,석궁(추정),game/weapon-stock-art.js,27,WEAPON_STOCK_ART,name,중석궁,3
+item442,석궁(추정),game/weapon-stock-art.js,27,WEAPON_STOCK_ART,name,중석궁,3
+item442,석궁(추정),game/weapon-stock-art.js,27,WEAPON_STOCK_ART,name,중석궁,3
+item442,석궁(추정),game/weapon-stock-art.js,28,WEAPON_STOCK_ART,name,손쇠뇌,3
+item442,석궁(추정),game/weapon-stock-art.js,28,WEAPON_STOCK_ART,name,손쇠뇌,3
+item442,석궁(추정),game/weapon-stock-art.js,28,WEAPON_STOCK_ART,name,손쇠뇌,3
+item443,렌치(스패너),game/icon-db.js,190,EXACT_ITEM_ICONS,name,장비 수리 키트,1
+item443,렌치(스패너),game/icon-db.js,439,ITEMS_SEMANTIC_RULES,rule,/수문\s*손잡이|조절구|관수/u,2
+item443,렌치(스패너),game/icon-db.js,444,ITEMS_SEMANTIC_RULES,rule,/스패너|렌치|수리|공구|정비|장비\s*세척/u,3
+item443,렌치(스패너),game/icon-db.js,445,ITEMS_SEMANTIC_RULES,rule,/집게|갈고리|닻고리|닻$/u,2
+item443,렌치(스패너),game/icon-db.js,544,SUBCATEGORY_FALLBACK_POOLS,name,정비·윤활,2
+item443,렌치(스패너),game/icon-db.js,554,SUBCATEGORY_FALLBACK_POOLS,name,공예·수리,4
+item443,렌치(스패너),game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item443,렌치(스패너),game/icon-db.js,879,QUEST_SEMANTIC_RULES,rule,/볼트|보수|선반|도구|검수|정비|수리|다리\s*보강|부품/u,2
+item443,렌치(스패너),game/icon-db.js,896,QUEST_STAT_ICONS,name,DEX,1
+item444,금속 파이프 이음새,game/icon-db.js,447,ITEMS_SEMANTIC_RULES,rule,/사슬|고리|테$|편자/u,2
+item445,호루라기(추정),game/icon-db.js,174,EXACT_ITEM_ICONS,name,초급 호각,1
+item445,호루라기(추정),game/icon-db.js,460,ITEMS_SEMANTIC_RULES,rule,/호각|피리|소라|음차|울림판|울림뼈|신호뿔/u,4
+item445,호루라기(추정),game/icon-db.js,556,SUBCATEGORY_FALLBACK_POOLS,name,신호·탐사,4
+item445,호루라기(추정),game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item446,볼트(나사),game/icon-db.js,440,ITEMS_SEMANTIC_RULES,rule,/모루못|용골못|못머리|리벳|나사|볼트|경첩|장석|쐐기|징$/u,1
+item446,볼트(나사),game/icon-db.js,844,EXACT_QUEST_ICONS,name,hinge-order,1
+item446,볼트(나사),game/icon-db.js,879,QUEST_SEMANTIC_RULES,rule,/볼트|보수|선반|도구|검수|정비|수리|다리\s*보강|부품/u,2
+item447,청동 톱니바퀴,game/icon-db.js,177,EXACT_ITEM_ICONS,name,손목 물레,1
+item447,청동 톱니바퀴,game/icon-db.js,438,ITEMS_SEMANTIC_RULES,rule,/물레|청동축|도르래|톱니|기어|권양기/u,2
+item447,청동 톱니바퀴,game/icon-db.js,554,SUBCATEGORY_FALLBACK_POOLS,name,공예·수리,4
+item447,청동 톱니바퀴,game/icon-db.js,878,QUEST_SEMANTIC_RULES,rule,/바퀴|도르래|톱니|기어|물레/u,2
+item448,강철 톱니바퀴,game/icon-db.js,438,ITEMS_SEMANTIC_RULES,rule,/물레|청동축|도르래|톱니|기어|권양기/u,2
+item448,강철 톱니바퀴,game/icon-db.js,878,QUEST_SEMANTIC_RULES,rule,/바퀴|도르래|톱니|기어|물레/u,2
+item450,파이프 조인트,game/icon-db.js,439,ITEMS_SEMANTIC_RULES,rule,/수문\s*손잡이|조절구|관수/u,2
+item450,파이프 조인트,game/icon-db.js,447,ITEMS_SEMANTIC_RULES,rule,/사슬|고리|테$|편자/u,2
+item451,손전등,game/icon-db.js,179,EXACT_ITEM_ICONS,name,조광 허리등,1
+item451,손전등,game/icon-db.js,430,ITEMS_SEMANTIC_RULES,rule,/등잔|허리등|탐굴등|탐색등|신호등|등불|랜턴|유인등|등대볏/u,3
+item451,손전등,game/icon-db.js,542,SUBCATEGORY_FALLBACK_POOLS,name,조명·탐지,4
+item451,손전등,game/icon-db.js,556,SUBCATEGORY_FALLBACK_POOLS,name,신호·탐사,4
+item451,손전등,game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item451,손전등,game/icon-db.js,873,QUEST_SEMANTIC_RULES,rule,/순찰|등불|가로등|부표|심지|등잔/u,2
+item451,손전등,game/icon-db.js,906,QUEST_KIND_POOLS,name,expedition,4
+item451,손전등,game/icon-db.js,907,QUEST_KIND_POOLS,name,bond,4
+item451,손전등,game/icon-db.js,908,QUEST_KIND_POOLS,name,rp,5
+item453,붉은 전선 타래,game/icon-db.js,417,ITEMS_SEMANTIC_RULES,rule,/방수\s*밧줄|충격\s*흡수\s*밧줄|산호\s*밧줄/u,2
+item453,붉은 전선 타래,game/icon-db.js,418,ITEMS_SEMANTIC_RULES,rule,/로프|밧줄|등반\s*줄|구조\s*밧줄|매듭|멍에끈|덩굴끈|짐끈|가름끈|목줄/u,2
+item454,전구,game/icon-db.js,430,ITEMS_SEMANTIC_RULES,rule,/등잔|허리등|탐굴등|탐색등|신호등|등불|랜턴|유인등|등대볏/u,3
+item454,전구,game/icon-db.js,542,SUBCATEGORY_FALLBACK_POOLS,name,조명·탐지,4
+item454,전구,game/icon-db.js,873,QUEST_SEMANTIC_RULES,rule,/순찰|등불|가로등|부표|심지|등잔/u,2
+item458,드라이버,game/icon-db.js,441,ITEMS_SEMANTIC_RULES,rule,/조각칼|송곳|끌$|드라이버|철필|펜촉|필기구/u,3
+item458,드라이버,game/icon-db.js,444,ITEMS_SEMANTIC_RULES,rule,/스패너|렌치|수리|공구|정비|장비\s*세척/u,3
+item458,드라이버,game/icon-db.js,544,SUBCATEGORY_FALLBACK_POOLS,name,정비·윤활,2
+item470,카메라 렌즈 모듈,game/icon-db.js,432,ITEMS_SEMANTIC_RULES,rule,/렌즈|집광/u,2
+item470,카메라 렌즈 모듈,game/icon-db.js,555,SUBCATEGORY_FALLBACK_POOLS,name,계측·측량,3
+item480,드라이버(가는),game/icon-db.js,441,ITEMS_SEMANTIC_RULES,rule,/조각칼|송곳|끌$|드라이버|철필|펜촉|필기구/u,3
+item480,드라이버(가는),game/icon-db.js,444,ITEMS_SEMANTIC_RULES,rule,/스패너|렌치|수리|공구|정비|장비\s*세척/u,3
+item480,드라이버(가는),game/icon-db.js,554,SUBCATEGORY_FALLBACK_POOLS,name,공예·수리,4
+item480,드라이버(가는),game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item489,큰 녹색 잎,game/icon-db.js,535,ITEMS_SEMANTIC_RULES,rule,/월계잎|잎$|나무|뿌리|솔방울/u,5
+item489,큰 녹색 잎,game/icon-db.js,567,SUBCATEGORY_FALLBACK_POOLS,name,식물·약재,2
+item491,잎 두 장,game/icon-db.js,535,ITEMS_SEMANTIC_RULES,rule,/월계잎|잎$|나무|뿌리|솔방울/u,5
+item492,고사리 잎,game/icon-db.js,535,ITEMS_SEMANTIC_RULES,rule,/월계잎|잎$|나무|뿌리|솔방울/u,5
+item497,대나무 줄기,atlas/atlas-job-icons.js,31,EXACT_WEAPON_ICONS,name,봉,1
+item497,대나무 줄기,game/icon-db.js,127,EXACT_ITEM_ICONS,name,봉,1
+item497,대나무 줄기,game/icon-db.js,176,EXACT_ITEM_ICONS,name,탐침봉,1
+item497,대나무 줄기,game/icon-db.js,435,ITEMS_SEMANTIC_RULES,rule,/수심|삿대|탐침|지팡이|장대|깃대|막대/u,3
+item497,대나무 줄기,game/weapon-stock-art.js,35,WEAPON_STOCK_ART,name,봉,3
+item504,데이지,game/icon-db.js,567,SUBCATEGORY_FALLBACK_POOLS,name,식물·약재,2
+item507,붉은 꽃봉오리,game/icon-db.js,428,ITEMS_SEMANTIC_RULES,rule,/불씨꽃|발아용\s*흙삽/u,1
+item512,흰 백합(추정),atlas/atlas-job-icons.js,43,EXACT_WEAPON_ICONS,name,전투인형,1
+item512,흰 백합(추정),atlas/atlas-job-icons.js,73,WEAPON_FALLBACK_RULES,rule,/인형/u,1
+item512,흰 백합(추정),game/icon-db.js,139,EXACT_ITEM_ICONS,name,전투인형,1
+item512,흰 백합(추정),game/weapon-stock-art.js,30,WEAPON_STOCK_ART,name,전투인형,3
+item512,흰 백합(추정),game/weapon-stock-art.js,30,WEAPON_STOCK_ART,name,전투인형,3
+item512,흰 백합(추정),game/weapon-stock-art.js,30,WEAPON_STOCK_ART,name,전투인형,3
+item513,마른 풀(추정),game/icon-db.js,535,ITEMS_SEMANTIC_RULES,rule,/월계잎|잎$|나무|뿌리|솔방울/u,5
+item535,가오리,game/icon-db.js,515,ITEMS_SEMANTIC_RULES,rule,/물갈퀴|지느러미|고래/u,3
+item536,흰 돌고래,game/icon-db.js,515,ITEMS_SEMANTIC_RULES,rule,/물갈퀴|지느러미|고래/u,3
+item538,쏠배감펭,game/icon-db.js,515,ITEMS_SEMANTIC_RULES,rule,/물갈퀴|지느러미|고래/u,3
+item552,줄무늬 소라 껍데기,game/icon-db.js,460,ITEMS_SEMANTIC_RULES,rule,/호각|피리|소라|음차|울림판|울림뼈|신호뿔/u,4
+item552,줄무늬 소라 껍데기,game/icon-db.js,514,ITEMS_SEMANTIC_RULES,rule,/조개|진주|단추|소라|고둥|부리집|부리깍지|껍질/u,2
+item552,줄무늬 소라 껍데기,game/icon-db.js,573,SUBCATEGORY_FALLBACK_POOLS,name,공예 재료,7
+item563,석탄,game/icon-db.js,568,SUBCATEGORY_FALLBACK_POOLS,name,연료·화공,4
+item564,돌무더기,game/icon-db.js,571,SUBCATEGORY_FALLBACK_POOLS,name,점토·석재,2
+item564,돌무더기,game/icon-db.js,573,SUBCATEGORY_FALLBACK_POOLS,name,공예 재료,7
+item566,하늘색 결정 막대,game/icon-db.js,151,EXACT_ITEM_ICONS,name,분필,1
+item566,하늘색 결정 막대,game/icon-db.js,152,EXACT_ITEM_ICONS,name,귀로 분필,1
+item566,하늘색 결정 막대,game/icon-db.js,153,EXACT_ITEM_ICONS,name,귀로 표식 분필,1
+item566,하늘색 결정 막대,game/icon-db.js,416,ITEMS_SEMANTIC_RULES,rule,/분필|초크|백묵/u,1
+item566,하늘색 결정 막대,game/icon-db.js,543,SUBCATEGORY_FALLBACK_POOLS,name,조사·기록용,5
+item566,하늘색 결정 막대,game/icon-db.js,559,SUBCATEGORY_FALLBACK_POOLS,name,현장 도구,8
+item566,하늘색 결정 막대,game/icon-db.js,886,QUEST_SEMANTIC_RULES,rule,/문고리|간판|그림|견본|표식|분필|쪽지/u,3
+item569,화염 결정,game/icon-db.js,429,ITEMS_SEMANTIC_RULES,rule,/불씨|화약|폭죽|신호탄/u,3
+item569,화염 결정,game/icon-db.js,568,SUBCATEGORY_FALLBACK_POOLS,name,연료·화공,4
+item571,빈 금속 양동이,game/icon-db.js,454,ITEMS_SEMANTIC_RULES,rule,/물받이|분수|양동이/u,2
+item573,물 담긴 양동이,game/icon-db.js,454,ITEMS_SEMANTIC_RULES,rule,/물받이|분수|양동이/u,2
+item573,물 담긴 양동이,game/icon-db.js,882,QUEST_SEMANTIC_RULES,rule,/수위|수로|물밑|물속|나룻배|강풍|비\s*대비|안개\s*대비/u,1
+item580,회색 원반(뚜껑),game/icon-db.js,522,ITEMS_SEMANTIC_RULES,rule,/마개|뚜껑/u,2
+item581,동화(구리 동전),game/icon-db.js,523,ITEMS_SEMANTIC_RULES,rule,/동전|금화|은화|동화|화폐/u,4
+item582,은화,game/icon-db.js,523,ITEMS_SEMANTIC_RULES,rule,/동전|금화|은화|동화|화폐/u,4
+item583,금화,game/icon-db.js,523,ITEMS_SEMANTIC_RULES,rule,/동전|금화|은화|동화|화폐/u,4
+item587,금화 더미,game/icon-db.js,523,ITEMS_SEMANTIC_RULES,rule,/동전|금화|은화|동화|화폐/u,4
+item587,금화 더미,game/icon-db.js,590,SUBCATEGORY_FALLBACK_POOLS,name,귀중품·보석,2
+item588,뼈,game/icon-db.js,508,ITEMS_SEMANTIC_RULES,rule,/뼈|귀뼈|해골|골격/u,4
+item588,뼈,game/icon-db.js,572,SUBCATEGORY_FALLBACK_POOLS,name,마수·부산물,6
+item590,녹색 점액,game/icon-db.js,512,ITEMS_SEMANTIC_RULES,rule,/허파막|허파돌|박막|막$/u,2
+item591,해골,game/icon-db.js,466,ITEMS_SEMANTIC_RULES,rule,/가면|마스크|해골/u,3
+item592,불꽃 해골,game/icon-db.js,466,ITEMS_SEMANTIC_RULES,rule,/가면|마스크|해골/u,3
+item593,눈알(파랑),game/icon-db.js,510,ITEMS_SEMANTIC_RULES,rule,/눈$|눈알|정오의\s*눈/u,5
+item594,눈알(초록),game/icon-db.js,510,ITEMS_SEMANTIC_RULES,rule,/눈$|눈알|정오의\s*눈/u,5
+item595,눈알(주황),game/icon-db.js,510,ITEMS_SEMANTIC_RULES,rule,/눈$|눈알|정오의\s*눈/u,5
+item596,눈알(갈색),game/icon-db.js,510,ITEMS_SEMANTIC_RULES,rule,/눈$|눈알|정오의\s*눈/u,5
+item597,눈알(붉은),game/icon-db.js,510,ITEMS_SEMANTIC_RULES,rule,/눈$|눈알|정오의\s*눈/u,5
+item599,녹색 비늘 가죽(끈),game/icon-db.js,506,ITEMS_SEMANTIC_RULES,rule,/비늘|갑각|등껍질|등납|허물/u,2
+item599,녹색 비늘 가죽(끈),game/icon-db.js,507,ITEMS_SEMANTIC_RULES,rule,/가죽|피혁/u,2
+item600,갈색 깃털,game/icon-db.js,504,ITEMS_SEMANTIC_RULES,rule,/깃털|여울깃|꽁지깃|폭풍깃|날깃|꼬리깃|윤활깃|먹물깃|깃촉|털깃/u,6
+item600,갈색 깃털,game/icon-db.js,572,SUBCATEGORY_FALLBACK_POOLS,name,마수·부산물,6
+item600,갈색 깃털,game/icon-db.js,573,SUBCATEGORY_FALLBACK_POOLS,name,공예 재료,7
+item601,녹색 깃털,game/icon-db.js,504,ITEMS_SEMANTIC_RULES,rule,/깃털|여울깃|꽁지깃|폭풍깃|날깃|꼬리깃|윤활깃|먹물깃|깃촉|털깃/u,6
+item602,분홍 깃털,game/icon-db.js,504,ITEMS_SEMANTIC_RULES,rule,/깃털|여울깃|꽁지깃|폭풍깃|날깃|꼬리깃|윤활깃|먹물깃|깃촉|털깃/u,6
+item607,문어 촉수,game/icon-db.js,513,ITEMS_SEMANTIC_RULES,rule,/촉수|수염|메기/u,1
+item609,흰 어금니,game/icon-db.js,509,ITEMS_SEMANTIC_RULES,rule,/어금니|이빨|얼음니|송곳니|이빨솔/u,5
+item609,흰 어금니,game/icon-db.js,572,SUBCATEGORY_FALLBACK_POOLS,name,마수·부산물,6
+item610,불꽃 어금니,game/icon-db.js,509,ITEMS_SEMANTIC_RULES,rule,/어금니|이빨|얼음니|송곳니|이빨솔/u,5
+item612,주황 뿔,game/icon-db.js,461,ITEMS_SEMANTIC_RULES,rule,/외뿔|사슴뿔|뿔끝|인도뿔|창뿔|뿔$/u,4
+item612,주황 뿔,game/icon-db.js,572,SUBCATEGORY_FALLBACK_POOLS,name,마수·부산물,6
+item618,화염 구슬,game/icon-db.js,487,ITEMS_SEMANTIC_RULES,rule,/수정구|보주|구슬/u,4
+item618,화염 구슬,game/icon-db.js,564,SUBCATEGORY_FALLBACK_POOLS,name,아티팩트,5
+item619,어둠 구슬,game/weapon-stock-art.js,34,WEAPON_STOCK_ART,name,수정구,3
+item623,박쥐 날개,game/icon-db.js,467,ITEMS_SEMANTIC_RULES,rule,/양산|차양|활강막|활강복|날개막|돛$|꼬리연/u,4
+item623,박쥐 날개,game/icon-db.js,505,ITEMS_SEMANTIC_RULES,rule,/날개맥|날개|설탕날개/u,2
+item624,박쥐 날개(변형),game/icon-db.js,467,ITEMS_SEMANTIC_RULES,rule,/양산|차양|활강막|활강복|날개막|돛$|꼬리연/u,4
+item624,박쥐 날개(변형),game/icon-db.js,505,ITEMS_SEMANTIC_RULES,rule,/날개맥|날개|설탕날개/u,2
+item625,뼈 더미(해골),game/icon-db.js,508,ITEMS_SEMANTIC_RULES,rule,/뼈|귀뼈|해골|골격/u,4
+item626,입술(혀),game/icon-db.js,511,ITEMS_SEMANTIC_RULES,rule,/혀끝|혀$/u,1
+item627,폐,game/icon-db.js,512,ITEMS_SEMANTIC_RULES,rule,/허파막|허파돌|박막|막$/u,2
+item628,발톱(흰 끝),game/icon-db.js,461,ITEMS_SEMANTIC_RULES,rule,/외뿔|사슴뿔|뿔끝|인도뿔|창뿔|뿔$/u,4
+item629,베이지 뿔,game/icon-db.js,460,ITEMS_SEMANTIC_RULES,rule,/호각|피리|소라|음차|울림판|울림뼈|신호뿔/u,4
+item629,베이지 뿔,game/icon-db.js,461,ITEMS_SEMANTIC_RULES,rule,/외뿔|사슴뿔|뿔끝|인도뿔|창뿔|뿔$/u,4
+item630,위(장기),game/icon-db.js,464,ITEMS_SEMANTIC_RULES,rule,/주머니|향낭|부낭|호흡낭|부레막|자루|씨앗집/u,4
+item631,거미,game/icon-db.js,175,EXACT_ITEM_ICONS,name,끈끈이 덫,1
+item631,거미,game/icon-db.js,516,ITEMS_SEMANTIC_RULES,rule,/거미/u,1
+item632,녹색 껍질/비늘(추정),game/icon-db.js,506,ITEMS_SEMANTIC_RULES,rule,/비늘|갑각|등껍질|등납|허물/u,2
+item632,녹색 껍질/비늘(추정),game/icon-db.js,572,SUBCATEGORY_FALLBACK_POOLS,name,마수·부산물,6
+item633,늑대 머리,game/icon-db.js,509,ITEMS_SEMANTIC_RULES,rule,/어금니|이빨|얼음니|송곳니|이빨솔/u,5
+item634,애벌레,game/icon-db.js,517,ITEMS_SEMANTIC_RULES,rule,/벌집|곤충/u,2
+item635,긴 뼈,game/icon-db.js,508,ITEMS_SEMANTIC_RULES,rule,/뼈|귀뼈|해골|골격/u,4
+item636,짐승 발(발톱),game/icon-db.js,450,ITEMS_SEMANTIC_RULES,rule,/채굴|곡괭이|발톱/u,3
+item637,뿔/엄니,game/icon-db.js,460,ITEMS_SEMANTIC_RULES,rule,/호각|피리|소라|음차|울림판|울림뼈|신호뿔/u,4
+item637,뿔/엄니,game/icon-db.js,461,ITEMS_SEMANTIC_RULES,rule,/외뿔|사슴뿔|뿔끝|인도뿔|창뿔|뿔$/u,4
+item640,목검,game/weapon-stock-art.js,22,WEAPON_STOCK_ART,name,톤파,3
+item640,목검,game/weapon-stock-art.js,35,WEAPON_STOCK_ART,name,봉,3
+item643,마계 장검,game/icon-db.js,483,ITEMS_SEMANTIC_RULES,rule,/대검|양손검/u,4
+item643,마계 장검,game/weapon-stock-art.js,16,WEAPON_STOCK_ART,name,대검,3
+item645,은 검(금 손잡이),game/icon-db.js,485,ITEMS_SEMANTIC_RULES,rule,/검$|세이버/u,6
+item645,은 검(금 손잡이),game/weapon-stock-art.js,12,WEAPON_STOCK_ART,name,한손검,3
+item646,청록 곡도,atlas/atlas-job-icons.js,25,EXACT_WEAPON_ICONS,name,세이버,1
+item646,청록 곡도,atlas/atlas-job-icons.js,62,WEAPON_FALLBACK_RULES,rule,/세이버/u,1
+item646,청록 곡도,game/icon-db.js,121,EXACT_ITEM_ICONS,name,세이버,1
+item646,청록 곡도,game/weapon-stock-art.js,18,WEAPON_STOCK_ART,name,세이버,3
+item647,보석 장식 장검,game/weapon-stock-art.js,18,WEAPON_STOCK_ART,name,세이버,3
+item649,장식 은검(날개),game/weapon-stock-art.js,18,WEAPON_STOCK_ART,name,세이버,3
+item653,죽/밥 그릇,game/icon-db.js,533,ITEMS_SEMANTIC_RULES,rule,/수프|스튜|국물|국밥|차$|커피/u,2
+item654,빈 그릇,game/icon-db.js,455,ITEMS_SEMANTIC_RULES,rule,/국자|수저|은수저|포크/u,1
+item654,빈 그릇,game/icon-db.js,456,ITEMS_SEMANTIC_RULES,rule,/식기|청자발|뿔잔|잔$|컵$|그릇/u,3
+item654,빈 그릇,game/icon-db.js,884,QUEST_SEMANTIC_RULES,rule,/국숫집|배식|숟가락|밥상|그릇|식당|요리|빵/u,1
+item662,분홍 아이싱 도넛,game/icon-db.js,530,ITEMS_SEMANTIC_RULES,rule,/각설탕|설탕|사탕|과자|쿠키|케이크|파이|도넛|푸딩/u,6
+item663,황금 책,game/icon-db.js,472,ITEMS_SEMANTIC_RULES,rule,/명부|장부|책|서적|일지|수첩|고서|교본|마도서|소환서|제본|책껍질|벼루/u,5
+item663,황금 책,game/icon-db.js,577,SUBCATEGORY_FALLBACK_POOLS,name,장부·서적,4
+item663,황금 책,game/weapon-stock-art.js,33,WEAPON_STOCK_ART,name,마도서,3
+item664,짙은 갈색 깃털,game/icon-db.js,504,ITEMS_SEMANTIC_RULES,rule,/깃털|여울깃|꽁지깃|폭풍깃|날깃|꼬리깃|윤활깃|먹물깃|깃촉|털깃/u,6
+item665,긴 녹색 깃털,game/icon-db.js,504,ITEMS_SEMANTIC_RULES,rule,/깃털|여울깃|꽁지깃|폭풍깃|날깃|꼬리깃|윤활깃|먹물깃|깃촉|털깃/u,6
+item666,붉은 깃털,game/icon-db.js,504,ITEMS_SEMANTIC_RULES,rule,/깃털|여울깃|꽁지깃|폭풍깃|날깃|꼬리깃|윤활깃|먹물깃|깃촉|털깃/u,6
+item667,회색 뼈,game/icon-db.js,508,ITEMS_SEMANTIC_RULES,rule,/뼈|귀뼈|해골|골격/u,4
+item669,종이 두루마리(말린),game/icon-db.js,470,ITEMS_SEMANTIC_RULES,rule,/탁본|두루마리|지도|접지도|약도|도면|여백|피지|선표/u,3
+item669,종이 두루마리(말린),game/icon-db.js,543,SUBCATEGORY_FALLBACK_POOLS,name,조사·기록용,5
+item669,종이 두루마리(말린),game/icon-db.js,575,SUBCATEGORY_FALLBACK_POOLS,name,지도·도면,3
+item669,종이 두루마리(말린),game/icon-db.js,576,SUBCATEGORY_FALLBACK_POOLS,name,편지·전언,2
+item669,종이 두루마리(말린),game/icon-db.js,578,SUBCATEGORY_FALLBACK_POOLS,name,단서·증거,5
+item669,종이 두루마리(말린),game/icon-db.js,583,SUBCATEGORY_FALLBACK_POOLS,name,의뢰 증거품,4
+item669,종이 두루마리(말린),game/icon-db.js,888,QUEST_SEMANTIC_RULES,rule,/서신|편지|전언|소식/u,1
+item672,쌍안경(추정),game/icon-db.js,431,ITEMS_SEMANTIC_RULES,rule,/안경|보안경|망원경|눈막|잠수경/u,3
+item673,황금 열쇠,game/icon-db.js,421,ITEMS_SEMANTIC_RULES,rule,/자물쇠|열쇠|키$/u,5
+item673,황금 열쇠,game/icon-db.js,558,SUBCATEGORY_FALLBACK_POOLS,name,열쇠·해제,4
+item674,황금 열쇠(붉은 술),game/icon-db.js,421,ITEMS_SEMANTIC_RULES,rule,/자물쇠|열쇠|키$/u,5
+item675,은 열쇠,game/icon-db.js,421,ITEMS_SEMANTIC_RULES,rule,/자물쇠|열쇠|키$/u,5
+item675,은 열쇠,game/icon-db.js,558,SUBCATEGORY_FALLBACK_POOLS,name,열쇠·해제,4
+item676,흰 어금니(큰),game/icon-db.js,509,ITEMS_SEMANTIC_RULES,rule,/어금니|이빨|얼음니|송곳니|이빨솔/u,5
+item677,불꽃 어금니(큰),game/icon-db.js,509,ITEMS_SEMANTIC_RULES,rule,/어금니|이빨|얼음니|송곳니|이빨솔/u,5

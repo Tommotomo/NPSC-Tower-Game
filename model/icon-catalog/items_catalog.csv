@@ -1,0 +1,678 @@
+﻿id,path,name_ko,name_en,category,subcategory,variant,confidence,note,silhouette_group,legacy_label,legacy_group,usage_count,distinct_keys,mismatches,weak_matches
+item1,items/item1.png,구리 검,bronze sword,무기,검,구리,high,,,무기 001,무기·전투 장비,0,0,0,0
+item2,items/item2.png,철 검(어두운 강철),dark iron sword,무기,검,철,high,단검이 아닌 일반 검 형태,,무기 002,무기·전투 장비,3,3,0,1
+item3,items/item3.png,루비 검,ruby sword,무기,검,루비·붉은색,high,,,무기 003,무기·전투 장비,0,0,0,0
+item4,items/item4.png,강철 장검,steel longsword,무기,검,강철,high,,,무기 004,무기·전투 장비,9,7,0,0
+item5,items/item5.png,황금 검,gold sword,무기,검,황금,high,,,무기 005,무기·전투 장비,1,1,0,0
+item6,items/item6.png,다이아몬드 검,diamond sword,무기,검,다이아몬드·청록,high,,,무기 006,무기·전투 장비,1,1,0,0
+item7,items/item7.png,적동 검,rose-copper sword,무기,검,적동·분홍,medium,단일 검 한 자루,,무기 007,무기·전투 장비,4,2,1,0
+item8,items/item8.png,코발트 검,cobalt sword,무기,검,코발트,medium,,,무기 008,무기·전투 장비,2,2,0,0
+item9,items/item9.png,수정 대검,crystal greatsword,무기,대검,수정·백청,high,넓은 날,,무기 009,무기·전투 장비,5,3,0,0
+item10,items/item10.png,덩굴 검(자연),nature vine sword,무기,검,자연·녹색,high,"녹색 덩굴 손잡이, 분홍 보석",,무기 010,무기·전투 장비,1,1,1,0
+item11,items/item11.png,마계 검(자홍),demonic magenta sword,무기,검,마계·자홍,high,,,무기 011,무기·전투 장비,1,1,1,0
+item12,items/item12.png,태양 성검,holy sun sword,무기,검,성스러운 황금,high,,,무기 012,무기·전투 장비,1,1,0,0
+item13,items/item13.png,보석 장식 검,jeweled sword,무기,검,보석·다색,high,,,무기 013,무기·전투 장비,1,1,0,0
+item14,items/item14.png,에메랄드 검,emerald sword,무기,검,에메랄드·녹색,high,,,무기 014,무기·전투 장비,1,1,0,0
+item15,items/item15.png,흑요석 검,obsidian sword,무기,검,흑요석·청록 날끝,high,단검/투척검 형태 아님,,무기 015,무기·전투 장비,3,1,1,1
+item16,items/item16.png,무지개 보석 검,prismatic gem sword,무기,검,무지개,high,,,무기 016,무기·전투 장비,1,1,1,0
+item17,items/item17.png,화염 검,flame sword,무기,검,화염,high,불꽃 모양 날,,무기 017,무기·전투 장비,1,1,0,0
+item18,items/item18.png,서리 물결검,frost wave sword,무기,검,서리·백청,medium,물결 모양 날,,무기 018,무기·전투 장비,1,1,1,0
+item19,items/item19.png,얼음 톱날검,ice serrated sword,무기,검,얼음·청록,high,,,무기 019,무기·전투 장비,1,1,0,1
+item20,items/item20.png,레이피어,rapier,무기,세검,은,high,가는 찌르기 검,,무기 020,무기·전투 장비,9,4,0,1
+item21,items/item21.png,구리 곡괭이,copper pickaxe,도구,곡괭이,구리,high,,,곡괭이 021,도구,0,0,0,0
+item22,items/item22.png,철 곡괭이,iron pickaxe,도구,곡괭이,철,high,,,곡괭이 022,도구,0,0,0,0
+item23,items/item23.png,루비 곡괭이,ruby pickaxe,도구,곡괭이,루비,high,,sil-23,곡괭이 023,도구,0,0,0,0
+item24,items/item24.png,강철 곡괭이,steel pickaxe,도구,곡괭이,강철,high,,sil-23,곡괭이 024,도구,2,2,0,0
+item25,items/item25.png,황금 곡괭이,gold pickaxe,도구,곡괭이,황금,high,,,곡괭이 025,도구,0,0,0,0
+item26,items/item26.png,다이아몬드 곡괭이,diamond pickaxe,도구,곡괭이,다이아몬드,high,,,곡괭이 026,도구,1,1,0,0
+item27,items/item27.png,흑요석 곡괭이,obsidian pickaxe,도구,곡괭이,흑요석,high,,,곡괭이 027,도구,0,0,0,0
+item28,items/item28.png,코발트 곡괭이,cobalt pickaxe,도구,곡괭이,코발트,high,,,곡괭이 028,도구,0,0,0,0
+item29,items/item29.png,미스릴 곡괭이,mithril pickaxe,도구,곡괭이,미스릴·은청,high,날개형 머리,,곡괭이 029,도구,0,0,0,0
+item30,items/item30.png,덩굴 곡괭이(자연),nature pickaxe,도구,곡괭이,자연·녹색,medium,,,곡괭이 030,도구,0,0,0,0
+item31,items/item31.png,마계 곡괭이,demonic pickaxe,도구,곡괭이,마계·자홍,high,,,곡괭이 031,도구,0,0,0,0
+item32,items/item32.png,태양 곡괭이,holy pickaxe,도구,곡괭이,성스러운 황금,high,,,곡괭이 032,도구,0,0,0,0
+item33,items/item33.png,보석 장식 곡괭이,jeweled pickaxe,도구,곡괭이,보석,high,,,곡괭이 033,도구,0,0,0,0
+item34,items/item34.png,화염 곡괭이,flame pickaxe,도구,곡괭이,화염,high,,,곡괭이 034,도구,0,0,0,0
+item35,items/item35.png,혈철 곡괭이,blood-iron pickaxe,도구,곡괭이,혈철·진홍,medium,,,곡괭이 035,도구,0,0,0,0
+item36,items/item36.png,구리 도끼,copper axe,도구,도끼,구리,high,한손 도끼 크기,,손잡이 도구 036,도구,0,0,0,0
+item37,items/item37.png,철 도끼,iron axe,도구,도끼,철,high,한손 도끼 크기,,손잡이 도구 037,도구,6,3,0,0
+item38,items/item38.png,루비 도끼,ruby axe,도구,도끼,루비,high,한손 도끼 크기,sil-38,손잡이 도구 038,도구,0,0,0,0
+item39,items/item39.png,강철 도끼,steel axe,도구,도끼,강철,high,한손 도끼 크기,sil-38,손잡이 도구 039,도구,2,2,0,0
+item40,items/item40.png,황금 도끼,gold axe,도구,도끼,황금,high,한손 도끼 크기,,손잡이 도구 040,도구,0,0,0,0
+item41,items/item41.png,다이아몬드 도끼,diamond axe,도구,도끼,다이아몬드,high,한손 도끼 크기,,손잡이 도구 041,도구,2,2,0,0
+item42,items/item42.png,흑동 도끼,dark copper axe,도구,도끼,흑동,high,한손 도끼 크기,,손잡이 도구 042,도구,0,0,0,0
+item43,items/item43.png,코발트 도끼,cobalt axe,도구,도끼,코발트,high,한손 도끼 크기,,손잡이 도구 043,도구,0,0,0,0
+item44,items/item44.png,미스릴 양날도끼,mithril great axe,무기,양손도끼,미스릴·은청,high,큰 날,,손잡이 도구 044,도구,4,2,0,0
+item45,items/item45.png,덩굴 도끼(자연),nature axe,무기,양손도끼,자연·녹색,high,,,손잡이 도구 045,도구,1,1,0,0
+item46,items/item46.png,마계 도끼,demonic axe,무기,양손도끼,마계·자홍,high,,,손잡이 도구 046,도구,0,0,0,0
+item47,items/item47.png,태양 도끼,holy axe,무기,양손도끼,성스러운 황금,high,,,손잡이 도구 047,도구,0,0,0,0
+item48,items/item48.png,황금 대도끼,golden great axe,무기,양손도끼,황금·주황,high,,,손잡이 도구 048,도구,0,0,0,0
+item49,items/item49.png,화염 대도끼,flame great axe,무기,양손도끼,화염·루비,high,,,손잡이 도구 049,도구,1,1,0,0
+item50,items/item50.png,혈철 대도끼,blood-iron great axe,무기,양손도끼,혈철·은적,medium,,,손잡이 도구 050,도구,0,0,0,0
+item51,items/item51.png,구리 망치,copper hammer,도구,망치,구리,high,,,손잡이 도구 051,도구,0,0,0,0
+item52,items/item52.png,철 망치,iron hammer,도구,망치,철,high,,,손잡이 도구 052,도구,1,1,0,0
+item53,items/item53.png,루비 망치,ruby hammer,도구,망치,루비,high,,sil-53,손잡이 도구 053,도구,0,0,0,0
+item54,items/item54.png,강철 망치,steel hammer,도구,망치,강철,high,,,손잡이 도구 054,도구,5,3,0,0
+item55,items/item55.png,황금 망치,gold hammer,도구,망치,황금,high,,sil-53,손잡이 도구 055,도구,1,1,0,0
+item56,items/item56.png,다이아몬드 망치,diamond hammer,도구,망치,다이아몬드,high,,,손잡이 도구 056,도구,1,1,0,0
+item57,items/item57.png,흑요석 망치,obsidian hammer,도구,망치,흑요석,high,,,손잡이 도구 057,도구,0,0,0,0
+item58,items/item58.png,흑동 망치,dark copper hammer,도구,망치,흑동,high,,,손잡이 도구 058,도구,1,1,0,0
+item59,items/item59.png,미스릴 전투망치,mithril warhammer,무기,양손망치,미스릴·은청,high,,,손잡이 도구 059,도구,3,1,0,0
+item60,items/item60.png,덩굴 망치(자연),nature hammer,무기,양손망치,자연·녹색,high,,,손잡이 도구 060,도구,1,1,0,0
+item61,items/item61.png,마계 망치,demonic hammer,무기,양손망치,마계·자홍,medium,도끼처럼 보이기도 함,,손잡이 도구 061,도구,1,1,0,0
+item62,items/item62.png,태양 망치,holy hammer,무기,양손망치,성스러운 황금,high,,,손잡이 도구 062,도구,1,1,0,0
+item63,items/item63.png,화염 망치,flame hammer,무기,양손망치,화염,high,,,손잡이 도구 063,도구,0,0,0,0
+item64,items/item64.png,구리 삽,copper shovel,도구,삽,구리,high,,,손잡이 도구 064,도구,0,0,0,0
+item65,items/item65.png,철 삽,iron shovel,도구,삽,철,high,,,손잡이 도구 065,도구,1,1,0,0
+item66,items/item66.png,루비 삽,ruby shovel,도구,삽,루비,high,,sil-66,손잡이 도구 066,도구,0,0,0,0
+item67,items/item67.png,강철 삽,steel shovel,도구,삽,강철,high,,sil-66,손잡이 도구 067,도구,1,1,0,0
+item68,items/item68.png,황금 삽,gold shovel,도구,삽,황금,high,,sil-68,손잡이 도구 068,도구,0,0,0,0
+item69,items/item69.png,다이아몬드 삽,diamond shovel,도구,삽,다이아몬드,high,,sil-68,손잡이 도구 069,도구,0,0,0,0
+item70,items/item70.png,흑요석 삽,obsidian shovel,도구,삽,흑요석,high,,,손잡이 도구 070,도구,1,1,0,0
+item71,items/item71.png,코발트 삽,cobalt shovel,도구,삽,코발트,high,,,손잡이 도구 071,도구,0,0,0,0
+item72,items/item72.png,구리 괭이,copper hoe,도구,괭이,구리,high,낫이 아니라 괭이,,농기구 072,도구,0,0,0,0
+item73,items/item73.png,철 괭이,iron hoe,도구,괭이,철,high,낫이 아니라 괭이,,농기구 073,도구,0,0,0,0
+item74,items/item74.png,루비 괭이,ruby hoe,도구,괭이,루비,high,낫이 아니라 괭이,,농기구 074,도구,0,0,0,0
+item75,items/item75.png,강철 괭이,steel hoe,도구,괭이,강철,high,낫이 아니라 괭이,,농기구 075,도구,0,0,0,0
+item76,items/item76.png,황금 괭이,gold hoe,도구,괭이,황금,high,낫이 아니라 괭이,sil-76,농기구 076,도구,0,0,0,0
+item77,items/item77.png,다이아몬드 괭이,diamond hoe,도구,괭이,다이아몬드,high,낫이 아니라 괭이,sil-76,농기구 077,도구,0,0,0,0
+item78,items/item78.png,흑요석 괭이,obsidian hoe,도구,괭이,흑요석,high,낫이 아니라 괭이,sil-76,농기구 078,도구,0,0,0,0
+item79,items/item79.png,코발트 괭이,cobalt hoe,도구,괭이,코발트,high,낫이 아니라 괭이,,농기구 079,도구,0,0,0,0
+item80,items/item80.png,루비 큰낫,ruby scythe,도구,큰낫,루비,high,사슬 없음,,낫 080,도구,2,2,0,0
+item81,items/item81.png,강철 큰낫,steel scythe,도구,큰낫,강철,high,사슬 없음,,낫 081,도구,5,3,0,0
+item82,items/item82.png,황금 큰낫,gold scythe,도구,큰낫,황금,high,사슬 없음,,낫 082,도구,2,2,0,0
+item83,items/item83.png,다이아몬드 큰낫,diamond scythe,도구,큰낫,다이아몬드,high,사슬 없음,sil-83,낫 083,도구,3,1,0,1
+item84,items/item84.png,흑요석 큰낫,obsidian scythe,도구,큰낫,흑요석,high,사슬 없음,sil-83,낫 084,도구,1,1,0,1
+item85,items/item85.png,흑동 큰낫,dark copper scythe,도구,큰낫,흑동,high,사슬 없음,,낫 085,도구,1,1,0,1
+item86,items/item86.png,구리 창,copper spear,무기,창,구리,high,,sil-86,창날 형태 086,무기·전투 장비,1,1,0,0
+item87,items/item87.png,철 창,iron spear,무기,창,철,high,,sil-86,창날 형태 087,무기·전투 장비,4,2,0,0
+item88,items/item88.png,루비 창,ruby spear,무기,창,루비,high,,sil-88,창날 형태 088,무기·전투 장비,1,1,0,0
+item89,items/item89.png,강철 창,steel spear,무기,창,강철,high,,sil-88,창날 형태 089,무기·전투 장비,6,4,0,0
+item90,items/item90.png,황금 창,gold spear,무기,창,황금,high,,,창날 형태 090,무기·전투 장비,1,1,0,0
+item91,items/item91.png,다이아몬드 창,diamond spear,무기,창,다이아몬드,high,,sil-91,창날 형태 091,무기·전투 장비,2,2,0,0
+item92,items/item92.png,흑요석 창,obsidian spear,무기,창,흑요석,high,,sil-91,창날 형태 092,무기·전투 장비,0,0,0,0
+item93,items/item93.png,코발트 창,cobalt spear,무기,창,코발트,high,,,창날 형태 093,무기·전투 장비,0,0,0,0
+item94,items/item94.png,구리 곤봉(둥근 머리),copper club mace,무기,둔기,구리,high,,sil-94,둔기 형태 094,무기·전투 장비,4,2,0,0
+item95,items/item95.png,철 플랜지 철퇴,iron flanged mace,무기,둔기,철,high,십자형 머리,,둔기 형태 095,무기·전투 장비,0,0,0,0
+item96,items/item96.png,루비 철퇴,ruby mace,무기,둔기,루비,high,,sil-94,둔기 형태 096,무기·전투 장비,1,1,0,0
+item97,items/item97.png,강철 모닝스타,steel morning star,무기,둔기,강철,high,가시 철퇴,,둔기 형태 097,무기·전투 장비,6,4,0,0
+item98,items/item98.png,태양 철퇴,holy mace,무기,둔기,성스러운 황금,high,,,둔기 형태 098,무기·전투 장비,2,2,0,0
+item99,items/item99.png,다이아몬드 별 철퇴,diamond star mace,무기,둔기,다이아몬드,high,,,둔기 형태 099,무기·전투 장비,1,1,0,0
+item100,items/item100.png,흑철 가시 철퇴,dark spiked mace,무기,둔기,흑철,high,,,둔기 형태 100,무기·전투 장비,2,2,0,0
+item101,items/item101.png,녹슨 가시 철퇴,rusted spiked mace,무기,둔기,흑철·녹,medium,,,둔기 형태 101,무기·전투 장비,0,0,0,0
+item102,items/item102.png,나무 활(단궁),wooden short bow,무기,활,나무,high,석궁·쇠뇌 형태 아님,,활 102,무기·전투 장비,6,4,0,0
+item103,items/item103.png,나무 장궁,wooden longbow,무기,활,나무,high,102와 거의 같은 형태,,활 103,무기·전투 장비,9,4,0,0
+item104,items/item104.png,철촉 화살,iron-tip arrow,무기,화살,철,high,갈색 깃,,화살 104,무기·전투 장비,2,2,0,0
+item105,items/item105.png,불화살,fire arrow,무기,화살,화염,high,,sil-105,화살 105,무기·전투 장비,0,0,0,0
+item106,items/item106.png,강철 화살,steel arrow,무기,화살,강철,high,흰 깃,sil-105,화살 106,무기·전투 장비,1,1,0,0
+item107,items/item107.png,황금 화살,gold arrow,무기,화살,황금,high,,sil-105,화살 107,무기·전투 장비,0,0,0,0
+item108,items/item108.png,다이아몬드 화살,diamond arrow,무기,화살,다이아몬드,high,,,화살 108,무기·전투 장비,1,1,0,0
+item109,items/item109.png,태양 화살,holy arrow,무기,화살,성스러운 황금,medium,,,화살 109,무기·전투 장비,0,0,0,0
+item110,items/item110.png,강철 메달,steel medal,장신구,메달·훈장,강철,high,갈색 리본. 인장(도장) 형태 아님,sil-110,메달 110,장신구·치장,3,3,0,1
+item111,items/item111.png,청동 메달,bronze medal,장신구,메달·훈장,청동·적,high,청록 리본,sil-110,메달 111,장신구·치장,3,3,0,1
+item112,items/item112.png,은 메달,silver medal,장신구,메달·훈장,은,high,,sil-110,메달 112,장신구·치장,1,1,0,0
+item113,items/item113.png,금 메달,gold medal,장신구,메달·훈장,황금,high,붉은 리본,sil-110,메달 113,장신구·치장,4,4,0,2
+item114,items/item114.png,보석 메달,gem medal,장신구,메달·훈장,다이아몬드·청록,high,분홍 리본,,메달 114,장신구·치장,4,4,0,2
+item115,items/item115.png,구리 삼지창,copper trident,무기,삼지창,구리,high,,,삼지창 형태 115,무기·전투 장비,0,0,0,0
+item116,items/item116.png,루비 삼지창,ruby trident,무기,삼지창,루비,high,,,삼지창 형태 116,무기·전투 장비,0,0,0,0
+item117,items/item117.png,강철 삼지창,steel trident,무기,삼지창,강철,high,,,삼지창 형태 117,무기·전투 장비,0,0,0,0
+item118,items/item118.png,황금 삼지창,gold trident,무기,삼지창,황금,high,,,삼지창 형태 118,무기·전투 장비,1,1,0,0
+item119,items/item119.png,다이아몬드 삼지창,diamond trident,무기,삼지창,다이아몬드,high,,,삼지창 형태 119,무기·전투 장비,0,0,0,0
+item120,items/item120.png,녹슨 삼지창,rusted trident,무기,삼지창,흑동,medium,,,삼지창 형태 120,무기·전투 장비,0,0,0,0
+item121,items/item121.png,나무 낚싯대,wooden fishing rod,도구,낚싯대,나무,high,,sil-121,낚싯대 121,도구,0,0,0,0
+item122,items/item122.png,루비 낚싯대,ruby fishing rod,도구,낚싯대,루비,high,,sil-121,낚싯대 122,도구,0,0,0,0
+item123,items/item123.png,강철 낚싯대,steel fishing rod,도구,낚싯대,강철,high,,sil-123,낚싯대 123,도구,0,0,0,0
+item124,items/item124.png,황금 낚싯대,gold fishing rod,도구,낚싯대,황금,high,,sil-123,낚싯대 124,도구,0,0,0,0
+item125,items/item125.png,다이아몬드 낚싯대,diamond fishing rod,도구,낚싯대,다이아몬드,high,,,낚싯대 125,도구,0,0,0,0
+item126,items/item126.png,나무 방패(철테),wooden shield,방어구,방패,나무,high,사각,,머리 장비 126,착용 장비,3,3,0,0
+item127,items/item127.png,루비 원형 방패,ruby round shield,방어구,방패,루비·화염,high,,,머리 장비 127,착용 장비,1,1,0,0
+item128,items/item128.png,강철 카이트 방패,steel kite shield,방어구,방패,강철,high,,,머리 장비 128,착용 장비,1,1,0,0
+item129,items/item129.png,가죽 모자(귀덮개),leather cap,방어구,머리,가죽,medium,,,머리 장비 129,착용 장비,1,1,0,0
+item130,items/item130.png,철 투구,iron helmet,방어구,머리,철,high,,,머리 장비 130,착용 장비,2,2,0,0
+item131,items/item131.png,화염 볏 투구,flame crested helmet,방어구,머리,화염,high,,,머리 장비 131,착용 장비,1,1,0,0
+item132,items/item132.png,강철 기사 투구,steel knight helm,방어구,머리,강철,high,,,머리 장비 132,착용 장비,2,2,0,1
+item133,items/item133.png,황금 왕관(보석),jeweled gold crown,장신구,왕관,황금,high,,,왕관 133,착용 장비,1,1,0,0
+item134,items/item134.png,다이아 장식 반바지,diamond-trim shorts,방어구,하의,다이아몬드,medium,허리띠가 흰·청록,,하의 134,착용 장비,0,0,0,0
+item135,items/item135.png,철 둥근 투구(스컬캡),iron skullcap,방어구,머리,철·남색,low,,,머리 장비 135,착용 장비,0,0,0,0
+item136,items/item136.png,챙 넓은 갈색 모자,brown wide-brim hat,방어구,머리,천·가죽,high,모험가 모자,,머리 장비 136,착용 장비,1,1,0,0
+item137,items/item137.png,가죽 갑옷,leather armor,방어구,상의,가죽,high,,,몸통 장비 137,착용 장비,2,2,0,0
+item138,items/item138.png,강철 사슬 갑옷,steel mail shirt,방어구,상의,강철,high,,,몸통 장비 138,착용 장비,2,2,0,0
+item139,items/item139.png,화염 갑옷,flame armor,방어구,상의,화염,high,,,몸통 장비 139,착용 장비,1,1,0,0
+item140,items/item140.png,강철 판금 흉갑,steel plate armor,방어구,상의,강철,high,,,몸통 장비 140,착용 장비,1,1,0,0
+item141,items/item141.png,황금 갑옷,gold armor,방어구,상의,황금,high,,,몸통 장비 141,착용 장비,1,1,0,0
+item142,items/item142.png,다이아몬드 갑옷,diamond armor,방어구,상의,다이아몬드,high,,,몸통 장비 142,착용 장비,1,1,0,0
+item143,items/item143.png,남색 천 외투,navy cloth coat,방어구,상의,천,high,단추,,몸통 장비 143,착용 장비,1,1,0,0
+item144,items/item144.png,가죽 재킷(징 박힘),studded leather jacket,방어구,상의,가죽,high,,,몸통 장비 144,착용 장비,1,1,0,0
+item145,items/item145.png,가죽 긴 조끼,long leather vest,방어구,상의,가죽,medium,,,몸통 장비 145,착용 장비,0,0,0,0
+item146,items/item146.png,강철 허리 갑옷(치마형),steel tassets,방어구,하의,강철,high,,,몸통 장비 146,착용 장비,0,0,0,0
+item147,items/item147.png,가죽 로브(붉은 허리),leather robe,방어구,하의,가죽,medium,,,몸통 장비 147,착용 장비,0,0,0,0
+item148,items/item148.png,강철 다리 갑옷,steel greaves,방어구,하의,강철,high,,,하의 148,착용 장비,0,0,0,0
+item149,items/item149.png,황금 다리 갑옷,gold greaves,방어구,하의,황금,high,,,하의 149,착용 장비,0,0,0,0
+item150,items/item150.png,다이아몬드 다리 갑옷,diamond greaves,방어구,하의,다이아몬드,high,,,하의 150,착용 장비,0,0,0,0
+item151,items/item151.png,강철 치마 갑옷,steel plate skirt,방어구,하의,강철,high,,,하의 151,착용 장비,0,0,0,0
+item152,items/item152.png,남색 천 바지,navy trousers,방어구,하의,천,high,,,하의 152,착용 장비,0,0,0,0
+item153,items/item153.png,가죽 장화,leather boots,방어구,신발,가죽,high,,,장화 153,착용 장비,1,1,0,0
+item154,items/item154.png,철 앞코 가죽 장화,iron-toe boots,방어구,신발,가죽·철,high,,,장화 154,착용 장비,2,2,0,0
+item155,items/item155.png,화염 장화,flame boots,방어구,신발,화염,high,,,장화 155,착용 장비,0,0,0,0
+item156,items/item156.png,강철 장화,steel boots,방어구,신발,강철,high,,sil-156,장화 156,착용 장비,1,1,0,0
+item157,items/item157.png,황금 장화,gold boots,방어구,신발,황금,high,,sil-156,장화 157,착용 장비,0,0,0,0
+item158,items/item158.png,다이아몬드 장화,diamond boots,방어구,신발,다이아몬드,high,,,장화 158,착용 장비,1,1,0,0
+item159,items/item159.png,가죽 장갑(벙어리형),leather mitt,방어구,손,가죽,low,,,장갑 159,착용 장비,1,1,1,0
+item160,items/item160.png,보석 가죽 건틀릿,gem leather gauntlet,방어구,손,가죽·화염 보석,medium,,,장갑 160,착용 장비,8,4,1,0
+item161,items/item161.png,가죽 장갑,leather glove,방어구,손,가죽,medium,,,장갑 161,착용 장비,2,2,0,0
+item162,items/item162.png,가죽 장갑(손 모양),leather glove,방어구,손,가죽,medium,,,장갑 162,착용 장비,0,0,0,0
+item163,items/item163.png,가죽 팔보호대,leather bracer,방어구,손,가죽,medium,주황 테,,장갑 163,착용 장비,6,4,0,0
+item164,items/item164.png,가죽 구두(한 짝),leather shoe,방어구,신발,가죽,high,,,신발 164,착용 장비,1,1,0,0
+item165,items/item165.png,사과,apple,음식,과일,빨강,high,,sil-165,음식·식재료 165,음식·식재료,1,1,0,0
+item166,items/item166.png,블랙베리,blackberries,음식,과일,자주·녹색,medium,,sil-165,음식·식재료 166,음식·식재료,0,0,0,0
+item167,items/item167.png,치즈 조각,cheese wedge,음식,유제품,노랑,high,,,음식·식재료 167,음식·식재료,1,1,0,0
+item168,items/item168.png,은빛 생선,silver fish,수산물,생선,은,medium,,sil-168,음식·식재료 168,음식·식재료,0,0,0,0
+item169,items/item169.png,당근,carrot,음식,채소,주황,high,,,음식·식재료 169,음식·식재료,0,0,0,0
+item170,items/item170.png,갈색 버섯,brown mushroom,음식,버섯,갈색,high,,,음식·식재료 170,음식·식재료,0,0,0,0
+item171,items/item171.png,광대버섯(붉은 점),red spotted mushroom,음식,버섯,빨강,high,,,음식·식재료 171,음식·식재료,0,0,0,0
+item172,items/item172.png,감자,potato,음식,채소,갈색,high,,,음식·식재료 172,음식·식재료,0,0,0,0
+item173,items/item173.png,체리,cherries,음식,과일,빨강,high,,,음식·식재료 173,음식·식재료,0,0,0,0
+item174,items/item174.png,식빵,bread loaf,음식,빵,갈색,high,,,음식·식재료 174,음식·식재료,1,1,0,0
+item175,items/item175.png,바게트,baguette,음식,빵,갈색,high,,,음식·식재료 175,음식·식재료,0,0,0,0
+item176,items/item176.png,생고기(스테이크),raw steak,음식,고기,빨강,high,,sil-176,음식·식재료 176,음식·식재료,1,1,0,0
+item177,items/item177.png,닭다리 구이,chicken drumstick,음식,고기,갈색,high,,sil-177,음식·식재료 177,음식·식재료,1,1,0,0
+item178,items/item178.png,오렌지,orange,음식,과일,주황,medium,,,음식·식재료 178,음식·식재료,0,0,0,0
+item179,items/item179.png,수박 조각(반달),watermelon slice,음식,과일,빨강·녹색,high,,,음식·식재료 179,음식·식재료,1,1,0,0
+item180,items/item180.png,수박 조각(쐐기),watermelon wedge,음식,과일,빨강·녹색,high,,,음식·식재료 180,음식·식재료,0,0,0,0
+item181,items/item181.png,달걀,egg,음식,알,흰색,high,,,알 형태 181,음식·식재료,0,0,0,0
+item182,items/item182.png,옥수수 구이(추정),roasted corn,음식,채소,노랑,low,,,형태 확인용 182,미분류,0,0,0,0
+item183,items/item183.png,석류(추정),pomegranate,음식,과일,진홍,low,,,음식·식재료 183,음식·식재료,0,0,0,0
+item184,items/item184.png,키위 반쪽,kiwi half,음식,과일,녹색,high,,,음식·식재료 184,음식·식재료,0,0,0,0
+item185,items/item185.png,가지,eggplant,음식,채소,보라,high,,,음식·식재료 185,음식·식재료,0,0,0,0
+item186,items/item186.png,오이,cucumber,음식,채소,녹색,high,,,음식·식재료 186,음식·식재료,0,0,0,0
+item187,items/item187.png,바나나,banana,음식,과일,노랑,high,,,음식·식재료 187,음식·식재료,0,0,0,0
+item188,items/item188.png,코코넛 반쪽,coconut half,음식,과일,갈색,high,,,음식·식재료 188,음식·식재료,0,0,0,0
+item189,items/item189.png,양파,onion,음식,채소,금갈색,high,,,음식·식재료 189,음식·식재료,0,0,0,0
+item190,items/item190.png,분홍 도넛,pink donut,음식,과자·디저트,분홍,high,,,음식·식재료 190,음식·식재료,0,0,0,0
+item191,items/item191.png,바닐라 아이스크림콘,vanilla ice cream cone,음식,과자·디저트,흰색,high,,sil-191,음식·식재료 191,음식·식재료,0,0,0,0
+item192,items/item192.png,피자 조각,pizza slice,음식,요리,주황,high,,,음식·식재료 192,음식·식재료,0,0,0,0
+item193,items/item193.png,베리 파이 조각,berry pie slice,음식,과자·디저트,주황·빨강,high,,,음식·식재료 193,음식·식재료,2,2,0,0
+item194,items/item194.png,초코 케이크 조각,chocolate cake slice,음식,과자·디저트,갈색,high,,sil-194,음식·식재료 194,음식·식재료,0,0,0,0
+item195,items/item195.png,치즈케이크 조각,cheesecake slice,음식,과자·디저트,흰색,high,,sil-194,음식·식재료 195,음식·식재료,0,0,0,0
+item196,items/item196.png,딸기 크림 케이크 조각,strawberry cake slice,음식,과자·디저트,흰색·분홍,high,,sil-194,음식·식재료 196,음식·식재료,0,0,0,0
+item197,items/item197.png,포장 초콜릿 바,wrapped chocolate bar,음식,과자·디저트,빨강,medium,,sil-197,음식·식재료 197,음식·식재료,0,0,0,0
+item198,items/item198.png,컵케이크,cupcake,음식,과자·디저트,흰색,high,,,음식·식재료 198,음식·식재료,1,1,0,0
+item199,items/item199.png,머핀,muffin,음식,빵,주황,high,,,음식·식재료 199,음식·식재료,0,0,0,0
+item200,items/item200.png,팬케이크 더미,pancake stack,음식,요리,금갈색,high,,,음식·식재료 200,음식·식재료,0,0,0,0
+item201,items/item201.png,초코칩 쿠키,chocolate chip cookie,음식,과자·디저트,갈색,high,,,음식·식재료 201,음식·식재료,3,3,0,0
+item202,items/item202.png,소시지,sausage,음식,고기,빨강,high,,,음식·식재료 202,음식·식재료,1,1,0,0
+item203,items/item203.png,풋고추,green chili,음식,채소,녹색,medium,,,음식·식재료 203,음식·식재료,0,0,0,0
+item204,items/item204.png,채소 꼬치(꽃 장식),garnished vegetable skewer,음식,요리,녹색·분홍,low,,,음식·식재료 204,음식·식재료,0,0,0,0
+item205,items/item205.png,채소 꼬치(가는),vegetable skewer,음식,요리,녹색·분홍,low,,,음식·식재료 205,음식·식재료,0,0,0,0
+item206,items/item206.png,완두콩 꼬투리,pea pod,음식,채소,녹색,high,,,음식·식재료 206,음식·식재료,0,0,0,0
+item207,items/item207.png,옥수수(껍질),corn on the cob,음식,채소,노랑,high,,,음식·식재료 207,음식·식재료,0,0,0,0
+item208,items/item208.png,블루베리,blueberries,음식,과일,파랑,high,,,음식·식재료 208,음식·식재료,1,1,0,0
+item209,items/item209.png,로스트 고기 덩어리,roast meat loaf,음식,고기,갈색,medium,,sil-176,음식·식재료 209,음식·식재료,3,3,0,0
+item210,items/item210.png,훈제 고기/육포(추정),smoked meat,음식,고기,갈색,low,,sil-168,음식·식재료 210,음식·식재료,0,0,0,0
+item211,items/item211.png,닭다리 구이(밝은),chicken drumstick,음식,고기,갈색,high,177의 변형,sil-177,음식·식재료 211,음식·식재료,1,1,0,0
+item212,items/item212.png,양상추,lettuce,음식,채소,녹색,high,,,음식·식재료 212,음식·식재료,0,0,0,0
+item213,items/item213.png,얼음 큐브,ice cube,자연물,얼음,청록,medium,,,형태 확인용 213,미분류,0,0,0,0
+item214,items/item214.png,둥근 빵,round bun,음식,빵,금갈색,medium,,,음식·식재료 214,음식·식재료,0,0,0,0
+item215,items/item215.png,커피 머그,coffee mug,음식,음료,흰색·갈색,high,,,형태 확인용 215,미분류,2,2,0,0
+item216,items/item216.png,파인애플(작은),small pineapple,음식,과일,갈색,high,,,음식·식재료 216,음식·식재료,0,0,0,0
+item217,items/item217.png,와플,waffle,음식,과자·디저트,금색,high,,,음식·식재료 217,음식·식재료,0,0,0,0
+item218,items/item218.png,복숭아,peach,음식,과일,분홍·주황,high,,,음식·식재료 218,음식·식재료,2,2,0,0
+item219,items/item219.png,버터 토스트(추정),butter toast,음식,빵,노랑,low,,,음식·식재료 219,음식·식재료,0,0,0,0
+item220,items/item220.png,홍고추,red chili,음식,채소,빨강,high,,,음식·식재료 220,음식·식재료,0,0,0,0
+item221,items/item221.png,망고,mango,음식,과일,주황,high,,,음식·식재료 221,음식·식재료,0,0,0,0
+item222,items/item222.png,새우 튀김(추정),fried shrimp,음식,요리,주황,low,,,음식·식재료 222,음식·식재료,0,0,0,0
+item223,items/item223.png,잎채소,leafy green,음식,채소,녹색,medium,,,음식·식재료 223,음식·식재료,0,0,0,0
+item224,items/item224.png,콜리플라워(추정),cauliflower,음식,채소,흰색,low,,,음식·식재료 224,음식·식재료,0,0,0,0
+item225,items/item225.png,체리(잎),cherries with leaf,음식,과일,빨강,high,,,음식·식재료 225,음식·식재료,1,1,0,0
+item226,items/item226.png,레몬,lemon,음식,과일,노랑,high,,,음식·식재료 226,음식·식재료,1,1,0,0
+item227,items/item227.png,주먹밥,onigiri,음식,요리,흰색·검정,high,,,음식·식재료 227,음식·식재료,3,3,0,0
+item228,items/item228.png,마블링 생고기(추정),marbled meat,음식,고기,빨강,low,,,음식·식재료 228,음식·식재료,0,0,0,0
+item229,items/item229.png,연어 초밥,salmon nigiri,음식,요리,주황,medium,,,음식·식재료 229,음식·식재료,0,0,0,0
+item230,items/item230.png,감자튀김(빨간 상자),french fries,음식,요리,빨강·노랑,high,,,음식·식재료 230,음식·식재료,0,0,0,0
+item231,items/item231.png,수박(통),whole watermelon,음식,과일,녹색,high,,,음식·식재료 231,음식·식재료,0,0,0,0
+item232,items/item232.png,푸른 버섯,blue mushroom,음식,버섯,파랑,high,,,음식·식재료 232,음식·식재료,0,0,0,0
+item233,items/item233.png,파스닙,parsnip,음식,채소,베이지,high,,,음식·식재료 233,음식·식재료,0,0,0,0
+item234,items/item234.png,래디시,radish,음식,채소,빨강,high,,,음식·식재료 234,음식·식재료,0,0,0,0
+item235,items/item235.png,찹쌀떡,mochi,음식,과자·디저트,흰색,medium,,,음식·식재료 235,음식·식재료,0,0,0,0
+item236,items/item236.png,달걀 프라이,fried egg,음식,요리,흰색·노랑,high,,,음식·식재료 236,음식·식재료,0,0,0,0
+item237,items/item237.png,순무,turnip,음식,채소,분홍,high,,,형태 확인용 237,미분류,0,0,0,0
+item238,items/item238.png,판 초콜릿,chocolate bar,음식,과자·디저트,갈색,high,,sil-197,음식·식재료 238,음식·식재료,0,0,0,0
+item239,items/item239.png,샌드위치,sandwich,음식,요리,갈색,medium,,,음식·식재료 239,음식·식재료,0,0,0,0
+item240,items/item240.png,아이스바(바닐라),vanilla popsicle,음식,과자·디저트,흰색,high,,sil-240,음식·식재료 240,음식·식재료,0,0,0,0
+item241,items/item241.png,초코 아이스바,chocolate popsicle,음식,과자·디저트,갈색,high,,sil-240,음식·식재료 241,음식·식재료,0,0,0,0
+item242,items/item242.png,딸기 아이스크림콘,strawberry ice cream cone,음식,과자·디저트,분홍,high,,sil-191,음식·식재료 242,음식·식재료,0,0,0,0
+item243,items/item243.png,소프트아이스크림콘,soft-serve cone,음식,과자·디저트,흰색,high,,sil-243,음식·식재료 243,음식·식재료,0,0,0,0
+item244,items/item244.png,라즈베리 아이스크림콘,raspberry ice cream cone,음식,과자·디저트,분홍,high,,sil-243,음식·식재료 244,음식·식재료,0,0,0,0
+item245,items/item245.png,햄버거,burger,음식,요리,갈색,high,,,음식·식재료 245,음식·식재료,1,1,0,0
+item246,items/item246.png,푸딩,custard pudding,음식,과자·디저트,노랑,high,,,음식·식재료 246,음식·식재료,1,1,0,0
+item247,items/item247.png,초코 에클레어(추정),chocolate eclair,음식,과자·디저트,갈색,low,구운 소시지로도 보임,,음식·식재료 247,음식·식재료,0,0,0,0
+item248,items/item248.png,꿀 타르트(추정),honey tart,음식,과자·디저트,주황,low,,,음식·식재료 248,음식·식재료,0,0,0,0
+item249,items/item249.png,딸기 페이스트리,strawberry pastry,음식,과자·디저트,분홍,medium,,,음식·식재료 249,음식·식재료,1,1,0,0
+item250,items/item250.png,클럽 샌드위치,club sandwich,음식,요리,갈색,high,,,음식·식재료 250,음식·식재료,3,3,0,0
+item251,items/item251.png,딸기잼 병,strawberry jam jar,음식,저장식,빨강,high,,sil-251,음식·식재료 251,음식·식재료,1,1,0,0
+item252,items/item252.png,블루베리잼 병,blueberry jam jar,음식,저장식,파랑,high,,sil-251,음식·식재료 252,음식·식재료,1,1,0,0
+item253,items/item253.png,시나몬 롤,cinnamon roll,음식,빵,흰색·갈색,medium,,,음식·식재료 253,음식·식재료,0,0,0,0
+item254,items/item254.png,타코,taco,음식,요리,노랑·녹색,medium,,,음식·식재료 254,음식·식재료,0,0,0,0
+item255,items/item255.png,살구버섯,chanterelle,음식,버섯,주황,medium,,,형태 확인용 255,미분류,0,0,0,0
+item256,items/item256.png,회색 버섯,grey mushroom,음식,버섯,회색,high,,,음식·식재료 256,음식·식재료,0,0,0,0
+item257,items/item257.png,햄 덩어리(단면),ham log,음식,고기,분홍,medium,,,음식·식재료 257,음식·식재료,0,0,0,0
+item258,items/item258.png,붉은 포도송이,red grapes,음식,과일,진홍,medium,,,음식·식재료 258,음식·식재료,2,2,0,1
+item259,items/item259.png,마늘,garlic,음식,채소,금색,medium,,,음식·식재료 259,음식·식재료,0,0,0,0
+item260,items/item260.png,보라 포도송이,purple grapes,음식,과일,보라,high,,,음식·식재료 260,음식·식재료,1,1,0,0
+item261,items/item261.png,토마토,tomato,음식,채소,빨강,high,,,음식·식재료 261,음식·식재료,0,0,0,0
+item262,items/item262.png,브로콜리,broccoli,음식,채소,녹색,high,,,음식·식재료 262,음식·식재료,0,0,0,0
+item263,items/item263.png,복숭아(잎),peach with leaf,음식,과일,주황,medium,,,음식·식재료 263,음식·식재료,1,1,0,0
+item264,items/item264.png,김밥/마키,maki roll,음식,요리,검정·흰색,high,,,음식·식재료 264,음식·식재료,1,1,0,0
+item265,items/item265.png,천 덮개 잼 단지,covered preserve jar,음식,저장식,자주,medium,,,형태 확인용 265,미분류,0,0,0,0
+item266,items/item266.png,허브 플랫브레드,herb flatbread,음식,빵,주황·녹색,medium,,,음식·식재료 266,음식·식재료,1,1,0,1
+item267,items/item267.png,와인 잔,glass of red wine,음식,음료,빨강,high,,,음식·식재료 267,음식·식재료,0,0,0,0
+item268,items/item268.png,크루아상,croissant,음식,빵,갈색,medium,,,음식·식재료 268,음식·식재료,1,1,0,0
+item269,items/item269.png,블랙베리 파이 조각,blackberry pie slice,음식,과자·디저트,갈색·보라,medium,,sil-269,음식·식재료 269,음식·식재료,0,0,0,0
+item270,items/item270.png,블루베리 파이 조각,blueberry pie slice,음식,과자·디저트,파랑,high,,sil-269,음식·식재료 270,음식·식재료,0,0,0,0
+item271,items/item271.png,과일 타르트 조각,fruit tart slice,음식,과자·디저트,주황·파랑,medium,,,음식·식재료 271,음식·식재료,0,0,0,0
+item272,items/item272.png,미트 파이,meat pie,음식,요리,갈색,medium,,,음식·식재료 272,음식·식재료,0,0,0,0
+item273,items/item273.png,감자튀김(낱개),loose fries,음식,요리,노랑,medium,,,음식·식재료 273,음식·식재료,0,0,0,0
+item274,items/item274.png,딸기,strawberry,음식,과일,빨강,high,,,음식·식재료 274,음식·식재료,0,0,0,0
+item275,items/item275.png,구운 생선(추정),grilled fish,음식,요리,청색·주황,low,,,음식·식재료 275,음식·식재료,0,0,0,0
+item276,items/item276.png,구운 연어(추정),roast salmon,음식,요리,주황,low,,,음식·식재료 276,음식·식재료,0,0,0,0
+item277,items/item277.png,통닭구이(추정),roast chicken,음식,요리,주황,low,,,음식·식재료 277,음식·식재료,1,1,0,0
+item278,items/item278.png,고기 꼬치(추정),meat skewer,음식,요리,빨강,low,,,음식·식재료 278,음식·식재료,0,0,0,0
+item279,items/item279.png,통닭구이,whole roast chicken,음식,요리,갈색,medium,,,음식·식재료 279,음식·식재료,0,0,0,0
+item280,items/item280.png,브리오슈,brioche loaf,음식,빵,주황,medium,,,음식·식재료 280,음식·식재료,0,0,0,0
+item281,items/item281.png,격자 파이(통),lattice pie,음식,과자·디저트,금색,high,,,음식·식재료 281,음식·식재료,0,0,0,0
+item282,items/item282.png,보존식 병조림,preserved food jar,음식,저장식,빨강·녹색,high,,,음식·식재료 282,음식·식재료,3,3,0,0
+item283,items/item283.png,각설탕 더미,sugar cubes,음식,식재료,흰색,high,,,형태 확인용 283,미분류,4,4,0,0
+item284,items/item284.png,장밋빛 수정 원석,rose quartz cluster,보석·광물,원석,분홍,medium,,,광물 형태 284,보석·광물,1,1,0,0
+item285,items/item285.png,자수정 결정,amethyst crystal,보석·광물,결정,자홍,high,,,광물 형태 285,보석·광물,0,0,0,0
+item286,items/item286.png,루비 결정 조각,ruby shard,보석·광물,결정,빨강,high,,,광물 형태 286,보석·광물,0,0,0,0
+item287,items/item287.png,가는 루비 결정,thin ruby shard,보석·광물,결정,진홍,high,,,광물 형태 287,보석·광물,0,0,0,0
+item288,items/item288.png,루비(원형 컷),cut ruby,보석·광물,보석,빨강,high,,,광물 형태 288,보석·광물,0,0,0,0
+item289,items/item289.png,루비 막대 결정,ruby bar crystal,보석·광물,결정,빨강,medium,,,광물 형태 289,보석·광물,1,1,0,0
+item290,items/item290.png,황금 블록,gold block,보석·광물,주괴,황금,medium,밀랍 덩어리로 보기 어려움,,광물 형태 290,보석·광물,2,2,1,1
+item291,items/item291.png,호박(앰버) 컷,cut amber,보석·광물,보석,주황,medium,,,광물 형태 291,보석·광물,1,1,0,0
+item292,items/item292.png,파이어 오팔,fire opal,보석·광물,보석,다색,low,,,광물 형태 292,보석·광물,0,0,0,0
+item293,items/item293.png,에메랄드(사각 컷),cut emerald,보석·광물,보석,녹색,high,,,광물 형태 293,보석·광물,2,2,0,0
+item294,items/item294.png,비취 원석,jade chunk,보석·광물,원석,연녹색,medium,,,광물 형태 294,보석·광물,1,1,0,1
+item295,items/item295.png,녹색 수정 조각,green crystal shard,보석·광물,결정,녹색·흰색,high,,,광물 형태 295,보석·광물,6,4,0,0
+item296,items/item296.png,아쿠아마린 결정,aquamarine crystal,보석·광물,결정,청록,medium,,,광물 형태 296,보석·광물,1,1,0,1
+item297,items/item297.png,다이아몬드(라운드 컷),round diamond,보석·광물,보석,백청,high,,,광물 형태 297,보석·광물,1,1,0,0
+item298,items/item298.png,아쿠아마린 막대 결정,aquamarine bar,보석·광물,결정,청록,medium,,,광물 형태 298,보석·광물,0,0,0,0
+item299,items/item299.png,다이아몬드 원석 군집,diamond cluster,보석·광물,원석,백청,medium,,,광물 형태 299,보석·광물,2,2,0,0
+item300,items/item300.png,가는 수정 바늘,thin crystal needle,보석·광물,결정,청록,high,,,광물 형태 300,보석·광물,1,1,0,0
+item301,items/item301.png,흑진주(어두운 구슬),black pearl orb,보석·광물,보석,검정·청록,medium,,sil-301,광물 형태 301,보석·광물,2,2,0,0
+item302,items/item302.png,흑요석 타원 보석,obsidian cabochon,보석·광물,보석,검정,medium,,,광물 형태 302,보석·광물,1,1,0,1
+item303,items/item303.png,흑요석 결정 조각,obsidian shard,보석·광물,결정,검정,high,,,광물 형태 303,보석·광물,0,0,0,0
+item304,items/item304.png,다이아몬드(위에서 본 컷),diamond top view,보석·광물,보석,흰색,high,,,광물 형태 304,보석·광물,1,1,0,0
+item305,items/item305.png,석영/은 원석,quartz chunk,보석·광물,원석,흰색,medium,,,광물 형태 305,보석·광물,1,1,0,0
+item306,items/item306.png,흑마노 팔면체,onyx octahedron,보석·광물,보석,검정,medium,,,광물 형태 306,보석·광물,1,1,0,1
+item307,items/item307.png,무지개 프리즘 결정,prism cube,보석·광물,결정,무지개,medium,,,광물 형태 307,보석·광물,0,0,0,0
+item308,items/item308.png,오팔(무지개 컷),cut opal,보석·광물,보석,무지개,high,,,광물 형태 308,보석·광물,3,3,0,0
+item309,items/item309.png,아쿠아마린 원형 보석,aquamarine cabochon,보석·광물,보석,청록,high,,sil-301,광물 형태 309,보석·광물,2,2,0,2
+item310,items/item310.png,철 주괴,iron ingot,보석·광물,주괴,철,high,,,주괴 형태 310,보석·광물,1,1,0,0
+item311,items/item311.png,마그마 주괴,magma ingot,보석·광물,주괴,흑요석·붉은 반점,medium,,sil-311,주괴 형태 311,보석·광물,0,0,0,0
+item312,items/item312.png,구리 주괴,copper ingot,보석·광물,주괴,구리,high,,sil-312,주괴 형태 312,보석·광물,0,0,0,0
+item313,items/item313.png,화염 주괴(적금),fire ingot,보석·광물,주괴,화염,medium,,sil-312,주괴 형태 313,보석·광물,0,0,0,0
+item314,items/item314.png,은 주괴,silver ingot,보석·광물,주괴,은,high,,sil-312,주괴 형태 314,보석·광물,1,1,0,0
+item315,items/item315.png,금 주괴,gold ingot,보석·광물,주괴,황금,high,,sil-311,주괴 형태 315,보석·광물,0,0,0,0
+item316,items/item316.png,오팔 주괴,opal ingot,보석·광물,주괴,무지개,high,,sil-311,주괴 형태 316,보석·광물,0,0,0,0
+item317,items/item317.png,에메랄드 주괴,emerald ingot,보석·광물,주괴,녹색,medium,,,주괴 형태 317,보석·광물,0,0,0,0
+item318,items/item318.png,미스릴 주괴,mithril ingot,보석·광물,주괴,백청,high,,sil-311,주괴 형태 318,보석·광물,0,0,0,0
+item319,items/item319.png,청강 주괴,blue steel ingot,보석·광물,주괴,청록,medium,,,주괴 형태 319,보석·광물,0,0,0,0
+item320,items/item320.png,루비 주괴,ruby ingot,보석·광물,주괴,분홍·적,medium,,,주괴 형태 320,보석·광물,0,0,0,0
+item321,items/item321.png,철광석,iron ore,보석·광물,광석,회색,medium,,,광물 형태 321,보석·광물,0,0,0,0
+item322,items/item322.png,루비 광석,ruby ore,보석·광물,광석,빨강,high,,,광물 형태 322,보석·광물,0,0,0,0
+item323,items/item323.png,구리 광석,copper ore,보석·광물,광석,구리,high,,,광물 형태 323,보석·광물,0,0,0,0
+item324,items/item324.png,무지개 보석 광석,mixed gem ore,보석·광물,광석,다색,medium,,,광물 형태 324,보석·광물,0,0,0,0
+item325,items/item325.png,자수정 광석,amethyst ore,보석·광물,광석,자홍,medium,,,광물 형태 325,보석·광물,1,1,0,0
+item326,items/item326.png,금 광석,gold ore,보석·광물,광석,황금,high,,,광물 형태 326,보석·광물,0,0,0,0
+item327,items/item327.png,오팔 광석,opal ore,보석·광물,광석,무지개,high,,,광물 형태 327,보석·광물,0,0,0,0
+item328,items/item328.png,에메랄드 광석,emerald ore,보석·광물,광석,녹색,high,,,광물 형태 328,보석·광물,0,0,0,0
+item329,items/item329.png,다이아몬드 광석,diamond ore,보석·광물,광석,백청,high,,,광물 형태 329,보석·광물,0,0,0,0
+item330,items/item330.png,아쿠아마린 광석,aquamarine ore,보석·광물,광석,청록,medium,,,광물 형태 330,보석·광물,0,0,0,0
+item331,items/item331.png,마그마 광석,magma ore,보석·광물,광석,검정·붉은,high,,,광물 형태 331,보석·광물,0,0,0,0
+item332,items/item332.png,어두운 자루/항아리(추정),dark sack or urn,생활 소품,가방,남색,low,목이 좁은 주머니 형태. 풀무로 볼 여지는 약함,,광물 형태 332,보석·광물,1,1,0,1
+item333,items/item333.png,용암석,lava rock,보석·광물,돌,붉은 균열,high,,,광물 형태 333,보석·광물,1,1,0,0
+item334,items/item334.png,퇴적암,layered rock,보석·광물,돌,갈색,medium,,,광물 형태 334,보석·광물,0,0,0,0
+item335,items/item335.png,무지개 결정 군집,rainbow crystal cluster,보석·광물,원석,다색,medium,,,광물 형태 335,보석·광물,0,0,0,0
+item336,items/item336.png,정동(지오드) 단면,geode,보석·광물,원석,흰색·빨강,medium,,,광물 형태 336,보석·광물,0,0,0,0
+item337,items/item337.png,호박/금 덩어리,amber nugget,보석·광물,원석,금색·주황,medium,,,광물 형태 337,보석·광물,1,1,0,0
+item338,items/item338.png,형석 막대 결정,fluorite bar,보석·광물,결정,무지개 줄무늬,medium,,,광물 형태 338,보석·광물,0,0,0,0
+item339,items/item339.png,녹색 보석 덩어리,green gem cluster,보석·광물,원석,녹색,medium,,,광물 형태 339,보석·광물,0,0,0,0
+item340,items/item340.png,석영 블록,quartz block,보석·광물,원석,백청,medium,,,광물 형태 340,보석·광물,0,0,0,0
+item341,items/item341.png,청록 조약돌 두 개,two aqua pebbles,보석·광물,돌,청록,medium,분필이 아님,,광물 형태 341,보석·광물,3,3,1,0
+item342,items/item342.png,보랏빛 보석 고리,violet gem ring,장신구,고리,자홍·금,low,,,광물 형태 342,보석·광물,0,0,0,0
+item343,items/item343.png,진주,pearl,보석·광물,보석,흰색,high,,sil-301,광물 형태 343,보석·광물,3,3,0,1
+item344,items/item344.png,얼음 결정 조각,ice crystal shard,자연물,얼음,백청,medium,,,광물 형태 344,보석·광물,1,1,0,0
+item345,items/item345.png,폭탄(도화선),bomb,무기,투척물,남색,high,철환이 아니라 도화선 달린 폭탄,,광물 형태 345,보석·광물,2,2,0,1
+item346,items/item346.png,눈송이,snowflake,축제·장식,겨울,흰색,high,,,눈꽃 형태 346,기타 소품,1,1,0,0
+item347,items/item347.png,얼음 블록,ice block,자연물,얼음,청록,medium,,,광물 형태 347,보석·광물,1,1,0,1
+item348,items/item348.png,선물상자(분홍·흰),gift box pink,축제·장식,선물상자,분홍,high,,sil-348,선물 상자 348,기타 소품,3,3,0,0
+item349,items/item349.png,선물상자(빨강·초록),gift box red-green,축제·장식,선물상자,빨강·녹색,high,,sil-348,선물 상자 349,기타 소품,0,0,0,0
+item350,items/item350.png,선물상자(금·파랑),gift box gold-blue,축제·장식,선물상자,금·파랑,high,,sil-348,선물 상자 350,기타 소품,6,6,0,0
+item351,items/item351.png,선물상자(보라·금),gift box purple,축제·장식,선물상자,보라,high,,sil-348,선물 상자 351,기타 소품,1,1,0,0
+item352,items/item352.png,선물상자(청록·주황),gift box cyan,축제·장식,선물상자,청록,high,,sil-348,선물 상자 352,기타 소품,1,1,0,0
+item353,items/item353.png,선물상자(분홍·청록),gift box pink-cyan,축제·장식,선물상자,분홍,high,,sil-348,선물 상자 353,기타 소품,0,0,0,0
+item354,items/item354.png,선물상자(초록·빨강),gift box green,축제·장식,선물상자,녹색,high,,sil-348,선물 상자 354,기타 소품,0,0,0,0
+item355,items/item355.png,장식 구슬 더미,ornament pile,축제·장식,크리스마스,다색,low,,,선물 상자 355,기타 소품,0,0,0,0
+item356,items/item356.png,금별 장식,gold star,축제·장식,크리스마스,황금,high,,,별 장식 356,기타 소품,0,0,0,0
+item357,items/item357.png,금방울(구형),jingle bell,생활 소품,방울·종,황금,high,,,장식 소품 357,기타 소품,5,5,0,0
+item358,items/item358.png,금종(손종),hand bell,생활 소품,방울·종,황금,high,,,장식 소품 358,기타 소품,3,3,0,0
+item359,items/item359.png,리본 달린 쌍종,twin bells with ribbon,축제·장식,크리스마스,황금·빨강,high,,,장식 소품 359,기타 소품,1,1,0,0
+item360,items/item360.png,지팡이 사탕,candy cane,축제·장식,크리스마스,빨강·흰색,high,,,장식 소품 360,기타 소품,0,0,0,0
+item361,items/item361.png,크리스마스 양말,christmas stocking,축제·장식,크리스마스,빨강·녹색,medium,,,겨울 장식 361,기타 소품,0,0,0,0
+item362,items/item362.png,호랑가시 장식,holly sprig,축제·장식,크리스마스,녹색·빨강,medium,,,겨울 장식 362,기타 소품,0,0,0,0
+item363,items/item363.png,산타 모자,santa hat,축제·장식,크리스마스,빨강·흰색,high,,,겨울 장식 363,기타 소품,0,0,0,0
+item364,items/item364.png,크리스마스 트리,christmas tree,축제·장식,크리스마스,녹색,high,,,겨울 장식 364,기타 소품,0,0,0,0
+item365,items/item365.png,진저브레드맨,gingerbread man,음식,과자·디저트,갈색,high,,,사람 모양 장식 365,기타 소품,0,0,0,0
+item366,items/item366.png,솔방울,pine cone,자연물,식물,갈색,high,,,솔방울 형태 366,식물·자연물,1,1,0,0
+item367,items/item367.png,포인세티아 화환,poinsettia wreath,축제·장식,크리스마스,빨강·녹색,medium,,,겨울 장식 367,기타 소품,0,0,0,0
+item368,items/item368.png,털실 벙어리장갑(한 쌍),knitted mittens,방어구,손,분홍·빨강,high,건틀릿이 아님,,겨울 장식 368,기타 소품,0,0,0,0
+item369,items/item369.png,털실 비니,knit beanie,방어구,머리,빨강,high,,,겨울 장식 369,기타 소품,0,0,0,0
+item370,items/item370.png,눈 덮인 장식(용도 불명),snowy ornament,축제·장식,겨울,백청,low,,,형태 확인용 370,미분류,0,0,0,0
+item371,items/item371.png,주황 램프/주전자(추정),orange lamp,생활 소품,조명,주황·금,low,,,형태 확인용 371,미분류,0,0,0,0
+item372,items/item372.png,녹색 유리병,green bottle,용기,병,녹색,high,붉은 마개,,형태 확인용 372,미분류,0,0,0,0
+item373,items/item373.png,횃불,torch,생활 소품,조명,나무·불꽃,high,,,형태 확인용 373,미분류,3,3,0,0
+item374,items/item374.png,흰 천(손수건),white cloth,생활 소품,천,흰색,medium,,,형태 확인용 374,미분류,8,8,0,0
+item375,items/item375.png,짐승 가죽,animal hide,생물 부산물,가죽,갈색,high,,,가죽 형태 375,생물 재료,3,3,0,0
+item376,items/item376.png,갈색 책,brown book,문서·책,책,갈색,high,,,책 376,책·문서,4,4,0,0
+item377,items/item377.png,노트(일지),journal,문서·책,책,갈색·노랑,high,,,책 377,책·문서,8,8,0,0
+item378,items/item378.png,붉은 마도서,red spellbook,문서·책,책,빨강·녹색,high,,,책 378,책·문서,6,4,0,0
+item379,items/item379.png,붉은 표지 책(측면),red book side,문서·책,책,빨강,medium,,,상자 379,용기·생활 소품,6,4,0,0
+item380,items/item380.png,벽돌,brick,자연물,석재,갈색,medium,서판으로 보기 어려움,,상자 380,용기·생활 소품,1,1,1,0
+item381,items/item381.png,황금 천 뭉치(추정),golden cloth bundle,생활 소품,천,금색,low,두루마리·지도로 보기 어려움,,두루마리 형태 381,책·문서,0,0,0,0
+item382,items/item382.png,끈 묶은 두루마리,tied scroll,문서·책,두루마리,크림·빨강,medium,,,열쇠 형태 382,도구,16,16,0,1
+item383,items/item383.png,열린 자물쇠(추정),open padlock,도구,자물쇠,철,low,부싯돌 아님,,생활 소품 383,기타 소품,1,1,1,0
+item384,items/item384.png,가위,scissors,도구,공예 도구,철,high,,,작업 도구 384,도구,1,1,0,0
+item385,items/item385.png,새총(추정),slingshot,도구,기타,은·적갈,low,호루라기 아님,,생활 소품 385,기타 소품,0,0,0,0
+item386,items/item386.png,가죽 배낭,leather backpack,생활 소품,가방,갈색,high,,,생활 소품 386,기타 소품,1,1,0,0
+item387,items/item387.png,침낭(말아 둔),bedroll,생활 소품,야영,흰색·녹색,medium,,,생활 소품 387,기타 소품,0,0,0,0
+item388,items/item388.png,가죽 주머니,leather pouch,생활 소품,가방,갈색,high,,,그릇·용기 388,용기·생활 소품,7,7,0,0
+item389,items/item389.png,나무 벤치(철제 다리),wooden bench,생활 소품,가구,나무,low,,,생활 소품 389,기타 소품,0,0,0,0
+item390,items/item390.png,벌집,beehive,자연물,곤충,금색,high,,,생활 소품 390,기타 소품,1,1,0,0
+item391,items/item391.png,양철 컵,tin cup,용기,컵,은,high,,,그릇·용기 391,용기·생활 소품,4,4,0,0
+item392,items/item392.png,토기 항아리,clay pot,용기,항아리,갈색,high,,,그릇·용기 392,용기·생활 소품,2,2,0,0
+item393,items/item393.png,가죽 손가방,leather bag,생활 소품,가방,갈색,high,,,그릇·용기 393,용기·생활 소품,2,2,0,0
+item394,items/item394.png,가죽 서류가방,leather satchel,생활 소품,가방,갈색,high,,,그릇·용기 394,용기·생활 소품,5,5,0,0
+item395,items/item395.png,흰 자루,white sack,생활 소품,가방,흰색,high,,,형태 확인용 395,미분류,1,1,0,0
+item396,items/item396.png,"흰 막대(담배/향, 꺼짐)",unlit stick,생활 소품,기타,흰색·주황,low,,sil-396,작업 도구 396,도구,0,0,0,0
+item397,items/item397.png,"흰 막대(담배/향, 불붙음)",lit stick,생활 소품,기타,흰색·불씨,low,,sil-396,작업 도구 397,도구,0,0,0,0
+item398,items/item398.png,가죽 두루마리 통,scroll case,문서·책,두루마리,갈색,medium,,,두루마리 형태 398,책·문서,3,3,0,0
+item399,items/item399.png,붉은 비늘/잎(추정),red scale,생물 부산물,비늘,빨강,low,풀무로 보기 어려움,,형태 확인용 399,미분류,1,1,1,0
+item400,items/item400.png,하트,heart,축제·장식,기호,빨강,high,,,하트 형태 400,기타 소품,1,1,0,0
+item401,items/item401.png,흰 밧줄 타래,coiled rope,도구,밧줄,흰색,high,,,형태 확인용 401,미분류,7,7,0,0
+item402,items/item402.png,트럼프 카드(다이아),playing card,생활 소품,카드,흰색·빨강,high,,,봉투 402,책·문서,9,4,0,1
+item403,items/item403.png,황금 열쇠(장식),ornate gold key,도구,열쇠,황금,high,,,열쇠 403,도구,2,2,0,0
+item404,items/item404.png,황금 열쇠(붉은 장식),gold key with red,도구,열쇠,황금·빨강,high,,,열쇠 404,도구,2,2,0,0
+item405,items/item405.png,"은 열쇠(둥근 고리, 추정)",silver round-bow key,도구,열쇠,강철,low,렌치로도 볼 여지 있음,,열쇠 405,도구,1,1,0,0
+item406,items/item406.png,그림 팔레트,paint palette,도구,공예 도구,베이지,high,류트(악기)가 아님,,형태 확인용 406,미분류,7,3,2,0
+item407,items/item407.png,별 수정 목걸이,crystal amulet,장신구,목걸이,청록·금,high,,,장신구 407,장신구·치장,4,4,0,0
+item408,items/item408.png,은 펜던트,silver pendant,장신구,목걸이,은,high,,,장신구 408,장신구·치장,6,6,0,0
+item409,items/item409.png,화염 펜던트,fire pendant,장신구,목걸이,빨강,high,,,장신구 409,장신구·치장,1,1,0,0
+item410,items/item410.png,루비 구슬 목걸이,ruby bead necklace,장신구,목걸이,빨강·청록,high,,,장신구 410,장신구·치장,2,2,0,0
+item411,items/item411.png,황금 고리 돋보기(추정),gold loop magnifier,도구,광학,황금,low,,,장신구 411,장신구·치장,1,1,0,0
+item412,items/item412.png,금반지,gold ring,장신구,반지,황금,high,,,장신구 412,장신구·치장,2,2,0,0
+item413,items/item413.png,보석 금반지,gem gold ring,장신구,반지,황금·백청,high,,,장신구 413,장신구·치장,3,3,0,0
+item414,items/item414.png,황금 왕관(뾰족),spiked gold crown,장신구,왕관,황금,high,,,왕관 414,착용 장비,1,1,0,0
+item415,items/item415.png,회색 후드 망토,grey hooded cloak,방어구,망토,회색,high,,,옷·모자 415,착용 장비,4,4,0,2
+item416,items/item416.png,붉은 망토,red cape,방어구,망토,빨강,high,,,옷·모자 416,착용 장비,4,4,0,1
+item417,items/item417.png,남색 망토,navy cloak,방어구,망토,남색,high,,,옷·모자 417,착용 장비,1,1,0,0
+item418,items/item418.png,갈색 마법사 모자,brown witch hat,방어구,머리,갈색,high,,,옷·모자 418,착용 장비,1,1,0,0
+item419,items/item419.png,푸른 마법사 모자,blue wizard hat,방어구,머리,파랑,high,,,옷·모자 419,착용 장비,1,1,0,0
+item420,items/item420.png,수정구(받침),crystal ball,도구,마법 도구,청록,high,,,수정구 형태 420,기타 소품,8,6,0,0
+item421,items/item421.png,청록 수정 완드,cyan crystal wand,무기,완드,나무·청록,high,,,손잡이 무기 421,무기·전투 장비,3,3,0,0
+item422,items/item422.png,루비 완드,ruby wand,무기,완드,어두운 나무·빨강,high,,,손잡이 무기 422,무기·전투 장비,2,2,0,0
+item423,items/item423.png,덩굴 지팡이(분홍 수정),nature staff,무기,지팡이,자연·녹색,high,,,손잡이 무기 423,무기·전투 장비,4,2,0,0
+item424,items/item424.png,황금 장식 홀,golden scepter,무기,지팡이,황금·강철,medium,,,손잡이 무기 424,무기·전투 장비,2,2,0,0
+item425,items/item425.png,마계 지팡이,demonic staff,무기,지팡이,자홍,high,,,손잡이 무기 425,무기·전투 장비,1,1,0,0
+item426,items/item426.png,태양 홀,holy scepter,무기,완드,황금,high,,,손잡이 무기 426,무기·전투 장비,6,4,0,0
+item427,items/item427.png,나뭇가지 지팡이,plain wooden stick,무기,지팡이,나무,high,톤파 형태 아님,,손잡이 무기 427,무기·전투 장비,10,6,1,0
+item428,items/item428.png,황금 막대,golden rod,무기,지팡이,황금,low,,,손잡이 무기 428,무기·전투 장비,2,2,1,0
+item429,items/item429.png,장식된 보물 더미(추정),ornate treasure,상자·보물,보물,금·은,low,,,도구·상자 형태 429,기타 소품,0,0,0,0
+item430,items/item430.png,다이너마이트,dynamite,무기,투척물,빨강,high,,sil-430,도구·상자 형태 430,기타 소품,2,2,0,0
+item431,items/item431.png,붉은 결정 덩어리(추정),red crystal lump,보석·광물,원석,빨강·주황,low,,sil-431,도구·상자 형태 431,기타 소품,0,0,0,0
+item432,items/item432.png,망원경,spyglass,도구,광학,청록·금,high,,sil-430,도구·상자 형태 432,기타 소품,11,11,0,0
+item433,items/item433.png,쌍안경(추정),binoculars,도구,광학,청록·금,medium,,sil-431,도구·상자 형태 433,기타 소품,6,6,0,0
+item434,items/item434.png,구급상자,first-aid kit,생활 소품,의료,흰색·빨강,high,,,도구·상자 형태 434,기타 소품,2,2,0,0
+item435,items/item435.png,붓,paintbrush,도구,공예 도구,주황,medium,,,손잡이 무기 435,무기·전투 장비,3,3,0,0
+item436,items/item436.png,은 원반(단추/접시),silver disc,생활 소품,기타,은,medium,,,도구·상자 형태 436,기타 소품,2,2,0,0
+item437,items/item437.png,보석 장식 단검,jeweled dagger,무기,단검,은·빨강,medium,바늘이 아님,,손잡이 무기 437,무기·전투 장비,5,3,0,0
+item438,items/item438.png,열린 보물상자(금화),open treasure chest,상자·보물,보물상자,주황·금,low,,,도구·상자 형태 438,기타 소품,0,0,0,0
+item439,items/item439.png,초록 뚜껑 보물상자,green-lid chest,상자·보물,보물상자,녹색,medium,,,도구·상자 형태 439,기타 소품,0,0,0,0
+item440,items/item440.png,미늘창,halberd,무기,장병기,강철,medium,,,작업 도구 440,도구,0,0,0,0
+item441,items/item441.png,집게(추정),clamp,도구,공구,나무·강철,low,,,작업 도구 441,도구,1,1,0,0
+item442,items/item442.png,석궁(추정),crossbow,무기,석궁,나무·주황,low,나침반·측량기 형태 아님,,작업 도구 442,도구,17,4,0,0
+item443,items/item443.png,렌치(스패너),wrench,도구,공구,강철,high,,,작업 도구 443,도구,9,9,0,0
+item444,items/item444.png,금속 파이프 이음새,pipe fitting,기계·전자 부품,파이프,강철·구리,medium,,,작업 도구 444,도구,1,1,0,1
+item445,items/item445.png,호루라기(추정),whistle,도구,신호 도구,강철,medium,,,작업 도구 445,도구,4,4,0,0
+item446,items/item446.png,볼트(나사),bolt,기계·전자 부품,나사,강철,high,,,작업 도구 446,도구,3,3,0,0
+item447,items/item447.png,청동 톱니바퀴,bronze gear,기계·전자 부품,톱니,청동,high,,,기계 부품 형태 447,기계·부품,4,4,0,1
+item448,items/item448.png,강철 톱니바퀴,steel gear,기계·전자 부품,톱니,강철,high,,,기계 부품 형태 448,기계·부품,2,2,0,0
+item449,items/item449.png,용수철,spring,기계·전자 부품,스프링,강철,medium,,,기계 부품 형태 449,기계·부품,0,0,0,0
+item450,items/item450.png,파이프 조인트,pipe joint,기계·전자 부품,파이프,강철·구리,medium,,,기계 부품 형태 450,기계·부품,2,2,0,2
+item451,items/item451.png,손전등,flashlight,기계·전자 부품,조명,갈색·노랑 빛,high,현대식 손전등,sil-451,장치·부품 형태 451,기타 소품,9,9,0,2
+item452,items/item452.png,손전등(붉은 빛),red flashlight,기계·전자 부품,조명,남색·빨강 빛,medium,,sil-451,장치·부품 형태 452,기타 소품,0,0,0,0
+item453,items/item453.png,붉은 전선 타래,red wire coil,기계·전자 부품,전선,빨강,high,,,기계 부품 형태 453,기계·부품,2,2,0,2
+item454,items/item454.png,전구,light bulb,기계·전자 부품,조명,흰색,high,,,장치·부품 형태 454,기타 소품,3,3,0,1
+item455,items/item455.png,배터리,battery,기계·전자 부품,전원,청록,high,,,장치·부품 형태 455,기타 소품,0,0,0,0
+item456,items/item456.png,전자 부품(금색 코일),electronic module,기계·전자 부품,부품,남색·금,low,,,기계 부품 형태 456,기계·부품,0,0,0,0
+item457,items/item457.png,퓨즈,fuse,기계·전자 부품,부품,흰색·빨강,medium,,sil-396,장치·부품 형태 457,기타 소품,0,0,0,0
+item458,items/item458.png,드라이버,screwdriver,도구,공구,갈색·강철,medium,,sil-458,장치·부품 형태 458,기타 소품,3,3,0,0
+item459,items/item459.png,모터,electric motor,기계·전자 부품,부품,남색·청록,low,,,기계 부품 형태 459,기계·부품,0,0,0,0
+item460,items/item460.png,점화 플러그(추정),spark plug,기계·전자 부품,부품,빨강·흰색,low,,sil-460,기계 부품 형태 460,기계·부품,0,0,0,0
+item461,items/item461.png,전원 플러그(녹색),power plug green,기계·전자 부품,플러그,녹색·노랑,high,,sil-460,기계 부품 형태 461,기계·부품,0,0,0,0
+item462,items/item462.png,전원 플러그(흰색),power plug white,기계·전자 부품,플러그,흰색,high,,sil-460,기계 부품 형태 462,기계·부품,0,0,0,0
+item463,items/item463.png,전원 플러그(검정),power plug black,기계·전자 부품,플러그,검정,high,,,기계 부품 형태 463,기계·부품,0,0,0,0
+item464,items/item464.png,마이크로칩(어두운),dark microchip,기계·전자 부품,칩,검정,low,,,기계 부품 형태 464,기계·부품,0,0,0,0
+item465,items/item465.png,녹색 칩,green chip,기계·전자 부품,칩,녹색,medium,,,기계 부품 형태 465,기계·부품,0,0,0,0
+item466,items/item466.png,녹색 회로 기판,green circuit board,기계·전자 부품,회로,녹색,high,,,기계 부품 형태 466,기계·부품,0,0,0,0
+item467,items/item467.png,메모리 모듈,memory module,기계·전자 부품,칩,흰색·청록,low,,,장치·부품 형태 467,기타 소품,0,0,0,0
+item468,items/item468.png,CPU(금 핀),cpu with gold pins,기계·전자 부품,칩,흰색·금,medium,,,장치·부품 형태 468,기타 소품,0,0,0,0
+item469,items/item469.png,CPU(윗면),cpu top,기계·전자 부품,칩,흰색·금,medium,,,장치·부품 형태 469,기타 소품,0,0,0,0
+item470,items/item470.png,카메라 렌즈 모듈,camera lens module,기계·전자 부품,광학,남색·녹색,medium,,,기계 부품 형태 470,기계·부품,2,2,0,1
+item471,items/item471.png,녹색 빈 틀 A(소켓/액자 추정),green empty frame A,기계·전자 부품,소켓·틀,녹색,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-471,기계 부품 형태 471,기계·부품,0,0,0,0
+item472,items/item472.png,녹색 빈 틀 B(소켓/액자 추정),green empty frame B,기계·전자 부품,소켓·틀,녹색,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-472,기계 부품 형태 472,기계·부품,0,0,0,0
+item473,items/item473.png,녹색 빈 틀 C(소켓/액자 추정),green empty frame C,기계·전자 부품,소켓·틀,녹색,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-473,기계 부품 형태 473,기계·부품,0,0,0,0
+item474,items/item474.png,녹색 빈 틀 D(소켓/액자 추정),green empty frame D,기계·전자 부품,소켓·틀,녹색,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-474,기계 부품 형태 474,기계·부품,0,0,0,0
+item475,items/item475.png,황금 빈 틀 A(소켓/액자 추정),gold empty frame A,기계·전자 부품,소켓·틀,주황·금,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-471,장치·부품 형태 475,기타 소품,0,0,0,0
+item476,items/item476.png,황금 빈 틀 B(소켓/액자 추정),gold empty frame B,기계·전자 부품,소켓·틀,주황·금,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-472,장치·부품 형태 476,기타 소품,0,0,0,0
+item477,items/item477.png,황금 빈 틀 C(소켓/액자 추정),gold empty frame C,기계·전자 부품,소켓·틀,주황·금,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-473,장치·부품 형태 477,기타 소품,0,0,0,0
+item478,items/item478.png,황금 빈 틀 D(소켓/액자 추정),gold empty frame D,기계·전자 부품,소켓·틀,주황·금,low,전자 소켓 또는 빈 액자·거울 틀로 해석 가능,sil-474,장치·부품 형태 478,기타 소품,0,0,0,0
+item479,items/item479.png,어두운 회로 상자,dark circuit box,기계·전자 부품,회로,검정·주황,low,,,기계 부품 형태 479,기계·부품,0,0,0,0
+item480,items/item480.png,드라이버(가는),thin screwdriver,도구,공구,갈색·강철,medium,,sil-458,장치·부품 형태 480,기타 소품,4,4,0,0
+item481,items/item481.png,녹색 칩(붉은 코어),green chip red core,기계·전자 부품,칩,녹색·빨강,low,,,장치·부품 형태 481,기타 소품,0,0,0,0
+item482,items/item482.png,흰 격자 회로판,white grid board,기계·전자 부품,회로,흰색,low,,,장치·부품 형태 482,기타 소품,0,0,0,0
+item483,items/item483.png,잎 달린 나뭇가지,leafy branch,식물·목재,나무,갈색·녹색,high,,,식물·목재 483,식물·자연물,0,0,0,0
+item484,items/item484.png,통나무 토막,wood chunk,식물·목재,목재,주황,high,,,식물·목재 484,식물·자연물,0,0,0,0
+item485,items/item485.png,자작나무 토막,birch log,식물·목재,목재,흰색,high,,,식물·목재 485,식물·자연물,0,0,0,0
+item486,items/item486.png,나무판 묶음,plank bundle,식물·목재,목재,갈색,high,,,식물·목재 486,식물·자연물,0,0,0,0
+item487,items/item487.png,나무판,wooden plank,식물·목재,목재,갈색,high,,,식물·목재 487,식물·자연물,0,0,0,0
+item488,items/item488.png,널판 더미,stacked planks,식물·목재,목재,주황,high,,,식물·목재 488,식물·자연물,0,0,0,0
+item489,items/item489.png,큰 녹색 잎,large leaf,식물·목재,잎,녹색,high,,,식물·목재 489,식물·자연물,2,2,0,0
+item490,items/item490.png,허브 잔가지,herb sprig,식물·목재,잎,녹색,high,,,식물·목재 490,식물·자연물,0,0,0,0
+item491,items/item491.png,잎 두 장,two leaves,식물·목재,잎,녹색,high,,,식물·목재 491,식물·자연물,1,1,0,0
+item492,items/item492.png,고사리 잎,fern,식물·목재,잎,녹색,medium,,,식물·목재 492,식물·자연물,1,1,0,0
+item493,items/item493.png,덩굴 고리,vine ring,식물·목재,덩굴,짙은 녹색,low,,,식물·목재 493,식물·자연물,0,0,0,0
+item494,items/item494.png,베리 덤불,berry bush,식물·목재,덤불,녹색·빨강,high,,,식물·목재 494,식물·자연물,0,0,0,0
+item495,items/item495.png,도토리,acorn,식물·목재,열매,갈색,high,,,도토리 형태 495,식물·자연물,0,0,0,0
+item496,items/item496.png,목화,cotton plant,식물·목재,섬유 작물,흰색,high,,,식물·목재 496,식물·자연물,0,0,0,0
+item497,items/item497.png,대나무 줄기,bamboo stalk,식물·목재,대나무,녹색,medium,봉(무기)으로는 애매,,식물·목재 497,식물·자연물,5,3,0,1
+item498,items/item498.png,분재 나무,small tree,식물·목재,나무,녹색,high,,,식물·목재 498,식물·자연물,0,0,0,0
+item499,items/item499.png,선인장,cactus,식물·목재,선인장,녹색,high,,,식물·목재 499,식물·자연물,0,0,0,0
+item500,items/item500.png,꽃 핀 선인장,flowering cactus,식물·목재,선인장,녹색·분홍,high,,,식물·목재 500,식물·자연물,0,0,0,0
+item501,items/item501.png,흰 꽃봉오리,white flower bud,꽃,꽃,흰색,medium,,,식물·목재 501,식물·자연물,0,0,0,0
+item502,items/item502.png,흰 튤립,white tulip,꽃,꽃,흰색,medium,,,식물·목재 502,식물·자연물,0,0,0,0
+item503,items/item503.png,은방울꽃,lily of the valley,꽃,꽃,흰색,high,,,식물·목재 503,식물·자연물,0,0,0,0
+item504,items/item504.png,데이지,daisy,꽃,꽃,흰색,high,,,식물·목재 504,식물·자연물,1,1,0,0
+item505,items/item505.png,금잔화,marigold,꽃,꽃,주황,medium,,,식물·목재 505,식물·자연물,0,0,0,0
+item506,items/item506.png,해바라기,sunflower,꽃,꽃,노랑,high,,,식물·목재 506,식물·자연물,0,0,0,0
+item507,items/item507.png,붉은 꽃봉오리,red bud,꽃,꽃,빨강,medium,,,식물·목재 507,식물·자연물,1,1,0,0
+item508,items/item508.png,장미,rose,꽃,꽃,빨강,high,,,식물·목재 508,식물·자연물,0,0,0,0
+item509,items/item509.png,분홍 히아신스,pink hyacinth,꽃,꽃,분홍,medium,,,식물·목재 509,식물·자연물,0,0,0,0
+item510,items/item510.png,분홍 수국,pink hydrangea,꽃,꽃,분홍,medium,,,식물·목재 510,식물·자연물,0,0,0,0
+item511,items/item511.png,청록 연꽃(추정),cyan lotus,꽃,꽃,청록·주황,low,,,식물·목재 511,식물·자연물,0,0,0,0
+item512,items/item512.png,흰 백합(추정),white lily,꽃,꽃,흰색·주황,low,인형·사역마 형태 아님,,식물·목재 512,식물·자연물,6,2,2,0
+item513,items/item513.png,마른 풀(추정),dried plant,식물·목재,잎,갈색,low,,,식물·목재 513,식물·자연물,1,1,0,0
+item514,items/item514.png,흰 라벤더,white lavender,꽃,꽃,흰색,medium,,,식물·목재 514,식물·자연물,0,0,0,0
+item515,items/item515.png,붉은 모란,red peony,꽃,꽃,빨강,medium,,,식물·목재 515,식물·자연물,0,0,0,0
+item516,items/item516.png,복숭아꽃,peach blossom,꽃,꽃,살구색,medium,,,식물·목재 516,식물·자연물,0,0,0,0
+item517,items/item517.png,흰 동백,white camellia,꽃,꽃,흰색,medium,,,식물·목재 517,식물·자연물,0,0,0,0
+item518,items/item518.png,주황 백합,orange lily,꽃,꽃,주황,medium,,,식물·목재 518,식물·자연물,0,0,0,0
+item519,items/item519.png,정어리,sardine,수산물,생선,은,medium,,,수생 생물 형태 519,수생 생물,0,0,0,0
+item520,items/item520.png,붉은 잉어,red koi,수산물,생선,빨강,high,,,수생 생물 형태 520,수생 생물,0,0,0,0
+item521,items/item521.png,회색 그루퍼,grey grouper,수산물,생선,회색,low,,,수생 생물 형태 521,수생 생물,0,0,0,0
+item522,items/item522.png,돌고래,dolphin,수산물,해양 동물,남색·청록,medium,,,수생 생물 형태 522,수생 생물,0,0,0,0
+item523,items/item523.png,비단잉어(얼룩),calico koi,수산물,생선,빨강·검정,medium,,,수생 생물 형태 523,수생 생물,0,0,0,0
+item524,items/item524.png,열대어(점박이),spotted tropical fish,수산물,생선,남색·주황,low,,,수생 생물 형태 524,수생 생물,0,0,0,0
+item525,items/item525.png,황새치(추정),swordfish,수산물,생선,회색,low,,,수생 생물 형태 525,수생 생물,0,0,0,0
+item526,items/item526.png,금붕어,goldfish,수산물,생선,주황,high,,,수생 생물 형태 526,수생 생물,0,0,0,0
+item527,items/item527.png,학공치,needlefish,수산물,생선,청색,medium,,,수생 생물 형태 527,수생 생물,0,0,0,0
+item528,items/item528.png,고등어,mackerel,수산물,생선,청록,medium,,,수생 생물 형태 528,수생 생물,0,0,0,0
+item529,items/item529.png,배스,bass,수산물,생선,녹색,medium,,,수생 생물 형태 529,수생 생물,0,0,0,0
+item530,items/item530.png,하늘색 물고기,light blue fish,수산물,생선,하늘색,low,,,수생 생물 형태 530,수생 생물,0,0,0,0
+item531,items/item531.png,녹색 장어,green eel,수산물,장어,녹색,medium,촉수가 아님,,수생 생물 형태 531,수생 생물,0,0,0,0
+item532,items/item532.png,청록 장어,cyan eel,수산물,장어,청록,medium,,,수생 생물 형태 532,수생 생물,0,0,0,0
+item533,items/item533.png,어두운 상어,dark shark,수산물,해양 동물,남색,low,,,수생 생물 형태 533,수생 생물,0,0,0,0
+item534,items/item534.png,생선 뼈,fish skeleton,수산물,부산물,흰색,high,,,물고기 뼈 형태 534,수생 생물,0,0,0,0
+item535,items/item535.png,가오리,stingray,수산물,해양 동물,회색,medium,,,물고기 뼈 형태 535,수생 생물,1,1,0,0
+item536,items/item536.png,흰 돌고래,beluga,수산물,해양 동물,흰색,medium,,,물고기 뼈 형태 536,수생 생물,1,1,0,0
+item537,items/item537.png,아귀,anglerfish,수산물,생선,청록·검정,medium,,,수생 생물 형태 537,수생 생물,0,0,0,0
+item538,items/item538.png,쏠배감펭,lionfish,수산물,생선,빨강,medium,,,수생 생물 형태 538,수생 생물,1,1,0,0
+item539,items/item539.png,회색 복어,grey pufferfish,수산물,생선,회색,low,조개·진주가 아님,,수생 생물 형태 539,수생 생물,0,0,0,0
+item540,items/item540.png,참치,tuna,수산물,생선,청색,low,,,수생 생물 형태 540,수생 생물,0,0,0,0
+item541,items/item541.png,연어,salmon,수산물,생선,분홍,medium,,,수생 생물 형태 541,수생 생물,0,0,0,0
+item542,items/item542.png,쏨뱅이(추정),scorpionfish,수산물,생선,갈색,low,가시 달린 갈색 생물,,수생 생물 형태 542,수생 생물,0,0,0,0
+item543,items/item543.png,녹색 복어(추정),green pufferfish,수산물,생선,녹색,low,,,수생 생물 형태 543,수생 생물,0,0,0,0
+item544,items/item544.png,무지개송어,rainbow trout,수산물,생선,다색,medium,,,수생 생물 형태 544,수생 생물,0,0,0,0
+item545,items/item545.png,황금 잉어,golden koi,수산물,생선,금색,medium,,,수생 생물 형태 545,수생 생물,0,0,0,0
+item546,items/item546.png,강꼬치고기,pike,수산물,생선,녹갈색,low,,,수생 생물 형태 546,수생 생물,0,0,0,0
+item547,items/item547.png,청록 돌고래,cyan dolphin,수산물,해양 동물,청록,low,,,수생 생물 형태 547,수생 생물,0,0,0,0
+item548,items/item548.png,분홍 열대어,pink angelfish,수산물,생선,분홍,medium,,,수생 생물 형태 548,수생 생물,0,0,0,0
+item549,items/item549.png,황금 물고기,golden fish,수산물,생선,노랑,medium,,,수생 생물 형태 549,수생 생물,0,0,0,0
+item550,items/item550.png,가재,crayfish,수산물,갑각류,갈색,medium,,,수생 생물 형태 550,수생 생물,0,0,0,0
+item551,items/item551.png,오징어,squid,수산물,두족류,흰색,medium,,,수생 생물 형태 551,수생 생물,0,0,0,0
+item552,items/item552.png,줄무늬 소라 껍데기,striped conch,수산물,조개·껍데기,주황·빨강,medium,,,수생 생물 형태 552,수생 생물,3,3,0,0
+item553,items/item553.png,날치,flying fish,수산물,생선,청록,low,,,수생 생물 형태 553,수생 생물,0,0,0,0
+item554,items/item554.png,생선 뼈(머리),fish bone with head,수산물,부산물,흰색,high,,,수생 생물 형태 554,수생 생물,0,0,0,0
+item555,items/item555.png,붉은 도미,red snapper,수산물,생선,빨강,low,,,수생 생물 형태 555,수생 생물,0,0,0,0
+item556,items/item556.png,심해 괴어,deep-sea monster fish,수산물,생선,남색,medium,,,광물 형태 556,보석·광물,0,0,0,0
+item557,items/item557.png,금 원석 덩어리,gold nugget,보석·광물,원석,금색,medium,가루가 아님,,광물 형태 557,보석·광물,0,0,0,0
+item558,items/item558.png,큰 황금 덩어리,large gold nugget,보석·광물,원석,노랑,medium,,,광물 형태 558,보석·광물,0,0,0,0
+item559,items/item559.png,녹색 원석,green ore,보석·광물,원석,녹색,medium,,,광물 형태 559,보석·광물,0,0,0,0
+item560,items/item560.png,루비 결정 군집,ruby cluster,보석·광물,원석,빨강,high,,,광물 형태 560,보석·광물,0,0,0,0
+item561,items/item561.png,오팔 원석,opal rough,보석·광물,원석,다색,medium,,,광물 형태 561,보석·광물,0,0,0,0
+item562,items/item562.png,페리도트 원석,peridot rough,보석·광물,원석,연녹색,medium,,,광물 형태 562,보석·광물,0,0,0,0
+item563,items/item563.png,석탄,coal,보석·광물,돌,검정,high,,,광물 형태 563,보석·광물,1,1,0,0
+item564,items/item564.png,돌무더기,stone pile,보석·광물,돌,회색,high,,,광물 형태 564,보석·광물,2,2,0,0
+item565,items/item565.png,흙/점토 덩어리,clay lump,보석·광물,흙,갈색,medium,,,광물 형태 565,보석·광물,0,0,0,0
+item566,items/item566.png,하늘색 결정 막대,pale blue crystal stick,보석·광물,결정,하늘색,medium,분필로도 읽힘,,광물 형태 566,보석·광물,7,7,0,0
+item567,items/item567.png,청록 광석 군집,cyan ore cluster,보석·광물,원석,청록,medium,,,광물 형태 567,보석·광물,0,0,0,0
+item568,items/item568.png,청회색 돌,blue-grey stone,보석·광물,돌,청회색,medium,,,광물 형태 568,보석·광물,0,0,0,0
+item569,items/item569.png,화염 결정,fire crystal,보석·광물,결정,빨강·금,medium,,,광물 형태 569,보석·광물,2,2,0,0
+item570,items/item570.png,주황 산호/녹 덩어리,orange coral,자연물,산호,주황,low,,,광물 형태 570,보석·광물,0,0,0,0
+item571,items/item571.png,빈 금속 양동이,empty pail,용기,양동이,은,high,,sil-571,컵·접시 형태 571,용기·생활 소품,1,1,0,0
+item572,items/item572.png,불·용암 담긴 양동이,pail of lava,용기,양동이,은·주황,medium,국자·수저가 아님,sil-571,컵·접시 형태 572,용기·생활 소품,0,0,0,0
+item573,items/item573.png,물 담긴 양동이,pail of water,용기,양동이,은·청록,high,,sil-571,컵·접시 형태 573,용기·생활 소품,2,2,0,0
+item574,items/item574.png,빈 금속 머그,empty metal mug,용기,컵,은,medium,,sil-574,컵·접시 형태 574,용기·생활 소품,0,0,0,0
+item575,items/item575.png,빨강 물감 통,red paint pail,용기,물감 통,빨강,medium,,sil-574,컵·접시 형태 575,용기·생활 소품,0,0,0,0
+item576,items/item576.png,주황 물감 통,orange paint pail,용기,물감 통,주황,medium,,sil-574,컵·접시 형태 576,용기·생활 소품,0,0,0,0
+item577,items/item577.png,초록 물감 통,green paint pail,용기,물감 통,녹색,medium,,sil-574,컵·접시 형태 577,용기·생활 소품,0,0,0,0
+item578,items/item578.png,파랑 물감 통,blue paint pail,용기,물감 통,파랑,medium,,sil-574,컵·접시 형태 578,용기·생활 소품,0,0,0,0
+item579,items/item579.png,분홍 물감 통,pink paint pail,용기,물감 통,분홍,medium,,sil-574,컵·접시 형태 579,용기·생활 소품,0,0,0,0
+item580,items/item580.png,회색 원반(뚜껑),grey disc lid,생활 소품,기타,회색,low,,sil-580,컵·접시 형태 580,용기·생활 소품,1,1,0,0
+item581,items/item581.png,동화(구리 동전),copper coin,화폐,동전,구리,high,,sil-580,컵·접시 형태 581,용기·생활 소품,1,1,0,0
+item582,items/item582.png,은화,silver coin,화폐,동전,은,high,,sil-580,컵·접시 형태 582,용기·생활 소품,1,1,0,0
+item583,items/item583.png,금화,gold coin,화폐,동전,황금,high,,sil-580,컵·접시 형태 583,용기·생활 소품,1,1,0,0
+item584,items/item584.png,녹색 지폐,green banknote,화폐,지폐,녹색,high,,,화폐 형태 584,화폐 형태,0,0,0,0
+item585,items/item585.png,지폐 뭉치,banknote bundle,화폐,지폐,녹색,medium,,,화폐 형태 585,화폐 형태,0,0,0,0
+item586,items/item586.png,청색 카드/지폐,blue card,화폐,카드,청록,low,,,화폐 형태 586,화폐 형태,0,0,0,0
+item587,items/item587.png,금화 더미,gold coin stack,화폐,동전,황금,high,,,화폐 형태 587,화폐 형태,2,2,0,0
+item588,items/item588.png,뼈,bone,생물 부산물,뼈,베이지,high,,,생물 재료 형태 588,생물 재료,2,2,0,0
+item589,items/item589.png,고기/가죽 조각(추정),meat or leather piece,생물 부산물,기타,분홍갈색,low,,,생물 재료 형태 589,생물 재료,0,0,0,0
+item590,items/item590.png,녹색 점액,green slime,생물 부산물,점액,녹색,medium,,,생물 재료 형태 590,생물 재료,1,1,0,1
+item591,items/item591.png,해골,skull,생물 부산물,뼈,흰색,high,,sil-591,해골 형태 591,생물 재료,1,1,0,0
+item592,items/item592.png,불꽃 해골,flaming skull,생물 부산물,뼈,주황,high,,sil-591,해골 형태 592,생물 재료,1,1,0,0
+item593,items/item593.png,눈알(파랑),blue eyeball,생물 부산물,눈,파랑,high,,sil-301,눈알 형태 593,생물 재료,1,1,0,0
+item594,items/item594.png,눈알(초록),green eyeball,생물 부산물,눈,녹색,high,,sil-301,눈알 형태 594,생물 재료,1,1,0,0
+item595,items/item595.png,눈알(주황),amber eyeball,생물 부산물,눈,주황,high,,sil-301,눈알 형태 595,생물 재료,1,1,0,0
+item596,items/item596.png,눈알(갈색),brown eyeball,생물 부산물,눈,갈색,high,,sil-301,눈알 형태 596,생물 재료,1,1,0,0
+item597,items/item597.png,눈알(붉은),red eyeball,생물 부산물,눈,빨강,high,,sil-301,눈알 형태 597,생물 재료,1,1,0,0
+item598,items/item598.png,기계 해골 머리,robot skull,기계·전자 부품,로봇,흰색·빨강 눈,medium,,sil-301,눈알 형태 598,생물 재료,0,0,0,0
+item599,items/item599.png,녹색 비늘 가죽(끈),green scaled hide,생물 부산물,가죽,녹색,medium,,,생물 재료 형태 599,생물 재료,2,2,0,0
+item600,items/item600.png,갈색 깃털,brown feather,생물 부산물,깃털,갈색,high,,,생물 재료 형태 600,생물 재료,3,3,0,0
+item601,items/item601.png,녹색 깃털,green feather,생물 부산물,깃털,녹색,high,,,생물 재료 형태 601,생물 재료,1,1,0,0
+item602,items/item602.png,분홍 깃털,pink feather,생물 부산물,깃털,분홍,high,,,생물 재료 형태 602,생물 재료,1,1,0,0
+item603,items/item603.png,심장,heart organ,생물 부산물,장기,빨강,medium,,,생물 재료 형태 603,생물 재료,0,0,0,0
+item604,items/item604.png,뇌,brain,생물 부산물,장기,분홍,high,,,생물 재료 형태 604,생물 재료,0,0,0,0
+item605,items/item605.png,붉은 뿔/발톱,red horn,생물 부산물,뿔,빨강,low,혀가 아님,,생물 재료 형태 605,생물 재료,0,0,0,0
+item606,items/item606.png,갑각 꼬리(추정),segmented tail,생물 부산물,기타,주황,low,,,형태 확인용 606,미분류,0,0,0,0
+item607,items/item607.png,문어 촉수,octopus tentacle,생물 부산물,촉수,보라,high,,,형태 확인용 607,미분류,1,1,0,0
+item608,items/item608.png,간/신장,liver,생물 부산물,장기,갈색,medium,,,형태 확인용 608,미분류,0,0,0,0
+item609,items/item609.png,흰 어금니,white molar,생물 부산물,이빨,흰색,high,,sil-609,이빨 형태 609,생물 재료,2,2,0,0
+item610,items/item610.png,불꽃 어금니,flame molar,생물 부산물,이빨,주황,medium,,sil-609,이빨 형태 610,생물 재료,1,1,0,0
+item611,items/item611.png,흰 뿔,white horn,생물 부산물,뿔,흰색,high,,sil-611,생물 재료 형태 611,생물 재료,0,0,0,0
+item612,items/item612.png,주황 뿔,orange horn,생물 부산물,뿔,주황,high,,sil-611,생물 재료 형태 612,생물 재료,2,2,0,0
+item613,items/item613.png,붉은 뿔,red horn,생물 부산물,뿔,빨강,high,,sil-613,형태 확인용 613,미분류,0,0,0,0
+item614,items/item614.png,청록 뿔,cyan horn,생물 부산물,뿔,청록,high,,sil-613,형태 확인용 614,미분류,0,0,0,0
+item615,items/item615.png,녹색 뿔,green horn,생물 부산물,뿔,녹색,high,,sil-613,생물 재료 형태 615,생물 재료,0,0,0,0
+item616,items/item616.png,황금 뿔,golden horn,생물 부산물,뿔,황금,high,,sil-613,생물 재료 형태 616,생물 재료,0,0,0,0
+item617,items/item617.png,똥,poop,생물 부산물,기타,갈색,high,,,생물 재료 형태 617,생물 재료,0,0,0,0
+item618,items/item618.png,화염 구슬,fire orb,보석·광물,구슬,주황·분홍,medium,,sil-301,생물 재료 형태 618,생물 재료,2,2,0,0
+item619,items/item619.png,어둠 구슬,dark orb,보석·광물,구슬,검정·청록,high,,sil-301,생물 재료 형태 619,생물 재료,1,1,0,0
+item620,items/item620.png,화염 덩어리/운석,fire meteor,보석·광물,원석,빨강·노랑,low,닻고리 아님,,생물 재료 형태 620,생물 재료,0,0,0,0
+item621,items/item621.png,주황 깃털(넓은),orange feather,생물 부산물,깃털,주황,medium,,,생물 재료 형태 621,생물 재료,0,0,0,0
+item622,items/item622.png,주황 깃털(가는),thin orange feather,생물 부산물,깃털,주황,medium,,,생물 재료 형태 622,생물 재료,0,0,0,0
+item623,items/item623.png,박쥐 날개,bat wing,생물 부산물,날개,회색,high,,,생물 재료 형태 623,생물 재료,2,2,0,1
+item624,items/item624.png,박쥐 날개(변형),bat wing alt,생물 부산물,날개,회색,high,,,생물 재료 형태 624,생물 재료,2,2,0,1
+item625,items/item625.png,뼈 더미(해골),bone pile,생물 부산물,뼈,흰색,high,,,생물 재료 형태 625,생물 재료,1,1,0,0
+item626,items/item626.png,입술(혀),lips,생물 부산물,장기,빨강,medium,,,생물 재료 형태 626,생물 재료,1,1,0,0
+item627,items/item627.png,폐,lungs,생물 부산물,장기,분홍,high,,,생물 재료 형태 627,생물 재료,1,1,0,0
+item628,items/item628.png,발톱(흰 끝),talon,생물 부산물,발톱,주황·흰색,medium,,,생물 재료 형태 628,생물 재료,1,1,0,1
+item629,items/item629.png,베이지 뿔,beige horn,생물 부산물,뿔,베이지,medium,,,생물 재료 형태 629,생물 재료,2,2,0,0
+item630,items/item630.png,위(장기),stomach,생물 부산물,장기,주황,medium,주머니가 아님,,생물 재료 형태 630,생물 재료,1,1,0,1
+item631,items/item631.png,거미,spider,생물 부산물,곤충,검정,high,덫 아님,,생물 재료 형태 631,생물 재료,2,2,0,1
+item632,items/item632.png,녹색 껍질/비늘(추정),green shell piece,생물 부산물,비늘,녹색,low,,,생물 재료 형태 632,생물 재료,2,2,0,0
+item633,items/item633.png,늑대 머리,wolf head,생물 부산물,기타,회색,medium,,,형태 확인용 633,미분류,1,1,0,1
+item634,items/item634.png,애벌레,caterpillar,생물 부산물,곤충,녹색,medium,,,형태 확인용 634,미분류,1,1,0,0
+item635,items/item635.png,긴 뼈,long bone,생물 부산물,뼈,베이지,high,,,생물 재료 형태 635,생물 재료,1,1,0,0
+item636,items/item636.png,짐승 발(발톱),beast paw,생물 부산물,발톱,갈색,medium,,,생물 재료 형태 636,생물 재료,1,1,0,0
+item637,items/item637.png,뿔/엄니,tusk,생물 부산물,뿔,주황갈색,medium,,,생물 재료 형태 637,생물 재료,2,2,0,0
+item638,items/item638.png,화염 장식검,ornate fire sword,무기,검,화염·금,high,바늘이 아님,,무기 638,무기·전투 장비,0,0,0,0
+item639,items/item639.png,루비 날개 검,ruby winged sword,무기,검,루비·금,high,,,무기 639,무기·전투 장비,0,0,0,0
+item640,items/item640.png,목검,wooden sword,무기,검,나무,high,,,무기 640,무기·전투 장비,2,2,1,1
+item641,items/item641.png,불꽃 검(흰 날끝),flame tip sword,무기,검,화염,medium,,,무기 641,무기·전투 장비,0,0,0,0
+item642,items/item642.png,덩굴 열매 검,berry vine sword,무기,검,자연·녹색,high,,,무기 642,무기·전투 장비,0,0,0,0
+item643,items/item643.png,마계 장검,demonic longsword,무기,대검,자홍,high,,,무기 643,무기·전투 장비,2,2,0,0
+item644,items/item644.png,황금 불꽃검,golden flame sword,무기,검,황금,medium,,,무기 644,무기·전투 장비,0,0,0,0
+item645,items/item645.png,은 검(금 손잡이),silver sword,무기,검,은·금,high,,,무기 645,무기·전투 장비,2,2,0,0
+item646,items/item646.png,청록 곡도,cyan curved blade,무기,곡도,청록·흰색,medium,,,무기 646,무기·전투 장비,4,2,0,0
+item647,items/item647.png,보석 장식 장검,jeweled longsword,무기,검,다색,high,,,무기 647,무기·전투 장비,1,1,0,1
+item648,items/item648.png,천사 날개 검,angel winged sword,무기,검,흰색·금,high,,,무기 648,무기·전투 장비,0,0,0,0
+item649,items/item649.png,장식 은검(날개),ornate winged silver sword,무기,검,은·금,high,,,무기 649,무기·전투 장비,1,1,0,1
+item650,items/item650.png,마안 검,demon eye sword,무기,검,검정·빨강,high,,,무기 650,무기·전투 장비,0,0,0,0
+item651,items/item651.png,키위 단면,kiwi slice,음식,과일,녹색,medium,,,원형 소품 651,기타 소품,0,0,0,0
+item652,items/item652.png,구운 밤(추정),roasted chestnut,음식,식재료,갈색,low,,,원형 소품 652,기타 소품,0,0,0,0
+item653,items/item653.png,죽/밥 그릇,bowl of porridge,음식,요리,흰색·갈색,medium,,,용기 653,용기·생활 소품,1,1,0,0
+item654,items/item654.png,빈 그릇,empty bowl,용기,그릇,갈색,high,,,용기 654,용기·생활 소품,3,3,0,0
+item655,items/item655.png,브라우니 블록(추정),brownie block,음식,과자·디저트,갈색,low,,sil-655,형태 확인용 655,미분류,0,0,0,0
+item656,items/item656.png,붉은 케이크 블록(추정),red cake block,음식,과자·디저트,빨강,low,,sil-655,형태 확인용 656,미분류,0,0,0,0
+item657,items/item657.png,큰 딸기,large strawberry,음식,과일,빨강,medium,,,음식·식재료 657,음식·식재료,0,0,0,0
+item658,items/item658.png,감자튀김(컵),fries cup,음식,요리,빨강·노랑,high,,,음식·식재료 658,음식·식재료,0,0,0,0
+item659,items/item659.png,황금빛 튀김(추정),golden fritter,음식,요리,노랑,low,,,용기 659,용기·생활 소품,0,0,0,0
+item660,items/item660.png,팝콘,popcorn,음식,과자·디저트,흰색,medium,,,음식·식재료 660,음식·식재료,0,0,0,0
+item661,items/item661.png,파인애플,pineapple,음식,과일,노랑,high,,,음식·식재료 661,음식·식재료,0,0,0,0
+item662,items/item662.png,분홍 아이싱 도넛,pink iced donut,음식,과자·디저트,분홍,medium,,sil-301,형태 확인용 662,미분류,1,1,0,0
+item663,items/item663.png,황금 책,golden book,문서·책,책,주황·금,high,,,형태 확인용 663,미분류,3,3,0,0
+item664,items/item664.png,짙은 갈색 깃털,dark brown feather,생물 부산물,깃털,갈색,high,,sil-664,깃털 형태 664,생물 재료,1,1,0,0
+item665,items/item665.png,긴 녹색 깃털,long green feather,생물 부산물,깃털,녹색,high,,sil-664,깃털 형태 665,생물 재료,1,1,0,0
+item666,items/item666.png,붉은 깃털,red feather,생물 부산물,깃털,빨강,high,,sil-664,깃털 형태 666,생물 재료,1,1,0,0
+item667,items/item667.png,회색 뼈,grey bone,생물 부산물,뼈,회색,high,,,뼈 형태 667,생물 재료,1,1,0,0
+item668,items/item668.png,통나무,log,식물·목재,목재,갈색,medium,,sil-668,말린 묶음 668,기타 소품,0,0,0,0
+item669,items/item669.png,종이 두루마리(말린),paper roll,문서·책,두루마리,흰색,medium,,sil-668,말린 묶음 669,기타 소품,7,7,0,0
+item670,items/item670.png,구운 고구마(추정),roasted sweet potato,음식,요리,빨강·주황,low,,,생물 재료 형태 670,생물 재료,0,0,0,0
+item671,items/item671.png,양배추,cabbage,음식,채소,녹색,medium,,,생물 재료 형태 671,생물 재료,0,0,0,0
+item672,items/item672.png,쌍안경(추정),binoculars,도구,광학,청록,low,,,광물 형태 672,보석·광물,1,1,0,0
+item673,items/item673.png,황금 열쇠,gold key,도구,열쇠,황금,high,,,열쇠 673,도구,2,2,0,0
+item674,items/item674.png,황금 열쇠(붉은 술),gold key with tassel,도구,열쇠,황금·빨강,high,,,열쇠 674,도구,1,1,0,0
+item675,items/item675.png,은 열쇠,silver key,도구,열쇠,은,high,,,열쇠 675,도구,2,2,0,0
+item676,items/item676.png,흰 어금니(큰),large white molar,생물 부산물,이빨,흰색,high,,,이빨 형태 676,생물 재료,1,1,0,0
+item677,items/item677.png,불꽃 어금니(큰),large flame molar,생물 부산물,이빨,주황,medium,,,이빨 형태 677,생물 재료,1,1,0,0

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>items 아이콘 카탈로그</title>
+<style>
+  :root { --bg:#f4f2ee; --card:#fff; --ink:#22201c; --muted:#6d675e; --line:#ddd7cc; --bad:#b3261e; --weak:#a86400; --ok:#2f6b3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  input, select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  input[type=search] { width:240px; }
+  label.chk { display:flex; gap:4px; align-items:center; color:var(--muted); }
+  #count { color:var(--muted); margin-left:auto; }
+  main { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; padding:16px 20px 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:6px; }
+  .card.mismatch { border-color:var(--bad); }
+  .card.weak { border-color:#e0b46a; }
+  .top { display:flex; gap:10px; align-items:flex-start; }
+  .img { width:64px; height:64px; flex:none; background:repeating-conic-gradient(#c9c9c9 0 25%, #e8e8e8 0 50%) 0 0/16px 16px; border-radius:4px; }
+  .img img { width:64px; height:64px; image-rendering:pixelated; display:block; }
+  .num { color:var(--muted); font-size:12px; }
+  .ko { font-weight:600; }
+  .meta { color:var(--muted); font-size:12px; }
+  .conf-low { color:var(--weak); }
+  .uses, .rev { font-size:12px; }
+  .uses summary { cursor:pointer; color:var(--muted); }
+  .uses ul { margin:4px 0 0; padding-left:16px; max-height:140px; overflow:auto; }
+  .rev div { margin-top:3px; }
+  .tag { display:inline-block; font-size:11px; padding:0 5px; border-radius:3px; color:#fff; margin-right:4px; }
+  .tag.mismatch { background:var(--bad); } .tag.weak { background:var(--weak); } .tag.fixed { background:var(--ok); }
+  .rev .done { color:var(--muted); text-decoration:line-through; }
+  .sugg img { width:24px; height:24px; image-rendering:pixelated; vertical-align:middle; margin-left:2px; background:#ddd; border-radius:2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>items 아이콘 카탈로그</h1>
+  <input type="search" id="q" placeholder="이름·번호·사용처 검색">
+  <select id="cat"><option value="">전체 대분류</option></select>
+  <select id="flt">
+    <option value="">전체</option>
+    <option value="used">게임에서 사용 중</option>
+    <option value="unused">미사용</option>
+    <option value="mismatch">남은 불일치(mismatch)</option>
+    <option value="weak">남은 부정확(weak)</option>
+    <option value="fixed">수정 완료</option>
+    <option value="low">판독 확신 낮음</option>
+  </select>
+  <span id="count"></span>
+</header>
+<main id="grid"></main>
+<script src="catalog-data.js"></script>
+<script>
+  // 이미지는 리포의 dist/assets/icon-db/items 를 상대 경로로 읽는다.
+  const IMG = n => `../../dist/assets/icon-db/items/item${n}.png`;
+  const data = window.ITEM_CATALOG || [];
+  const $ = id => document.getElementById(id);
+  const cats = [...new Set(data.map(d => d.cat))];
+  for (const c of cats) $('cat').insertAdjacentHTML('beforeend', `<option>${c}</option>`);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+  function card(d) {
+    const open = d.review.filter(r => r.status === 'open');
+    const worst = open.some(r => r.verdict === 'mismatch') ? 'mismatch' : open.length ? 'weak' : '';
+    const rev = d.review.map(r => {
+      const sug = r.suggested ? `<span class="sugg"> → ${r.suggested.split(',').map(s => `<img title="${s}" src="${IMG(s.slice(4))}">`).join('')}</span>` : '';
+      if (r.status === 'fixed') return `<div><span class="tag fixed">수정됨</span><span class="done">${esc(r.key)} — ${esc(r.note)}</span></div>`;
+      return `<div><span class="tag ${r.verdict}">${r.verdict}</span>${esc(r.key)} — ${esc(r.note)}${sug}</div>`;
+    }).join('');
+    const uses = d.uses.length
+      ? `<details class="uses"><summary>코드 사용 ${d.uses.length}곳</summary><ul>${d.uses.map(u => `<li>${esc(u)}</li>`).join('')}</ul></details>`
+      : `<div class="meta">코드 사용 없음</div>`;
+    return `<div class="card ${worst}">
+      <div class="top"><div class="img"><img src="${IMG(d.num)}" alt=""></div>
+        <div><div class="num">${d.id}${d.sil ? ' · ' + d.sil : ''}</div>
+          <div class="ko">${esc(d.ko)}</div>
+          <div class="meta">${esc(d.en)}</div>
+          <div class="meta">${esc(d.cat)} › ${esc(d.sub)} · ${esc(d.var)} · <span class="${d.conf === 'low' ? 'conf-low' : ''}">${d.conf}</span></div>
+        </div></div>
+      ${d.note ? `<div class="meta">${esc(d.note)}</div>` : ''}
+      ${d.legacy ? `<div class="meta">기존 라벨: ${esc(d.legacy)}</div>` : ''}
+      ${rev ? `<div class="rev">${rev}</div>` : ''}
+      ${uses}
+    </div>`;
+  }
+
+  function render() {
+    const q = $('q').value.trim().toLowerCase(), cat = $('cat').value, f = $('flt').value;
+    const list = data.filter(d => {
+      if (cat && d.cat !== cat) return false;
+      if (f === 'used' && !d.uses.length) return false;
+      if (f === 'unused' && d.uses.length) return false;
+      if (f === 'mismatch' && !d.review.some(r => r.verdict === 'mismatch' && r.status === 'open')) return false;
+      if (f === 'weak' && !d.review.some(r => r.verdict === 'weak' && r.status === 'open')) return false;
+      if (f === 'fixed' && !d.review.some(r => r.status === 'fixed')) return false;
+      if (f === 'low' && d.conf !== 'low') return false;
+      if (!q) return true;
+      return [d.id, d.ko, d.en, d.sub, d.var, d.note, d.legacy, ...d.uses].join(' ').toLowerCase().includes(q);
+    });
+    $('grid').innerHTML = list.map(card).join('');
+    $('count').textContent = `${list.length} / ${data.length}`;
+  }
+  for (const id of ['q', 'cat', 'flt']) $(id).addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>

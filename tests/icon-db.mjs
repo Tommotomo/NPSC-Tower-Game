@@ -66,7 +66,7 @@ test('folder router assigns each icon folder appropriately for items and dynamic
   const cases = [
     [{name: '분필', category: '도구', subcategory: '현장 도구'}, 'items', './assets/icon-db/items/item566.png'],
     [{name: '로프', category: '도구', subcategory: '현장 도구'}, 'items', './assets/icon-db/items/item401.png'],
-    [{name: '귀로 표식 분필', category: '도구', subcategory: '현장 도구'}, 'items', './assets/icon-db/items/item341.png'],
+    [{name: '귀로 표식 분필', category: '도구', subcategory: '현장 도구'}, 'items', './assets/icon-db/items/item566.png'],
     [{name: '첫비의 물뿌리개', category: '장비', subcategory: '아티팩트'}, 'farming', './assets/icon-db/farming/085_MysticalWateringCan.png'],
     [{name: '철제 프라이팬', category: '장비', subcategory: '무기'}, 'farming', './assets/icon-db/farming/130_FryingPan.png'],
     [{name: '마도서', category: '장비', subcategory: '무기'}, 'items', './assets/icon-db/items/item378.png'],
