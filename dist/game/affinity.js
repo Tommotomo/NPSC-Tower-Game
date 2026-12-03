@@ -17,7 +17,18 @@ const confirmedScores = new Map([
 ]);
 export const affinityEventPoints = Object.freeze({insult:-12, betrayal:-35, apology:8, reconcile:20});
 const tierAt = score => tiers.findLastIndex(tier=>score>=tier.min);
-const declarationKey = text => text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]+/gu,'');
+// The affinity replay normalizes every declaration in the chronicle on each
+// render. The result depends only on the text, so remember recent answers.
+const declarationKeys = new Map();
+const declarationKey = text => {
+  let key = declarationKeys.get(text);
+  if (key === undefined) {
+    key = text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]+/gu,'');
+    if (declarationKeys.size >= 4000) declarationKeys.clear();
+    declarationKeys.set(text,key);
+  }
+  return key;
+};
 const naturalDailyLimit = 6;
 const dailyGainLimit = 10;
 const companionshipMinutes = 24 * 60;

@@ -4,7 +4,7 @@ import {confirmSceneTravel} from './ui/scene-travel.js';
 import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
 void import('./ui/scene/vendor/components/select.js');
-import {withDerivedCache} from './game/derived-cache.js';
+import {derivedView, withDerivedCache} from './game/derived-cache.js';
 import {createAnswerCache} from './game/answer-cache.js';
 import {withRegenerationGuidance} from './game/regeneration-guidance.js';
 import {promptRegeneration,dismissRegenerationDialog} from './ui/regeneration-dialog.js';
@@ -566,10 +566,12 @@ async function fetchSceneReply({basic=false,regenerate=false,instructions=''} = 
     !state.pendingReply && currentRegenerationTarget(state)?.token===target.token);
   const beforePlace = state.place;
   const beforeLogLen = state.log.length;
-  const beforeEncounters = activeEncounterDetails(state);
-  const beforeLevel = getJobView(state).level;
+  const {beforeEncounters, beforeLevel, readyBefore} = withDerivedCache(() => ({
+    beforeEncounters: activeEncounterDetails(state),
+    beforeLevel: getJobView(state).level,
+    readyBefore: new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id)),
+  }));
   const cached = !basic && answerCache.read(slot,id);
-  const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
   if (basic) sending = true;
   else {
     activeReplyKind = cached ? 'save' : regenerate ? 'regenerate' : 'generate';
@@ -640,7 +642,7 @@ async function fetchSceneReply({basic=false,regenerate=false,instructions=''} = 
         if (localReplacement || answerCache.read(slot,id)) notice(message);
         else { replyError = message; sfx.play('fail'); }
       });
-      if (saved) {
+      if (saved) withDerivedCache(() => {
         answerCache.clear(slot);
         if (regenerationDraft?.slot===slot && regenerationDraft.key===id) regenerationDraft=null;
         announce(state.turn + (target ? '턴 장면을 다시 받았어.' : basic ? '턴 장면을 기본 서술로 마쳤어.' : '턴 장면이 도착했어.'));
@@ -669,7 +671,7 @@ async function fetchSceneReply({basic=false,regenerate=false,instructions=''} = 
           else if (state.place !== beforePlace && pending.scene?.place === beforePlace) sfx.play('footstep');
           else sfx.play('arrive');
         }
-      }
+      });
     },target ? state.revision : undefined);
   } catch (error) {
     replyError = error.message || '장면을 받지 못했어. 같은 턴으로 다시 시도할 수 있어.';
@@ -1010,7 +1012,8 @@ function renderInfoWindow(id,host,selectedCompanion) {
       selectedItem:fieldTab === 'bag' ? fieldBagItem : null,selectedShopItem:fieldTab === 'shop' ? fieldShopItem : null,shopId:fieldShopId,tradeMode:fieldTradeMode,
       search:fieldSearch[fieldTab] || '',usableOnly:fieldUsableOnly,sort:fieldSort[fieldTab] || 'default'}); break;
     case 'journal':
-      body = journalView(ctx);
+      // The journal lists the whole chronicle. Reuse it while the record and search are unchanged.
+      body = derivedView(state,'journal:'+JSON.stringify(ctx.search),()=>journalView(ctx));
       if (refreshOpenJournal(host,body)) return;
       break;
     case 'companion':
@@ -1374,9 +1377,12 @@ async function chooseScene(kind, destination, renderedTurn) {
   clearPendingRewindUndo();
   const prevPlace = state.place;
   const prevLogLen = state.log.length;
-  const beforeEncounters = activeEncounterDetails(state);
-  const beforeLevel = getJobView(state).level;
-  const readyBefore = new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id));
+  // The last render already derived these views for the current record.
+  const {beforeEncounters, beforeLevel, readyBefore} = withDerivedCache(() => ({
+    beforeEncounters: activeEncounterDetails(state),
+    beforeLevel: getJobView(state).level,
+    readyBefore: new Set(fieldView(state).quests.filter(q => q.status === 'ready').map(q => q.id)),
+  }));
   sending = true;
   let committed;
   try {
@@ -1393,13 +1399,13 @@ async function chooseScene(kind, destination, renderedTurn) {
   const roll = added.find(entry => entry.role === 'roll');
   const nextPlace = state.pendingReply?.scene?.place || state.place;
   const moved = kind === 'move' || nextPlace !== prevPlace;
-  const combatSteps = combatSfxForTurn(added, {
+  const combatSteps = withDerivedCache(() => combatSfxForTurn(added, {
     beforeEncounters,
     afterEncounters: resolvedHere ? activeEncounterDetails(state) : beforeEncounters,
     beforeLevel,
     afterLevel: resolvedHere ? getJobView(state).level : beforeLevel,
     phase: resolvedHere ? 'local' : 'dispatch',
-  });
+  }));
   if (innStay) {
     sfx.play('combatHeal');
   } else if (combatSteps.length) {
@@ -1419,7 +1425,8 @@ async function chooseScene(kind, destination, renderedTurn) {
   notebookOpen = false;
   fieldFeedback = '';
   replyError = '';
-  const refresh = () => {
+  // One derived scope covers the render and the quest notice that follows it.
+  const refresh = () => withDerivedCache(() => {
     show();
     if (innStay) content.querySelector('[data-act="inn-open"]')?.focus({preventScroll:true});
     else if (camping) content.querySelector('[data-act="campfire-open"]')?.focus({preventScroll:true});
@@ -1432,7 +1439,7 @@ async function chooseScene(kind, destination, renderedTurn) {
       const latestPlayer = state.log.findLast(entry => entry.role === 'player' && entry.turn === state.turn);
       notifyTurnFieldChanges(readyBefore, latestPlayer?.id);
     }
-  };
+  });
   if (useAI && state.pendingReply) void fetchSceneReply();
   if (dialog.open) closePanel(refresh); else refresh();
 }

@@ -4,7 +4,8 @@ import {combatRecoveryAction} from './expedition-combat.js';
 import {usesLegacyCombatRules} from './combat-rules.js';
 
 export function combatRecoveryItems(state) {
-  const unlocked={...state,pendingReply:undefined};
+  // A waiting reply only locks the bag. Reuse the render's field view when nothing waits.
+  const unlocked=state.pendingReply==null ? state : {...state,pendingReply:undefined};
   return fieldView(unlocked).bag.flatMap(item=>{
     if (!item.consumable || item.action!=='use' || !(item.quantity>0)) return [];
     const effect=itemRecovery(item,true);

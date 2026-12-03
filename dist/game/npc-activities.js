@@ -1,6 +1,7 @@
 import {placeById} from './data.js';
 import {partyRoster,travellingParty,validPartyName} from './party.js';
 import {characterAffinities} from './affinity.js';
+import {derivedView} from './derived-cache.js';
 import {NPC_GROWTH_PROFILES,npcGrowthProfile} from './npc-growth-data.js';
 import {awardNpcXp,completeNpcTraining,npcProgress,npcTrainingReadiness} from './npc-progression.js';
 
@@ -21,8 +22,10 @@ const goalId=(name,rank,mode)=>'npc-goal:'+mode+':'+name+':'+rank;
 function activityRelations(state) {
   // Prose previews can include unattached narration without a committed turn.
   // Such rows are not relationship evidence and must not match a missing checkpoint.
-  const log=(state.log ?? []).filter(line=>Number.isSafeInteger(line?.turn));
-  return characterAffinities({...state,log});
+  // Committed chronicles already satisfy the filter, so they share the cached replay.
+  const all=state.log ?? [];
+  if (all.every(line=>Number.isSafeInteger(line?.turn))) return characterAffinities(state);
+  return derivedView(state,'activityRelations',()=>characterAffinities({...state,log:all.filter(line=>Number.isSafeInteger(line?.turn))}));
 }
 
 function store(state,activities) {

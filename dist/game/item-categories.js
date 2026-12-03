@@ -336,7 +336,21 @@ export function isValidSubcategory(subcategory) {
   return clean.length > 0;
 }
 
-export function normalizeItemCategory({
+// Category metadata depends only on these five strings. Bags and shops
+// normalize the same items on every render, so keep recent answers.
+const categoryCache = new Map();
+export function normalizeItemCategory(input = {}) {
+  const {category = '', subcategory = '', name = '', description = '', fallbackCategory = '기념품'} = input ?? {};
+  const key = [category,subcategory,name,description,fallbackCategory].map(v => typeof v === 'string' ? v : typeof v + ':' + String(v)).join('\u0001');
+  const hit = categoryCache.get(key);
+  if (hit) return {...hit};
+  const result = computeItemCategory({category,subcategory,name,description,fallbackCategory});
+  if (categoryCache.size >= 3000) categoryCache.clear();
+  categoryCache.set(key,Object.freeze({...result}));
+  return result;
+}
+
+function computeItemCategory({
   category = '',
   subcategory = '',
   name = '',

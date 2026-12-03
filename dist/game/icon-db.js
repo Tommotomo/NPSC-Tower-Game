@@ -686,8 +686,27 @@ const IS_MAGIC_CHARM = /주문서|마법진|결계\s*부적|소환\s*부적|마�
 /**
  * Determine which icon-db folder owns this item and return its folder key + resolved path.
  */
+// Icon choice is a pure function of the normalized fields (pickFrom hashes a
+// stable seed). Bags, shops and status panels resolve the same items on every
+// render, so keep recent answers keyed by those fields.
+const iconEntryCache = new Map();
+function iconEntryKey(f) {
+  const effect = f.effect ? '1' + (typeof f.effect === 'object' ? String(f.effect.resource ?? '') : '') : '0';
+  return [f.id,f.name,f.category,f.subcategory,f.usage,f.description,f.categoryId,f.slot,f.weaponType,f.weaponQuality,effect].join('\u0001');
+}
+
 export function resolveItemIconEntry(input = {}) {
   const f = normalizeFields(input);
+  const key = iconEntryKey(f);
+  const hit = iconEntryCache.get(key);
+  if (hit) return {...hit};
+  const entry = computeItemIconEntry(f);
+  if (iconEntryCache.size >= 3000) iconEntryCache.clear();
+  iconEntryCache.set(key,Object.freeze({...entry}));
+  return entry;
+}
+
+function computeItemIconEntry(f) {
   const seed = f.name || f.id || f.subcategory || f.category;
 
   // Catalog weapons carry a verified family/quality image through shops, bags,

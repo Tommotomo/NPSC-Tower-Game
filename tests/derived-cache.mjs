@@ -42,3 +42,21 @@ test('RP focus control is disabled while a reply is pending', () => {
   state.pendingReply={id:'waiting'};
   assert.match(rpFocusButton(state), / disabled/);
 });
+
+test('an unchanged record reuses derived data across renders until its contents change', () => {
+  const state=createGame({name:'검증'});
+  const first=withDerivedCache(()=>fieldView(state));
+  // Panel toggles and typing redraw the same record without recomputing.
+  state.ui.draft='아직 보내지 않은 문장';
+  assert.equal(withDerivedCache(()=>fieldView(state)),first);
+  // A new chronicle line or a replaced entry invalidates the kept result.
+  state.log.push({...state.log.at(-1),id:'appended'});
+  const appended=withDerivedCache(()=>fieldView(state));
+  assert.notEqual(appended,first);
+  state.log[0]={...state.log[0]};
+  assert.notEqual(withDerivedCache(()=>fieldView(state)),appended);
+  // Any persisted UI choice other than typing also invalidates it.
+  const before=withDerivedCache(()=>fieldView(state));
+  state.ui.rpFocus=!state.ui.rpFocus;
+  assert.notEqual(withDerivedCache(()=>fieldView(state)),before);
+});
