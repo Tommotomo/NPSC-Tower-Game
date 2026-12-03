@@ -38,6 +38,20 @@ test('zone boss health and upper floor observations use the recorded encounter d
   assert.equal(upper.appearance,floorByNumber(11).environment);
 });
 
+test('40F previews the new boss and resumes an existing encounter after a full retreat',()=>{
+  const state=entered({sheet:{level:'73'}});
+  state.place='tower40';
+  Object.assign(state.tower,{activeFloor:40,observedFloors:[40]});
+  const bossStats=()=>{
+    const {maxHp,power}=activeCombatTarget(state);
+    return [maxHp,power];
+  };
+  assert.deepEqual(bossStats(),[601,31]);
+  // A full retreat removes enemyHp. The receipt alone must retain the old scale.
+  state.log.push({role:'system',combatTactic:{floor:40,kind:'retreat',recoveredHp:181}});
+  assert.deepEqual(bossStats(),[181,26]);
+});
+
 function firstZoneBoss() {
   const s=entered({sheet:{stats:{DEX:13,LUK:20,INT:10,WIS:15,VIT:10},resources:{hp:100,maxHp:100}}});
   for (let floor=1;floor<=10;floor++) {
@@ -451,7 +465,7 @@ test('peaceful encounters and the token gate remain authored, and malformed enem
     assert.equal(activeCombatTarget(state),null);
   }
   const upper={...s,place:'tower176',tower:{...s.tower,activeFloor:176,observedFloors:[176],clearedFloors:[]}};
-  assert.equal(activeCombatTarget(upper).maxHp,397);
+  assert.equal(activeCombatTarget(upper).maxHp,1227);
   const inherited=structuredClone(s);
   delete inherited.tower.enemyHp;
   assert.deepEqual(restoreRecord(inherited).tower.enemyHp,{});

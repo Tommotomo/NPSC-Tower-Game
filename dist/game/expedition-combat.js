@@ -57,8 +57,30 @@ const opponents=new Map(TOWER_FLOORS.filter(floor=>combatFloors.has(floor.floor)
     const power=floor.floor<=10
       ? 14+(floor.isZoneBoss ? 4 : 0)
       : 14+tier*2+(floor.isZoneBoss ? 6 : 0);
-    return [floor.floor,{floor:floor.floor,name:floor.boss,isZoneBoss:floor.isZoneBoss,originalHp,previousMaxHp,maxHp,power}];
+    // Preserve the introductory forest; later enemies must survive grown stats
+    // and companion assists long enough for defense and boss tells to matter.
+    const ascent=Math.max(0,floor.floor-10);
+    const balancedMaxHp=maxHp+ascent*(floor.isZoneBoss ? 14 : 5);
+    const balancedPower=power+Math.min(8,Math.ceil(ascent/6));
+    return [floor.floor,{floor:floor.floor,name:floor.boss,isZoneBoss:floor.isZoneBoss,originalHp,previousMaxHp,maxHp,power,balancedMaxHp,balancedPower}];
   }));
+
+// The first exchange fixes the balance for this encounter, including retreats.
+// Pending pre-update scenes keep their promised numbers before their first log.
+export function encounterBalanceVersion(state,floor=state.tower?.activeFloor) {
+  const matches=row=>row?.role==='system'&&(row.combatHit?.floor===floor||row.combatTactic?.floor===floor||row.enemyStrike?.floor===floor);
+  const row=state.log?.findLast(matches)||state.pendingReply?.scene?.log?.find(matches);
+  if(!row) return state.tower?.enemyHp?.[floor]!=null ? 1 : 2;
+  return (row.combatHit||row.combatTactic||row.enemyStrike).balanceVersion??1;
+}
+
+function encounterOpponent(state,floor) {
+  const foe=opponents.get(floor);
+  return foe&&encounterBalanceVersion(state,floor)===2
+    ? {...foe,maxHp:foe.balancedMaxHp,power:foe.balancedPower} : foe;
+}
+
+const balanceReceipt=state=>encounterBalanceVersion(state)===2?{balanceVersion:2}:{};
 
 export function combatVictoryBonus(floor) {
   const foe=opponents.get(floor);
@@ -83,8 +105,9 @@ export function retreatOutcome(state,target,crisis) {
 export function applyCombatRetreat(state,tactic) {
   if (!tactic || tactic.kind!=='retreat') return;
   if (Number.isInteger(tactic.recoveredHp)) {
-    const foe=opponents.get(tactic.floor);
-    if (foe && tactic.recoveredHp>=foe.maxHp) delete state.tower.enemyHp[tactic.floor];
+    const foe=encounterOpponent(state,tactic.floor);
+    const maximum=foe&&encounterMaximum(foe,state.tower.enemyHp[tactic.floor],state.log,EXCHANGE_VERSION);
+    if (foe && tactic.recoveredHp>=maximum) delete state.tower.enemyHp[tactic.floor];
     else if (tactic.recoveredHp>0) state.tower.enemyHp[tactic.floor]=tactic.recoveredHp;
   }
   if (tactic.coinLoss>0 && Number.isSafeInteger(state.field?.coins)) {
@@ -191,7 +214,7 @@ export function environmentalCombatModifiers(state) {
 }
 
 function enemyStrike(state,floor,kind,legacy=false,{guarded=false,staggered=false,legacyLevels=false}={}) {
-  const foe=opponents.get(floor);
+  const foe=encounterOpponent(state,floor);
   const target=strikeTarget(state,kind==='counter' && !legacy,{legacyLevels});
   const isPlayer=target.kind==='player';
   const pool=isPlayer ? playResource(state,'hp') : companionHealth(state,target.name,{legacyLevels});
@@ -212,11 +235,12 @@ function enemyStrike(state,floor,kind,legacy=false,{guarded=false,staggered=fals
     : bossCounter==='heavy' ? Math.ceil(rawDamage*1.25) : rawDamage;
   const damage=Math.min(pool.current,adjusted);
   return {kind,floor,damage,hp:pool.current-damage,target,
+    ...(encounterBalanceVersion(state,floor)===2?{balanceVersion:2}:{}),
     ...(guarded ? {guarded:true} : staggered ? {staggered:true} : {}),...(bossCounter ? {bossCounter} : {})};
 }
 
 function matchesStrike(actual,expected,legacy=false) {
-  return !!expected && actual.floor===expected.floor && actual.kind===expected.kind && actual.damage===expected.damage &&
+  return !!expected && actual.floor===expected.floor && actual.kind===expected.kind && actual.damage===expected.damage && actual.balanceVersion===expected.balanceVersion &&
     actual.hp===expected.hp && Boolean(actual.guarded)===Boolean(expected.guarded) &&
     Boolean(actual.staggered)===Boolean(expected.staggered) && actual.bossCounter===expected.bossCounter &&
     (legacy || actual.target?.kind===expected.target.kind && actual.target.name===expected.target.name);
@@ -387,13 +411,13 @@ function encounterMaximum(foe,partial,log,version) {
   // Keep the health scale of a fight that started before a balance update.
   const receipt=Array.isArray(log) ? log.findLast(row=>row?.role==='system' && row.combatHit?.floor===foe.floor) : null;
   const recorded=receipt?.combatHit?.maxHp;
-  return recorded===foe.maxHp || recorded===foe.previousMaxHp ? recorded : foe.originalHp;
+  return [foe.maxHp,foe.balancedMaxHp,foe.previousMaxHp].includes(recorded) ? recorded : foe.originalHp;
 }
 
 function startsBossCounter(hit) {
   if (!hit || hit.exchangeVersion!==EXCHANGE_VERSION || hit.hp<=0) return false;
   const foe=opponents.get(hit.floor);
-  return foe?.isZoneBoss && hit.maxHp===foe.maxHp && hit.hp*2<=hit.maxHp && (hit.hp+hit.damage)*2>hit.maxHp;
+  return foe?.isZoneBoss && [foe.maxHp,foe.balancedMaxHp].includes(hit.maxHp) && hit.hp*2<=hit.maxHp && (hit.hp+hit.damage)*2>hit.maxHp;
 }
 
 function isBossCounterReady(state,foe) {
@@ -411,7 +435,7 @@ export function activeCombatTarget(state,legacy=false) {
 
 function combatTarget(state,version) {
   const tower=state.tower;
-  const foe=opponents.get(tower?.activeFloor);
+  const foe=encounterOpponent(state,tower?.activeFloor);
   if (!foe || state.place!=='tower'+foe.floor || !tower.observedFloors.includes(foe.floor) ||
       tower.clearedFloors.includes(foe.floor)) return null;
   const hp=tower.enemyHp?.[foe.floor];
@@ -430,12 +454,17 @@ export function validEnemyHealth(tower,log) {
 }
 
 export function validStagedCombat(state,scene) {
+  // Replayed completed scenes also need their original balance context.
+  state={...state,pendingReply:{...state.pendingReply,scene}};
   const expected={...state.tower.enemyHp};
   const hits=scene.log.filter(line=>line.combatHit);
   const tactics=scene.log.filter(line=>line.combatTactic);
   if (hits.length>1 || tactics.length>1 || (hits.length && tactics.length)) return false;
   const hit=hits[0]?.combatHit;
   const tactic=tactics[0]?.combatTactic;
+  for(const entry of [hit,tactic].filter(Boolean)) {
+    if(entry.balanceVersion!==balanceReceipt(state).balanceVersion) return false;
+  }
   const legacyHit=hit && !Object.hasOwn(hit,'exchangeVersion');
   const projection={...state,career:{...state.career}};
   if (tactic) {
@@ -564,7 +593,7 @@ export function combatActions(state,response) {
     for (const attack of combatDamageProfile(state)) {
       const damage=Math.min(attack.damage,target.hp),hp=target.hp-damage;
       const result=hp===0 ? '격퇴' : '남은 HP '+hp+'/'+target.maxHp;
-      const strike={floor:target.floor,enemy:target.name,attack:attack.id,damage,hp,maxHp:target.maxHp,exchangeVersion:EXCHANGE_VERSION,
+      const strike={floor:target.floor,enemy:target.name,attack:attack.id,damage,hp,maxHp:target.maxHp,exchangeVersion:EXCHANGE_VERSION,...balanceReceipt(state),
         ...(attack.assistDamage>0 ? {assistDamage:attack.assistDamage,assistBy:attack.assistBy} : {}),
         ...(attack.guardBonus>0 ? {guardBonus:attack.guardBonus} : {})};
       const bonusTags=[
@@ -595,7 +624,7 @@ export function combatActions(state,response) {
     const skillCounter=enemyStrike(state,target.floor,'counter',false,isGuardSkill ? {guarded:true} : {staggered:true});
     const skillDmg=Math.min(skill.damage,target.hp), skillHp=target.hp-skillDmg;
     const skillResult=skillHp===0 ? '격퇴' : '남은 HP '+skillHp+'/'+target.maxHp;
-    const skillHit={floor:target.floor,enemy:target.name,attack:'skill',skillName:skill.name,mpCost:skill.mpCost,
+    const skillHit={floor:target.floor,enemy:target.name,attack:'skill',skillName:skill.name,mpCost:skill.mpCost,...balanceReceipt(state),
       damage:skillDmg,hp:skillHp,maxHp:target.maxHp,exchangeVersion:EXCHANGE_VERSION,
       ...(skill.effect!=='default' ? {skillEffect:skill.effect} : {}),
       ...(skill.selfHeal>0 ? {selfHeal:skill.selfHeal} : {}),
@@ -637,7 +666,7 @@ export function combatActions(state,response) {
     const guardCounter=enemyStrike(state,target.floor,'counter',false,{guarded:true});
     const mpPool=playResource(state,'mp');
     const mpGain=mpPool.maximum===null ? 0 : Math.min(DEFEND_MP_GAIN,mpPool.maximum-mpPool.current);
-    const defendTactic={kind:'defend',floor:target.floor,mpGain,guarded:true};
+    const defendTactic={kind:'defend',floor:target.floor,mpGain,guarded:true,...balanceReceipt(state)};
     const defendAction={id:state.place+'-combat-defend',fieldUtility:true,combatTactic:defendTactic,people:[],
       guardSupport:support.guard,
       label:'방어 태세 (피해 50% 경감'+(mpGain>0 ? ' · MP +'+mpGain : '')+' · 다음 공격 +30%)',
@@ -661,7 +690,7 @@ export function combatActions(state,response) {
   ].filter(Boolean);
   actions.push({
     id:state.place+'-combat-retreat',fieldUtility:true,retreatTo:'tower0',people:[],
-    combatTactic:{kind:'retreat',floor:target.floor,from:state.place,to:'tower0',crisis,
+    combatTactic:{kind:'retreat',floor:target.floor,from:state.place,to:'tower0',crisis,...balanceReceipt(state),
       recoveredHp:retreat.recoveredHp,coinLoss:retreat.coinLoss,recoveryHp:retreat.recoveryHp},
     label:crisis ? '긴급 철수 · 0층 문턱도시로 후퇴 (위기 탈출)' : '긴급 철수 · 0층 문턱도시로 후퇴',
     aliases:['긴급 철수','긴급 후퇴','후퇴한다','전투에서 후퇴한다','문턱도시로 철수한다','문턱도시로 후퇴한다'],
