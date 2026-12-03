@@ -18,6 +18,35 @@ export const PRESETS = [
   },
 ];
 
+// All 43 tower/entrance/camp/zone/boss header keys under ./assets/headers/
+// (plus the 7 root city/practice assets under ./assets/ = 50 wide 3:1 banners total).
+export const READY_TOWER_HEADERS = new Set([
+  'tower0',
+  'forest-entrance',
+  'tower99',
+  'zone-z01', 'zone-z02', 'zone-z03', 'zone-z04', 'zone-z05',
+  'zone-z06', 'zone-z07', 'zone-z08', 'zone-z09', 'zone-z10',
+  'zone-z11', 'zone-z12', 'zone-z13', 'zone-z14', 'zone-z15',
+  'zone-z16', 'zone-z17', 'zone-z18', 'zone-z19', 'zone-z20',
+  'boss-z01', 'boss-z02', 'boss-z03', 'boss-z04', 'boss-z05',
+  'boss-z06', 'boss-z07', 'boss-z08', 'boss-z09', 'boss-z10',
+  'boss-z11', 'boss-z12', 'boss-z13', 'boss-z14', 'boss-z15',
+  'boss-z16', 'boss-z17', 'boss-z18', 'boss-z19', 'boss-z20',
+]);
+
+export function towerFloorArt(entry) {
+  if (!entry) return undefined;
+  const zoneSlug = String(entry.zoneId || '').toLowerCase();
+  const key = entry.floor === 0
+    ? 'tower0'
+    : entry.floor === 99 && READY_TOWER_HEADERS.has('tower99')
+      ? 'tower99'
+      : entry.isZoneBoss
+        ? 'boss-' + zoneSlug
+        : 'zone-' + zoneSlug;
+  return READY_TOWER_HEADERS.has(key) ? './assets/headers/' + key + '.webp' : undefined;
+}
+
 export const PLACES = [
   {
     id: 'prep', name: '준비실', exits: ['hall'],
@@ -60,6 +89,7 @@ export const PLACES = [
   {
     id:'forestEntrance', name:'녹종의 숲 던전 입구', aliases:['던전 입구','녹종의 숲 입구'],
     region:'문턱도시 · 녹종의 숲 경계', zoneId:'Z01', label:'FOREST DUNGEON ENTRANCE',
+    art: READY_TOWER_HEADERS.has('forest-entrance') ? './assets/headers/forest-entrance.webp' : undefined,
     exits:['tower0','tower1'], ascentTo:'tower1',
     description:'마른 우물 광장 끝의 돌계단에 나무 문틀이 서 있다. 문틀에 매단 팻말에는 「녹종의 숲 · 1층 종열매 오솔길」이라 적혀 있다. 문 너머로 잎사귀 사이의 종열매가 흔들린다.',
   },
@@ -70,11 +100,13 @@ export const PLACES = [
     const exits = [isHub ? 'bellgate' : entry.floor === 1 ? 'forestEntrance' : 'tower'+route[index - 1].floor];
     const ascentTo = isHub ? 'forestEntrance' : route[index + 1] ? 'tower'+route[index + 1].floor : null;
     if (ascentTo) exits.push(ascentTo);
+    const art = towerFloorArt(entry);
     return {
       id:'tower'+entry.floor, towerFloor:entry.floor, zoneId:entry.zoneId, name:entry.floor+'층 '+name,
       aliases:[...(uncharted ? [] : [name]), entry.floor+'층', ...(isHub ? [entry.dungeonName] : [])],
       region:isHub ? '원정 거점 · '+entry.dungeonName : uncharted ? '탑 원정로 · 미답지' : '탑 원정로 · '+entry.zoneName,
       label:isHub ? 'EXPEDITION HUB' : entry.zoneId+' · '+entry.floor+'F', exits, ascentTo,
+      ...(art ? {art} : {}),
       description:uncharted ? '탐사한 층의 지형과 조우는 원정 일지에 기록된다.' : entry.environment,
     };
   }),
