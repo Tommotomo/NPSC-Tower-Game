@@ -1,4 +1,5 @@
 import {escapeHTML as h} from './shared.js';
+import {roundEventLines} from '../game/combat-round.js';
 
 // Separators inside skill names, bonuses and item descriptions belong to that clause.
 export function splitCombatClauses(text) {
@@ -121,6 +122,32 @@ function formatRewardClause(clause,kind) {
 }
 
 // Classify only known clauses. Every unclassified clause remains visible in the detail line.
+function rewardRows(groups) {
+  const labels={xp:'경험치',coins:'보수',loot:'전리품',growth:'성장'};
+  return Object.entries(groups).filter(([,items])=>items.length).map(([kind,items])=>{
+    const paragraphs=kind==='coins' || kind==='growth'?[items.join(' · ')]:items;
+    return '<div class="system-reward-row"><dt>'+labels[kind]+'</dt><dd>'+paragraphs.map(text=>'<p>'+formatRewardClause(text,kind)+'</p>').join('')+'</dd></div>';
+  }).join('');
+}
+
+// Party round receipts (v5) list every actor in resolution order.
+function renderRoundReceipt(entry,groups,hasRewards) {
+  const round=entry.combatRound;
+  const dealt=round.enemyHp.before-round.enemyHp.after;
+  const intent=round.intent.kind==='stunned'?round.enemy+' 기절':'적 의도 '+round.intent.label+(round.intent.aoe?' (전원)':round.intent.target?' → '+round.intent.target.name:'');
+  const title=(round.victory?'격퇴 · ':'')+round.round+'라운드 정산';
+  const primary=[receiptFact('파티 피해',dealt,round.playerDamage?'등반자 '+round.playerDamage:''),
+    receiptFact('적 HP',round.enemyHp.after+' / '+round.enemyHp.max),
+    ...round.strikes.filter(row=>row.damage>0).map(row=>receiptFact('받은 피해',row.damage,row.target.name+' · HP '+row.hp,'is-incoming'))].join('');
+  const lines=roundEventLines(round);
+  const list=lines.length?'<ol class="combat-round-events">'+lines.map(line=>'<li>'+h(line)+'</li>').join('')+'</ol>':'';
+  const gauge=round.gauge.after!==round.gauge.before?'<p class="combat-receipt-detail">연계 게이지 '+round.gauge.before+' → '+round.gauge.after+'</p>':'';
+  const body='<div class="combat-receipt-body"><p class="combat-receipt-detail">'+h(intent)+'</p><div class="combat-receipt-primary">'+primary+'</div>'+list+gauge+'</div>';
+  if (!hasRewards) return '<div class="scene-result scene-combat-receipt" aria-label="'+h(title)+'"><span class="scene-result-badge dossier-mono">'+h(title)+'</span>'+body+'</div>';
+  return '<section class="scene-result scene-reward-receipt" aria-label="'+h(title)+'"><header class="combat-receipt-head"><span class="scene-result-badge dossier-mono">SYSTEM</span><strong>'+h(title)+'</strong></header>'+
+    body+'<dl class="system-reward-rows">'+rewardRows(groups)+'</dl></section>';
+}
+
 export function renderSystemReceipt(entry) {
   if (entry?.role!=='system' || typeof entry.text!=='string') return null;
   const clauses=splitCombatClauses(entry.text);
@@ -131,6 +158,7 @@ export function renderSystemReceipt(entry) {
     (kind?groups[kind]:remaining).push(clause);
   }
   const hasRewards=Object.values(groups).some(group=>group.length);
+  if (entry.combatRound) return renderRoundReceipt(entry,groups,hasRewards);
   const battle=Boolean(entry.combatHit || entry.enemyStrike || entry.combatTactic ||
     (sourceAction(remaining[0] || '') && /피해|격퇴|MP/u.test(entry.text)));
   if (!battle && !hasRewards) return null;

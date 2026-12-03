@@ -409,6 +409,8 @@ export function finishScene(state, id, result) {
     }
   }
   delete state.ui.combatDirective;
+  delete state.ui.combatPlan;
+  delete state.ui.combatCombo;
   if (beforeDomain) recordTurnCheckpoint(state, beforeDomain, state.turn);
   // A v21 arrival recovered from the first answer has no staged destination to replay.
   rememberCompletedScene(state,stage?.log[0].place===state.place ? stage : null);

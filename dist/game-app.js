@@ -23,6 +23,7 @@ import {fieldView, performFieldAction} from './game/field-kit.js';
 import {activeEncounterDetails, floorSceneContext} from './game/floor-world.js';
 import {getJobView} from './game/job-system.js';
 import {combatEngaged,combatLoadout,setCombatLoadout,setCombatDirectiveDraft,usesLegacyCombatRules} from './game/combat-rules.js';
+import {setCombatComboDraft,setCombatPlanDraft,setCombatTacticDraft} from './game/combat-round.js';
 import {canEnterFloor} from './game/tower-db.js';
 import {seasonalFloorForZone} from './game/expedition.js';
 import {travelExits,visitedTravelRoute} from './game/travel-exits.js';
@@ -2138,6 +2139,18 @@ document.addEventListener('click',async event => {
     const turn=Number(button.dataset.turn), slot=state.id;
     const command=await chooseInnStay(button,state);
     if (command && state?.id===slot) return chooseScene(command.kind,command,turn);
+    return;
+  }
+  if (action === 'combat-plan' || action === 'combat-tactic' || action === 'combat-combo') {
+    if (!canAct()) return;
+    const data=button.dataset;
+    const committed=await update(next=>{
+      const result=action==='combat-plan'?setCombatPlanDraft(next,data.name,{slot:data.slot,...(data.target?{target:data.target}:{})}):
+        action==='combat-tactic'?setCombatTacticDraft(next,data.tactic):setCombatComboDraft(next,data.combo||null);
+      if (!result.ok) throw Error(result.reason);
+      Object.assign(next,result.state);
+    },notice,{uiOnly:true});
+    if(committed) {show();announce(action==='combat-plan'?'이번 라운드 동료 행동을 바꿨어.':action==='combat-tactic'?'파티 작전을 바꿨어.':'협동 기술 선택을 바꿨어.');}
     return;
   }
   if (action === 'combat-loadout' || action === 'combat-directive') {

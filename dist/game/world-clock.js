@@ -537,7 +537,7 @@ export function recordedTurnMinutes(from,lines) {
   if (action?.sceneAction==='discover' && lines.some(line=>line.role==='system' && line.longInvestigation===true &&
       line.place===action.place && (line.cityEvent===action.place+'-trace' || line.cityEvent===action.place+'-take-cover' ||
         line.cityEvent===action.place+'-route-bypass' && line.floorRoute?.routeId==='bypass'))) return WORLD_MINUTES.longInvestigation;
-  if (lines.some(line=>line.combatHit || line.enemyStrike)) return WORLD_MINUTES.combat;
+  if (lines.some(line=>line.combatHit || line.enemyStrike || line.combatRound)) return WORLD_MINUTES.combat;
   if (action?.sceneAction==='inspect' || action?.sceneAction==='discover' ||
       action?.investigation || lines.some(line=>line.role==='roll')) return WORLD_MINUTES.investigation;
   return WORLD_MINUTES.action;

@@ -243,7 +243,7 @@ function computeCharacterAffinities(state) {
       }
       // New combat, recovery and failure spend time without farming companionship.
       const combatTime=trustActive && lines.some(line=>line.combatTactic?.crisis ||
-        line.combatHit?.exchangeVersion===4 || line.combatTactic?.exchangeVersion===4);
+        line.combatHit?.exchangeVersion>=4 || line.combatTactic?.exchangeVersion>=4);
       if (!recoveryTurn && !combatTime) advanceTime(recordedTurnMinutes(previousPlace,lines));
       else {
         const minutes=recordedTurnMinutes(previousPlace,lines);

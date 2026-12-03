@@ -7,6 +7,8 @@ import {playResource} from './play-resources.js';
 import {characterAffinities} from './affinity.js';
 
 export const TACTICAL_COMBAT_VERSION=4;
+export const ROUND_ENCOUNTER_VERSION=5;
+const roundTactics=new Set(['aggressive','balanced','defensive']);
 const whole=n=>Number.isSafeInteger(n)&&n>=0;
 const plain=o=>o&&typeof o==='object'&&!Array.isArray(o);
 const jobs=new Map(JOB_CATALOG.map(job=>[job.id,job]));
@@ -79,6 +81,21 @@ export function encounterBalanceVersion(state,floor=state.tower?.activeFloor) {
   return record||state.tower?.enemyHp?.[floor]!=null ? 1 : 2;
 }
 
+// New encounters use party rounds (v5). Unfinished v3/v4 encounters, including a
+// first v4 exchange still awaiting narration, keep the rules they started with.
+export function encounterVersion(state,floor=state.tower?.activeFloor) {
+  if(!state?.tower?.combatRules) return 3;
+  const record=encounterRules(state,floor);
+  if(record) return record.version;
+  const staged=state.pendingReply?.scene?.log?.find(row=>(row?.combatHit||row?.combatTactic)?.exchange?.floor===floor);
+  const version=(staged?.combatHit||staged?.combatTactic)?.exchange?.version;
+  return [4,ROUND_ENCOUNTER_VERSION].includes(version) ? version : ROUND_ENCOUNTER_VERSION;
+}
+
+export function usesRoundCombat(state,floor=state.tower?.activeFloor) {
+  return encounterVersion(state,floor)===ROUND_ENCOUNTER_VERSION;
+}
+
 export function usesLegacyCombatRules(state,floor=state.tower?.activeFloor) {
   if (!state.tower?.combatRules) return true;
   return encounterRules(state,floor)?.version===3;
@@ -87,7 +104,7 @@ export function usesLegacyCombatRules(state,floor=state.tower?.activeFloor) {
 export function combatEngaged(state,floor=state.tower?.activeFloor) {
   if (!(floor>0)||state.place!=='tower'+floor||state.tower?.clearedFloors?.includes(floor)) return false;
   const rules=encounterRules(state,floor);
-  if (rules?.version===4) return rules.engaged;
+  if (rules?.version>=4) return rules.engaged;
   const last=state.log?.findLast(row=>row.combatHit?.floor===floor||row.combatTactic?.floor===floor||row.enemyStrike?.floor===floor);
   return last?last.combatTactic?.kind!=='retreat':Boolean(state.tower.enemyHp?.[floor]);
 }
@@ -95,7 +112,7 @@ export function combatEngaged(state,floor=state.tower?.activeFloor) {
 export function combatSkillRemaining(state,id) {
   let remaining=0;
   for(const [floor,record] of Object.entries(state.tower?.combatRules?.encounters||{})) {
-    if(record.version!==4||state.tower.clearedFloors.includes(Number(floor))) continue;
+    if(record.version<4||state.tower.clearedFloors.includes(Number(floor))) continue;
     remaining=Math.max(remaining,(record.skillReady[id]||0)-record.round);
   }
   return Math.max(0,remaining);
@@ -122,7 +139,7 @@ function directiveRoles(state,name) {
 }
 
 export function combatDirectiveChoices(state) {
-  if(usesLegacyCombatRules(state)||!(state.tower?.activeFloor>0)) return [];
+  if(usesLegacyCombatRules(state)||usesRoundCombat(state)||!(state.tower?.activeFloor>0)) return [];
   const record=encounterRules(state),round=record?.round||0,relations=characterAffinities(state);
   const members=travellingParty(state),targets=[state.player.name,...members];
   return members.flatMap(name=>{
@@ -148,7 +165,7 @@ export function combatDirectiveChoices(state) {
 
 export function selectedCombatDirective(state) {
   const draft=state.ui?.combatDirective;
-  if(!draft||usesLegacyCombatRules(state)) return null;
+  if(!draft||usesLegacyCombatRules(state)||usesRoundCombat(state)) return null;
   return combatDirectiveChoices(state).find(row=>row.kind===draft.kind&&row.name===draft.name&&(row.target||'')===(draft.target||''))||{...draft,blocked:'현재 사용할 수 없는 동료 지시입니다.'};
 }
 
@@ -169,13 +186,25 @@ export function validCombatRules(state) {
   const loadout=state.career?.combatLoadout,known=new Set(learnedCombatSkills(state).map(row=>row.id));
   if(!Array.isArray(loadout)||loadout.length>3||new Set(loadout).size!==loadout.length||loadout.some(id=>!known.has(id))) return false;
   return Object.entries(root.encounters).every(([key,r])=>{
-    if(!/^\d+$/.test(key)||Number(key)<1||Number(key)>200||!plain(r)||![3,4].includes(r.version)||!whole(r.round)||typeof r.engaged!=='boolean'||
+    if(!/^\d+$/.test(key)||Number(key)<1||Number(key)>200||!plain(r)||![3,4,ROUND_ENCOUNTER_VERSION].includes(r.version)||!whole(r.round)||typeof r.engaged!=='boolean'||
       !plain(r.skillReady)||!plain(r.commandReady)||!Array.isArray(r.healed)||!Array.isArray(r.participants)) return false;
     if(r.exposed!==undefined&&typeof r.exposed!=='boolean') return false;
     if(r.balanceVersion!==undefined&&r.balanceVersion!==2) return false;
+    if(r.version===ROUND_ENCOUNTER_VERSION&&!validRoundRecord(r)) return false;
     if(r.participants.length>4||new Set(r.participants).size!==r.participants.length||r.participants.some(n=>typeof n!=='string'||n.length>40)) return false;
     return Object.entries(r.skillReady).every(([id,n])=>(known.has(id)||id==='basic')&&whole(n))&&
       Object.entries(r.commandReady).every(([id,n])=>typeof id==='string'&&id.length<=60&&whole(n))&&
       new Set(r.healed).size===r.healed.length&&r.healed.every(n=>typeof n==='string'&&validPartyName(n));
   });
+}
+
+function validRoundRecord(r) {
+  if(!Number.isInteger(r.gauge)||r.gauge<0||r.gauge>100||!roundTactics.has(r.tactic)) return false;
+  if(!plain(r.statuses)||!['enemy','party','allies'].every(key=>plain(r.statuses[key]))) return false;
+  const entries=[...Object.values(r.statuses.enemy),...Object.values(r.statuses.party)];
+  if(!entries.every(entry=>plain(entry)&&(entry.until===null||whole(entry.until))&&
+    ['pct','amount','stacks','at'].every(key=>entry[key]===undefined||whole(entry[key])))) return false;
+  if(!Object.entries(r.statuses.allies).every(([name,entry])=>name.length<=40&&plain(entry)&&
+    (entry.charged===undefined||whole(entry.charged))&&(entry.pain===undefined||plain(entry.pain)&&whole(entry.pain.until)))) return false;
+  return [r.companionReady,r.companionUses].every(map=>plain(map)&&Object.entries(map).every(([id,n])=>id.length<=60&&whole(n)));
 }

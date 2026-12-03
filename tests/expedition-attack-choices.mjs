@@ -43,14 +43,17 @@ test('observing a hostile opponent recommends an attack and keeps the clue respo
   const melee=choices.find(choice=>choice.id.endsWith('-attack-melee'));
   const precision=choices.find(choice=>choice.id.endsWith('-attack-precision'));
   assert.ok(melee.incomingDamage>0);
-  assert.ok(precision.defeatsTarget && precision.incomingDamage>0);
-  assert.deepEqual(precision.incomingTarget,{kind:'player',name:'해솔'});
-  assert.ok(expeditionActionPad(state,[melee],'discover-city').includes('<small>반격 · 해솔 HP −'+melee.incomingDamage+'</small>'));
-  assert.ok(expeditionActionPad(state,[precision],'discover-city').includes('<small>격퇴 · 반격 · 해솔 HP −'+precision.incomingDamage+'</small>'));
+  assert.deepEqual(melee.incomingTarget,{kind:'player',name:'해솔'});
+  // In a party round the foe's normal intent resolves after attacks, so a predicted defeat takes no hit.
+  assert.ok(precision.defeatsTarget);
+  assert.equal(precision.incomingDamage,0);
+  assert.equal(precision.incomingTarget,null);
+  assert.ok(expeditionActionPad(state,[melee],'discover-city').includes('<small>적 공격 · 해솔 HP −'+melee.incomingDamage+'</small>'));
+  assert.ok(expeditionActionPad(state,[precision],'discover-city').includes('<small>격퇴</small>'));
   advanceScene(state,{kind:'act',text:declarations[1][0],expectedTurn:state.turn},false);
   const last=state.log.findLast(line=>line.combatHit);
-  assert.deepEqual(last.enemyStrike.target,precision.incomingTarget);
-  assert.equal(last.enemyStrike.damage,precision.incomingDamage);
+  assert.equal(last.enemyStrike,undefined);
+  assert.equal(last.combatRound.victory,true);
   assert.equal(activeCombatTarget(state),null);
   assert.equal(state.tower.clearedFloors.filter(f=>f===1).length,1);
   assert.equal(matchCityAction(state,'적을 공격한다.'),null);
@@ -73,21 +76,25 @@ test('안개 여울에서 관찰한 그림자를 공격하면 긴부리와 실�
   assert.equal(state.log.findLast(line=>line.combatHit).combatHit.enemy,'여울의 긴부리');
 });
 
-test('격퇴를 예상해도 반격을 받을 동료의 이름과 HP 피해를 표시한다',()=>{
+test('공격받을 동료의 이름과 HP 피해를 표시하고, 먼저 격퇴하면 그 공격은 오지 않는다',()=>{
   const state=firstFloor();
   changeParty(state,'join','<유리>');
   stageCityEncounter(state,'tower1-trace');
-  stageCityEncounter(state,'tower1-attack-precision');
+  stageCityEncounter(state,'tower1-combat-defend');
   const before=companionHealth(state,'<유리>').current;
-  const attack=cityActions(state).find(action=>action.id==='tower1-attack-precision');
-  assert.ok(attack.defeatsTarget && attack.incomingDamage>0);
-  assert.deepEqual(attack.incomingTarget,{kind:'companion',name:'<유리>'});
-  const html=expeditionActionPad(state,[attack],'discover-city');
-  assert.ok(html.includes('<small>격퇴 · 반격 · &lt;유리&gt; HP −'+attack.incomingDamage+'</small>'));
-  stageCityEncounter(state,attack.id);
+  const melee=cityActions(state).find(action=>action.id==='tower1-attack-melee');
+  assert.deepEqual(melee.incomingTarget,{kind:'companion',name:'<유리>'});
+  assert.ok(!melee.defeatsTarget && melee.incomingDamage>0);
+  assert.ok(expeditionActionPad(state,[melee],'discover-city').includes('<small>적 공격 · &lt;유리&gt; HP −'+melee.incomingDamage+'</small>'));
+  const lethal=cityActions(state).find(action=>action.id==='tower1-attack-precision');
+  if (lethal.defeatsTarget) {
+    assert.equal(lethal.incomingDamage,0);
+    assert.ok(expeditionActionPad(state,[lethal],'discover-city').includes('<small>격퇴</small>'));
+  }
+  stageCityEncounter(state,melee.id);
   const receipt=state.log.findLast(line=>line.combatHit);
-  assert.deepEqual(receipt.enemyStrike.target,attack.incomingTarget);
-  assert.equal(companionHealth(state,'<유리>').current,before-attack.incomingDamage);
+  assert.deepEqual(receipt.enemyStrike.target,melee.incomingTarget);
+  assert.equal(companionHealth(state,'<유리>').current,before-melee.incomingDamage);
 });
 
 test('던전의 자유 입력 조사·공격과 방어 후 지형 활용이 재접속 뒤에도 같은 공방을 정산한다',()=>{

@@ -1,0 +1,2 @@
+/* Combat preview frame: the frame shows the real play scene, so only frame-level spacing lives here. */
+.combat-preview-frame .play-desk{min-height:calc(100dvh - var(--game-header-height,56px));}

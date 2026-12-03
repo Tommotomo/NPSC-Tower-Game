@@ -249,15 +249,19 @@ test('Gameplay #3: 5 differentiated job skill archetypes + stage scaling, regula
   const guardReceipt = guardLive.pendingReply.scene.log.find(r => r.combatHit);
   assert.equal(guardReceipt.enemyStrike.guarded, true, 'guard skill blocks counter like defend');
   finishScene(guardLive, guardLive.pendingReply.id);
-  assert.equal(playResourceValues(guardLive).hp, guardHpBefore - guardReceipt.enemyStrike.damage + guardProf.selfHeal);
+  // Earlier party rounds on 3F/8F advance the counter rotation, so the guarded blow may land on the companion.
+  const guardHitPlayer = guardReceipt.enemyStrike.target?.kind !== 'companion';
+  assert.equal(playResourceValues(guardLive).hp, guardHpBefore - (guardHitPlayer ? guardReceipt.enemyStrike.damage : 0) + guardProf.selfHeal);
 
   let recLive = makeJobClimber('recover');
   changeCompanionHp(recLive, '남라온', -20);
   const compBefore = companionHealth(recLive, '남라온').current;
   step(recLive, {kind: 'discover', discovery: 'tower10-combat-skill'}, true);
   recLive = reload(recLive);
+  const recStrike = recLive.pendingReply.scene.log.find(r => r.combatHit)?.enemyStrike;
+  const recHit = recStrike?.target?.kind === 'companion' && recStrike.target.name === '남라온' ? recStrike.damage : 0;
   finishScene(recLive, recLive.pendingReply.id);
-  assert.equal(companionHealth(recLive, '남라온').current, compBefore + recoverProf.partyHeal);
+  assert.equal(companionHealth(recLive, '남라온').current, compBefore - recHit + recoverProf.partyHeal);
 
   // 2) Regular town gear, floor-crafted armors, and workshop gear grant innate baseStats.
   const gearState = createGame({name: '장비', sheet: {stats: {STR: 10, DEX: 10, VIT: 10, INT: 10, WIS: 10, LUK: 10}}});

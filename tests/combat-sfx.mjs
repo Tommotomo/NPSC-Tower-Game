@@ -107,7 +107,8 @@ test('combatSfxForTurn maps observation, attacks, counterattacks, ambushes, defe
 
   finishScene(s, s.pendingReply.id);
   const resolveSteps = combatSfxForTurn(s.log.slice(len1), {phase: 'resolve'});
-  assert.deepEqual(resolveSteps.map(step => step.id), ['playerHit', 'enemyDefeat']);
+  // Party rounds resolve the enemy's normal intent after attacks; a foe felled first never strikes.
+  assert.deepEqual(resolveSteps.map(step => step.id), ['enemyDefeat']);
 
   // 3) 3F opening ambush triggers enemyAmbush -> playerHit in local mode.
   const f3 = enterFloor(3, {sheet: {resources: {hp: 100, maxHp: 100}}});

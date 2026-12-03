@@ -568,3 +568,180 @@ html[data-theme="day"] .expedition-action-pad {
 @media (max-width: 600px) {
   .expedition-action-pad [data-act="combat-directive"] { min-height: 44px; }
 }
+
+/* Party round (v5): enemy intent, companion roster and the turn queue. */
+.exp-round-panel { display: flex; flex-direction: column; gap: 8px; }
+.exp-intent-card {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--exp-warn-border);
+  border-left: 3px solid var(--exp-warn);
+  background: var(--exp-warn-soft);
+  color: var(--ink-primary);
+}
+.exp-intent-card.is-preemptive { border-left-color: var(--expedition-accent); }
+.exp-intent-card.is-passive { border-color: var(--exp-ok-border); border-left-color: var(--exp-ok); background: var(--exp-ok-soft); }
+.exp-intent-kicker { font-size: 10px; font-weight: 700; color: var(--ink-muted); letter-spacing: 0.06em; }
+.exp-intent-card strong { font-size: 14px; }
+.exp-intent-card strong small { font-size: 10px; color: var(--expedition-accent); margin-left: 4px; }
+.exp-intent-hint, .exp-intent-extra { font-size: 12px; color: var(--ink-secondary, var(--ink-muted)); }
+.exp-intent-status { display: flex; flex-wrap: wrap; gap: 4px; }
+.exp-round-panel { container-type: inline-size; }
+
+[data-role] { --prc-role: #8a94a3; }
+[data-role="dealer"] { --prc-role: #e5533d; }
+[data-role="tank"] { --prc-role: #4f7ec9; }
+[data-role="control"] { --prc-role: #9a6bd6; }
+[data-role="healer"] { --prc-role: #3fae76; }
+[data-role="info"] { --prc-role: #d9a23a; }
+[data-role="support"] { --prc-role: #3aa6a6; }
+
+.prc-glyph { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+
+.prc-avatar { --prc-size: 26px; position: relative; display: inline-grid; place-items: center; flex: none; width: var(--prc-size); height: var(--prc-size);
+  border-radius: 50%; overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border-strong); }
+.prc-avatar img { position: absolute; left: 50%; top: -58%; width: 205%; max-width: none; transform: translateX(-50%); }
+.prc-avatar b { font-size: 11px; color: var(--ink-primary); }
+.prc-avatar.is-player { background: color-mix(in srgb, var(--expedition-accent) 18%, var(--bg-elevated)); border-color: var(--expedition-accent); }
+.prc-avatar.is-enemy { background: var(--expedition-accent); border-color: var(--expedition-accent); color: #fff; border-radius: 4px; }
+
+.prc-hp { display: flex; align-items: center; gap: 6px; }
+.prc-hp-bar { position: relative; flex: 1; height: 5px; background: color-mix(in srgb, var(--ink-muted) 22%, transparent); overflow: hidden; }
+.prc-hp-bar i { position: absolute; inset: 0 auto 0 0; background: var(--exp-ok, #3fae76); }
+.prc-hp.is-mid .prc-hp-bar i { background: var(--exp-warn, #d9a23a); }
+.prc-hp.is-low .prc-hp-bar i { background: var(--expedition-accent); }
+.prc-hp small { font-size: 10px; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
+.prc-hp small span { color: var(--ink-muted); }
+
+
+.prc-slots { display: flex; flex-wrap: wrap; gap: 4px; }
+.prc-slot { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 8px 4px 7px; text-align: left;
+  border: 1px solid var(--border-hair); background: var(--bg-input, transparent); color: var(--ink-primary); cursor: pointer; font: inherit; }
+.prc-slot .prc-glyph { color: var(--ink-muted); }
+.prc-slot-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.prc-slot-text small { font-size: 8.5px; letter-spacing: .06em; color: var(--ink-muted); }
+.prc-slot-text span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prc-slot:hover:not(:disabled) { border-color: var(--border-strong); }
+.prc-slot.is-auto { border-style: dashed; border-color: var(--exp-ok-border, var(--border-strong)); }
+.prc-slot.is-auto .prc-glyph { color: var(--exp-ok, var(--ink-primary)); }
+.prc-slot[aria-pressed="true"] { border-color: var(--expedition-accent); box-shadow: inset 3px 0 0 var(--expedition-accent); }
+.prc-slot[aria-pressed="true"] .prc-glyph, .prc-slot[aria-pressed="true"] .prc-slot-text span { color: var(--expedition-accent); }
+.prc-slot:disabled { opacity: .42; cursor: not-allowed; }
+.prc-cool { position: absolute; top: -6px; right: -4px; padding: 0 4px; font-size: 9px; font-style: normal; background: var(--ink-primary); color: var(--bg-panel, #111); }
+
+.prc-targets { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.prc-targets > small { font-size: 9px; color: var(--ink-muted); margin-right: 2px; }
+.prc-target { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 2px; border: 1px solid var(--border-hair); border-radius: 999px;
+  background: transparent; color: var(--ink-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
+.prc-target .prc-avatar { --prc-size: 22px; }
+.prc-target[aria-pressed="true"] { border-color: var(--expedition-accent); color: var(--expedition-accent); background: color-mix(in srgb, var(--expedition-accent) 10%, transparent); }
+.prc-target[aria-pressed="true"] .prc-avatar { border-color: var(--expedition-accent); }
+
+.prc-role { font-size: 9px; letter-spacing: .08em; color: #fff; background: var(--prc-role); padding: 1px 6px; }
+
+/* Roster: one card per companion. The slot grid marks the chosen action
+   (dashed = auto pick, accent = order), so the card has no separate action line. */
+.prc-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+@container (max-width: 560px) { .prc-roster { grid-template-columns: minmax(0, 1fr); } }
+.prc-rcard { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); min-width: 0; border: 1px solid var(--border-hair);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--prc-role) 9%, var(--bg-panel, transparent)) 0 112px, var(--bg-panel, transparent) 112px); }
+.prc-rcard::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--prc-role); z-index: 2; }
+.prc-rcard.is-manual { border-color: color-mix(in srgb, var(--expedition-accent) 55%, var(--border-hair)); }
+.prc-rcard.is-unwilling { border-style: dashed; }
+.prc-rart { position: relative; overflow: hidden; min-height: 128px;
+  background: radial-gradient(120% 70% at 50% 100%, color-mix(in srgb, var(--prc-role) 45%, transparent), transparent 70%),
+    repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--prc-role) 10%, transparent) 3px 4px); }
+.prc-rart img { position: absolute; left: 50%; top: 2px; width: 122%; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 4px 10px rgb(0 0 0 / .35)); }
+.prc-rart .prc-role { position: absolute; left: 6px; bottom: 6px; z-index: 1; }
+.prc-rbody { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 9px; min-width: 0; }
+.prc-rhead { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.prc-rhead b { font-size: 15px; letter-spacing: -.01em; color: var(--ink-primary); }
+.prc-speed { margin-left: auto; font-size: 9px; color: var(--ink-muted); letter-spacing: .06em; }
+.prc-rhead { justify-content: flex-start; align-items: center; }
+.prc-creset { flex: none; width: 20px; height: 20px; padding: 0; border: 1px solid var(--border-hair); background: transparent; color: var(--ink-muted); cursor: pointer; font-size: 12px; line-height: 1; }
+.prc-creset:hover { color: var(--ink-primary); border-color: var(--border-strong); }
+.prc-rtag { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: 10px; padding: 1px 6px; border: 1px solid var(--border-hair); color: var(--ink-muted); }
+.prc-rtag .prc-glyph { width: 11px; height: 11px; }
+.prc-rtag.is-combo { border-color: var(--expedition-accent); color: var(--expedition-accent); font-weight: 700; }
+.prc-rtag.is-down { color: var(--expedition-accent); border-color: color-mix(in srgb, var(--expedition-accent) 50%, transparent); }
+.prc-rcard .prc-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.prc-rcard.is-down .prc-rart img { filter: grayscale(1) brightness(.6); }
+/* Targets: one row of tiny face chips so the card grows by about 18px at most.
+   Names stay whole; a narrow card keeps only the chosen name and shows faces. */
+.prc-rcard { container-type: inline-size; }
+.prc-rcard .prc-targets { flex-wrap: nowrap; gap: 2px; min-width: 0; margin-top: -1px; }
+.prc-rcard .prc-targets > small { display: none; }
+.prc-rcard .prc-target { flex: none; height: 18px; gap: 3px; padding: 0 5px 0 1px; font-size: 10px; line-height: 1; white-space: nowrap; }
+.prc-rcard .prc-target .prc-avatar { --prc-size: 15px; border-width: 1px; }
+.prc-rcard .prc-target .prc-avatar b { font-size: 8px; }
+@container (max-width: 330px) {
+  .prc-rcard .prc-target:not([aria-pressed="true"]) { padding: 0 1px; }
+  .prc-rcard .prc-target:not([aria-pressed="true"]) > span:last-child { display: none; }
+}
+.prc-rcard.is-down .prc-rbody { opacity: .6; }
+
+/* Turn queue: the round's actions in resolution order, grouped by stage. */
+.prc-q { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--border-hair); background: var(--bg-elevated); }
+.prc-qhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.prc-ring { --prc-fill: 0; position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; flex: none;
+  background: conic-gradient(var(--expedition-accent) calc(var(--prc-fill) * 1%), color-mix(in srgb, var(--ink-muted) 22%, transparent) 0); }
+.prc-ring::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--bg-elevated); }
+.prc-ring b { position: relative; font-size: 10px; color: var(--ink-primary); }
+.prc-qcombos { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.prc-qcombo { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px 0 3px; border: 1px solid var(--border-hair); border-radius: 999px;
+  background: var(--bg-panel, transparent); color: var(--ink-primary); font: inherit; cursor: pointer; white-space: nowrap; }
+.prc-qcombo b { font-size: 12px; }
+.prc-qcombo small { font-size: 10px; color: var(--ink-muted); }
+.prc-qcombo:disabled { cursor: not-allowed; }
+.prc-qcombo:disabled > * { opacity: .5; }
+.prc-qcombo.is-ready { border-color: var(--expedition-accent); }
+.prc-qcombo[aria-pressed="true"] { background: var(--expedition-accent); border-color: var(--expedition-accent); color: #fff; }
+.prc-qcombo[aria-pressed="true"] small { color: #fff; }
+.prc-pair { position: relative; display: inline-flex; }
+.prc-pair .prc-avatar + .prc-avatar { margin-left: -6px; }
+.prc-pair.is-mini .prc-avatar { --prc-size: 20px; }
+.prc-pair.is-chain .prc-avatar { --prc-size: 22px; }
+.prc-pair.is-chain .prc-avatar + .prc-avatar { margin-left: -6px; }
+.prc-qshield { font-size: 10px; padding: 2px 6px; border: 1px solid var(--border-hair); color: var(--ink-secondary); }
+.prc-qtactics { display: inline-flex; margin-left: auto; border: 1px solid var(--border-hair); }
+.prc-qtactic { height: 26px; padding: 0 10px; border: 0; background: transparent; color: var(--ink-muted); font: inherit; font-size: 11.5px; cursor: pointer; }
+.prc-qtactic + .prc-qtactic { border-left: 1px solid var(--border-hair); }
+.prc-qtactic[aria-pressed="true"] { background: var(--expedition-accent); color: #fff; }
+.prc-qtactic:disabled { opacity: .5; cursor: not-allowed; }
+
+.prc-qrow { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0; padding: 0; list-style: none; }
+.prc-qstage { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 6px; border-left: 1px solid var(--border-hair); }
+.prc-qstage:first-child { padding-left: 0; border-left: 0; }
+.prc-qstage-name { font-size: 9.5px; color: var(--ink-muted); white-space: nowrap; }
+.prc-qstage.is-enemy .prc-qstage-name { color: var(--expedition-accent); font-weight: 700; }
+.prc-qstage > ol { display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.prc-qtoken { display: flex; align-items: center; gap: 5px; height: 32px; max-width: 132px; padding: 0 7px 0 3px; background: var(--bg-panel, transparent); border: 1px solid var(--border-hair); }
+.prc-qtoken .prc-avatar { --prc-size: 24px; }
+.prc-qtoken > span:last-child { display: flex; flex-direction: column; min-width: 0; line-height: 1.12; }
+.prc-qtoken b { font-size: 11px; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prc-qtoken small { font-size: 9.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prc-qtoken.is-player { border-color: var(--ink-primary); }
+.prc-qtoken.is-auto .prc-avatar { border-style: dashed; }
+.prc-qtoken.is-enemy { border-color: var(--expedition-accent); background: color-mix(in srgb, var(--expedition-accent) 12%, var(--bg-panel, transparent)); }
+.prc-qtoken.is-enemy b, .prc-qtoken.is-enemy small { color: var(--expedition-accent); }
+.prc-qtoken.is-enemy .prc-avatar { border-radius: 4px; }
+.prc-qtoken.is-enemy .prc-glyph { width: 13px; height: 13px; }
+.prc-qtoken.is-combo { border-color: var(--expedition-accent); }
+.prc-qtoken .prc-pair.is-mini .prc-avatar { --prc-size: 20px; }
+/* Wide panels: gauge, combos, the order and the tactic switch share one line. */
+@container (min-width: 900px) {
+  .prc-q { flex-direction: row; align-items: flex-end; gap: 10px; }
+  .prc-qhead { display: contents; }
+  .prc-ring { order: 0; align-self: center; }
+  .prc-qcombos { order: 1; align-self: center; flex-wrap: nowrap; }
+  .prc-qrow { order: 2; flex: 1 1 auto; }
+  .prc-qshield { order: 3; align-self: center; }
+  .prc-qtactics { order: 4; align-self: center; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prc-qcombo.is-ready:not([aria-pressed="true"]) { animation: prc-ready 1.8s ease-in-out infinite; }
+}
+@keyframes prc-ready { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--expedition-accent) 28%, transparent); } }
+.combat-round-events { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.5; color: var(--ink-secondary, inherit); }

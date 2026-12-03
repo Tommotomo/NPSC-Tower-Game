@@ -6,6 +6,7 @@ import {spendJobPreparation} from './job-preparation.js';
 import {luckyHarvest} from './expedition-stats.js';
 import {changePlayResource,playResource} from './play-resources.js';
 import {activeCombatTarget,applyCombatRetreat,applyCombatSkillBonus,applyEnemyStrike,checkEnemyStrike,combatVictoryBonus} from './expedition-combat.js';
+import {applyCombatRoundEffects,checkCombatRound} from './combat-round.js';
 import {formatMoney} from './currency.js';
 import {travellingParty} from './party.js';
 import {shareNpcExperience} from './npc-rewards.js';
@@ -299,11 +300,13 @@ export function recordExpeditionEncounter(state, encounter) {
   const hit=encounter.combatHit;
   const incoming=encounter.enemyStrike;
   const tactic=encounter.combatTactic;
+  const round=encounter.combatRound;
   if (encounter.combatSkill) {
     const mp=playResource(state,'mp').current;
     if (mp<encounter.combatSkill.mpCost) throw Error('전투 스킬을 쓰려면 MP '+encounter.combatSkill.mpCost+'이 필요해.');
   }
-  if (incoming) checkEnemyStrike(state,incoming,hit || tactic?.exchangeVersion===4 || tactic?.kind==='defend' ? 'counter' : 'opening');
+  if (round) checkCombatRound(state,round);
+  if (incoming && !incoming.roundStrike) checkEnemyStrike(state,incoming,hit || tactic?.exchangeVersion===4 || tactic?.kind==='defend' ? 'counter' : 'opening');
   if (hit) {
     const target=activeCombatTarget(state);
     if (target?.floor!==hit.floor || target.hp-hit.damage!==hit.hp) throw Error('적의 상태가 바뀌었어. 현재 체력을 확인해 줘.');
@@ -313,7 +316,7 @@ export function recordExpeditionEncounter(state, encounter) {
   for (const [id,quantity] of counts) {
     if (!Number.isSafeInteger((state.items[id] || 0)+quantity)) throw Error('전리품 수량이 가방의 저장 한도에 도달했어.');
   }
-  const battleFloor=hit?.floor ?? incoming?.floor;
+  const battleFloor=hit?.floor ?? incoming?.floor ?? round?.floor;
   if (state.career.npcGrowth && battleFloor>0 && state.career.npcGrowth.battle?.floor!==battleFloor) {
     state.career={...state.career,npcGrowth:{...state.career.npcGrowth,battle:{floor:battleFloor,names:[...travellingParty(state)]}}};
   }
@@ -335,7 +338,7 @@ export function recordExpeditionEncounter(state, encounter) {
     delete state.tower.enemyHp[encounter.completeFloor];
     // The cleared-floor record already earns 100 XP. Bank the extra only on this clear.
     const floorBonus=10*Math.max(0,encounter.completeFloor-1);
-    if (hit?.hp===0) combatBonus=combatVictoryBonus(encounter.completeFloor);
+    if (hit?.hp===0 || round?.victory) combatBonus=combatVictoryBonus(encounter.completeFloor);
     else if(encounter.floorRoute?.bonus) combatBonus=floorRouteBonus(encounter.completeFloor);
     state.career.bonusXp+=floorBonus+combatBonus.xp;
     floorXp+=100+floorBonus+combatBonus.xp;
@@ -351,19 +354,20 @@ export function recordExpeditionEncounter(state, encounter) {
   if (encounter.combatSkill?.mpCost>0) changePlayResource(state,'mp',-encounter.combatSkill.mpCost);
   if (tactic?.kind==='defend' && tactic.mpGain>0) changePlayResource(state,'mp',tactic.mpGain);
   if (tactic?.kind==='retreat') applyCombatRetreat(state,tactic);
-  if (incoming) applyEnemyStrike(state,incoming);
-  if (hit?.attack==='skill') applyCombatSkillBonus(state,hit);
+  if (round) applyCombatRoundEffects(state,round);
+  if (incoming && !incoming.roundStrike) applyEnemyStrike(state,incoming);
+  if (hit?.attack==='skill' && hit.exchangeVersion!==5) applyCombatSkillBonus(state,hit);
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
   const event=encounter.resultEvent || encounter.id;
   const newDiscovery=event && !state.log.some(line=>line.role==='system' && line.cityEvent===event);
   const baseXp=floorXp || (newDiscovery && !encounter.fieldUtility ? 60 : 0);
   const beforeBonus=state.career.bonusXp;
-  const preparation=baseXp ? spendJobPreparation(state,{preserveDefeated:hit?.exchangeVersion===4||tactic?.exchangeVersion===4}) : '';
+  const preparation=baseXp ? spendJobPreparation(state,{preserveDefeated:hit?.exchangeVersion>=4||tactic?.exchangeVersion>=4}) : '';
   const sharedXp=baseXp+state.career.bonusXp-beforeBonus;
   const growth=sharedXp ? shareNpcExperience(state,{
     id:encounter.completeFloor!=null ? 'floor:'+encounter.completeFloor : encounter.observeFloor!=null ? 'observe:'+encounter.observeFloor : 'city:'+event,
     names:participants,xp:sharedXp,reason:encounter.receipt || encounter.label || '공동 원정 완료',
-    kind:hit || state.career.npcGrowth?.battle || /monster-response/.test(event) ? 'combat' : 'exploration',
+    kind:hit || round || state.career.npcGrowth?.battle || /monster-response/.test(event) ? 'combat' : 'exploration',
   }) : null;
   if (state.career.npcGrowth && (encounter.completeFloor!=null || encounter.retreatTo)) {
     const {battle,...ledger}=state.career.npcGrowth;

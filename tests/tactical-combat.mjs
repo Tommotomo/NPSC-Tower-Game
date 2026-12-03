@@ -23,6 +23,10 @@ function start({job=false,floor=1,level=1}={}) {
   moveTo(state,'tower0');stageCityEncounter(state,'tower0-register');moveTo(state,'tower1');
   for(let n=1;n<floor;n++) {stageCityEncounter(state,'tower'+n+'-trace');stageCityEncounter(state,'tower'+n+'-response');moveTo(state,'tower'+(n+1));}
   stageCityEncounter(state,'tower'+floor+'-trace');
+  // This suite covers the v4 tactical exchange kept for fights already in progress.
+  // Party rounds (v5) are covered in party-round-combat.mjs.
+  state.tower.combatRules.encounters[floor]={version:4,round:0,skillReady:{},commandReady:{},healed:[],
+    participants:[],engaged:false,balanceVersion:2};
   return state;
 }
 

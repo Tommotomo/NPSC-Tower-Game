@@ -16,6 +16,7 @@ import {updateCargoSelection} from './dungeon-supply-controls.js';
 import {renderStatusNotebook, selectStatusTab} from './status-notebook.js';
 import {applyNotebookJobAction} from './job-notebook.js';
 import {combatEngaged,combatLoadout,setCombatLoadout,setCombatDirectiveDraft,usesLegacyCombatRules} from '../game/combat-rules.js';
+import {setCombatComboDraft,setCombatPlanDraft,setCombatTacticDraft} from '../game/combat-round.js';
 import {applyStatInvestment,focusInvestedStat} from './stat-allocation.js';
 import {gameSettingsView} from './game-settings.js';
 import {displayPrefs} from './display-prefs.js';
@@ -462,6 +463,13 @@ async function onClick(event) {
       renderKit();
       renderNotebook();
       return;
+    }
+    if (act==='combat-plan'||act==='combat-tactic'||act==='combat-combo') {
+      const data=button.dataset;
+      const result=act==='combat-plan'?setCombatPlanDraft(state,data.name,{slot:data.slot,...(data.target?{target:data.target}:{})}):
+        act==='combat-tactic'?setCombatTacticDraft(state,data.tactic):setCombatComboDraft(state,data.combo||null);
+      if(!result.ok)throw Error(result.reason);
+      state=result.state;records.set(state.id,state);renderScene();renderNotebook();return;
     }
     if (act==='combat-loadout'||act==='combat-directive') {
       const ids=combatLoadout(state);

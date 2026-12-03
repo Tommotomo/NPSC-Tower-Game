@@ -4,3 +4,4 @@ dist/client/
 dist/.openai/
 .wrangler/
 .dev.vars*
+combat-preview-standalone.html

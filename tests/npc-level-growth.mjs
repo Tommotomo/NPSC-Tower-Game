@@ -6,7 +6,7 @@ import {castCanon} from '../dist/game/cast-canon-data.js';
 import {castPerson,castProgression,characterReference} from '../dist/game/cast-library.js';
 import {castInquiry} from '../dist/game/cast-inquiry.js';
 import {encounterCasting} from '../dist/game/encounter-casting.js';
-import {stageCityEncounter} from '../dist/game/city-exploration.js';
+import {cityActions,stageCityEncounter} from '../dist/game/city-exploration.js';
 import {activeCombatTarget} from '../dist/game/expedition-combat.js';
 import {getCharacterLevel,getJobView,syncCharacterLevel} from '../dist/game/job-system.js';
 import {growingCurve} from '../dist/game/level-xp.js';
@@ -173,7 +173,9 @@ test('an active battle locks party membership and AI proposals fail safely until
 test('pending victory XP is staged for everyone and survives reload and rewritten narration once',()=>{
   let state=entered({party:['사현서','남라온']});
   stageCityEncounter(state,'tower1-trace');
-  while (activeCombatTarget(state).hp>4) attack(state);
+  // Companions also deal damage each round; stop one round before the predicted defeat.
+  const lethal=()=>cityActions(state).find(action=>action.id==='tower1-attack-melee')?.defeatsTarget;
+  while (!lethal()) attack(state);
   const beforePlayer=getJobView(state).totalXp;
   const before=new Map(state.partyMembers.map(name=>[name,xp(state,name)]));
   attack(state,true);

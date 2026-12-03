@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>전투 화면 미리보기 · NPSC 탑 등반</title>
+<meta name="description" content="파티 라운드 전투 화면을 실제 게임 규칙으로 눌러 보며 디자인을 검토하는 미리보기.">
+<link rel="icon" href="./assets/favicon.png" type="image/png" sizes="100x100">
+<link rel="stylesheet" href="./ui/combat-preview.css">
+</head>
+<body>
+<div class="cp-shell">
+  <aside class="cp-rail" aria-label="미리보기 조작">
+    <header class="cp-head">
+      <p class="cp-kicker">NPSC // COMBAT PREVIEW</p>
+      <h1>전투 화면 미리보기</h1>
+      <p class="cp-lede">실제 게임 화면과 전투 규칙 그대로 돌아가. 저장 슬롯과 모델은 건드리지 않아.</p>
+    </header>
+
+    <section class="cp-section" aria-labelledby="cp-presets-title">
+      <h2 id="cp-presets-title">장면</h2>
+      <div class="cp-presets" id="cp-presets" role="radiogroup" aria-labelledby="cp-presets-title"></div>
+    </section>
+
+
+    <section class="cp-section" aria-labelledby="cp-view-title">
+      <h2 id="cp-view-title">화면</h2>
+      <div class="cp-seg" role="radiogroup" aria-label="화면 너비" id="cp-widths"></div>
+      <div class="cp-seg" role="radiogroup" aria-label="밝기" id="cp-themes"></div>
+      <div class="cp-seg" role="radiogroup" aria-label="화면 스킨" id="cp-skins"></div>
+    </section>
+
+    <details class="cp-section cp-custom" id="cp-custom">
+      <summary><h2>직접 구성</h2><span>층·파티·게이지</span></summary>
+      <form id="cp-form" class="cp-form">
+        <div class="cp-row">
+          <label>층 <input type="number" name="floor" min="1" max="200" value="30"></label>
+          <label>레벨 <input type="number" name="level" min="1" max="200" placeholder="자동"></label>
+        </div>
+        <fieldset class="cp-party">
+          <legend>동료 <span id="cp-party-count">0/4</span></legend>
+          <div id="cp-party-chips"></div>
+        </fieldset>
+        <label class="cp-range">연계 게이지 <output name="gaugeOut">—</output>
+          <input type="range" name="gauge" min="-10" max="100" step="10" value="-10" aria-describedby="cp-gauge-note"></label>
+        <p class="cp-note" id="cp-gauge-note">맨 왼쪽은 「건드리지 않음」.</p>
+        <label class="cp-check"><input type="checkbox" name="trust" value="1"> 동료 신뢰 70 (협동 기술 조건)</label>
+        <div class="cp-row">
+          <label>자동 진행 <input type="number" name="auto" min="0" max="12" value="0"> 라운드</label>
+          <label>작전 <select name="tactic"><option value="">기본</option><option value="aggressive">공세</option><option value="balanced">균형</option><option value="defensive">수비</option></select></label>
+        </div>
+        <label class="cp-range">등반자 HP <output name="hpOut">100%</output>
+          <input type="range" name="hp" min="5" max="100" step="5" value="100"></label>
+        <label>쓰러진 동료 <select name="down"><option value="">없음</option></select></label>
+        <button type="submit" class="cp-btn cp-primary">이 구성으로 시작</button>
+      </form>
+    </details>
+  </aside>
+
+  <main class="cp-main">
+    <div class="cp-bar">
+      <dl class="cp-status" id="cp-status" aria-live="polite"></dl>
+      <div class="cp-actions">
+        <button type="button" class="cp-btn" id="cp-undo" disabled>한 라운드 되돌리기</button>
+        <button type="button" class="cp-btn" id="cp-reset">처음부터</button>
+        <a class="cp-btn" id="cp-open" href="./combat-preview-frame.html" target="_blank" rel="noopener">새 창</a>
+      </div>
+    </div>
+    <div class="cp-stage" id="cp-stage">
+      <div class="cp-device" id="cp-device">
+        <iframe id="cp-frame" title="전투 화면" src="about:blank"></iframe>
+      </div>
+      <p class="cp-scale" id="cp-scale" hidden></p>
+    </div>
+    <p class="cp-error" id="cp-error" role="alert" hidden></p>
+  </main>
+</div>
+<script type="module" src="./ui/combat-preview.js"></script>
+</body>
+</html>

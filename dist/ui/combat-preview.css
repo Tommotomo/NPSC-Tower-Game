@@ -1,0 +1,90 @@
+/* Combat preview shell. Deliberately plain tool chrome so it never reads as
+   part of the game screen inside the frame. */
+
+:root{
+  --cp-bg:#14171b;--cp-rail:#1b1f24;--cp-line:#2c3239;--cp-ink:#e8ebee;--cp-dim:#9aa3ad;--cp-faint:#6b747e;
+  --cp-accent:#ff5a36;--cp-accent-ink:#fff;--cp-good:#5fc48a;--cp-warn:#f0b43c;--cp-field:#22272d;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--cp-bg);color:var(--cp-ink);font:14px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cp-accent);outline-offset:2px}
+
+.cp-shell{display:grid;grid-template-columns:300px minmax(0,1fr);height:100dvh}
+.cp-rail{background:var(--cp-rail);border-right:1px solid var(--cp-line);overflow:auto;padding:20px 16px 32px;display:flex;flex-direction:column;gap:20px}
+.cp-head h1{margin:2px 0 6px;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.cp-kicker{margin:0;color:var(--cp-accent);font:600 11px/1.4 ui-monospace,"SFMono-Regular",Menlo,monospace;letter-spacing:.08em}
+.cp-lede{margin:0;color:var(--cp-dim);font-size:13px}
+.cp-section h2{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--cp-dim);letter-spacing:.04em}
+
+.cp-presets{display:flex;flex-direction:column;gap:4px}
+.cp-preset{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 10px;border-radius:8px;border:1px solid transparent;background:none;cursor:pointer}
+.cp-preset strong{font-weight:600;font-size:14px}
+.cp-preset span{color:var(--cp-faint);font-size:12px;line-height:1.4}
+.cp-preset:hover{background:var(--cp-field)}
+.cp-preset[aria-checked="true"]{background:var(--cp-field);border-color:var(--cp-accent)}
+.cp-preset[aria-checked="true"] strong{color:#fff}
+
+.cp-custom summary{display:flex;align-items:baseline;justify-content:space-between;cursor:pointer;list-style:none}
+.cp-custom summary::-webkit-details-marker{display:none}
+.cp-custom summary h2{margin:0}
+.cp-custom summary span{color:var(--cp-faint);font-size:12px}
+.cp-custom summary::after{content:"▾";color:var(--cp-faint);margin-left:8px}
+.cp-custom[open] summary::after{content:"▴"}
+.cp-form{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.cp-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--cp-dim)}
+.cp-form input[type="number"],.cp-form select{background:var(--cp-field);border:1px solid var(--cp-line);border-radius:6px;padding:6px 8px;color:var(--cp-ink);width:100%}
+.cp-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cp-range output{color:var(--cp-ink);font-weight:600;margin-left:6px}
+.cp-range input{accent-color:var(--cp-accent)}
+.cp-form .cp-check{flex-direction:row;align-items:center;gap:8px;color:var(--cp-ink)}
+.cp-check input{accent-color:var(--cp-accent)}
+.cp-note{margin:-6px 0 0;color:var(--cp-faint);font-size:11px;line-height:1.45}
+.cp-party{border:1px solid var(--cp-line);border-radius:8px;padding:8px 8px 10px;margin:0}
+.cp-party legend{font-size:12px;color:var(--cp-dim);padding:0 4px}
+#cp-party-chips{display:flex;flex-wrap:wrap;gap:4px}
+.cp-role{flex-basis:100%;font-size:11px;color:var(--cp-faint);margin-top:6px}
+.cp-role:first-child{margin-top:0}
+.cp-form .cp-chip{flex-direction:row;color:var(--cp-ink)}
+.cp-chip input{position:absolute;opacity:0;pointer-events:none}
+.cp-chip span{display:inline-block;padding:3px 8px;border-radius:999px;border:1px solid var(--cp-line);font-size:12px;cursor:pointer}
+.cp-chip input:checked+span{background:var(--cp-accent);border-color:var(--cp-accent);color:var(--cp-accent-ink)}
+.cp-chip input:disabled+span{opacity:.35;cursor:not-allowed}
+.cp-chip input:focus-visible+span{outline:2px solid var(--cp-accent);outline-offset:2px}
+
+.cp-seg{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.cp-seg button{padding:5px 10px;border-radius:6px;border:1px solid var(--cp-line);background:none;cursor:pointer;font-size:12px;font-variant-numeric:tabular-nums}
+.cp-seg button:hover{background:var(--cp-field)}
+.cp-seg button[aria-checked="true"]{background:var(--cp-ink);border-color:var(--cp-ink);color:var(--cp-bg);font-weight:600}
+
+.cp-btn{display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border-radius:6px;border:1px solid var(--cp-line);background:var(--cp-field);cursor:pointer;font-size:13px;text-decoration:none;color:var(--cp-ink);white-space:nowrap}
+.cp-btn:hover:not(:disabled){border-color:var(--cp-dim)}
+.cp-btn:disabled{opacity:.4;cursor:not-allowed}
+.cp-primary{background:var(--cp-accent);border-color:var(--cp-accent);color:var(--cp-accent-ink);font-weight:600}
+
+.cp-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.cp-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--cp-line);flex-wrap:wrap}
+.cp-status{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0}
+.cp-status div{display:flex;gap:6px;align-items:baseline}
+.cp-status dt{color:var(--cp-faint);font-size:11px}
+.cp-status dd{margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.cp-status .is-warn dd{color:var(--cp-warn)}
+.cp-status .is-good dd{color:var(--cp-good)}
+.cp-actions{display:flex;gap:6px}
+.cp-stage{position:relative;flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;justify-content:center;align-items:flex-start;
+  background:repeating-linear-gradient(45deg,#171a1f 0 10px,#15181c 10px 20px)}
+.cp-device{flex:none;transform-origin:top center;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--cp-line),0 12px 40px rgb(0 0 0 / .45);background:#fff}
+.cp-device[data-narrow="true"]{border-radius:22px;box-shadow:0 0 0 8px #0b0d10,0 0 0 9px var(--cp-line),0 16px 48px rgb(0 0 0 / .5)}
+.cp-device iframe{display:block;width:100%;height:100%;border:0}
+.cp-scale{position:absolute;right:16px;bottom:10px;margin:0;padding:3px 8px;border-radius:4px;background:rgb(0 0 0 / .6);color:var(--cp-dim);font-size:11px}
+.cp-error{margin:0;padding:8px 16px;background:#3a1d18;color:#ffb7a6;font-size:13px;border-top:1px solid #5a2a22}
+
+@media (max-width:860px){
+  .cp-shell{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:auto;min-height:100dvh}
+  .cp-rail{border-right:0;border-bottom:1px solid var(--cp-line);max-height:none}
+  .cp-presets{flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .cp-preset{min-width:180px;border-color:var(--cp-line)}
+  .cp-main{min-height:100dvh}
+}

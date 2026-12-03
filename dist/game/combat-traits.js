@@ -1,5 +1,5 @@
 import {TOWER_FLOORS} from './tower-db-data.js';
-import {encounterRules,usesLegacyCombatRules} from './combat-rules.js';
+import {encounterRules,usesLegacyCombatRules,usesRoundCombat} from './combat-rules.js';
 
 // Authored classifications follow each enemy's existing clue, not its floor modulo.
 const armored=new Set([6,9,16,24,27,30,44,45,48,50,57,60,62,75,90,96,101,104,118,137,141,144,161,166,171,175,176,188,195]);
@@ -26,7 +26,10 @@ export function combatAffinity(state,attack,directive=null) {
   if(usesLegacyCombatRules(state,floor)) return {multiplier:1,note:''};
   const trait=enemyCombatTrait(floor),record=encounterRules(state,floor);
   if(!trait) return {multiplier:1,note:''};
-  const exposed=record?.exposed===true;
+  // Party rounds keep exposure as a timed status; it applies to the coming round.
+  const next=(record?.round||0)+1,status=record?.statuses?.enemy;
+  const live=tag=>Boolean(status?.[tag] && (status[tag].until==null || status[tag].until>=next));
+  const exposed=usesRoundCombat(state,floor) ? live('expose')||live('fall') : record?.exposed===true;
   const weak=exposed||trait.weakness===attack;
   const assisted=directive?.kind==='expose'&&!directive.blocked;
   const multiplier=weak?1.25:assisted?1.15:trait.resistance===attack?0.85:1;

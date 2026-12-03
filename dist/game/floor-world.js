@@ -6,6 +6,8 @@ import {floorNpcScene,magoAtFloor} from './tower-npc.js';
 import {towerCastScene} from './tower-cast-encounters.js';
 import {activeExpeditionDetails, expeditionEncounter, expeditionScene, gatheringEncounters, sideExpeditionEncounter} from './expedition.js';
 import {activeCombatTarget,makeOpeningStrike,wrapCombatFieldAction} from './expedition-combat.js';
+import {usesRoundCombat} from './combat-rules.js';
+import {roundContext} from './combat-round.js';
 import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
 import {openingAttacks} from './expedition-ambushes.js';
 import {playResource} from './play-resources.js';
@@ -428,6 +430,8 @@ export function floorSceneContext(state) {
     if (expedition.boss?.stage==='sighted') {
       const target=activeCombatTarget(state);
       if (target?.bossCounterReady) expedition.boss.intent='다음 공방에 강공을 준비한다. 방어로 받아내거나 전투 스킬로 끊을 수 있다.';
+      const round=target && usesRoundCombat(state) ? roundContext(state) : null;
+      if (round) expedition.boss.intent='다음 라운드 의도: '+round.intent.label+(round.intent.aoe?' (파티 전원)':round.intent.target?' → '+round.intent.target.name:'')+'. '+(round.intent.hint||'');
       if (target?.floor>=3 && lastContact(state,target.floor)?.combatHit) expedition.boss.pressure='적이 밀착해 있다. 방어로 틈을 만들거나 엄폐하면 지형을 다시 활용할 수 있다.';
     }
     const npc = floorNpcScene(state);

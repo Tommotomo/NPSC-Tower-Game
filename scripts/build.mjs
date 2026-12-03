@@ -9,7 +9,7 @@ const client = join(dist,'client');
 const server = join(dist,'server');
 const metadata = join(dist,'.openai');
 const publicEntries = [
-  'index.html','field-preview.html','design-system.html','game-app.js',
+  'index.html','field-preview.html','design-system.html','combat-preview.html','combat-preview-frame.html','game-app.js',
   'game','ui','assets','downloads',
 ];
 const manifest = JSON.parse(await readFile(join(root,'.openai/hosting.json'),'utf8'));

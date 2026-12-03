@@ -162,7 +162,8 @@ test('an identified assisting healer gains practice once per confirmed injury, w
   moveTo(state,'tower1');
   stageCityEncounter(state,'tower1-trace');
   stageCityEncounter(state,'tower1-attack-melee');
-  stageCityEncounter(state,'tower1-attack-melee');
+  // The second round's intent targets 남라온; defending keeps the foe standing until it strikes.
+  stageCityEncounter(state,'tower1-combat-defend');
   assert.equal(state.log.findLast(line=>line.enemyStrike).enemyStrike.target.name,'남라온');
   if (!state.tower.clearedFloors.includes(1)) stageCityEncounter(state,'tower1-combat-retreat');
   state.items['item.town.health']=2;

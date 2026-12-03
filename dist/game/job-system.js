@@ -88,7 +88,7 @@ function recordGrowth(state,progress,{announce=true,grantVitals=true}) {
   if (milestones.length) {
     growth.vitalMilestones=[...(growth.vitalMilestones ?? []),...milestones].sort((a,b)=>a-b);
     const defeatedInCombat=playResource(state,'hp').current===0 && state.log.some(row=>row.turn===state.turn && row.role==='system' &&
-      (row.combatHit?.exchangeVersion===4||row.combatTactic?.exchangeVersion===4));
+      (row.combatHit?.exchangeVersion>=4||row.combatTactic?.exchangeVersion>=4));
     vitals=growPlayResources(state,VITAL_GAIN_PER_MILESTONE*milestones.length);
     if(defeatedInCombat) changePlayResource(state,'hp',-playResource(state,'hp').current);
   }

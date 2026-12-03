@@ -133,8 +133,9 @@ export function recordFloorRoute(state,encounter) {
   restoreFloorRoutes(state);
   const book=state.tower.routeBook;
   if(book.outcomes[n]) return;
-  const routeId=encounter.floorRoute?.routeId||(encounter.combatHit?.hp===0?'combat':'canonical');
-  const bonus=Boolean(encounter.floorRoute?.bonus||encounter.combatHit?.hp===0);
+  const won=encounter.combatHit?.hp===0||encounter.combatRound?.victory===true;
+  const routeId=encounter.floorRoute?.routeId||(won?'combat':'canonical');
+  const bonus=Boolean(encounter.floorRoute?.bonus||won);
   book.outcomes[n]={routeId,turn:state.turn+1,bonus};
   const kind=routeId==='bypass'?'passage':routeId==='preserve'?'preserved':null;
   if(kind) {
@@ -182,7 +183,7 @@ export function validStagedFloorRoutes(state,scene,replayEncounter) {
     const newClears=scene.tower.clearedFloors.filter(floor=>!state.tower.clearedFloors.includes(floor));
     for(const floor of newClears) {
       const receipt=scene.log.find(row=>row.role==='system'&&row.place==='tower'+floor&&typeof row.cityEvent==='string');
-      if(receipt)recordFloorRoute(next,{completeFloor:floor,combatHit:receipt.combatHit});
+      if(receipt)recordFloorRoute(next,{completeFloor:floor,combatHit:receipt.combatHit,combatRound:receipt.combatRound});
     }
     return same(next.tower.routeBook,scene.tower.routeBook);
   } catch {return false;}

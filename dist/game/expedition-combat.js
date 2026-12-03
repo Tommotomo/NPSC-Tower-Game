@@ -12,6 +12,8 @@ import {worldTime,worldWeather} from './world-clock.js';
 import {getJobView} from './job-system.js';
 import {combatLoadout,combatSkillRemaining,learnedCombatSkills,encounterRules,encounterBalanceVersion,usesLegacyCombatRules,selectedCombatDirective,combatDirectiveChoices,initializeCombatRules} from './combat-rules.js';
 import {combatAffinity,enemyCombatTrait} from './combat-traits.js';
+import {usesRoundCombat} from './combat-rules.js';
+import {buildCombatRound,roundSummary,applyCombatRoundEffects,roundEvidence,emptyRoundRecord,roundIntentLabel} from './combat-round.js';
 
 export {encounterBalanceVersion} from './combat-rules.js';
 
@@ -69,6 +71,8 @@ const opponents=new Map(TOWER_FLOORS.filter(floor=>combatFloors.has(floor.floor)
     const balancedPower=power+Math.min(8,Math.ceil(ascent/6));
     return [floor.floor,{floor:floor.floor,name:floor.boss,isZoneBoss:floor.isZoneBoss,originalHp,previousMaxHp,maxHp,power,balancedMaxHp,balancedPower}];
   }));
+
+export function combatOpponent(state,floor) {return encounterOpponent(state,floor);}
 
 function encounterOpponent(state,floor) {
   const foe=opponents.get(floor);
@@ -473,8 +477,8 @@ function encounterMaximum(foe,partial,log,version) {
   if (foe.originalHp===foe.maxHp) return foe.maxHp;
   if (partial==null) return version===1 ? foe.originalHp : version===2 ? foe.previousMaxHp : foe.maxHp;
   // Keep the health scale of a fight that started before a balance update.
-  const receipt=Array.isArray(log) ? log.findLast(row=>row?.role==='system' && row.combatHit?.floor===foe.floor) : null;
-  const recorded=receipt?.combatHit?.maxHp;
+  const receipt=Array.isArray(log) ? log.findLast(row=>row?.role==='system' && (row.combatHit?.floor===foe.floor || row.combatRound?.floor===foe.floor)) : null;
+  const recorded=receipt?.combatHit?.maxHp ?? receipt?.combatRound?.enemyHp?.max;
   return [foe.maxHp,foe.balancedMaxHp,foe.previousMaxHp].includes(recorded) ? recorded : foe.originalHp;
 }
 
@@ -523,6 +527,7 @@ export function validStagedCombat(state,scene) {
   state={...state,pendingReply:{...state.pendingReply,scene}};
   // Recovery has its own exact resource/receipt validator in recovery.js.
   if(scene.log?.some(row=>row.recoveryAction)) return !scene.log.some(row=>row.combatHit||row.combatTactic||row.enemyStrike);
+  if(scene.log?.some(row=>row.combatHit?.exchangeVersion===5||row.combatTactic?.exchangeVersion===5)) return validRoundStagedCombat(state,scene);
   if(scene.log?.some(row=>row.combatHit?.exchangeVersion===4||row.combatTactic?.exchangeVersion===4)) return validTacticalStagedCombat(state,scene);
   if(!usesLegacyCombatRules(state)&&scene.log?.some(row=>row.combatHit||row.combatTactic)) return false;
   const expected={...state.tower.enemyHp};
@@ -781,6 +786,10 @@ function combatRetreatAction(state,target) {
 
 function exchangeMetadata(state,actionId,extra={}) {
   const floor=state.tower.activeFloor,record=encounterRules(state,floor),directive=selectedCombatDirective(state);
+  if(usesRoundCombat(state,floor)) return {version:5,actionId,floor,round:(record?.round||0)+1,...extra,
+    ...(encounterBalanceVersion(state,floor)===2?{balanceVersion:2}:{}),
+    plan:state.ui?.combatPlan&&typeof state.ui.combatPlan==='object'?structuredClone(state.ui.combatPlan):{},
+    ...(state.ui?.combatTactic?{tactic:state.ui.combatTactic}:{}),...(state.ui?.combatCombo?{combo:state.ui.combatCombo}:{})};
   return {version:4,actionId,floor,round:(record?.round||0)+1,...extra,
     ...(encounterBalanceVersion(state,floor)===2?{balanceVersion:2}:{}),
     ...(directive&&!directive.blocked?{directive:{kind:directive.kind,name:directive.name,
@@ -804,6 +813,7 @@ function attachExchange(state,action,extra={}) {
 
 function tacticalCombatActions(state,response) {
   if(response?.completeFloor==null) return [];
+  if(usesRoundCombat(state)) return roundCombatActions(state,response);
   const target=activeCombatTarget(state);
   if(!target||target.floor!==response.completeFloor) return [];
   const retreat=combatRetreatAction(state,target);
@@ -864,6 +874,11 @@ export function wrapCombatFieldAction(state,action,{safe=false}={}) {
   if(usesLegacyCombatRules(state)) return action;
   const target=activeCombatTarget(state);
   if(!target) return action;
+  if(usesRoundCombat(state)) {
+    const round=buildCombatRound(state,{kind:'field',safe,label:'현장 대응'},null,{noKill:true});
+    const base={...action,combatTactic:{kind:'field',floor:target.floor,safe,actionId:action.id}};
+    return attachRound(state,base,round,{});
+  }
   const base={...action,blocked:action.blocked||(selectedCombatDirective(state)?'현장 대응을 하려면 이번 동료 지시를 자동 지원으로 바꿔 주세요.':''),
     combatTactic:{kind:'field',floor:target.floor,safe,actionId:action.id}};
   const wrapped=safe?base:withStrike(base,enemyStrike(state,target.floor,'counter'),'현장 대응을 하는 동안 적의 반격이 이어졌다.');
@@ -894,11 +909,13 @@ export function combatRecoveryAction(state,{id,name,resource,amount,dynamic=fals
       changePlayResource(s,resource,gain);
     }};
   const healed=structuredClone(state);if(!blocked) changePlayResource(healed,resource,gain);
+  if(usesRoundCombat(state)) return attachRound(state,action,buildCombatRound(healed,{kind:'item',label:name+' 사용'},null,{noKill:true}),{});
   return attachExchange(state,withStrike(action,enemyStrike(healed,target.floor,'counter'),'회복 뒤 적의 반격이 이어졌다.'));
 }
 
 export function applyCombatExchange(state,action) {
   const entry=action.combatHit||action.combatTactic,exchange=entry?.exchange;
+  if(exchange?.version===5) return applyRoundExchange(state,action,exchange);
   if(!exchange||exchange.version!==4) return false;
   initializeCombatRules(state);
   const records=state.tower.combatRules.encounters,floor=exchange.floor;
@@ -911,7 +928,7 @@ export function applyCombatExchange(state,action) {
   // Waiting in another menu never cools a skill; a real exchange elsewhere does.
   // Otherwise an unfinished old floor could lock the same skill forever on a new route.
   for(const [otherFloor,other] of Object.entries(records)) {
-    if(Number(otherFloor)===floor||other.version!==4||state.tower.clearedFloors.includes(Number(otherFloor))) continue;
+    if(Number(otherFloor)===floor||other.version<4||state.tower.clearedFloors.includes(Number(otherFloor))) continue;
     other.skillReady=Object.fromEntries(Object.entries(other.skillReady).map(([id,ready])=>[id,Math.max(other.round,ready-1)]));
   }
   if(exchange.skillId) {
@@ -959,9 +976,10 @@ function validTacticalStagedCombat(state,scene) {
     const original={...state,ui:{...state.ui,combatDirective:exchange.directive||null},pendingReply:undefined};
     // Clearing pendingReply for skill availability must not drop the only
     // evidence that an old first exchange was staged before the balance patch.
-    if(!encounterRules(state,exchange.floor)&&encounterBalanceVersion(state,exchange.floor)===1) {
+    if(!encounterRules(state,exchange.floor)) {
       original.tower={...state.tower,combatRules:{...state.tower.combatRules,encounters:{...state.tower.combatRules.encounters,
-        [exchange.floor]:{version:4,round:0,skillReady:{},commandReady:{},healed:[],participants:[...travellingParty(state)],engaged:false}}}};
+        [exchange.floor]:{version:4,round:0,skillReady:{},commandReady:{},healed:[],participants:[...travellingParty(state)],engaged:false,
+          ...(encounterBalanceVersion(state,exchange.floor)===2?{balanceVersion:2}:{})}}}};
     }
     const rescue=row.combatTactic?.afterVictory===true?victoryCrisisRetreatAction(original):null;
     const target=activeCombatTarget(original)||(rescue?{floor:rescue.combatTactic.floor}:null);
@@ -1011,4 +1029,207 @@ function validTacticalStagedCombat(state,scene) {
     }
     return true;
   } catch {return false;}
+}
+
+// ---------------------------------------------------------------- party rounds (v5)
+
+const josa=(word,pair)=>{
+  const code=word?.charCodeAt(word.length-1)-0xac00;
+  const batchim=code>=0&&code<=11171&&code%28!==0;
+  return word+(batchim?pair[0]:pair[1]);
+};
+
+function primaryRoundStrike(round,balance=false) {
+  const hits=round?.strikes||[];
+  const main=hits.find(row=>row.damage>0)||hits[0];
+  if(!main) return null;
+  return {kind:'counter',floor:round.floor,damage:main.damage,hp:main.hp,target:{...main.target},roundStrike:true,...(balance?{balanceVersion:2}:{}),
+    ...(main.blocked?{guarded:true}:{}),...(hits.length>1?{strikes:hits.length}:{})};
+}
+
+function roundIntentText(round) {
+  const intent=round.intent;
+  if(intent.kind==='stunned') return round.enemy+' 기절';
+  return '적 의도 '+intent.label+(intent.aoe?' (전원)':intent.target?' → '+intent.target.name:'')+(intent.pushed?' · 순서 밀림':'')+
+    (intent.secondary?' · 추격 → '+intent.secondary.target.name:'');
+}
+
+function roundProse(state,round) {
+  const lines=[];
+  for(const event of round.events) {
+    if(event.kind==='gauge'||event.kind==='idle') continue;
+    if(event.kind==='strike') {
+      lines.push(event.damage>0?josa(round.enemy,['의','의'])+' '+event.label+'이(가) '+josa(event.target,['에게','에게'])+' 적중해 '+event.damage+'의 피해를 입혔다'+(event.note?' ('+event.note+')':'')+'.':
+        josa(event.target,['은','는'])+' '+round.enemy+'의 '+event.label+'을(를) 피해 없이 받아넘겼다'+(event.note?' ('+event.note+')':'')+'.');
+      continue;
+    }
+    if(event.kind==='skipped') {lines.push(josa(event.actor,['은','는'])+' 이번 라운드에 움직이지 못했다.');continue;}
+    if(event.kind==='blocked'||event.kind==='pushed') {lines.push(event.label+'.');continue;}
+    if(event.kind==='tick') {lines.push(event.label+'(으)로 '+event.damage+'의 피해가 더해졌다.');continue;}
+    const parts=[];
+    if(event.actor===state.player.name&&(event.kind==='attack'||event.kind==='skill')) parts.push(event.label+'(으)로 '+round.enemy+'에게 '+event.damage+'의 피해를 입혔다');
+    else if(event.kind==='attack') parts.push(josa(event.actor,['이','가'])+' 공격해 '+event.damage+'의 피해를 보탰다');
+    else if(event.kind==='defend') parts.push(josa(event.actor,['은','는'])+' 방어 태세로 자세를 낮췄다');
+    else if(event.kind==='item'||event.kind==='field') parts.push(josa(event.actor,['은','는'])+' '+event.label+'에 집중했다');
+    else if(event.kind==='combo') parts.push(event.actor+'의 협동 기술 「'+event.label+'」'+(event.damage?'이 '+event.damage+'의 피해를 냈다':'이 펼쳐졌다'));
+    else {
+      parts.push(event.actor+'의 「'+event.label+'」'+(event.damage?' — 피해 '+event.damage:'')+(event.heal?' — '+event.target+' HP +'+event.heal:'')+
+        (!event.heal&&event.target?' — '+event.target:'')+(event.cost?' (대가 HP −'+event.cost+')':'')+(event.note?' ('+event.note+')':''));
+    }
+    lines.push(parts.join(' ')+'.');
+  }
+  if(round.victory) lines.push(josa(round.enemy,['이','가'])+' 물러나 길이 열렸다.');
+  else if(round.nextIntent) lines.push(josa(round.enemy,['은','는'])+' 다음에 '+round.nextIntent.label+'을(를) 노린다.');
+  return lines.join(' ');
+}
+
+function attachRound(state,action,round,extra) {
+  const exchange=exchangeMetadata(state,action.id,extra);
+  const key=action.combatHit?'combatHit':'combatTactic';
+  const strike=primaryRoundStrike(round,exchange.balanceVersion===2);
+  const summary=roundSummary(round),intent=roundIntentText(round);
+  const totals='파티 합계 피해 '+(round.enemyHp.before-round.enemyHp.after)+' · 적 HP '+round.enemyHp.after+'/'+round.enemyHp.max;
+  return {...action,[key]:{...action[key],exchangeVersion:5,exchange},combatRound:round,...(strike?{enemyStrike:strike}:{}),
+    label:action.label,invitation:(action.invitation?action.invitation+' ':'')+intent+' · '+totals,
+    receipt:(action.receipt?action.receipt+' · ':'')+round.round+'라운드 · '+intent+' · '+summary+' · '+totals+(round.victory?' · 격퇴':''),
+    prose:(action.prose?action.prose+' ':'')+roundProse(state,round)};
+}
+
+function roundCombatActions(state,response) {
+  const target=activeCombatTarget(state);
+  if(!target||target.floor!==response.completeFloor) return [];
+  const retreat=combatRetreatAction(state,target),actions=[];
+  const done=round=>round.victory?{completeFloor:target.floor,rewards:response.rewards,resultEvent:response.id}:{fieldUtility:true};
+  if(playResource(state,'hp').current>0) {
+    const charged=isGuardCharged(state);
+    for(const profile of [...combatDamageProfile(state),...combatSkillProfiles(state)]) {
+      const skill=Boolean(profile.skillId);
+      const own=skill?profile.baseDamage:profile.playerDamage;
+      const bonus=charged?Math.max(3,Math.round(own*0.3)):0;
+      const label=skill?'전투 스킬 「'+profile.name+'」'+(profile.mode==='ability'?' · 이능 응용':profile.mode==='trait'?' · 형질 응용':''):profile.label;
+      const round=buildCombatRound(state,{kind:skill?'skill':'attack',profile,base:own+bonus,label});
+      const actionId=state.place+(skill?'-combat-skill-'+profile.skillId+'-'+profile.mode:'-attack-'+profile.id);
+      const dealt=round.enemyHp.before-round.enemyHp.after;
+      const hit={floor:target.floor,enemy:target.name,attack:skill?'skill':profile.id,damage:dealt,hp:round.enemyHp.after,maxHp:target.maxHp,exchangeVersion:5,
+        playerDamage:round.playerDamage,partyDamage:round.partyDamage,...(bonus?{guardBonus:bonus}:{}),
+        ...(skill?{skillId:profile.skillId,skillMode:profile.mode,skillName:profile.name,skillEffect:profile.effect,mpCost:round.playerActed?profile.mpCost:0}:{}),
+        affinity:profile.affinity||1};
+      const action={id:actionId,...done(round),combatHit:hit,people:[],
+        ...(skill?{combatSkill:{...profile,mpCost:round.playerActed?profile.mpCost:0}}:{}),blocked:profile.blocked||'',
+        label:label+' ('+(skill?'MP '+profile.mpCost+' · ':'')+profile.stat+' · 예상 피해 '+round.playerDamage+(profile.affinityNote?' · '+profile.affinityNote:'')+
+          (bonus?' · 반격 태세 +'+bonus:'')+' · 파티 합계 '+dealt+(round.victory?' · 격퇴':'')+')',
+        aliases:skill?[profile.name+(profile.mode==='ability'?' 이능 응용':profile.mode==='trait'?' 형질 응용':''),profile.name+'을 사용한다',...(actions.some(a=>a.combatSkill)?[]:['전투 스킬','전투 스킬을 쓴다'])]:
+          [profile.label,profile.label+'한다',profile.label+'을 한다',target.name+'에게 '+profile.label+'을 한다'],
+        invitation:target.name+' HP '+target.hp+'/'+target.maxHp+' · '+label+(skill?' · '+profile.effectSummary:''),
+        receipt:label+(skill&&round.playerActed?' · MP −'+profile.mpCost:''),
+        prose:skill&&profile.text?profile.text:''};
+      actions.push(attachRound(state,action,round,skill&&round.playerActed?{skillId:profile.skillId,mode:profile.mode,cooldown:profile.cooldown}:{}));
+    }
+    const pool=playResource(state,'mp'),mpGain=pool.maximum==null?0:Math.min(DEFEND_MP_GAIN,pool.maximum-pool.current);
+    const round=buildCombatRound(state,{kind:'defend',label:'방어 태세'});
+    const dealt=round.enemyHp.before-round.enemyHp.after;
+    actions.push(attachRound(state,{id:state.place+'-combat-defend',...done(round),people:[],combatTactic:{kind:'defend',floor:target.floor,mpGain,guarded:true},
+      label:'방어 태세 (받는 피해 50% 경감 · MP +'+mpGain+' · 다음 공격 +30%'+(dealt?' · 동료 피해 '+dealt:'')+(round.victory?' · 격퇴':'')+')',
+      aliases:['방어한다','방어 태세','방어 태세를 취한다'],invitation:'자세를 낮춰 이번 라운드 받는 피해를 절반으로 줄이고 MP '+mpGain+'을 회복한다.',
+      receipt:'방어 태세 · MP +'+mpGain+' · 다음 공격 +30%',prose:''},round,{}));
+  }
+  if(retreat) actions.push({...retreat,combatTactic:{...retreat.combatTactic,exchangeVersion:5,
+    participants:[...(encounterRules(state)?.participants||travellingParty(state))],exchange:exchangeMetadata(state,retreat.id)}});
+  return actions;
+}
+
+function applyRoundExchange(state,action,exchange) {
+  initializeCombatRules(state);
+  const records=state.tower.combatRules.encounters,floor=exchange.floor;
+  const old=records[floor]||{...emptyRoundRecord(state),...(exchange.balanceVersion===2?{balanceVersion:2}:{})};
+  if(old.version!==5||exchange.round!==old.round+1) throw Error('전투 라운드 기록이 바뀌었습니다. 행동을 다시 확인해 주세요.');
+  const next={...old,skillReady:{...old.skillReady},participants:[...(old.engaged?old.participants:travellingParty(state))],round:exchange.round,engaged:true};
+  if(action.combatTactic?.kind==='retreat') {next.engaged=false;next.round=old.round;records[floor]=next;return true;}
+  for(const [otherFloor,other] of Object.entries(records)) {
+    if(Number(otherFloor)===floor||other.version<4||state.tower.clearedFloors.includes(Number(otherFloor))) continue;
+    other.skillReady=Object.fromEntries(Object.entries(other.skillReady).map(([id,ready])=>[id,Math.max(other.round,ready-1)]));
+  }
+  if(exchange.skillId) {
+    next.skillReady[exchange.skillId]=next.round+exchange.cooldown;
+    if(exchange.skillId!=='basic') {
+      state.career.readyAt={...state.career.readyAt,[exchange.skillId]:state.turn+1+exchange.cooldown};
+      state.career.lastUse={id:exchange.skillId,name:action.combatHit.skillName,turn:state.turn+1,mode:exchange.mode};
+    }
+  }
+  const round=action.combatRound;
+  if(round) {
+    next.statuses=structuredClone(round.record.statuses);
+    next.companionReady={...round.record.companionReady};
+    next.companionUses={...round.record.companionUses};
+    next.gauge=round.record.gauge;
+    next.tactic=round.record.tactic;
+    if(state.career.npcGrowth) for(const {name,kind} of roundEvidence(round)) awardNpcXp(state,{id:'combat-role:'+floor+':'+name+':'+kind,
+      names:[name],xp:0,kind,reason:'원정 전술 · '+name+' · '+kind,turn:state.turn+1});
+  }
+  if(state.tower.clearedFloors.includes(floor)) {next.engaged=false;next.statuses={enemy:{},party:{},allies:{}};next.gauge=0;}
+  records[floor]=next;
+  return true;
+}
+
+function validRoundStagedCombat(state,scene) {
+  try {
+    const rows=scene.log.filter(row=>row.combatHit||row.combatTactic);
+    if(rows.length!==1||rows[0].role!=='system') return false;
+    const row=rows[0],entry=row.combatHit||row.combatTactic,exchange=entry.exchange;
+    if(entry.exchangeVersion!==5||exchange?.version!==5) return false;
+    const ui={...state.ui,combatDirective:null,combatPlan:exchange.plan&&typeof exchange.plan==='object'?structuredClone(exchange.plan):{}};
+    if(exchange.tactic) ui.combatTactic=exchange.tactic; else delete ui.combatTactic;
+    if(exchange.combo) ui.combatCombo=exchange.combo; else delete ui.combatCombo;
+    const original={...state,ui,pendingReply:undefined};
+    if(!usesRoundCombat(original,exchange.floor)) return false;
+    const rescue=row.combatTactic?.afterVictory===true?victoryCrisisRetreatAction(original):null;
+    const target=activeCombatTarget(original)||(rescue?{floor:rescue.combatTactic.floor}:null);
+    if(!target||target.floor!==exchange.floor) return false;
+    let expected;
+    if(rescue) expected=rescue;
+    else if(row.combatTactic?.kind==='item') expected=combatRecoveryAction(original,row.combatTactic.item);
+    else if(row.combatTactic?.kind==='field') expected=wrapCombatFieldAction(original,{id:row.combatTactic.actionId,people:[],label:'',invitation:'',receipt:'',prose:''},{safe:row.combatTactic.safe});
+    else expected=tacticalCombatActions(original,{id:original.place+'-response',completeFloor:target.floor,rewards:[]}).find(action=>action.id===exchange.actionId);
+    if(!expected||expected.blocked||!sameData(row.combatHit,expected.combatHit)||!sameData(row.combatTactic,expected.combatTactic)||
+      !sameData(row.enemyStrike,expected.enemyStrike)||!sameData(row.combatRound,expected.combatRound)) return false;
+    if(scene.log.filter(line=>line.enemyStrike).length!==(expected.enemyStrike?1:0)) return false;
+    const projection=structuredClone(original);
+    if(expected.applyField) expected.applyField(projection);
+    if(expected.combatSkill?.mpCost) changePlayResource(projection,'mp',-expected.combatSkill.mpCost);
+    if(row.combatTactic?.kind==='defend') changePlayResource(projection,'mp',row.combatTactic.mpGain);
+    if(row.combatTactic?.kind==='retreat') {
+      if(scene.place!=='tower0'||scene.tower.activeFloor!==0) return false;
+      applyCombatRetreat(projection,row.combatTactic);
+      if(projection.field.coins!==scene.field.coins) return false;
+    }
+    const victory=row.combatRound?.victory===true;
+    if(scene.tower.clearedFloors.includes(target.floor)&&!original.tower.clearedFloors.includes(target.floor)) {
+      projection.tower.clearedFloors=[...projection.tower.clearedFloors,target.floor];delete projection.tower.enemyHp[target.floor];
+      if(!victory&&row.combatTactic?.kind!=='field') return false;
+    } else if(victory) return false;
+    if(!sameData(projection.tower.clearedFloors,scene.tower.clearedFloors)) return false;
+    applyCombatRoundEffects(projection,expected.combatRound);
+    if(victory||row.combatTactic?.kind==='field'&&scene.tower.clearedFloors.includes(target.floor))
+      spendJobPreparation(projection,{preserveDefeated:true});
+    applyCombatExchange(projection,expected);
+    const milestones=(scene.career?.statGrowth?.vitalMilestones?.length||0)-(state.career?.statGrowth?.vitalMilestones?.length||0);
+    if(milestones>0) {
+      const defeated=playResource(projection,'hp').current===0;
+      growPlayResources(projection,milestones*VITAL_GAIN_PER_MILESTONE);
+      if(defeated) changePlayResource(projection,'hp',-playResource(projection,'hp').current);
+    }
+    const staged={...state,...scene};
+    for(const resource of ['hp','mp']) if(!sameData(playResource(projection,resource),playResource(staged,resource))) return false;
+    const health={...staged,tower:projection.tower,log:state.log.concat(scene.log)};clampCompanionHealth(health);
+    if(!sameCompanionHealth(health.tower,scene.tower)||!sameData(projection.tower.enemyHp,scene.tower.enemyHp)||
+      !sameData(projection.tower.combatRules,scene.tower.combatRules)) return false;
+    if(exchange.skillId&&exchange.skillId!=='basic'&&(!sameData(projection.career.readyAt,scene.career.readyAt)||!sameData(projection.career.lastUse,scene.career.lastUse))) return false;
+    if(row.combatTactic?.kind==='item') {
+      if(row.combatTactic.item.dynamic ? !sameData(projection.field.dynamicItems,scene.field.dynamicItems)
+        : projection.items[row.combatTactic.item.id]!==scene.items[row.combatTactic.item.id]) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

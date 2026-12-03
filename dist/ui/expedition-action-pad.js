@@ -4,6 +4,13 @@ import {jobGlyph} from './job-marks.js';
 import {escapeHTML as h, icon, renderButton} from './shared.js';
 import {combatDirectiveChoices,selectedCombatDirective,usesLegacyCombatRules} from '../game/combat-rules.js';
 import {enemyCombatTrait} from '../game/combat-traits.js';
+import {partyRoundPanel} from './party-round-panel.js';
+
+// Party round (v5): who gets hit this round, as a short list.
+function roundIncoming(round) {
+  if (!round?.strikes?.length) return '';
+  return '적 공격 · ' + round.strikes.map(row => row.target.name + ' HP −' + row.damage).join(' · ');
+}
 
 const combatSkillEffects = new Map(JOB_CATALOG.flatMap(job => [job.skill, ...job.branches.map(branch => branch.skill)])
   .map(skill => [skill.name, skill.effect]));
@@ -111,18 +118,20 @@ export function expeditionActionPad(state, choices, action) {
   let crisisRetreat = false;
 
   for (const option of choices) {
-    const {id, label, damage, incomingDamage, incomingTarget, defeatsTarget, combatSkill, combatTactic, assistDamage, guardBonus, blocked} = option;
+    const {id, label, damage, incomingDamage, incomingTarget, defeatsTarget, combatSkill, combatTactic, assistDamage, guardBonus, blocked, combatRound} = option;
+    const roundNote = combatRound ? roundIncoming(combatRound) : '';
     const disabled = Boolean(state.pendingReply || blocked);
     const baseAttrs = `data-id="${h(id)}" data-turn="${h(state.turn)}" aria-label="${h(label)}"${blocked ? ` data-expedition-locked title="${h(blocked)}"` : ''}${disabled ? ' disabled' : ''}`;
     const attack = profiles.find(entry => id === state.place + '-attack-' + entry.id);
     if (attack) {
       if (!counterTargetName && incomingTarget?.name) counterTargetName = incomingTarget.name;
-      const exchange = [defeatsTarget && '격퇴', incomingTarget && '반격 · ' + incomingTarget.name + ' HP −' + incomingDamage].filter(Boolean).join(' · ');
+      const exchange = [defeatsTarget && '격퇴', combatRound ? roundNote : incomingTarget && '반격 · ' + incomingTarget.name + ' HP −' + incomingDamage].filter(Boolean).join(' · ');
       const remHp = target ? Math.max(0, target.hp - damage) : null;
       const statBadge = `${attack.stat}${Number.isFinite(attack.primary) ? ' ' + attack.primary : ''}`;
       const bonusBadges = [
         attack.affinityNote && `<span class="exp-charge-pill dossier-mono">${h(attack.affinityNote)}</span>`,
         assistDamage > 0 && `<span class="exp-assist-pill dossier-mono">협공 +${h(assistDamage)}</span>`,
+        combatRound?.partyDamage > 0 && `<span class="exp-assist-pill dossier-mono">등반자 ${h(combatRound.playerDamage)} · 동료 +${h(combatRound.partyDamage)}</span>`,
         guardBonus > 0 && `<span class="exp-charge-pill dossier-mono">반격 +${h(guardBonus)}</span>`,
       ].filter(Boolean).join('');
       const statusPill = defeatsTarget
@@ -133,7 +142,7 @@ export function expeditionActionPad(state, choices, action) {
           <small class="dossier-mono">${h(statBadge)}</small>
         </span>
         <span class="expedition-attack-power">
-          <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>예상 피해</span></span>
+          <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>${combatRound ? '파티 합계' : '예상 피해'}</span></span>
           ${bonusBadges}${statusPill}
         </span>
         ${exchange ? '<span class="expedition-attack-foot dossier-mono"><small>' + h(exchange) + '</small></span>' : ''}`;
@@ -148,7 +157,7 @@ export function expeditionActionPad(state, choices, action) {
       const remHp = target ? Math.max(0, target.hp - damage) : null;
       const footNote = blocked
         ? blocked
-        : [combatSkill.effectSummary, defeatsTarget && '격퇴', incomingTarget && `반격 · ${incomingTarget.name} HP −${incomingDamage}`].filter(Boolean).join(' · ');
+        : [combatSkill.effectSummary, defeatsTarget && '격퇴', combatRound ? roundNote : incomingTarget && `반격 · ${incomingTarget.name} HP −${incomingDamage}`].filter(Boolean).join(' · ');
       const mpDiscountBadge = combatSkill.mpDiscount > 0
         ? ` <small title="${h((combatSkill.mpDiscountBy?.name || '동료') + ' 신뢰 지원 MP 경감')}">(신뢰 −${h(combatSkill.mpDiscount)})</small>`
         : '';
@@ -158,7 +167,7 @@ export function expeditionActionPad(state, choices, action) {
           <span class="exp-mp-pill${combatSkill.mpDiscount > 0 ? ' is-discounted' : ''} dossier-mono">MP −${h(combatSkill.mpCost)}${mpDiscountBadge}</span>
         </span>
         <span class="expedition-tactic-body">
-          <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>스킬 피해</span></span>
+          <span class="expedition-attack-dmg dossier-mono"><b>${h(damage)}</b><span>${combatRound ? '파티 합계' : '스킬 피해'}</span></span>
           ${defeatsTarget ? '<span class="exp-lethal-pill dossier-mono">격퇴 LETHAL</span>' : (remHp !== null ? `<span class="exp-rem-pill dossier-mono">잔여 HP ${h(remHp)}</span>` : '')}
         </span>
         ${footNote ? `<span class="expedition-tactic-foot dossier-mono${blocked ? ' is-blocked' : ''}">${h(footNote)}</span>` : ''}`;
@@ -175,7 +184,9 @@ export function expeditionActionPad(state, choices, action) {
         combatTactic.mpGain > 0 && `MP +${combatTactic.mpGain}`,
         '다음 공격 +30%',
       ].filter(Boolean).join(' · ');
-      const counterNote = incomingTarget
+      const counterNote = combatRound
+        ? [combatRound.partyDamage > 0 && `동료 피해 ${combatRound.partyDamage}`, defeatsTarget && '격퇴', roundNote].filter(Boolean).join(' · ')
+        : incomingTarget
         ? (incomingDamage > 0 ? `방어 후 반격 · ${incomingTarget.name} HP −${incomingDamage}` : `완전 방어 · ${incomingTarget.name} 피해 0`)
         : '';
       const contentHTML = `<span class="expedition-tactic-head">
@@ -192,9 +203,9 @@ export function expeditionActionPad(state, choices, action) {
       }));
     } else if (combatTactic?.kind === 'item') {
       const item=combatTactic.item;
-      const note=blocked||(incomingTarget?`사용 후 반격 · ${incomingTarget.name} HP −${incomingDamage}`:'');
+      const note=blocked||(combatRound?roundNote:incomingTarget?`사용 후 반격 · ${incomingTarget.name} HP −${incomingDamage}`:'');
       tactics.push(renderButton({action,attrs:`${baseAttrs} data-tactic="item"`,className:'expedition-tactic is-defend',
-        contentHTML:`<span class="expedition-tactic-head"><span class="expedition-tactic-title">${EXTRA_ICONS.heart}<strong>${h(item.name)}</strong></span><span class="exp-guard-pill dossier-mono">${h(item.resource.toUpperCase())} +${h(combatTactic.gain)}</span></span><span class="expedition-tactic-meta">물품 1개 · 1공방</span>${note?`<span class="expedition-tactic-foot dossier-mono${blocked?' is-blocked':''}">${h(note)}</span>`:''}`}));
+        contentHTML:`<span class="expedition-tactic-head"><span class="expedition-tactic-title">${EXTRA_ICONS.heart}<strong>${h(item.name)}</strong></span><span class="exp-guard-pill dossier-mono">${h(item.resource.toUpperCase())} +${h(combatTactic.gain)}</span></span><span class="expedition-tactic-meta">물품 1개 · ${combatRound?'1라운드':'1공방'}</span>${note?`<span class="expedition-tactic-foot dossier-mono${blocked?' is-blocked':''}">${h(note)}</span>`:''}`}));
     } else if (combatTactic?.kind === 'retreat') {
       const crisis = Boolean(combatTactic.crisis);
       if (crisis) crisisRetreat = true;
@@ -235,12 +246,13 @@ export function expeditionActionPad(state, choices, action) {
 
   const envMods = target ? environmentalCombatModifiers(state) : null;
   let supportBanner = '';
-  if (target && (support?.members?.length || charged || envMods?.notes?.length)) {
+  const roundMode = target && choices.some(option => option.combatRound);
+  if (target && (support?.members?.length && !roundMode || charged || envMods?.notes?.length)) {
     const bits = [];
-    if (support.assistDamage > 0) bits.push(`협공 +${support.assistDamage} (${support.attackers.map(a => a.name).join('·')})`);
-    if (support.guard > 0) bits.push(`방어 지원 −${support.guard}`);
+    if (!roundMode && support.assistDamage > 0) bits.push(`협공 +${support.assistDamage} (${support.attackers.map(a => a.name).join('·')})`);
+    if (!roundMode && support.guard > 0) bits.push(`방어 지원 −${support.guard}`);
     if (support.skillMpDiscount > 0) bits.push(`신뢰 지원 · 전투 스킬 MP −${support.skillMpDiscount}`);
-    if (support.assistDamage === 0 && support.defenders.length > 0) bits.push('신뢰 10+부터 협공 합류');
+    if (!roundMode && support.assistDamage === 0 && support.defenders.length > 0) bits.push('신뢰 10+부터 협공 합류');
     if (support.downed.length > 0) bits.push(`전투 불능: ${support.downed.map(d => d.name).join(', ')} (치료 필요)`);
     if (envMods?.notes?.length) bits.push(`환경 페널티: ${envMods.notes.join(' · ')}`);
     supportBanner = `<div class="expedition-support-bar dossier-mono">
@@ -258,8 +270,8 @@ export function expeditionActionPad(state, choices, action) {
     ? `격퇴 보너스 +${victoryBonus.xp} XP · +${victoryBonus.coins}닢`
     : '';
   const attackSection = attacks.length
-    ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투${victoryBonusNote ? ` · ${h(victoryBonusNote)}` : ''}</span>${counterTargetName ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
-       ${target?.bossCounterReady ? '<div class="expedition-crisis-banner" role="status"><strong>보스 강공 예고</strong><span>다음 반격이 강해집니다. 방어·방호로 받아내거나 간파 기술로 준비를 읽을 수 있습니다.</span></div>' : ''}
+    ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투${victoryBonusNote ? ` · ${h(victoryBonusNote)}` : ''}</span>${counterTargetName && !roundMode ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
+       ${target?.bossCounterReady && !roundMode ? '<div class="expedition-crisis-banner" role="status"><strong>보스 강공 예고</strong><span>다음 반격이 강해집니다. 방어·방호로 받아내거나 간파 기술로 준비를 읽을 수 있습니다.</span></div>' : ''}
        ${supportBanner}
        <div class="expedition-attack-grid">${attacks.join('')}</div>`
     : (supportBanner ? supportBanner : '');
@@ -286,6 +298,7 @@ export function expeditionActionPad(state, choices, action) {
     </div>
     ${trait?`<div class="expedition-support-bar"><strong>${h(trait.name)}</strong><span>${h(trait.hint)}</span><small>${h(trait.evidence)}</small></div>`:''}
     ${directivePanel}
+    ${roundMode ? partyRoundPanel(state) : ''}
     ${heroRoutes.join('')}
     ${attackSection}
     ${tacticSection}
