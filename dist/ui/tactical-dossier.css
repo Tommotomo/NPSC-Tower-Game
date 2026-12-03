@@ -2453,6 +2453,20 @@ html[data-skin="field"] .tower-app .eq-mini-btn.is-primary:enabled:hover {
   align-items: center;
   gap: 10px;
 }
+.job-glyph,
+.job-emblem-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+}
+.job-glyph svg,
+.job-emblem-svg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .job-emblem {
   position: relative;
   width: 44px;
@@ -2462,6 +2476,7 @@ html[data-skin="field"] .tower-app .eq-mini-btn.is-primary:enabled:hover {
   place-items: center;
   background: var(--bg-input);
   border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
 }
 .job-emblem::before, .job-emblem::after {
   content: "";
@@ -2891,6 +2906,7 @@ html[data-skin="field"] .tower-app .sb-job-button.job-rest-btn:enabled:hover {
 .cand-skill-preview p { font-size: 11px; color: var(--ink-secondary); line-height: 1.45; }
 .cand-sub-k { display: block; font-size: 10px; font-weight: 800; color: var(--sub); margin-bottom: 3px; }
 .sb-job-branches { padding-inline-start: 15px; font-size: 11px; color: var(--ink-secondary); line-height: 1.48; }
+.sb-job-branches strong { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
 .sb-job-branches li + li { margin-top: 3px; }
 .micro-pill {
   display: inline-flex;
@@ -2958,8 +2974,14 @@ html[data-skin="field"] .tower-app .sb-job-button.cand-confirm-btn:disabled {
   flex: none;
   display: grid;
   place-items: center;
-  background: var(--bg-input);
-  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  border: 1px solid var(--sub-border);
+  color: var(--sub);
+}
+.skill-card.is-awakening .skill-ico-box {
+  background: var(--point-soft);
+  border-color: var(--point);
+  color: var(--point-text);
 }
 .skill-lv-tag {
   position: absolute;

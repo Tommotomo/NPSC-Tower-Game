@@ -500,7 +500,8 @@ html[data-theme="day"] .expedition-action-pad {
   font-weight: 800;
   color: var(--ink-primary);
 }
-.expedition-tactic.is-skill .expedition-tactic-title .scene-icon { color: var(--sub); }
+.expedition-tactic.is-skill .expedition-tactic-title .scene-icon,
+.expedition-tactic.is-skill .expedition-tactic-title .job-glyph { color: var(--sub); }
 .expedition-tactic.is-defend .expedition-tactic-title .scene-icon { color: var(--exp-ok); }
 .expedition-tactic.is-retreat .expedition-tactic-title .scene-icon { color: var(--ink-secondary); }
 .expedition-tactic.is-retreat.is-crisis .expedition-tactic-title .scene-icon { color: var(--point-text); }

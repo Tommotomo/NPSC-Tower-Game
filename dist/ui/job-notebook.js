@@ -1,6 +1,6 @@
 import {advanceJob, equipJobWeapon, getJobView, restJobMana, useJobSkill} from '../game/job-system.js';
 import {equipmentIcon} from '../game/equipment-art.js';
-import {resolveSkillIcon} from '../game/icon-db.js';
+import {jobEmblemHTML, jobGlyph} from './job-marks.js';
 import {actionButton, escapeHTML as h, renderDisclosure} from './shared.js';
 
 const milestones = [
@@ -37,15 +37,20 @@ function trainingDetail(discipline) {
     (discipline.specialty ? ' · '+discipline.specialty : '');
 }
 
+function candidateMark(option, view, size = 20) {
+  if (view.stage < 2) return jobEmblemHTML(option.id, size);
+  const skill = view.skills.find(skill => skill.id === option.id);
+  return skill ? jobGlyph('ef-' + skill.effect, size) : jobEmblemHTML(view.branch.id, size);
+}
+
 function choiceList(state, view) {
   if (!view.options.length) return '';
   const nextLabel = milestoneFullLabels.find(([level]) => level === view.nextLevel)?.[1] || '다음 전직';
   const chips = view.options.length > 1
     ? `<div class="cand-chips" role="group" aria-label="전직 후보 선택">${view.options.map((option, idx) => {
-        const optIcon = equipmentIcon(option.weapon || view.weapon);
         const statHint = option.training ? `${option.training.stat} 15+` : (option.weapon || '각성');
         return `<button type="button" class="cand-chip" data-act="job-cand-pick" data-id="${h(option.id)}" aria-pressed="${idx === 0}">
-          ${optIcon ? `<img class="px" src="${h(optIcon)}" width="16" height="16" alt="" loading="lazy">` : ''}
+          ${candidateMark(option, view)}
           <span class="cand-chip-meta"><b class="cand-chip-name">${h(option.name)}</b><small class="cand-chip-stat dossier-mono">${h(statHint)}</small></span>
         </button>`;
       }).join('')}</div>`
@@ -54,7 +59,7 @@ function choiceList(state, view) {
   const panels = view.options.map((option, idx) => {
     const branches = option.branches?.length
       ? `<div class="cand-branches"><span class="dossier-mono cand-sub-k">전문직 분기</span><ul class="sb-job-branches" aria-label="이후 전문직">${option.branches.map(branch =>
-          `<li><strong>${h(branch.name)}</strong> · ${h(branch.action)} <small>${h(arms(branch.weapon, branch.sidearm))}</small></li>`
+          `<li><strong>${jobEmblemHTML(branch.id, 16)}${h(branch.name)}</strong> · ${h(branch.action)} <small>${h(arms(branch.weapon, branch.sidearm))}</small></li>`
         ).join('')}</ul></div>`
       : '';
     const titles = option.titles?.map((name, index) => 'Lv.' + [50,75,100][index] + ' ' + name).join(' → ');
@@ -62,13 +67,13 @@ function choiceList(state, view) {
     const button = command(confirmLabel, 'job-advance', option.id, state, view, !view.canAdvance, null, 'sb-job-button cand-confirm-btn');
     return `<div class="cand-detail" data-cand-panel="${h(option.id)}"${idx === 0 ? '' : ' hidden'}>
       <div class="cand-detail-row">
-        <span class="micro-pill is-point">${h(option.name)}</span>
+        <span class="micro-pill is-point">${candidateMark(option, view, 16)}${h(option.name)}</span>
         ${option.weapon ? `<span class="micro-pill">${h(arms(option.weapon, option.sidearm))}</span>` : ''}
         ${option.training ? `<span class="micro-pill is-sub dossier-mono">${h(trainingBadge(option.training))}</span>` : ''}
       </div>
       <p class="cand-detail-desc">${h(option.text)}</p>
       ${option.training ? `<small class="cand-training-note">${h(trainingDetail(option.training))}</small>` : ''}
-      ${option.skill ? `<div class="cand-skill-preview"><span class="micro-pill is-ok">대표 기술 · ${h(option.skill.name)}</span><p>${h(option.skill.text)}</p></div>` : ''}
+      ${option.skill ? `<div class="cand-skill-preview"><span class="micro-pill is-ok">${jobGlyph('ef-' + option.skill.effect, 13)}대표 기술 · ${h(option.skill.name)}</span><p>${h(option.skill.text)}</p></div>` : ''}
       ${titles ? `<small class="cand-titles dossier-mono">${h(titles)}</small>` : ''}
       ${branches}
       ${button}
@@ -106,7 +111,6 @@ function skillList(state, view) {
     recover:'HP 회복', rally:'준비 · MP 회복',
   };
   const cards = view.skills.map((skill, idx) => {
-    const skillIcon = resolveSkillIcon(skill);
     const isAwakening = skill.kind === '각성기';
     const onCd = skill.remaining > 0;
     const modes = [
@@ -127,7 +131,7 @@ function skillList(state, view) {
     return `<details class="skill-card${isAwakening ? ' is-awakening' : ''}" data-notebook-detail="job-skill-${h(skill.id)}"${idx === 0 ? ' open' : ''}>
       <summary class="skill-summary">
         <div class="skill-ico-box">
-          <img class="px" src="${h(skillIcon)}" width="32" height="32" alt="" loading="lazy">
+          ${jobGlyph('ef-' + skill.effect, 20)}
           <span class="skill-lv-tag dossier-mono">${h(skill.level)}</span>
         </div>
         <div class="skill-main">
@@ -139,7 +143,7 @@ function skillList(state, view) {
             </span>
           </div>
           <div class="skill-pills">
-            <span class="micro-pill is-sub">${h(effects[skill.effect] || skill.kind)}</span>
+            <span class="micro-pill is-sub">${jobGlyph('ef-' + skill.effect, 11)}${h(effects[skill.effect] || skill.kind)}</span>
             <span class="micro-pill dossier-mono">위력 ${h(skill.effectivePower)}</span>
             <span class="micro-pill dossier-mono">${h(skill.cost)} MP</span>
             ${onCd ? `<span class="micro-pill is-warn dossier-mono">대기 ${h(skill.remaining)}T</span>` : `<span class="micro-pill dossier-mono">쿨 ${h(skill.cooldown)}T</span>`}
@@ -217,7 +221,8 @@ export function renderJobNotebook(state, view) {
     `<li${index + 1 === view.stage ? ' aria-current="step"' : ''}><b class="dossier-mono">Lv.${level}</b> ${h(label)}${conditions[level] ? ' · ' + h(conditions[level]) : ''}</li>`
   ).join('');
 
-  const activeIcon = equipmentIcon(view.equippedWeapon || view.weapon);
+  const activeJob = view.branch || view.job;
+  const noviceIcon = activeJob ? null : equipmentIcon(view.equippedWeapon || view.weapon);
   const lastUse = view.lastUse;
   const modeNames = {standard:'기본', ability:'이능 응용', trait:'형질 응용'};
   const xpText = view.nextXp ? `${view.xp}/${view.nextXp} XP` : `MAX (+${view.surplusXp} XP)`;
@@ -243,8 +248,8 @@ export function renderJobNotebook(state, view) {
     <section class="job-hero">
       <div class="job-hero-top">
         <div class="job-emblem">
-          ${activeIcon ? `<img class="px" src="${h(activeIcon)}" width="32" height="32" alt="" loading="lazy">` : ''}
-          <span class="job-emblem-slot dossier-mono">${view.activeWeaponSlot === 'side' ? 'SIDE' : 'MAIN'}</span>
+          ${activeJob ? jobEmblemHTML(activeJob.id, 32) : noviceIcon ? `<img class="px" src="${h(noviceIcon)}" width="32" height="32" alt="" loading="lazy">` : ''}
+          ${!activeJob ? `<span class="job-emblem-slot dossier-mono">${view.activeWeaponSlot === 'side' ? 'SIDE' : 'MAIN'}</span>` : ''}
         </div>
         <div class="job-hero-meta">
           <div class="job-hero-kicker dossier-mono">

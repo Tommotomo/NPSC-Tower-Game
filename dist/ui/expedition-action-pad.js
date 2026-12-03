@@ -1,5 +1,10 @@
 import {activeCombatTarget, combatDamageProfile, isGuardCharged, partyCombatSupport} from '../game/expedition-combat.js';
+import {JOB_CATALOG} from '../game/job-catalog.js';
+import {jobGlyph} from './job-marks.js';
 import {escapeHTML as h, icon, renderButton} from './shared.js';
+
+const combatSkillEffects = new Map(JOB_CATALOG.flatMap(job => [job.skill, ...job.branches.map(branch => branch.skill)])
+  .map(skill => [skill.name, skill.effect]));
 
 const EXTRA_ICONS = {
   sword: '<span class="scene-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg></span>',
@@ -137,7 +142,7 @@ export function expeditionActionPad(state, choices, action) {
         ? ` <small title="${h((combatSkill.mpDiscountBy?.name || '연인') + ' 연인 시너지 MP 경감')}">(연인 −${h(combatSkill.mpDiscount)})</small>`
         : '';
       const contentHTML = `<span class="expedition-tactic-head">
-          <span class="expedition-tactic-title">${EXTRA_ICONS.bolt}<strong>${h(combatSkill.name)}</strong></span>
+          <span class="expedition-tactic-title">${jobGlyph('ef-' + combatSkillEffects.get(combatSkill.name), 16) || EXTRA_ICONS.bolt}<strong>${h(combatSkill.name)}</strong></span>
           <span class="exp-mp-pill${combatSkill.mpDiscount > 0 ? ' is-discounted' : ''} dossier-mono">MP −${h(combatSkill.mpCost)}${mpDiscountBadge}</span>
         </span>
         <span class="expedition-tactic-body">
