@@ -31,7 +31,7 @@ test('사과울 is one long walk from 종문성 and appears on the town map',()=
   const s=createGame({name:'과원'});
   assert.ok(s.discovered.includes('orchardfold'));
   assert.ok(mapPlaces(s).some(place=>place.id==='orchardfold'));
-  assert.deepEqual(placeById.orchardfold.exits,['bellgate']);
+  assert.ok(placeById.orchardfold.exits.includes('bellgate'));
   assert.ok(placeById.bellgate.exits.includes('orchardfold'));
   assert.equal(travelMinutes('bellgate','orchardfold',[]),90);
   assert.equal(travelMinutes('bellgate','redforge',[]),30);

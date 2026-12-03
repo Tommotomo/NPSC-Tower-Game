@@ -45,6 +45,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '사과 상자를 쌓아 올린 헛간 위층. 밤새 단 냄새가 올라오고, 새벽에는 벌통을 옮기는 소리가 들린다.',
     prose: '압착기 헛간 다락방에 동화를 내고 짚 침상을 얻었다. 사과 냄새가 밴 이불을 덮고 푹 잔 뒤, 다음 날 {wake}에 벌통 옮기는 소리를 들으며 일어났다.',
   }),
+  fourways: Object.freeze({
+    id: 'inn.fourways',
+    place: 'fourways',
+    name: '느릅나무 역참',
+    price: 4,
+    flavor: '마구간 위에 붙은 긴 객실. 침상마다 머리맡에 행선지 팻말을 거는 못이 있고, 밤새 짐승들이 여물 씹는 소리가 올라온다.',
+    prose: '느릅나무 역참에 동화를 내고 침상 머리맡에 행선지 팻말을 걸었다. 마구간의 낮은 숨소리를 들으며 잠든 뒤, 다음 날 {wake}에 첫 수레가 바퀴를 굴리는 소리에 일어났다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',

@@ -97,6 +97,24 @@ export const cityMarkets = {
       description:'분봉한 벌 떼가 허수아비 외투 속에 집을 지었다. 외투 주인 가족은 벌을 쫓고 싶지 않다며, 벌이 스스로 옮겨 가게 해 달라고 부탁한다.',
       objective:'사과울에서 벌꿀 단지와 허수아비 짚단을 각각 사용한 뒤 압착기 헛간 매대에 알린다.'},
   },
+  fourways: {
+    merchant:'역참 마당 매대',
+    items:[
+      {key:'route-tag',name:'행선지 팻말',price:2,category:'도구',subcategory:'신호·탐사',
+        description:'역참 마당에서 짐을 맡긴 수레마다 행선지 팻말을 걸어, 새벽에 짐이 다른 길로 실려 가지 않게 한다.',
+        finding:'팻말을 건 수레만 마구간지기가 남쪽 우물 쪽으로 돌려세웠다. 바퀴 자국이 엇갈리던 마당 한쪽이 가지런해졌다.'},
+      {key:'letter-wrap',name:'편지 방수 싸개',price:3,category:'재료',subcategory:'섬유·부자재',
+        description:'느릅나무 가지에서 이슬에 젖은 편지 꾸러미를 방수 싸개로 다시 싸서, 바닷길로 돌려 보낼 수 있게 한다.',
+        finding:'싸개에 넣은 편지는 이슬에도 번지지 않았다. 역참지기가 붉은 실 가지에서 꾸러미 셋을 쪽빛 가지로 옮겨 맸다.'},
+    ],
+    visit:{id:'elm-letters',name:'휘어진 붉은 실 가지',coins:6,
+      description:'동쪽 고갯길이 막혀 청린국으로 갈 편지만 쌓인다. 역참지기가 가지가 부러지기 전에 꾸러미를 살펴보고, 바닷길로 실어 갈 사람을 찾아 달라고 한다.',
+      objective:'네갈래 느릅나무에서 붉은 실 가지를 살핀 뒤, 대상 야영지에서 바닷길로 갈 상인을 찾아 역참에 보고한다.',
+      steps:[['느릅나무 붉은 실 가지 살피기','elm-branch'],['대상 야영지에서 바닷길 상인 찾기','sea-merchant']]},
+    supply:{id:'post-yard',name:'엇갈린 행선지',coins:7,
+      description:'밤사이 도착한 수레들이 마당에 뒤섞였다. 역참지기가 새벽 출발 전에 수레 행선지를 표시하고, 젖은 편지를 다시 싸 달라고 부탁한다.',
+      objective:'네갈래에서 행선지 팻말과 편지 방수 싸개를 각각 사용한 뒤 역참 매대에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -198,6 +216,10 @@ const tradeCider = localItem('trade-cider','사과울 첫물 사과즙',6,'식�
   '압착기 첫 순번에 짠 맑은 사과즙. MP 4 회복, 선물(+3)과 원거리 교역에 모두 좋다.',{originPlace:'orchardfold',effect:{resource:'mp',amount:4},giftBonus:3});
 const tradeWaxCloth = localItem('trade-waxcloth','벌통 언덕 밀랍 천',6,'재료','섬유·부자재',
   '사과울 벌집 밀랍을 먹인 천. 종문성 화덕이 빵을 쌀 때 쓰며, 다른 마을 상인이 좋은 값에 사 간다.',{originPlace:'orchardfold'});
+const tradeSpice = localItem('trade-spice','네 갈래 향신료 묶음',7,'재료','식재료·곡물',
+  '사막 소금, 숲 버섯 가루, 바다 해초, 동쪽 찻잎을 한 봉에 섞었다. 어느 마을 부엌에서든 반긴다.',{originPlace:'fourways'});
+const tradeWayboard = localItem('trade-wayboard','역참 이정표 판화',6,'기념품','선물·기념품',
+  '느릅나무 갈림목의 네 방향을 새긴 작은 나무 판화. 먼 길 떠나는 사람에게 주는 선물(+3)이다.',{originPlace:'fourways',giftBonus:3});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -368,6 +390,30 @@ const townStores = {
       catalogOffer('item.manual.LUK'),
     ]),
   ],
+  fourways:[
+    general('역참 마당 잡화점',
+      [health,mana,rope,hempCord,barleyRation,windBalm,repairKit],
+      [potion('crossroad','갈림길 포션',5,'hp',8),bandage,smokedJerky,signalFlare]),
+    equipment('수레목수 공방 무구점',[
+      weapon('한손검',7),
+      armor('caravan-cloak','대상 먼지막이 망토',7,'모래바람과 숲 이슬을 함께 막도록 겉은 기름천, 안은 양털을 댄 망토.'),
+      armor('wheel-gloves','수레목수 가죽 장갑',5,'바퀴 테를 맞출 때 끼는 두꺼운 장갑. 손바닥에 쇠못 자국이 박혔다.'),
+      charm('elm-knot','느릅나무 천 매듭',4,'편지 가지에서 바랜 천 조각 넷을 모아 엮었다. 어느 길로 가도 돌아온다는 뜻이다.'),
+      charm('post-badge','역참 통행패',8,'역참 장부에 이름을 올린 사람에게 내주는 구리 패. 다른 역참에서도 알아본다.'),
+    ]),
+    special('길드 바깥 출장소 특주',[
+      catalogOffer('item.gift.leather-note'),
+      catalogOffer('item.gift.brass-compass'),
+      catalogOffer('item.gift.twin-knot'),
+      catalogOffer('item.supply.camp-kit'),
+      catalogOffer('item.supply.ore-scanner'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.DEX'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.old-record'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -435,11 +481,12 @@ export const townLocalExtras = {
   sailport: {merchant: cityMarkets.sailport.merchant, offers: [tradeSail, tradeSalt]},
   floodgarden: {merchant: cityMarkets.floodgarden.merchant, offers: [tradeLotus, tradeGlass]},
   orchardfold: {merchant: cityMarkets.orchardfold.merchant, offers: [tradeCider, tradeWaxCloth]},
+  fourways: {merchant: cityMarkets.fourways.merchant, offers: [tradeSpice, tradeWayboard]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['fourways',  'orchardfold',  'bellgate',  'redforge',  'sailport',  'floodgarden',  'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

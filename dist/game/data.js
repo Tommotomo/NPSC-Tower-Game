@@ -87,9 +87,14 @@ export const PLACES = [
     description:'물 위의 집들이 버드나무 밧줄을 당기며 흔들린다. 배를 댈 말뚝 건너로 잠긴 돌담과 담장 끝의 마른 뜰이 보인다.',
   },
   {
-    id:'orchardfold', name:'사과울', region:'종문성 들녘 · 과수원 마을', exits:['bellgate'],
+    id:'orchardfold', name:'사과울', region:'종문성 들녘 · 과수원 마을', exits:['bellgate','fourways'],
     label:'ORCHARDFOLD',
     description:'낮은 돌담 너머로 사과나무가 줄지어 섰다. 밭 가장자리 허수아비들이 저마다 다른 외투를 입었고, 그중 몇 벌은 소매 끝이 탑 쪽으로 묶여 있다.',
+  },
+  {
+    id:'fourways', name:'네갈래', region:'종문성 들녘 · 대상로 갈림목', exits:['orchardfold'],
+    label:'FOURWAYS',
+    description:'돌길 네 갈래가 만나는 자리에 늙은 느릅나무가 서 있다. 가지마다 색이 다른 천 조각과 끈에 묶인 편지 꾸러미가 매달려 바람에 돈다.',
   },
   {
     id:'forestEntrance', name:'녹종의 숲 던전 입구', aliases:['던전 입구','녹종의 숲 입구'],

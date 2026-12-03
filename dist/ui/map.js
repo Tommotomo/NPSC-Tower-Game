@@ -34,6 +34,11 @@ const trainingPoints = {
   hall: [385, 252],
   gate: [622, 252],
 };
+// 탑 바깥 들녘과 먼 땅의 마을. 연습층 아래·오른쪽 빈 띠에 놓아 탑 안 경로와 선이 겹치지 않게 한다.
+export const outerPoints = Object.freeze({
+  orchardfold: [700, 300], fourways: [700, 470], sumbi: [520, 470], charwood: [600, 590],
+  scalemere: [440, 600], sunveil: [750, 640], cloudanchor: [750, 160],
+});
 const towerPoints = {
   prep: [148, 344],
   hall: [385, 344],
@@ -42,12 +47,13 @@ const towerPoints = {
   redforge: [622, 198],
   sailport: [622, 76],
   floodgarden: [196, 76],
-  orchardfold: [196, 198],
+  ...outerPoints,
 };
 const expeditionPoints = {
   tower1: [190, -14], forestEntrance: [190, 105], tower0: [145, 222], bellgate: [388, 222],
-  redforge: [622, 222], sailport: [622, 86], floodgarden: [388, 86], orchardfold: [505, 150],
+  redforge: [622, 222], sailport: [622, 86], floodgarden: [388, 86],
   prep: [145, 366], hall: [388, 366], gate: [622, 366],
+  ...outerPoints,
 };
 export const mapZoomLevels = Object.freeze([0.2, 0.4, 0.6, 0.8, 1, 1.5, 2]);
 
@@ -111,7 +117,7 @@ function pinState({id,signposted}, current, visited, regional) {
   return { key: 'visible', label: regional ? '발견한 곳' : '시야 안' };
 }
 
-function mapPins(places, current, visited, selected, target, readonly, points, top) {
+function mapPins(places, current, visited, selected, target, readonly, points, top, height = artSize.height - top) {
   return places.filter(place => points[place.id]).map(place => {
     const [x, y] = points[place.id];
     const regional = points !== trainingPoints;
@@ -120,7 +126,7 @@ function mapPins(places, current, visited, selected, target, readonly, points, t
     const isTarget = Boolean(target && place.id === target && place.id !== current);
     const region = place.region?.split(' · ')[0] || '연습층';
     const title = [place.name, regional ? region : '', label, isTarget ? '목표 지점' : '', chosen ? (readonly ? '열람 중' : '선택됨') : ''].filter(Boolean).join(' · ');
-    const position = `left:${(x / artSize.width * 100).toFixed(3)}%;top:${((y-top) / (artSize.height-top) * 100).toFixed(3)}%`;
+    const position = `left:${(x / artSize.width * 100).toFixed(3)}%;top:${((y-top) / height * 100).toFixed(3)}%`;
     return renderButton({
       action: 'pick',
       className: 'floor-map__pin' + (isTarget ? ' is-target' : ''),
@@ -132,7 +138,17 @@ function mapPins(places, current, visited, selected, target, readonly, points, t
   }).join('');
 }
 
+function outerGuide(places) {
+  if (!places.some(place => outerPoints[place.id]?.[1] > 420)) return '';
+  return `<g fill="rgba(180,196,208,.78)" font-size="22" font-weight="800"><text x="300" y="452">바깥 세계 // 들녘·먼 땅</text></g>` +
+    `<path d="M24 420H746" stroke="rgba(126,168,190,.28)" stroke-width="2" stroke-dasharray="8 8"/>`;
+}
+
 function floorGuides(places, points) {
+  return baseGuides(places, points) + (points === trainingPoints ? '' : outerGuide(places));
+}
+
+function baseGuides(places, points) {
   const hasUpper = places.some(p => p.id === 'sailport' || p.id === 'floodgarden');
   const hasOuter = places.some(p => p.id === 'bellgate' || p.id === 'redforge');
   const hasPractice = places.some(p => p.id === 'prep' || p.id === 'hall' || p.id === 'gate');
@@ -271,7 +287,9 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const regional = places.some(place => place.region);
   const expedition = places.some(place => Number.isInteger(place.towerFloor));
   const {points, top} = expedition ? expeditionLayout(places) : {points:regional ? towerPoints : trainingPoints,top:0};
-  const height = artSize.height - top;
+  // 먼 땅의 마을을 발견하면 지도 아래쪽을 그만큼 늘린다.
+  const bottom = Math.max(artSize.height, ...places.filter(place=>points[place.id]).map(place=>points[place.id][1] + 50));
+  const height = bottom - top;
   const mapName = regional ? '탑 안팎 경로도' : '연습층 경로도';
   const at = places.find(place=>place.id === current);
   const currentZone = at?.towerFloor === 0 ? at.name.replace(/^0층 /,'')
@@ -329,7 +347,7 @@ export function renderMap({ places, current, visited, selected, target = null, v
     '<div class="floor-map__world" style="--map-zoom:' + scale + ';--map-y-zoom:' + (scale * height / artSize.height) + '"><div class="floor-map__art">' +
     '<svg class="floor-map__routes" viewBox="0 '+top+' '+artSize.width+' '+height+'" preserveAspectRatio="none" aria-hidden="true">' +
     floorGuides(places, points) + routes(places, current, visited, selected, points, state && mapTravelPlan(state,places,selected).path) + '</svg>' +
-    mapPins(places, current, visited, selected, target, readonly, points, top) +
+    mapPins(places, current, visited, selected, target, readonly, points, top, height) +
     '</div></div></div><div class="floor-map__bottom"><div class="floor-map__key dossier-mono" aria-label="지도 기호">' +
     '<span><i class="diamond key-dot is-here"></i>현재</span><span><i class="diamond key-dot is-target"></i>목표</span>' +
     '<span><i class="diamond key-dot is-visited"></i>방문</span></div>' + mapControls(scale) + '</div>';

@@ -408,5 +408,22 @@ assert value("SELECT max(ordinal) FROM training_visit WHERE save_id=?",(at_bellg
 assert value("SELECT count(*) FROM training_discovery WHERE save_id=? AND place_id='bellgate'",(at_bellgate,)) == 1
 must_reject("UPDATE training_progress SET place_id='redforge' WHERE save_id=?",(at_bellgate,))
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
+
+# Later outer-world towns open the same way, one migration each, next to a town already open.
+OUTER_TOWNS = [
+    ('15_fourways.sql', 'fourways', ['orchardfold']),
+]
+for script, town, neighbours in OUTER_TOWNS:
+    visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))
+    db.executescript((MODEL/script).read_text(encoding='utf-8'))
+    assert list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal')) == visits
+    assert value("SELECT label FROM training_place WHERE id=?",(town,)) == value("SELECT name FROM world_town WHERE id=?",(town,))
+    assert sorted(r[0] for r in db.execute("SELECT destination FROM training_exit WHERE origin=?",(town,))) == sorted(neighbours)
+    assert value("SELECT count(*) FROM field_shop_stock WHERE place_id=?",(town,)) == 2
+    assert value("SELECT count(*) FROM field_quest_definition WHERE place_id=?",(town,)) == 2
+    assert value("SELECT count(*) FROM training_discovery WHERE place_id=? AND save_id NOT IN (SELECT save_id FROM training_progress WHERE place_id IN (%s))" % ','.join('?'*len(neighbours)),(town,*neighbours)) == 0
+    db.execute("UPDATE training_progress SET place_id=?,turn=turn+1 WHERE save_id=? AND place_id=?",(town,at_bellgate,neighbours[0]))
+    db.execute("UPDATE training_progress SET place_id=?,turn=turn+1 WHERE save_id=? AND place_id=?",(neighbours[0],at_bellgate,town))
+assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 assert value('PRAGMA integrity_check')=='ok'
 print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards, cascade, 200-floor tower DB, outer-world regions, and the 사과울 route.')
