@@ -87,10 +87,6 @@
 @keyframes cat-bubble-in { from { opacity: 0; transform: translate(-50%, 6px) scale(.8); } }
 
 /* ---------------------------------------------------------------- 정 눈금 */
-  padding: 8px 12px 10px;
-  border-top: 1px solid var(--border-hair, rgba(24, 30, 36, .12));
-}
-
 .cat-pips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
 .cat-pips i { height: 5px; background: var(--border-strong, #d5dce2); }
 .cat-pips i.is-on { background: var(--point, #d63f24); }
