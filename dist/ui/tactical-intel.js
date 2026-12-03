@@ -4,7 +4,7 @@ import {fieldView} from '../game/field-kit.js';
 import {floorSceneContext} from '../game/floor-world.js';
 import {canEnterFloor} from '../game/tower-db.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
-import {localNpcPortrait,npcPortraitUrl} from '../game/portraits.js';
+import {EXTRA_NPC_PORTRAIT,localNpcPortrait,npcPortraitUrl} from '../game/portraits.js';
 import {npcPortraitLevel,partyAdmission,withTravelPartners} from '../game/party.js';
 import {companionHealth} from '../game/party-health.js';
 import {npcProgress} from '../game/npc-progression.js';
@@ -148,7 +148,7 @@ export function operatorPortrait(player = {}) {
 export function npcPortrait(name = '', state) {
   const fallback = npcPortraitSVG(name);
   const src = npcPortraitUrl(name);
-  const image = src ? `<img class="dossier-portrait-img" src="${h(localNpcPortrait(src))}" data-portrait-original="${h(src)}" alt="${h(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-portrait-img>` : '';
+  const image = `<img class="dossier-portrait-img" src="${h(src ? localNpcPortrait(src) : EXTRA_NPC_PORTRAIT)}"${src ? ` data-portrait-original="${h(src)}"` : ''} alt="${h(src ? name : name + ' 공용 실루엣 초상')}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-portrait-img>`;
   const level = state ? npcPortraitLevel(state, name) : null;
   if (level === null) return fallback + image;
   const label = level === '???' ? '레벨 미확인' : '레벨 ' + level;

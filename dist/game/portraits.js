@@ -29,6 +29,7 @@ const portraits = [
   ["카인", "npc-27.webp", "https://i.ibb.co/wFRCsYNX/19.png"],
 ];
 export const NPC_PORTRAITS = Object.freeze(Object.fromEntries(portraits.map(([name,,source])=>[name,source])));
+export const EXTRA_NPC_PORTRAIT = './assets/portraits/npc-extra-silhouette.webp';
 const localImages = new Map(portraits.map(([,file,source])=>[source,"./assets/portraits/"+file]));
 export const localNpcPortrait = source => localImages.get(source) || "";
 
