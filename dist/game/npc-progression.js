@@ -77,7 +77,21 @@ export function npcLevel(state,name) {
 export function npcGrowthBonus(state,name) {
   if (!state?.career?.npcGrowth) return 0;
   const progress=npcProgress(state,name);
-  return progress ? Math.min(2,progress.mastery+Math.floor((progress.level-progress.baseLevel)/10)) : 0;
+  return progress ? Math.min(5,progress.mastery+Math.floor((progress.level-progress.baseLevel)/10)) : 0;
+}
+
+// Companion personal attributes (STR/DEX/INT for offense, VIT for defense)
+// translate into combat support once the companion has leveled up or trained.
+export function npcStatCombatBonus(state,name) {
+  if (!state?.career?.npcGrowth) return {assist:0,guard:0};
+  const progress=npcProgress(state,name);
+  if (!progress || (progress.statPoints<=0 && progress.mastery<=0)) return {assist:0,guard:0};
+  const {STR=10,DEX=10,INT=10,VIT=10}=progress.stats || {};
+  const bestOff=Math.max(STR,DEX,INT);
+  return {
+    assist:Math.min(4,Math.floor(Math.max(0,bestOff-12)/4)),
+    guard:Math.min(3,Math.floor(Math.max(0,VIT-12)/5)),
+  };
 }
 
 function eventMeta(state,{id,reason='',kind='combat',turn=state.turn ?? 0,place=state.place ?? ''}) {

@@ -9,6 +9,8 @@ import {dungeonOreItems, floorOreVein} from './equipment-enhance.js';
 export const DAILY_QUEST_PREFIX = 'bdq.';
 export const ARRIVAL_QUEST_PREFIX = 'baq.';
 export const MAX_BOARD_OFFERS = 32;
+export const MAX_DAILY_WORK_QUESTS = 4;
+export const BOARD_WORK_MINUTES = 20;
 export {MAX_BOARD_OFFERS as MAX_BOARD_QUESTS};
 
 const BOARD_KINDS = new Set(['daily', 'arrival']);
@@ -650,8 +652,16 @@ export function storeBoardQuests(state, list=storedBoardQuests(state)) {
 export function refreshArrivalQuests(state, place = state.place) {
   if (!state?.field || !placeById[place]?.region) return [];
   const statuses = state.field.quests || {};
-  // Keep all accepted/active and claimed board quests; replace unaccepted arrival offers
-  const preserved = storedBoardQuests(state).filter(q => Boolean(statuses[q.id]));
+  const day = state.clock ? adventureDay(state.clock) + 1 : 1;
+  // Preserve accepted/claimed quests plus today's already-rolled offers so
+  // bouncing back and forth between two places on the same day cannot print fresh offers.
+  const preserved = storedBoardQuests(state).filter(q =>
+    Boolean(statuses[q.id]) || (q.boardKind === 'arrival' && q.day === day));
+  const alreadyRolledHereToday = preserved.some(q => q.boardKind === 'arrival' && q.place === place && q.day === day);
+  if (alreadyRolledHereToday) {
+    storeBoardQuests(state, preserved);
+    return [];
+  }
   const fresh = rollArrivalBoardQuests(state, place);
   const existingIds = new Set(preserved.map(q => q.id));
   const merged = [...preserved, ...fresh.filter(q => !existingIds.has(q.id))];
@@ -684,15 +694,26 @@ export function ensureBoardQuestStored(state, id) {
   return daily;
 }
 
+export function boardWorkCoins(state, quest) {
+  if (!quest || !(quest.coins > 0)) return 0;
+  if (!quest.board || !['investigate', 'social', 'expedition'].includes(quest.boardCategory)) return quest.coins;
+  if (quest.reasonTag === '이능 맞춤 의뢰' && state?.player?.ability) return quest.coins;
+  const statKey = quest.checkStat || 'WIS';
+  const statVal = effectiveStat(state, statKey) ?? 0;
+  if (statVal >= 12) return quest.coins;
+  return Math.max(4, Math.round(quest.coins * 0.75));
+}
+
 export function resolveBoardWork(state, quest) {
   const statKey = quest.checkStat || 'WIS';
-  const statVal = effectiveStat(state, statKey);
+  const statVal = effectiveStat(state, statKey) ?? 0;
   const statName = STAT_LABEL.get(statKey) || statKey;
   if (quest.affinityTarget) {
-    return `${quest.affinityTarget}와 호흡을 맞춰 「${quest.name}」 현장 과제를 매끄럽게 마쳤다 (${statName} ${statVal}).`;
+    return `${quest.affinityTarget}와 호흡을 맞춰 「${quest.name}」 현장 과제를 마쳤다 (${statName} ${statVal} · ${BOARD_WORK_MINUTES}분 소요).`;
   }
   if (quest.reasonTag === '이능 맞춤 의뢰' && state.player?.ability) {
-    return `이능(${state.player.ability})을 활용해 「${quest.name}」 현장을 안정화했다.`;
+    return `이능(${state.player.ability})을 활용해 「${quest.name}」 현장을 안정화했다 (${BOARD_WORK_MINUTES}분 소요).`;
   }
-  return `${statName}(${statKey} ${statVal})을(를) 발휘해 「${quest.name}」 현장 작업을 완수했다.`;
+  const tier = statVal >= 12 ? '능숙하게' : '애써';
+  return `${statName}(${statKey} ${statVal})을(를) 발휘해 「${quest.name}」 현장 작업을 ${tier} 완수했다 (${BOARD_WORK_MINUTES}분 소요).`;
 }

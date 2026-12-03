@@ -1,4 +1,5 @@
 import {expeditionEncounter} from './expedition.js';
+import {floorByNumber} from './tower-db.js';
 import {changePlayResource,playResourceValues} from './play-resources.js';
 import {combatActions} from './expedition-combat.js';
 import {statBand} from './expedition-stats.js';
@@ -13,17 +14,28 @@ function changeHp(state,delta) {
   return changePlayResource(state,'hp',delta);
 }
 
+const INT_SURVEY_ZONES = new Set(['Z02','Z05','Z09','Z10','Z13','Z14','Z17','Z18','Z19']);
+
 function directRoute(state,trace) {
   const floor=trace?.observeFloor;
-  if (![1,2,3,6].includes(floor)) return null;
+  if (!Number.isInteger(floor)) return null;
+  const isForestRush=[1,2,3,6].includes(floor);
+  const meta=floor>10 ? floorByNumber(floor) : null;
+  const isUpperRush=Boolean(meta && !meta.isZoneBoss && !meta.isNonCombat && [2,4,6,8].includes(floor%10));
+  if (!isForestRush && !isUpperRush) return null;
+  const trail=state.tower?.npcTrail;
+  if ((trail?.fatigue ?? 0)>=3 || trail?.stickyFloor===floor) return null;
   const hp=playResourceValues(state).hp;
   const dex=statBand(state,'DEX');
-  const lift=floor===2 || floor===6;
+  const lift=floor===2 || floor===6 || (isUpperRush && floor%4===0);
   const strong=lift && statBand(state,'STR')>0;
   const rope=lift && state.items['item.tower.rope']>0;
-  const cost=Math.max(1,3-dex-Number(strong)-Number(rope));
+  const baseCost=isForestRush ? 3 : 4+Math.floor(floor/30);
+  const cost=Math.max(1,baseCost-dex-Number(strong)-Number(rope));
   if (!Number.isInteger(hp) || hp<cost) return null;
-  const action=lift ? (floor===2 ? '기운 벌통을 ' : '쓰러진 옆가지를 ')+(strong ? '직접 들어 올려' : rope ? '로프로 당겨' : '밀어') : '흔적을 따라 바로 뛰어들어';
+  const action=isForestRush
+    ? (lift ? (floor===2 ? '기운 벌통을 ' : '쓰러진 옆가지를 ')+(strong ? '직접 들어 올려' : rope ? '로프로 당겨' : '밀어') : '흔적을 따라 바로 뛰어들어')
+    : (lift ? meta.dungeonName+'의 장애물을 '+(strong ? '힘으로 밀어내' : rope ? '로프로 걸어 당겨' : '몸으로 밀고') : meta.dungeonName+'의 틈을 단숨에 돌파해');
   const result=expeditionEncounter({...state,tower:{...state.tower,hornObserved:floor===1 || state.tower.hornObserved,
     observedFloors:[...state.tower.observedFloors,floor]}});
   const adjustment=[strong && '근력 15 이상',rope && '로프',dex!==0 && '민첩 '+effectiveStat(state,'DEX')].filter(Boolean).join(' · ');
@@ -35,9 +47,13 @@ function directRoute(state,trace) {
 
 function combinedSurvey(state,main,side) {
   if (!main?.observeFloor || !side?.id.endsWith('-trace')) return null;
-  const stat=main.observeFloor===5 ? 'INT' : main.observeFloor<=10 ? 'WIS' : null;
+  const floor=main.observeFloor;
+  const zoneId=floor>10 ? floorByNumber(floor)?.zoneId : null;
+  const stat=floor===5 ? 'INT' : floor<=10 ? 'WIS' : (INT_SURVEY_ZONES.has(zoneId) ? 'INT' : 'WIS');
   if (!stat || statBand(state,stat)<1) return null;
-  const approach=stat==='INT' ? '굴뚝의 울림을 비교해' : '겹쳐 난 발자국을 구별해';
+  const approach=floor===5 ? '굴뚝의 울림을 비교해'
+    : floor<=10 ? '겹쳐 난 발자국을 구별해'
+    : stat==='INT' ? '지형 구조와 흔적의 규칙을 대조해' : '기척과 동선을 동시에 읽어';
   return {...main,id:state.place+'-survey',aliases:[],resultEvent:main.id,sideFinding:side,
     label:approach+' 본길과 샛길을 함께 조사한다',receipt:main.receipt+' · '+stat+' '+effectiveStat(state,stat),
     prose:main.prose+' '+side.prose};
@@ -97,14 +113,15 @@ export function fieldApproaches(state,main,side) {
   const hp=playResourceValues(state);
   const id=state.place+'-safe-rest';
   const playerRest=Number.isInteger(hp?.hp) && Number.isInteger(hp.maxHp) && hp.hp<hp.maxHp;
+  const playerRestAmount=playerRest ? Math.max(1,Math.round(hp.maxHp*0.1)) : 0;
   const companions=companionRestGains(state);
   if ((playerRest || companions.length) && !state.log.some(line=>line.cityEvent===id)) {
     const gains=companions.map(({name,amount})=>name+' HP +'+amount);
-    if (playerRest) gains.unshift((companions.length ? state.player.name+' ' : '')+'HP +1');
+    if (playerRest) gains.unshift((companions.length ? state.player.name+' ' : '')+'HP +'+playerRestAmount);
     const healing=gains.join(' · ');
     rows.push({id,fieldUtility:true,people:[],label:'위험 구간에서 물러나 숨을 고른다 ('+healing+')',invitation:'안전한 곳에서 이번 층에 한 번 숨을 돌릴 수 있다.',
       prose:'발자국이 끊긴 곳으로 물러나 숨을 고른다.',receipt:'안전 지점에서 휴식 · '+healing,applyField:s=>{
-        if (playerRest) changeHp(s,1);
+        if (playerRest) changeHp(s,playerRestAmount);
         restCompanions(s);
       }});
   }

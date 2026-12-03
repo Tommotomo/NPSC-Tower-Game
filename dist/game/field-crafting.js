@@ -55,7 +55,7 @@ export const craftedSupplyItems = [
     description: '구리 원석을 녹여 정련한 반듯한 주괴. 장비 강화나 납품·판매에 활용된다.',
   },
   {
-    id: 'item.craft.silver-ornament', name: '은 세공 장식', price: 22,
+    id: 'item.craft.silver-ornament', name: '은 세공 장식', price: 22, sellPrice: 14,
     category: '기념품', subcategory: '선물·기념품',
     description: '은 원석과 구리 철사로 정성스레 엮은 세공 장식. 선물 시 호감도 +5, 상점 매각가도 높다.',
     giftBonus: 5,
@@ -73,13 +73,13 @@ export const craftedSupplyItems = [
     utility: 'emergency',
   },
   {
-    id: 'item.craft.silver-pendant', name: '수제 은 고백 펜던트', price: 180,
+    id: 'item.craft.silver-pendant', name: '수제 은 고백 펜던트', price: 180, sellPrice: 36,
     category: '기념품', subcategory: '선물·기념품',
     description: '직접 캔 은 원석과 구리 철사로 손수 깎아 만든 펜던트. 호감도 60(친구) 이상 상대에게 고백해 연인이 될 수 있다.',
     giftBonus: 12, giftKind: 'confess', minAffinity: 60, bypassDailyCap: true,
   },
   {
-    id: 'item.craft.mythril-ring', name: '수제 성운석 약혼 반지', price: 480,
+    id: 'item.craft.mythril-ring', name: '수제 성운석 약혼 반지', price: 480, sellPrice: 75,
     category: '기념품', subcategory: '선물·기념품',
     description: '상층 성운 은석과 은 원석을 정성스레 세공해 빚은 반지. 연인(호감도 80+)에게 청혼해 약혼자가 될 수 있다.',
     giftBonus: 16, giftKind: 'engage', minAffinity: 80, bypassDailyCap: true,

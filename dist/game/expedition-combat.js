@@ -7,7 +7,8 @@ import {spendJobPreparation} from './job-preparation.js';
 import {travellingParty} from './party.js';
 import {partyAffinityPerks} from './affinity-perks.js';
 import {changeCompanionHp,clampCompanionHealth,companionHealth,restCompanions,sameCompanionHealth} from './party-health.js';
-import {npcGrowthBonus} from './npc-progression.js';
+import {npcGrowthBonus,npcStatCombatBonus} from './npc-progression.js';
+import {worldTime,worldWeather} from './world-clock.js';
 
 export const COMBAT_SKILL_MP_COST = 3;
 export const DEFEND_MP_GAIN = 3;
@@ -27,22 +28,22 @@ const attackTypes=[
 // response remains available, including for climbers who avoid a fight.
 const combatFloors=new Set([
   1,3,4,6,8,9,10,
-  11,16,18,19,
+  11,16,18,19,20,
   21,22,23,24,26,27,29,30,
   31,36,37,39,40,
   42,43,44,48,49,50,
-  51,53,57,59,
+  51,53,57,59,60,
   61,62,63,64,65,70,
-  72,73,75,77,78,
+  72,73,75,77,78,80,
   81,82,86,87,90,
   91,93,96,99,
-  101,103,104,105,106,107,
+  101,103,104,105,106,107,110,
   113,114,115,116,118,
-  121,125,128,
+  121,125,128,130,
   133,136,137,
   141,144,145,149,
-  153,158,159,
-  161,162,165,166,168,
+  153,158,159,160,
+  161,162,165,166,168,170,
   171,173,175,176,
   186,188,
   192,194,195,
@@ -52,23 +53,63 @@ const opponents=new Map(TOWER_FLOORS.filter(floor=>combatFloors.has(floor.floor)
     const originalHp=(16+2*floor.floor)*(floor.isZoneBoss ? 1.5 : 1);
     const previousMaxHp=originalHp+(floor.isZoneBoss ? 24 : 0);
     const maxHp=floor.floor===1 ? previousMaxHp : Math.round(previousMaxHp*1.08);
-    return [floor.floor,{floor:floor.floor,name:floor.boss,isZoneBoss:floor.isZoneBoss,originalHp,previousMaxHp,maxHp,
-      power:14+Math.floor((floor.floor-1)/10)+(floor.isZoneBoss ? 4 : 0)}];
+    const tier=Math.floor((floor.floor-1)/10);
+    const power=floor.floor<=10
+      ? 14+(floor.isZoneBoss ? 4 : 0)
+      : 14+tier*2+(floor.isZoneBoss ? 6 : 0);
+    return [floor.floor,{floor:floor.floor,name:floor.boss,isZoneBoss:floor.isZoneBoss,originalHp,previousMaxHp,maxHp,power}];
   }));
+
+export function combatVictoryBonus(floor) {
+  const foe=opponents.get(floor);
+  if (!foe) return {xp:0,coins:0};
+  const floorBaseXp=100+10*Math.max(0,floor-1);
+  return {
+    xp:Math.round(floorBaseXp*0.25),
+    coins:Math.max(4,Math.floor(floor*0.5)+(foe.isZoneBoss ? 16 : 4)),
+  };
+}
+
+export function retreatOutcome(state,target,crisis) {
+  const coins=Number.isSafeInteger(state.field?.coins) ? state.field.coins : 0;
+  const recoveredHp=crisis ? target.maxHp : Math.min(target.maxHp,target.hp+Math.ceil(target.maxHp*0.3));
+  const coinLoss=crisis ? Math.min(50,Math.floor(coins*0.1)) : 0;
+  const hpPool=playResource(state,'hp');
+  const recoveryHp=crisis && hpPool.current===0 && hpPool.maximum!=null
+    ? Math.max(1,Math.ceil(hpPool.maximum*0.2)) : 0;
+  return {recoveredHp,resetEnemy:recoveredHp>=target.maxHp,coinLoss,recoveryHp};
+}
+
+export function applyCombatRetreat(state,tactic) {
+  if (!tactic || tactic.kind!=='retreat') return;
+  if (Number.isInteger(tactic.recoveredHp)) {
+    const foe=opponents.get(tactic.floor);
+    if (foe && tactic.recoveredHp>=foe.maxHp) delete state.tower.enemyHp[tactic.floor];
+    else if (tactic.recoveredHp>0) state.tower.enemyHp[tactic.floor]=tactic.recoveredHp;
+  }
+  if (tactic.coinLoss>0 && Number.isSafeInteger(state.field?.coins)) {
+    state.field.coins=Math.max(0,state.field.coins-tactic.coinLoss);
+  }
+  if (tactic.recoveryHp>0) {
+    changePlayResource(state,'hp',tactic.recoveryHp);
+  }
+}
 
 export function partyCombatSupport(state) {
   const perks=partyAffinityPerks(state);
   let assistGrowth=0,guardGrowth=0;
   const details=perks.members.map(m=>{
     const growth=m.active ? npcGrowthBonus(state,m.name) : 0;
-    // Growth improves coordination without overwhelming the encounter curve.
+    const statBonus=m.active ? npcStatCombatBonus(state,m.name) : {assist:0,guard:0};
+    // Growth & personal stats improve coordination across the 200-floor climb.
     // The roster order makes the displayed contribution deterministic.
-    const assist=Math.min(growth,4-assistGrowth),guard=Math.min(growth,2-guardGrowth);
+    const assist=Math.min(growth+statBonus.assist,10-assistGrowth);
+    const guard=Math.min(growth+statBonus.guard,6-guardGrowth);
     assistGrowth+=assist;guardGrowth+=guard;
     return {
       name:m.name,hp:m.hp,maximum:m.maxHp,score:m.rawScore,stage:m.stage,isRomantic:m.isRomantic,
       assist:m.active ? m.assist+assist : 0,guard:m.active ? m.guard+guard : 0,active:m.active,
-      ...(growth ? {growthAssist:assist,growthGuard:guard} : {}),
+      ...(assist || guard ? {growthAssist:assist,growthGuard:guard} : {}),
     };
   });
   return {
@@ -93,6 +134,7 @@ export function isGuardCharged(state,floor=state.tower?.activeFloor) {
     if (row.role==='player' && row.sceneAction==='move') return false;
     if (row.role==='system') {
       if (row.combatTactic?.kind==='defend' && row.combatTactic.floor===floor) return true;
+      if (row.combatHit?.floor===floor && row.combatHit.skillEffect==='insight') return true;
       if (row.combatHit?.floor===floor || row.combatTactic?.floor===floor) return false;
     }
   }
@@ -116,6 +158,38 @@ function strikeTarget(state,rotate,options) {
   return player;
 }
 
+export function environmentalCombatModifiers(state) {
+  const trail=state?.tower?.npcTrail;
+  const activeFloor=state?.tower?.activeFloor;
+  const inTower=Number.isInteger(activeFloor) && activeFloor>=1;
+  const time=inTower && state?.clock ? worldTime(state) : null;
+  const weather=inTower && state?.clock ? worldWeather(state) : null;
+  const isNight=time?.period==='밤';
+  const isMist=activeFloor>10 && weather?.id==='mist';
+  const fatigue=Math.max(0,Number(trail?.fatigue) || 0);
+  const wet=Math.max(0,Number(trail?.wet) || 0);
+  const wind=Math.max(0,Number(trail?.wind) || 0);
+  const sticky=Number.isInteger(activeFloor) && trail?.stickyFloor===activeFloor;
+  const damageScale=fatigue>=2 ? Math.max(0.7,1-(fatigue-1)*0.1) : 1;
+  const rangedScale=wind>=2 ? 0.85 : 1;
+  const wetPowerBonus=wet>=2 ? 2 : 0;
+  const nightEnemyPowerBonus=isNight ? 2 : 0;
+  const nightPrecisionBonus=isNight ? 2 : 0;
+  const mistDefendBonus=isMist ? 1 : 0;
+  const enemyPowerBonus=wetPowerBonus+nightEnemyPowerBonus;
+  const skillMpPenalty=wet>=3 ? 1 : 0;
+  const meleePrecisionPenalty=sticky ? 2 : 0;
+  const notes=[
+    fatigue>=2 && '환경 피로('+fatigue+') 피해 −'+Math.round((1-damageScale)*100)+'%',
+    wet>=2 && '젖음('+wet+') 적 반격 위력 +'+wetPowerBonus+(skillMpPenalty ? ' · 스킬 MP +1' : ''),
+    wind>=2 && '바람 피로('+wind+') 정밀·마력 −15%',
+    sticky && '끈끈한 바닥 · 근접·정밀 −2',
+    isNight && '야간 원정(밤) 적 반격 +2 · 정밀 공격 +2',
+    isMist && weather.label+' · 방어 시 피해 −1 추가 경감',
+  ].filter(Boolean);
+  return {fatigue,wet,wind,sticky,isNight,isMist,damageScale,rangedScale,enemyPowerBonus,nightPrecisionBonus,mistDefendBonus,skillMpPenalty,meleePrecisionPenalty,notes};
+}
+
 function enemyStrike(state,floor,kind,legacy=false,{guarded=false,staggered=false,legacyLevels=false}={}) {
   const foe=opponents.get(floor);
   const target=strikeTarget(state,kind==='counter' && !legacy,{legacyLevels});
@@ -123,14 +197,18 @@ function enemyStrike(state,floor,kind,legacy=false,{guarded=false,staggered=fals
   const pool=isPlayer ? playResource(state,'hp') : companionHealth(state,target.name,{legacyLevels});
   if (!foe || !pool || pool.current<=0) return null;
   const support=legacy ? {guard:0} : partyCombatSupport(state);
+  const env=legacy ? {enemyPowerBonus:0,mistDefendBonus:0} : environmentalCombatModifiers(state);
   const armor=(isPlayer ? Math.floor((effectiveStat(state,'VIT') ?? 0)/4) : 0)+support.guard;
-  const power=Math.max(Math.ceil(foe.power/2),foe.power-armor);
-  // Keep small character sheets playable. Above the 100 HP baseline, extra HP absorbs more hits.
-  const scale=Math.min(pool.maximum ?? 100,100)/100;
+  const effectivePower=foe.power+env.enemyPowerBonus;
+  const power=Math.max(Math.ceil(effectivePower/2),effectivePower-armor);
+  // Keep small character sheets playable; above 10F let upper-floor enemies scale against higher HP pools.
+  const hpCap=floor<=10 ? 100 : 100+Math.floor((floor-1)/10)*12;
+  const scale=Math.min(pool.maximum ?? 100,hpCap)/100;
   const rawDamage=Math.max(1,Math.round(power*scale));
   const bossCounter=kind==='counter' && isBossCounterReady(state,foe)
     ? (guarded ? 'blocked' : staggered ? 'interrupted' : 'heavy') : null;
-  const adjusted=guarded ? Math.floor(rawDamage/2) : staggered ? Math.max(1,Math.round(rawDamage*0.75))
+  const adjusted=guarded ? Math.max(0,Math.floor(rawDamage/2)-(env.mistDefendBonus || 0))
+    : staggered ? Math.max(1,Math.round(rawDamage*0.75))
     : bossCounter==='heavy' ? Math.ceil(rawDamage*1.25) : rawDamage;
   const damage=Math.min(pool.current,adjusted);
   return {kind,floor,damage,hp:pool.current-damage,target,
@@ -192,47 +270,113 @@ export function makeOpeningStrike(state,trace) {
 export function combatDamageProfile(state,bonus=null) {
   const support=partyCombatSupport(state);
   const charged=isGuardCharged(state);
+  const env=environmentalCombatModifiers(state);
   function value(key) {
     const extra=typeof bonus==='string' ? Number(key===bonus) : bonus?.[key] || 0;
     return (effectiveStat(state,key) ?? 0)+extra;
   }
   return attackTypes.map(attack=>{
     const primary=value(attack.stat),supportVal=value(attack.supportStat);
-    const baseDamage=4+Math.floor(primary*1.5)+Math.floor(supportVal/3);
+    const rawBase=4+Math.floor(primary*1.5)+Math.floor(supportVal/3);
+    const envScale=env.damageScale*(attack.id!=='melee' ? env.rangedScale : 1);
+    const stickyCut=attack.id!=='arcane' ? env.meleePrecisionPenalty : 0;
+    const nightBonus=attack.id==='precision' ? (env.nightPrecisionBonus || 0) : 0;
+    const baseDamage=Math.max(1,Math.round(rawBase*envScale)-stickyCut+nightBonus);
     const subtotal=baseDamage+support.assistDamage;
     const guardBonus=charged ? Math.max(3,Math.round(subtotal*0.3)) : 0;
-    return {...attack,primary,support:supportVal,baseDamage,
+    return {...attack,primary,support:supportVal,rawBaseDamage:rawBase,baseDamage,
       assistDamage:support.assistDamage,assistBy:support.attackers.map(a=>a.name),
-      guardBonus,damage:subtotal+guardBonus};
+      guardBonus,envPenalty:Math.max(0,rawBase-baseDamage),damage:subtotal+guardBonus};
   });
 }
 
-function activeJobSkillName(state) {
+function activeJobSkillSpec(state) {
   const c=state.career;
   if (!c || !(c.stage>=1) || !c.jobId) return null;
   const job=jobById.get(c.jobId);
   if (!job) return null;
   const branch=c.stage>=2 ? job.branches.find(b=>b.id===c.branchId) : null;
-  return branch?.skill?.name || job.skill?.name || null;
+  const known=[];
+  if (job.skill) known.push(job.skill);
+  if (branch?.skill) known.push(branch.skill);
+  if (branch?.awakenings) {
+    for (let i=0;i<Math.min(Math.max(0,c.stage-2),3);i++) {
+      if (branch.awakenings[i]) known.push(branch.awakenings[i]);
+    }
+  }
+  const masteredSkill=c.stage>=6 && c.masteredId ? known.find(s=>s.id===c.masteredId) : null;
+  const chosen=masteredSkill || known.at(-1);
+  if (!chosen) return null;
+  return {
+    name:chosen.name,
+    effect:chosen.effect || 'focus',
+    stage:c.stage,
+    mastered:Boolean(masteredSkill),
+    tierLabel:masteredSkill ? '개척기' : c.stage>=3 ? '각성기' : c.stage===2 ? '전문직' : '기본직',
+  };
+}
+
+export function applyCombatSkillBonus(state,hit) {
+  if (!hit || hit.attack!=='skill') return;
+  if (hit.selfHeal>0 && playResource(state,'hp').current>0) {
+    changePlayResource(state,'hp',hit.selfHeal);
+  }
+  if (hit.partyHeal>0) {
+    if (playResource(state,'hp').current>0) changePlayResource(state,'hp',hit.partyHeal);
+    for (const name of travellingParty(state)) {
+      const hp=companionHealth(state,name);
+      if (hp && hp.current>0) changeCompanionHp(state,name,hit.partyHeal);
+    }
+  }
 }
 
 export function combatSkillProfile(state) {
   const support=partyCombatSupport(state);
+  const env=environmentalCombatModifiers(state);
   const profiles=combatDamageProfile(state);
-  const best=profiles.slice().sort((a,b)=>b.baseDamage-a.baseDamage)[0];
-  const skillName=activeJobSkillName(state) || DEFAULT_SKILL_NAMES[best.id];
-  const skillBase=Math.round(best.baseDamage*1.6)+3;
-  const subtotal=skillBase+best.assistDamage;
+  const spec=activeJobSkillSpec(state);
+  const effect=spec?.effect || 'default';
+  const ignoresEnv=effect==='insight';
+  const best=profiles.slice().sort((a,b)=>(ignoresEnv ? b.rawBaseDamage-a.rawBaseDamage : b.baseDamage-a.baseDamage))[0];
+  const skillName=spec?.name || DEFAULT_SKILL_NAMES[best.id];
+  const stage=spec?.stage || 0;
+  const stageBonus=stage>1 ? (stage-1)*2+(spec?.mastered ? 2 : 0) : 0;
+  const baseSource=ignoresEnv ? best.rawBaseDamage : best.baseDamage;
+
+  let mult=1.6, flat=3, mpDelta=0, defenseMode='stagger', selfHeal=0, partyHeal=0, assistMult=1, grantsCharge=false, effectSummary='반격 25% 경감';
+  if (effect==='focus') {
+    mult=1.85; flat=4+stageBonus; effectSummary='돌파 화력 · 반격 25% 경감';
+  } else if (effect==='guard') {
+    mult=1.45; flat=3+stageBonus; defenseMode='guard'; selfHeal=2+stage;
+    effectSummary='방호 −50% · HP +'+selfHeal;
+  } else if (effect==='recover') {
+    mult=1.35; flat=2+stageBonus; partyHeal=4+stage*2;
+    effectSummary='파티 치유 +'+partyHeal+' · 반격 25% 경감';
+  } else if (effect==='insight') {
+    mult=1.65; flat=3+stageBonus; grantsCharge=true;
+    effectSummary='환경 무시 · 다음 공격 +30%';
+  } else if (effect==='rally') {
+    mult=1.5; flat=3+stageBonus; assistMult=2; mpDelta=-1;
+    effectSummary='협공 ×2 · MP −1 · 반격 25% 경감';
+  }
+
+  const skillBase=Math.round(baseSource*mult)+flat;
+  const assistDamage=best.assistDamage*assistMult;
+  const subtotal=skillBase+assistDamage;
   const guardBonus=isGuardCharged(state) ? Math.max(3,Math.round(subtotal*0.3)) : 0;
   const mp=playResource(state,'mp').current;
   const mpDiscount=support.skillMpDiscount || 0;
-  const mpCost=Math.max(1,COMBAT_SKILL_MP_COST-mpDiscount);
+  const wetPenalty=ignoresEnv ? 0 : env.skillMpPenalty;
+  const baseMpCost=Math.max(1,COMBAT_SKILL_MP_COST+mpDelta+wetPenalty);
+  const mpCost=Math.max(1,baseMpCost-mpDiscount);
   return {
-    id:'skill',name:skillName,baseAttack:best.id,stat:best.stat,mpCost,baseMpCost:COMBAT_SKILL_MP_COST,
+    id:'skill',name:skillName,effect,tierLabel:spec?.tierLabel || '',
+    baseAttack:best.id,stat:best.stat,mpCost,baseMpCost,
     mpDiscount,mpDiscountBy:support.skillMpBy || null,mp,
+    defenseMode,selfHeal,partyHeal,grantsCharge,ignoresEnv,assistMult,effectSummary,
     canUse:mp>=mpCost,
     blocked:mp>=mpCost ? '' : 'MP '+mpCost+' 필요 (현재 MP '+mp+' · 방어 태세로 회복)',
-    baseDamage:skillBase,assistDamage:best.assistDamage,assistBy:best.assistBy,
+    baseDamage:skillBase,assistDamage,assistBy:best.assistBy,
     guardBonus,damage:subtotal+guardBonus,
   };
 }
@@ -302,6 +446,19 @@ export function validStagedCombat(state,scene) {
       if (tactic.to!=='tower0' || scene.place!=='tower0' || scene.tower.activeFloor!==0) return false;
       if (scene.log.some(line=>line.enemyStrike)) return false;
       if (!sameCompanionHealth(projection.tower,scene.tower)) return false;
+      if (Object.hasOwn(tactic,'recoveredHp')) {
+        const outcome=retreatOutcome(state,target,Boolean(tactic.crisis));
+        if (tactic.recoveredHp!==outcome.recoveredHp || (tactic.coinLoss ?? 0)!==outcome.coinLoss ||
+            (tactic.recoveryHp ?? 0)!==outcome.recoveryHp) return false;
+        if (outcome.resetEnemy) delete expected[target.floor];
+        else expected[target.floor]=outcome.recoveredHp;
+        if (outcome.recoveryHp>0) {
+          changePlayResource(projection,'hp',outcome.recoveryHp);
+          const stagedState={...state,...scene};
+          if (playResource(projection,'hp').current!==playResource(stagedState,'hp').current) return false;
+        }
+        if (outcome.coinLoss>0 && scene.field?.coins!==Math.max(0,(state.field?.coins || 0)-outcome.coinLoss)) return false;
+      }
       const staged=scene.tower.enemyHp;
       return Object.keys(expected).length===Object.keys(staged).length && Object.entries(expected).every(([floor,hp])=>staged[floor]===hp);
     }
@@ -343,12 +500,13 @@ export function validStagedCombat(state,scene) {
       const counter=Boolean(hits.length || tactic?.kind==='defend');
       const legacyStrike=!Object.hasOwn(strike,'target');
       if (hits.length && (receipt!==hits[0] || legacyHit!==legacyStrike || (legacyHit && hit.hp===0))) return false;
+      const isGuardSkill=hit?.attack==='skill' && hit.skillEffect==='guard';
       if (tactic?.kind==='defend' && (receipt!==tactics[0] || !strike.guarded)) return false;
-      if (hit?.attack==='skill' && !strike.staggered) return false;
+      if (hit?.attack==='skill' && (isGuardSkill ? !strike.guarded : !strike.staggered)) return false;
       if (hit && hit.attack!=='skill' && (strike.guarded || strike.staggered)) return false;
       const strikeOptions={
-        guarded:tactic?.kind==='defend',
-        staggered:hit?.attack==='skill',
+        guarded:tactic?.kind==='defend' || isGuardSkill,
+        staggered:hit?.attack==='skill' && !isGuardSkill,
       };
       let expectedStrike=enemyStrike(state,floor,counter ? 'counter' : 'opening',legacyStrike,strikeOptions);
       if (!state.career?.npcGrowth && !matchesStrike(strike,expectedStrike,legacyStrike)) {
@@ -362,6 +520,7 @@ export function validStagedCombat(state,scene) {
     }
     // A combat turn staged by an older save has no incoming strike. Preserve its original HP.
     if (strike) applyEnemyStrike(projection,strike,{legacyLevels});
+    if (hit?.attack==='skill') applyCombatSkillBonus(projection,hit);
     if (strike?.kind==='opening' || hits[0]?.combatHit.hp===0) spendJobPreparation(projection);
     const milestones=(scene.career?.statGrowth?.vitalMilestones?.length ?? 0)-(state.career?.statGrowth?.vitalMilestones?.length ?? 0);
     if (milestones>0) growPlayResources(projection,milestones*VITAL_GAIN_PER_MILESTONE);
@@ -432,35 +591,47 @@ export function combatActions(state,response) {
     }
 
     const skill=combatSkillProfile(state);
-    const staggerCounter=enemyStrike(state,target.floor,'counter',false,{staggered:true});
+    const isGuardSkill=skill.defenseMode==='guard';
+    const skillCounter=enemyStrike(state,target.floor,'counter',false,isGuardSkill ? {guarded:true} : {staggered:true});
     const skillDmg=Math.min(skill.damage,target.hp), skillHp=target.hp-skillDmg;
     const skillResult=skillHp===0 ? '격퇴' : '남은 HP '+skillHp+'/'+target.maxHp;
     const skillHit={floor:target.floor,enemy:target.name,attack:'skill',skillName:skill.name,mpCost:skill.mpCost,
       damage:skillDmg,hp:skillHp,maxHp:target.maxHp,exchangeVersion:EXCHANGE_VERSION,
+      ...(skill.effect!=='default' ? {skillEffect:skill.effect} : {}),
+      ...(skill.selfHeal>0 ? {selfHeal:skill.selfHeal} : {}),
+      ...(skill.partyHeal>0 ? {partyHeal:skill.partyHeal} : {}),
       ...(skill.assistDamage>0 ? {assistDamage:skill.assistDamage,assistBy:skill.assistBy} : {}),
       ...(skill.guardBonus>0 ? {guardBonus:skill.guardBonus} : {})};
     const skillCompletion=skillHp===0 ? {completeFloor:target.floor,rewards:response.rewards,resultEvent:response.id} : {fieldUtility:true};
     const skillLoot=skillHp===0 ? (response.rewards || []).map(item=>item.name+' 1개').join(', ') : '';
     const skillBonusTags=[
-      skill.assistDamage>0 && '협공 +'+skill.assistDamage+': '+skill.assistBy.join('·'),
+      skill.assistDamage>0 && '협공 +'+skill.assistDamage+(skill.assistMult>1 ? ' (×'+skill.assistMult+')' : '')+': '+skill.assistBy.join('·'),
       skill.guardBonus>0 && '반격 태세 +'+skill.guardBonus,
+      skill.selfHeal>0 && '자체 회복 HP +'+skill.selfHeal,
+      skill.partyHeal>0 && '파티 치유 HP +'+skill.partyHeal,
+      skill.grantsCharge && '다음 공격 +30% 간파',
     ].filter(Boolean);
     const skillAction={id:state.place+'-combat-skill',...skillCompletion,combatHit:skillHit,
-      combatSkill:{name:skill.name,mpCost:skill.mpCost,baseMpCost:skill.baseMpCost,mpDiscount:skill.mpDiscount,mpDiscountBy:skill.mpDiscountBy,stat:skill.stat},
+      combatSkill:{name:skill.name,effect:skill.effect,tierLabel:skill.tierLabel,effectSummary:skill.effectSummary,
+        mpCost:skill.mpCost,baseMpCost:skill.baseMpCost,mpDiscount:skill.mpDiscount,mpDiscountBy:skill.mpDiscountBy,stat:skill.stat},
       blocked:skill.blocked,people:[],
       assistDamage:skill.assistDamage,assistBy:skill.assistBy,guardBonus:skill.guardBonus,guardSupport:support.guard,
-      label:'전투 스킬 「'+skill.name+'」 (MP '+skill.mpCost+(skill.mpDiscount>0 ? ' · 연인 −'+skill.mpDiscount : '')+' · 예상 피해 '+skillDmg+' · 반격 25% 경감)',
+      label:'전투 스킬 「'+skill.name+'」 (MP '+skill.mpCost+(skill.mpDiscount>0 ? ' · 연인 −'+skill.mpDiscount : '')+' · 예상 피해 '+skillDmg+' · '+skill.effectSummary+')',
       aliases:['전투 스킬','전투 스킬을 쓴다',skill.name,skill.name+'을 쓴다',skill.name+'을 사용한다'],
-      invitation:'MP '+skill.mpCost+'을 소모해 「'+skill.name+'」으로 '+skillDmg+'의 큰 피해를 입히고 적의 반격을 흐트러뜨릴 수 있다.'+(skill.mpDiscount>0 && skill.mpDiscountBy ? ' ('+skill.mpDiscountBy.name+' 연인 시너지로 MP −'+skill.mpDiscount+')' : ''),
+      invitation:'MP '+skill.mpCost+'을 소모해 「'+skill.name+'」으로 '+skillDmg+'의 피해를 입힌다 ('+skill.effectSummary+').'+(skill.mpDiscount>0 && skill.mpDiscountBy ? ' ('+skill.mpDiscountBy.name+' 연인 시너지로 MP −'+skill.mpDiscount+')' : ''),
       receipt:'전투 스킬 「'+skill.name+'」 (MP −'+skill.mpCost+(skill.mpDiscount>0 ? ' · 연인 경감' : '')+') · '+target.name+' · 피해 '+skillDmg+
         (skillBonusTags.length ? ' ('+skillBonusTags.join(' · ')+')' : '')+' · '+skillResult+
         (skillLoot ? ' · '+target.floor+'층 조우 완료 · '+skillLoot+' 획득' : ''),
       prose:'MP '+skill.mpCost+'을 끌어모아 「'+skill.name+'」을(를) 펼쳤다.'+
         (skill.assistDamage>0 ? ' '+skill.assistBy.join('·')+'의 협공(+'+skill.assistDamage+')이 뒤를 이었다.' : '')+
         ' '+target.name+'에게 '+skillDmg+'의 강한 피해를 입혔다.'+
+        (skill.selfHeal>0 ? ' 방호의 여세로 호흡을 추슬러 HP '+skill.selfHeal+'을 회복했다.' : '')+
+        (skill.partyHeal>0 ? ' 치유의 기운이 번져 일행의 체력이 '+skill.partyHeal+'씩 회복됐다.' : '')+
+        (skill.grantsCharge ? ' 상대의 빈틈을 간파해 다음 일격이 강화된다.' : '')+
         (skillHp===0 ? '' : ' 상대의 남은 HP는 '+skillHp+'/'+target.maxHp+'다.'),
     };
-    actions.push(withStrike(skillAction,staggerCounter,'충격에 휘청인 '+target.name+'의 반격이 약화된 채 스쳤다.',
+    actions.push(withStrike(skillAction,skillCounter,
+      isGuardSkill ? '방호 태세를 유지한 채 '+target.name+'의 반격을 절반으로 받아넘겼다.' : '충격에 휘청인 '+target.name+'의 반격이 약화된 채 스쳤다.',
       skillHp===0 ? ' 이 일격으로 상대가 물러나 길이 열렸다. '+skillLoot+'를 챙겼다.' : ''));
 
     const guardCounter=enemyStrike(state,target.floor,'counter',false,{guarded:true});
@@ -479,18 +650,28 @@ export function combatActions(state,response) {
   }
 
   const crisis=playerHp<=0;
+  const retreat=retreatOutcome(state,target,crisis);
+  const enemyNote=retreat.resetEnemy
+    ? '적 HP 전부 회복'
+    : '적 HP '+retreat.recoveredHp+'/'+target.maxHp+'로 회복';
+  const penaltyParts=[
+    enemyNote,
+    retreat.coinLoss>0 && '구조비 동화 −'+retreat.coinLoss+'닢',
+    retreat.recoveryHp>0 && '0층 응급 처치 HP +'+retreat.recoveryHp,
+  ].filter(Boolean);
   actions.push({
     id:state.place+'-combat-retreat',fieldUtility:true,retreatTo:'tower0',people:[],
-    combatTactic:{kind:'retreat',floor:target.floor,from:state.place,to:'tower0',crisis},
+    combatTactic:{kind:'retreat',floor:target.floor,from:state.place,to:'tower0',crisis,
+      recoveredHp:retreat.recoveredHp,coinLoss:retreat.coinLoss,recoveryHp:retreat.recoveryHp},
     label:crisis ? '긴급 철수 · 0층 문턱도시로 후퇴 (위기 탈출)' : '긴급 철수 · 0층 문턱도시로 후퇴',
     aliases:['긴급 철수','긴급 후퇴','후퇴한다','전투에서 후퇴한다','문턱도시로 철수한다','문턱도시로 후퇴한다'],
     invitation:crisis
-      ? '체력이 바닥나 더는 공격할 수 없다. 지금 0층 문턱도시로 긴급 철수해 합숙소나 보급품으로 전열을 정비할 수 있다.'
-      : target.name+'과의 전투를 중단하고 0층 문턱도시로 안전하게 철수할 수 있다. 적의 남은 HP('+target.hp+'/'+target.maxHp+')는 유지된다.',
-    receipt:'긴급 철수 · '+target.floor+'층 '+target.name+' 전투에서 이탈해 0층 문턱도시로 귀환했다 (적 남은 HP '+target.hp+'/'+target.maxHp+').',
+      ? '체력이 바닥나 더는 공격할 수 없다. 0층 문턱도시로 긴급 철수한다 ('+penaltyParts.join(' · ')+').'
+      : target.name+'과의 전투를 중단하고 0층 문턱도시로 철수한다. 물러나는 사이 적이 숨을 고른다 ('+enemyNote+').',
+    receipt:'긴급 철수 · '+target.floor+'층 '+target.name+' 전투에서 이탈해 0층 문턱도시로 귀환했다 ('+penaltyParts.join(' · ')+').',
     prose:crisis
-      ? '한계에 다다른 몸을 이끌고 '+target.name+'의 시야 밖으로 급히 물러났다. 간신히 0층 문턱도시까지 철수했다. 여관이나 회복 보급품으로 전열을 다시 정비할 수 있다.'
-      : target.name+'과(와) 거리를 벌려 안전하게 전투에서 이탈했다. 0층 문턱도시로 귀환해 다음 원정을 정비한다.',
+      ? '한계에 다다른 몸을 이끌고 '+target.name+'의 시야 밖으로 급히 물러났다. 0층 문턱도시까지 구조되어 응급 처치를 받았다'+(retreat.coinLoss>0 ? ' (구조비 동화 '+retreat.coinLoss+'닢 지불).' : '.')+' 그사이 '+target.name+'은(는) 완전히 전열을 가다듬었다.'
+      : target.name+'과(와) 거리를 벌려 전투에서 이탈했다. 0층 문턱도시로 귀환하는 사이 '+target.name+'이(가) 숨을 고르며 체력을 추슬렀다.',
   });
 
   return actions;

@@ -6,6 +6,8 @@ import {awardNpcXp,completeNpcTraining,npcProgress,npcTrainingReadiness} from '.
 
 const VERSION=1;
 const craftNames=new Set(['백해든','남라온']);
+const craftOreIds=['item.field.ore','item.ore.copper','item.craft.copper-ingot','item.ore.iron'];
+const craftToolIds=['item.field.hammer','item.town.repair-kit','item.craft.master-repair'];
 const workshopPlaces=new Set(['prep','redforge']);
 const number=value=>Number.isSafeInteger(value) && value>=0;
 const text=(value,max=600)=>typeof value==='string' && value.length>0 && value.length<=max && !/[\u0000-\u001f\u007f]/u.test(value);
@@ -47,14 +49,20 @@ function craftCost(names) {
   return names.some(name=>craftNames.has(name)) ? 1 : 0;
 }
 
+function availableCraftOre(state) {
+  return craftOreIds.find(id=>(state.items?.[id] ?? 0)>0) || null;
+}
+
 function suppliesReady(state,names,place=state.place) {
   if (!craftCost(names)) return true;
-  return workshopPlaces.has(place) && (state.items?.['item.field.hammer'] ?? 0)>0 && (state.items?.['item.field.ore'] ?? 0)>0;
+  const hasTool=craftToolIds.some(id=>(state.items?.[id] ?? 0)>0);
+  return workshopPlaces.has(place) && hasTool && Boolean(availableCraftOre(state));
 }
 
 function reserveSupplies(state,names) {
   if (!craftCost(names)) return;
-  state.items={...state.items,'item.field.ore':state.items['item.field.ore']-1};
+  const oreId=availableCraftOre(state);
+  if (oreId) state.items={...state.items,[oreId]:state.items[oreId]-1};
 }
 
 function willing(state,name,relations) {

@@ -522,6 +522,10 @@ export function recordedTurnMinutes(from,lines) {
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;
   const activity=lines.find(line=>line?.npcActivity && validNpcActivityClock(line) && line.place===action?.place);
   if (action?.sceneAction==='discover' && activity) return activity.growthMinutes;
+  const scheduleWait=lines.find(line=>line.role==='system' && line.fieldUtility===true &&
+    Number.isSafeInteger(line.scheduleWaitMinutes) && line.scheduleWaitMinutes>0 && line.scheduleWaitMinutes<=180 &&
+    line.place===action?.place);
+  if (action?.sceneAction==='discover' && scheduleWait) return scheduleWait.scheduleWaitMinutes;
   if (action?.sceneAction==='discover' && lines.some(line=>line.role==='system' && line.longInvestigation===true &&
       line.place===action.place && (line.cityEvent===action.place+'-trace' || line.cityEvent===action.place+'-take-cover'))) return WORLD_MINUTES.longInvestigation;
   if (lines.some(line=>line.combatHit || line.enemyStrike)) return WORLD_MINUTES.combat;

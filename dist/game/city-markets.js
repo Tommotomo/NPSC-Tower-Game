@@ -2,6 +2,7 @@ import {adventureDay} from './world-clock.js';
 import {giftShopItems} from './gift-system.js';
 import {allSpecialtyItems} from './specialty-catalog.js';
 import {upgradedWeaponItems,weaponStockItems} from './weapon-stock-catalog.js';
+import {gearBaseStats} from './gear-base-stats.js';
 
 // The city jobs follow encounters that are already playable at the oven, workshop,
 // docks and garden. Completing a field purchase never completes a story encounter.
@@ -103,8 +104,14 @@ function potion(key,name,price,resource,amount) {
   return localItem(key,name,price,'소모품','물약·비약',resource.toUpperCase()+' '+amount+' 회복.',{effect:{resource,amount}});
 }
 
-const armor = (key,name,price,description)=>localItem(key,name,price,'장비','방어구',description);
-const charm = (key,name,price,description)=>localItem(key,name,price,'장비','장신구·부적',description);
+const armor = (key,name,price,description)=>{
+  const stats = gearBaseStats('item.town.'+key);
+  return localItem(key,name,price,'장비','방어구',description,stats ? {baseStats:stats} : {});
+};
+const charm = (key,name,price,description)=>{
+  const stats = gearBaseStats('item.town.'+key);
+  return localItem(key,name,price,'장비','장신구·부적',description,stats ? {baseStats:stats} : {});
+};
 const weapon = (name,price)=>offer('item.job.weapon.'+name.replaceAll(' ','-'),price);
 
 // --- Core & Utility Consumables ---
@@ -390,7 +397,7 @@ export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);
   if (!spec || !hasTownShops(place) || spec.origin === place) return null;
   const dist = Math.abs(ROUTE_ORDER.indexOf(spec.origin) - ROUTE_ORDER.indexOf(place));
-  const mult = dist >= 3 ? 1.6 : dist === 2 ? 1.5 : 1.4;
+  const mult = dist >= 3 ? 1.45 : dist === 2 ? 1.35 : 1.25;
   return Math.max(spec.price + 2, Math.round(spec.price * mult));
 }
 

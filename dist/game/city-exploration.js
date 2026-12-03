@@ -1,6 +1,6 @@
 import {placeById} from './data.js';
 import {floorEncounters} from './floor-world.js';
-import {playResourceValues} from './play-resources.js';
+import {changePlayResource,playResourceValues} from './play-resources.js';
 import {activeCombatTarget} from './expedition-combat.js';
 import {expeditionScene, recordExpeditionEncounter} from './expedition.js';
 import {floorNpc,recordTowerNpcAction,towerNpcEncounters} from './tower-npc.js';
@@ -13,7 +13,7 @@ import {npcGrowthActions} from './npc-activities.js';
 import {awardNpcXp} from './npc-progression.js';
 import {npcGrowthProfile} from './npc-growth-data.js';
 import {syncCharacterLevel} from './job-system.js';
-import {advanceWorldClock,travelMinutes,WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock,travelMinutes,WORLD_MINUTES,worldTime} from './world-clock.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -90,6 +90,86 @@ export function hasBorrowedBottle(state, seen=discoveredEvents(state)) {
   return seen.has('carry-bottle') && !seen.has('return-bottle');
 }
 
+function scheduledEncounters(state, seen) {
+  if (!state?.clock) return [];
+  const t = worldTime(state);
+  const list = [];
+  if (state.place === 'bellgate') {
+    const dayKey = 'bellgate-night-hearth:d' + t.day;
+    if (!seen.has(dayKey)) {
+      if (t.hour >= 18 && t.hour < 22) {
+        list.push(['bellgate-night-hearth', {
+          id: 'bellgate-night-hearth',
+          resultEvent: dayKey,
+          fieldUtility: true,
+          people: ['야간 짐꾼', '제분공'],
+          label: '야간 화덕 교대에 합류해 따뜻한 빵과 소식을 나눈다 (18:00~22:00)',
+          invitation: '저녁 종이 울린 뒤 화덕 앞이 가장 분주하다. 교대 짐꾼들이 갓 구운 보리빵과 국을 나누며 탑의 야간 동향을 주고받는다.',
+          prose: '야간 교대 짐꾼들 틈에 끼어 화덕 불빛을 쬔다. 제분공이 구워 낸 따끈한 빵과 국물이 피로를 녹여 주고, 교대를 마친 짐꾼이 바깥 날씨와 통로 소식을 귀띔한다.',
+          receipt: '종문성 야간 화덕 교대 참여 · HP +4 회복 · 환경 피로 해소 · 동화 3닢 사례 획득.',
+          applyField(s) {
+            changePlayResource(s, 'hp', 4);
+            if (s.tower?.npcTrail) s.tower.npcTrail.fatigue = 0;
+            if (Number.isSafeInteger(s.field?.coins)) s.field.coins += 3;
+          },
+        }]);
+      } else if (t.hour >= 15 && t.hour < 18) {
+        const waitMinutes = (18 * 60) - (t.hour * 60 + t.minute);
+        if (waitMinutes > 0 && waitMinutes <= 180) {
+          list.push(['bellgate-wait-shift', {
+            id: 'bellgate-wait-shift',
+            fieldUtility: true,
+            scheduleWaitMinutes: waitMinutes,
+            people: ['제분공'],
+            label: '야간 화덕 교대 시각(18:00)까지 기다린다 (' + waitMinutes + '분)',
+            invitation: '화덕 불을 지피는 제분공이 저녁 여섯 시 교대 때 다시 오라고 손짓한다.',
+            prose: '화덕 옆 돌턱에 앉아 보리 반죽이 부푸는 냄새를 맡으며 해가 기울기를 기다린다. 성문 종이 여섯 번 울리자 야간 짐꾼들이 하나둘 모여든다.',
+            receipt: '종문성 화덕 곁에서 18:00 야간 교대 시각까지 기다렸다 (' + waitMinutes + '분 경과).',
+          }]);
+        }
+      }
+    }
+  } else if (state.place === 'sailport') {
+    const boatKey = 'sailport-dispatch-boat:d' + t.day;
+    if (t.day >= 3 && t.day % 3 === 0 && t.hour >= 9 && t.hour < 12 && !seen.has(boatKey)) {
+      list.push(['sailport-dispatch-boat', {
+        id: 'sailport-dispatch-boat',
+        resultEvent: boatKey,
+        fieldUtility: true,
+        people: ['잔교 식당 주인'],
+        label: '사흘마다 닿는 돛나루 소식배에서 원정 소식과 보급을 받는다 (09:00~12:00)',
+        invitation: '사흘 만에 푸른 깃발을 단 소식배가 잔교에 닿았다. 선원이 탑 상층 소문과 남은 항해 보급 꾸러미를 나눠 주고 있다.',
+        prose: '푸른 깃발을 단 소식배가 잔교에 닻을 내린다. 선원이 밧줄을 묶으며 바깥 층의 소식과 함께 항해용 보리 건빵 한 몫을 건넨다.',
+        receipt: '돛나루 사흘 소식배 수령 · 보리 건빵 ×1 · 동화 4닢 획득.',
+        applyField(s) {
+          s.items['item.town.barley-ration'] = (s.items['item.town.barley-ration'] || 0) + 1;
+          if (Number.isSafeInteger(s.field?.coins)) s.field.coins += 4;
+        },
+      }]);
+    }
+  } else if (state.tower?.activeFloor >= 81 && state.tower?.activeFloor <= 90 && state.place === 'tower' + state.tower.activeFloor) {
+    const floor = state.tower.activeFloor;
+    const noonKey = 'tower' + floor + '-sundial-noon';
+    if (t.hour >= 12 && t.hour < 14 && !seen.has(noonKey)) {
+      list.push([noonKey, {
+        id: noonKey,
+        resultEvent: noonKey,
+        people: [],
+        label: '정오 해시계의 수직 그림자를 판독한다 (12:00~14:00)',
+        invitation: '태양이 천정에 가까워지며 해시계 바늘의 그림자가 바닥 각인과 정확히 겹쳐진다.',
+        prose: '정오의 햇빛이 해시계 바늘 아래 모래 각인을 선명하게 비춘다. 숨겨져 있던 방향 눈금이 드러나며 숨을 고를 여유가 생긴다.',
+        receipt: floor + '층 정오 해시계 판독 완료 · 집중(+1) 부여 · MP +4 회복 · 동화 6닢 상당 유물 회수.',
+        applyField(s) {
+          s.field.focused = true;
+          changePlayResource(s, 'mp', 4);
+          if (Number.isSafeInteger(s.field?.coins)) s.field.coins += 6;
+        },
+      }]);
+    }
+  }
+  return list;
+}
+
 function options(state) {
   const seen = discoveredEvents(state);
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
@@ -99,6 +179,7 @@ function options(state) {
     if (visit.needs && !seen.has(visit.needs)) continue;
     available.push([visit.id,visit]);
   }
+  for (const scheduled of scheduledEncounters(state, seen)) available.push(scheduled);
   for (const local of floorEncounters(state)) available.push([local.id,local]);
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
   for (const activity of npcGrowthActions(state)) available.push([activity.id,activity]);
@@ -267,7 +348,7 @@ export function stageCityEncounter(state,id) {
   state.turn++;
   const elapsed = beforePlace !== state.place
     ? travelMinutes(beforePlace, state.place, [])
-    : encounter.growthMinutes ?? (encounter.longInvestigation ? WORLD_MINUTES.longInvestigation
+    : encounter.growthMinutes ?? encounter.scheduleWaitMinutes ?? (encounter.longInvestigation ? WORLD_MINUTES.longInvestigation
     : (encounter.combatHit || encounter.enemyStrike || encounter.combatTactic ? WORLD_MINUTES.combat : WORLD_MINUTES.investigation));
   advanceWorldClock(state, elapsed);
   state.field.revision++;
@@ -301,6 +382,7 @@ export function stageCityEncounter(state,id) {
       ...(encounter.fieldUtility ? {fieldUtility:true} : {}),
       ...(encounter.longInvestigation ? {longInvestigation:true} : {}),
       ...(encounter.npcActivity ? {npcActivity:encounter.npcActivity,growthMinutes:encounter.growthMinutes} : {}),
+      ...(encounter.scheduleWaitMinutes ? {scheduleWaitMinutes:encounter.scheduleWaitMinutes} : {}),
       ...(encounter.surveySupply ? {surveySupply:encounter.surveySupply} : {}),
       ...(settledResources.length ? {settledResources} : {}),
       ...(encounter.npcService ? {npcService:encounter.npcService} : {}),

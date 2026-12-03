@@ -49,6 +49,11 @@ function firstZoneBoss() {
   }
   const invested=investStat(s,'LUK',s.field.revision);
   assert.ok(invested.ok,invested.reason);
+  if (invested.state.tower.npcTrail) {
+    invested.state.tower.npcTrail.fatigue=0;
+    invested.state.tower.npcTrail.wet=0;
+    invested.state.tower.npcTrail.wind=0;
+  }
   return invested.state;
 }
 
@@ -231,7 +236,7 @@ test('an untrained climber can whittle down an enemy, reload mid-fight and earn 
   assert.equal(playerHp(s),hpBeforeKill-14);
   const last=s.log.findLast(row=>row.combatHit);
   assert.deepEqual([last.combatHit.hp,last.enemyStrike.damage,last.enemyStrike.hp],[0,14,hpBeforeKill-14]);
-  assert.equal(getJobView(s).totalXp,xp+100);
+  assert.equal(getJobView(s).totalXp,xp+125);
   assert.deepEqual(s.tower.clearedFloors,safe.tower.clearedFloors);
   assert.deepEqual(s.items,safe.items);
   assert.deepEqual(s.tower.enemyHp,{});

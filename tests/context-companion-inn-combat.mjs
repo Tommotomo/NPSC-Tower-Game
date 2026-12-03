@@ -58,15 +58,15 @@ test('System 1: AI narrator prompt always carries weather, equipped gear with en
   const expectedWeather = worldWeather(s);
   assert.deepEqual(scene.weather, {id: expectedWeather.id, label: expectedWeather.label, indoor: expectedWeather.indoor});
   assert.equal(scene.player.effectiveStats.STR, 11);
-  assert.equal(scene.player.effectiveStats.VIT, 12);
-  assert.equal(scene.player.effectiveStats.DEX, 12);
-  assert.deepEqual(scene.player.equipmentBonuses, {STR: 1, VIT: 1});
+  assert.equal(scene.player.effectiveStats.VIT, 13);
+  assert.equal(scene.player.effectiveStats.DEX, 13);
+  assert.deepEqual(scene.player.equipmentBonuses, {STR: 1, DEX: 1, VIT: 2});
   assert.equal(scene.player.statGrowth, undefined);
 
   const sword = scene.player.equipped.find(g => g.name === '한손검');
   const coat = scene.player.equipped.find(g => g.name === '잔교 방수 외투');
   assert.deepEqual(sword, {slot: '무기', name: '한손검', enhance: 1, bonus: 'STR +1'});
-  assert.deepEqual(coat, {slot: '방어구', name: '잔교 방수 외투', enhance: 1, bonus: 'VIT +1'});
+  assert.deepEqual(coat, {slot: '방어구', name: '잔교 방수 외투', baseStats: 'DEX +1 · VIT +1', enhance: 1, bonus: 'VIT +1'});
 
   const fkSword = scene.fieldKit.equipped.find(g => g.item === '한손검');
   assert.deepEqual(fkSword, {slot: '무기', item: '한손검', enhance: '+1', bonus: 'STR +1'});
@@ -82,7 +82,7 @@ test('System 1: AI narrator prompt always carries weather, equipped gear with en
   act(s, '검을 내려놓는다.', 'bellgate');
   const after = JSON.parse(buildTurnRequest(s, s.log.findLast(l => l.role === 'player').id).prompt);
   assert.equal(after.player.effectiveStats.STR, 10);
-  assert.deepEqual(after.player.equipmentBonuses, {VIT: 1});
+  assert.deepEqual(after.player.equipmentBonuses, {DEX: 1, VIT: 2});
 });
 
 test('System 2A: healing companions from bag with potions, bandages, food, and dynamic items restores HP and grants affinity', () => {
@@ -318,16 +318,19 @@ test('System 3B: combat defend, MP combat skill, and HP-0 crisis emergency retre
   finishScene(retreatLoaded, retreatLoaded.pendingReply.id);
   assert.equal(retreatLoaded.place, 'tower0');
   assert.equal(retreatLoaded.tower.activeFloor, 0);
-  assert.equal(retreatLoaded.tower.enemyHp[1], 14);
+  // Crisis retreat resets enemy to full HP, deducts 10% rescue fee (1 coin), and restores 20% emergency HP.
+  assert.equal(retreatLoaded.tower.enemyHp[1], undefined);
+  assert.equal(retreatLoaded.field.coins, 9);
+  assert.equal(playResourceValues(retreatLoaded).hp, 20);
 
   // Rest at 0F inn -> full HP/MP recovery!
   step(retreatLoaded, {kind: 'inn-rest', hour: 8});
   assert.deepEqual(playResourceValues(retreatLoaded), {hp: 100, maxHp: 100, mp: 10, maxMp: 10});
-  assert.equal(retreatLoaded.field.coins, 5);
+  assert.equal(retreatLoaded.field.coins, 4);
 
-  // Return to 1F -> enemy is still at 14/18 HP and player can resume combat!
+  // Return to 1F -> enemy reset to full 18/18 HP and player can resume combat!
   moveTo(retreatLoaded, 'tower1');
-  assert.equal(activeCombatTarget(retreatLoaded).hp, 14);
+  assert.equal(activeCombatTarget(retreatLoaded).hp, 18);
   assert.ok(cityActions(retreatLoaded).some(a => a.id === 'tower1-attack-melee'));
   validateRecord(retreatLoaded);
 });

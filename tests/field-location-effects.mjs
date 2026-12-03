@@ -32,7 +32,7 @@ function windyFloor() {
   return s;
 }
 
-test('floor conditions change only on committed movement, including a saved model turn and a return visit',()=>{
+test('floor conditions persist across dungeon floors and clear only on committed safe-hub return',()=>{
   let s=windyFloor();
   const wear=structuredClone(s.tower.npcTrail.wear);
   assert.ok(Object.values(wear).some(value=>value>0));
@@ -40,14 +40,21 @@ test('floor conditions change only on committed movement, including a saved mode
   assert.match(renderStatusNotebook(s),/환경 피로 1/u);
   assert.match(renderStatusNotebook(s),/바람 피로 2/u);
   assert.equal(apple(s).blocked,'');
-  move(s,'tower4',true);
+  // Moving between dungeon floors preserves accumulated environmental exposure and wear.
+  move(s,'tower4');
+  assert.equal(s.place,'tower4');
+  assert.match(fieldView(s).effects.join(' '),hazard);
+  assert.equal(apple(s).blocked,'');
+  assert.deepEqual(s.tower.npcTrail.wear,wear);
+  // Returning to 0F safe hub clears exposure ONLY once committed, not while pending.
+  move(s,'tower0',true);
   s=reload(s);
-  assert.equal(s.place,'tower5');
+  assert.equal(s.place,'tower4');
   assert.match(fieldView(s).effects.join(' '),hazard);
   const scene=JSON.parse(buildSceneRequest(s,s.pendingReply.id).prompt);
   assert.doesNotMatch((scene.fieldKit.effects || []).join(' '),hazard);
   finishScene(s,s.pendingReply.id);
-  assert.equal(s.place,'tower4');
+  assert.equal(s.place,'tower0');
   assert.doesNotMatch(renderStatusNotebook(s),/>(?:환경 피로|바람 피로|젖음) \d+</u);
   assert.ok(apple(s).blocked);
   assert.throws(()=>field(s,'use',coldApple));

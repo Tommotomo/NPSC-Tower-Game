@@ -4,6 +4,12 @@ import {createGame, restoreRecord} from '../dist/game/engine.js';
 import {fieldView, performFieldAction} from '../dist/game/field-kit.js';
 import {advanceScene} from '../dist/game/reply-turn.js';
 import {applyItemUpdates} from '../dist/game/item-updates.js';
+import {advanceWorldClock,worldTime} from '../dist/game/world-clock.js';
+
+const magoDay = s => {
+  const t = worldTime(s);
+  return `${t.year}-${String(t.month).padStart(2,'0')}-${String(t.dayOfMonth).padStart(2,'0')}`;
+};
 
 const step = (s,command) => advanceScene(s,{...command,expectedTurn:s.turn},false);
 function reachFirstStop() {
@@ -30,12 +36,13 @@ function unchangedAfter(s,command,reason) {
   assert.deepEqual(s,before);
 }
 
-test('two ingredient purchases fund one barter, with shared stock and a saved, single-use receipt', t=>{
-  t.mock.method(Date,'now',()=>Date.parse('2026-12-01T08:00:00Z'));
+test('two ingredient purchases fund one barter, with shared stock and a saved, single-use receipt', ()=>{
   let s = reachFirstStop();
   const floor = s.tower.activeFloor;
+  const day = magoDay(s);
+  const startCoins = s.field.coins;
   assert.equal(fieldView(s).mago,null);
-  unchangedAfter(s,{type:'mago-buy',id:'loot.Z01.1',expectedRevision:s.field.revision,tradeDay:'2026-12-01'},/마고/);
+  unchangedAfter(s,{type:'mago-buy',id:'loot.Z01.1',expectedRevision:s.field.revision,tradeDay:day},/마고/);
   step(s,{kind:'discover',discovery:'tower'+floor+'-meet-mago'});
   const turn = s.turn;
   const {requested,offers}=fieldView(s).mago;
@@ -54,19 +61,19 @@ test('two ingredient purchases fund one barter, with shared stock and a saved, s
   unchangedAfter(s,first,/바뀌었어/);
   performFieldAction(s,quote(s,'buy',requested.id));
   unchangedAfter(s,quote(s,'barter',requested.id),/같은 재료/);
-  assert.equal(s.field.coins,4);
+  assert.equal(s.field.coins,startCoins-4);
   performFieldAction(s,quote(s,'barter',bell.id));
 
   s = restoreRecord(structuredClone(s));
   const model = fieldView(s);
-  assert.equal(model.coins,4);
+  assert.equal(model.coins,startCoins-4);
   assert.equal(s.turn,turn);
   assert.equal(model.mago.requested.owned,0);
   assert.equal(model.bag.find(item=>item.id===bell.id).quantity,1);
   assert.equal(model.mago.offers.find(item=>item.id===requested.id).stock,4);
   assert.equal(model.mago.offers.find(item=>item.id===bell.id).stock,1);
   assert.deepEqual(model.magoHistory.map(r=>[r.mode,r.coinsPaid,r.materialQuantity]),[['barter',0,2],['buy',2,0],['buy',2,0]]);
-  assert.ok(model.magoHistory.every(r=>r.slotId===s.id && r.turn===turn && r.floor===floor && r.day==='2026-12-01'));
+  assert.ok(model.magoHistory.every(r=>r.slotId===s.id && r.turn===turn && r.floor===floor && r.day===day));
   assert.equal(model.magoHistory[0].materialId,requested.id);
   assert.equal(new Set(model.magoHistory.map(r=>r.id)).size,3);
   step(s,{kind:'move',place:'tower'+(floor-1)});
@@ -76,11 +83,11 @@ test('two ingredient purchases fund one barter, with shared stock and a saved, s
   assert.deepEqual(fieldView(s).mago.offers,model.mago.offers);
 });
 
-test('sold-out and empty purse block independent trades, and midnight rejects yesterday’s quote', t=>{
-  let now = Date.parse('2026-12-01T14:59:59Z');
-  t.mock.method(Date,'now',()=>now);
+test('sold-out and empty purse block independent trades, and midnight rejects yesterday’s quote', ()=>{
   const s = reachFirstStop();
+  s.field.coins = 8;
   step(s,{kind:'discover',discovery:'tower'+s.tower.activeFloor+'-meet-mago'});
+  const day1 = magoDay(s);
   const {requested,offers} = fieldView(s).mago;
   const bell = offers.find(item=>item.name === '유인 방울');
   const other = offers.find(item=>item.id!==requested.id && item.id!==bell.id);
@@ -88,15 +95,19 @@ test('sold-out and empty purse block independent trades, and midnight rejects ye
   unchangedAfter(s,quote(s,'buy',other.id),/소진/);
   unchangedAfter(s,quote(s,'buy',bell.id),/보유금/);
   const yesterday = quote(s,'barter',bell.id);
-  now = Date.parse('2026-12-01T15:00:00Z');
+  assert.equal(yesterday.tradeDay,day1);
+  // Advance in-game world clock past midnight so Mago's business day rolls over cleanly.
+  advanceWorldClock(s,24*60);
+  const day2 = magoDay(s);
+  assert.notEqual(day2,day1);
   unchangedAfter(s,yesterday,/영업일/);
   const model=fieldView(s);
-  assert.equal(model.mago.day,'2026-12-02');
+  assert.equal(model.mago.day,day2);
   assert.equal(model.mago.requested.id,other.id);
   assert.equal(model.mago.requested.owned,4);
   assert.equal(model.mago.offers.find(item=>item.id===other.id).stock,4);
   performFieldAction(s,quote(s,'barter',bell.id));
-  assert.equal(fieldView(s).magoHistory[0].day,'2026-12-02');
+  assert.equal(fieldView(s).magoHistory[0].day,day2);
   assert.equal(fieldView(s).magoHistory.length,5);
   assert.equal(s.field.coins,0);
 });

@@ -29,6 +29,7 @@ import { applyItemUpdates } from './item-updates.js';
 import {dossierSubjects,fieldPrompt,speakerDossier} from './scene-projection.js';
 import { fieldView } from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
+import {environmentalCombatModifiers} from './expedition-combat.js';
 import {travelExits} from './travel-exits.js';
 import {permitsMagoPresence} from './tower-npc.js';
 import {allowsSceneInitiative, sceneInvitation} from './scene-initiative.js';
@@ -371,6 +372,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
   const freeAction=!current.player.sceneAction || current.player.sceneAction==='act';
   const recalledScenes=freeAction ? recalledExchanges(state,words,previousTurns,current.player.turn) : [];
   const weather = state.clock ? worldWeather(state) : null;
+  const combatEnv = expedition ? environmentalCombatModifiers(state) : null;
   const partyMembersHealth = roster.travellers
     .map(name => {
       const h = companionHealth(state, name);
@@ -383,6 +385,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     worldTime: formatWorldClock(state),
     ...(Object.hasOwn(state.clock,'calendarOffsetMinutes') ? {worldYear:worldTime(state).year} : {}),
     ...(weather ? {weather: {id: weather.id, label: weather.label, indoor: weather.indoor}} : {}),
+    ...(combatEnv?.notes?.length ? {combatEnvironment: combatEnv.notes} : {}),
     journey: journeyContext(state,current),
     stay: state.ui.stay === true,
     ...(isRpFocusMode(state) ? {rpFocus: true} : {}),
@@ -837,6 +840,27 @@ export function hasRecordedTurnAnswer(state,id) {
   return current.aftermath.some(line=>isRecordedAnswer(current.player,line));
 }
 
+function needsCanonicalCombatSummary(gmText, combatSys) {
+  const hit = combatSys?.combatHit;
+  const strike = combatSys?.enemyStrike;
+  const tactic = combatSys?.combatTactic;
+  if (hit) {
+    if (hit.hp > 0) {
+      if (!gmText.includes(hit.hp + '/' + hit.maxHp)) return true;
+      if (/(?:이미\s*)?(?:격퇴|쓰러뜨렸|쓰러졌|물러났|처치했|끝장냈)/u.test(gmText)) return true;
+    } else if (!/격퇴|쓰러|물러나|물러났|처치|무너/u.test(gmText)) {
+      return true;
+    }
+  }
+  if (strike && strike.damage > 0) {
+    if (strike.hp > 0 && /(?:체력은\s*0|HP(?:가|는)?\s*0|쓰러졌다)/u.test(gmText)) return true;
+    if (!gmText.includes(String(strike.hp))) return true;
+  }
+  if (tactic?.kind === 'defend' && !/방어|막아|버텨|MP/u.test(gmText)) return true;
+  if (tactic?.kind === 'retreat' && !/물러|후퇴|퇴각|피신/u.test(gmText)) return true;
+  return false;
+}
+
 export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixedLocation=false}={}) {
   const current = activeTurn(state, playerEntryId, proseOnly);
   if (!current) return false;
@@ -851,12 +875,13 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   const rpFocus = isRpFocusMode(state);
   const initialBefore = partyRoster(state);
   let gmLines=parsed.lines.filter(line=>line.role==='gm');
-  const combatGm=current.aftermath.some(line=>line.combatHit || line.enemyStrike) && current.aftermath.find(line=>line.role==='gm');
+  const combatSys=current.aftermath.find(line=>line.role==='system' && (line.combatHit || line.enemyStrike || line.combatTactic));
+  const combatGm=combatSys && current.aftermath.find(line=>line.role==='gm');
   if (gmLines.length && combatGm) {
-    const first=gmLines[0];
-    first.text=combatGm.text;
-    gmLines=[first];
-    parsed.lines=parsed.lines.filter(line=>line.role!=='gm' || line===first);
+    const combined=gmLines.map(line=>line.text).join('\n');
+    if (needsCanonicalCombatSummary(combined, combatSys)) {
+      gmLines.at(-1).text += '\n\n[전투 정산] ' + combatGm.text;
+    }
   }
   if ((!initialBefore.present.length || sheetInquiry || current.player.sceneAction) && !gmLines.length) {
     throw new Error('AI가 장면 본문을 완성하지 못했어. 같은 장면을 다시 받을 수 있어.');

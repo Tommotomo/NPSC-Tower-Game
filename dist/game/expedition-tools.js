@@ -3,6 +3,7 @@ import {changePlayResource,playResourceValues} from './play-resources.js';
 import {expeditionEncounter,recordExpeditionEncounter,sideExpeditionEncounter,seasonalFloorForZone} from './expedition.js';
 import {magoBell} from './mago-bell.js';
 import {floorRewardAction,applyFloorReward} from './floor-reward-actions.js';
+import {gearBaseStats} from './gear-base-stats.js';
 
 // Materials retain their DB identities. A finished article gets a separate bag entry.
 // Each row follows the two materials in the corresponding zone's loot table.
@@ -37,9 +38,12 @@ for (const [index,pair] of workshop.entries()) {
   for (const [i,[name,kind,description]] of pair.entries()) {
     const source = materials[i];
     const wearable = kind === 'armor' || kind === 'accessory';
+    const id = 'item.workshop.'+source.id;
+    const baseStats = wearable ? gearBaseStats(id) : null;
     const item = kind === 'lure' ? magoBell : {
-      id:'item.workshop.'+source.id, name, zoneId, category:wearable ? '장비' : kind === 'food' ? '식품' : kind === 'camp' ? '소모품' : '도구',
+      id, name, zoneId, category:wearable ? '장비' : kind === 'food' ? '식품' : kind === 'camp' ? '소모품' : '도구',
       subcategory:kind === 'armor' ? '방어구' : kind === 'accessory' ? '장신구·부적' : kind === 'food' ? '보존식·간식' : kind === 'camp' ? '응급·치료' : '현장 도구',
+      ...(baseStats ? {baseStats} : {}),
       description:description || source.name+'을 가공한 '+name+'. '+source.zoneName+' 원정에서 사용한다.',
     };
     recipes.set(source.id,item);

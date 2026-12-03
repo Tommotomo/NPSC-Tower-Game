@@ -1,4 +1,5 @@
 import {formatMoney} from './currency.js';
+import {worldTime} from './world-clock.js';
 import {resolveItemIcon} from './icon-db.js';
 import {lootInZone, towerItemSpec, TOWER_ZONES, zoneForFloor} from './tower-db.js';
 import {metMagoHere} from './tower-npc.js';
@@ -41,9 +42,17 @@ function requestedMaterial(slotId,day,materials) {
   return materials[(dayNumber+seed) % materials.length];
 }
 
+function worldDayStamp(state) {
+  if (state?.clock) {
+    const t = worldTime(state);
+    return `${String(t.year).padStart(4,'0')}-${String(t.month).padStart(2,'0')}-${String(t.dayOfMonth).padStart(2,'0')}`;
+  }
+  return dayFormat.format(Date.now());
+}
+
 export function magoMarket(state, journal = state.log) {
   const here = metMagoHere(state);
-  const day = here ? dayFormat.format(Date.now()) : null;
+  const day = here ? worldDayStamp(state) : null;
   const {goods,materials,zone} = here ? currentCatalog(state) : {};
   const stock = here ? new Map(goods.map(item=>[item.id,item.initialStock])) : null;
   const history = [];

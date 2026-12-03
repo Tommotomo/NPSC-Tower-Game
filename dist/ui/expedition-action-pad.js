@@ -1,4 +1,4 @@
-import {activeCombatTarget, combatDamageProfile, isGuardCharged, partyCombatSupport} from '../game/expedition-combat.js';
+import {activeCombatTarget, combatDamageProfile, combatVictoryBonus, environmentalCombatModifiers, isGuardCharged, partyCombatSupport} from '../game/expedition-combat.js';
 import {JOB_CATALOG} from '../game/job-catalog.js';
 import {jobGlyph} from './job-marks.js';
 import {escapeHTML as h, icon, renderButton} from './shared.js';
@@ -137,12 +137,13 @@ export function expeditionActionPad(state, choices, action) {
       const remHp = target ? Math.max(0, target.hp - damage) : null;
       const footNote = blocked
         ? blocked
-        : [defeatsTarget && '격퇴', incomingTarget && `반격 경감 · ${incomingTarget.name} HP −${incomingDamage}`].filter(Boolean).join(' · ');
+        : [combatSkill.effectSummary, defeatsTarget && '격퇴', incomingTarget && `반격 · ${incomingTarget.name} HP −${incomingDamage}`].filter(Boolean).join(' · ');
       const mpDiscountBadge = combatSkill.mpDiscount > 0
         ? ` <small title="${h((combatSkill.mpDiscountBy?.name || '연인') + ' 연인 시너지 MP 경감')}">(연인 −${h(combatSkill.mpDiscount)})</small>`
         : '';
+      const tierBadge = combatSkill.tierLabel ? ` <small class="exp-tier-tag">${h(combatSkill.tierLabel)}</small>` : '';
       const contentHTML = `<span class="expedition-tactic-head">
-          <span class="expedition-tactic-title">${jobGlyph('ef-' + combatSkillEffects.get(combatSkill.name), 16) || EXTRA_ICONS.bolt}<strong>${h(combatSkill.name)}</strong></span>
+          <span class="expedition-tactic-title">${jobGlyph('ef-' + (combatSkill.effect || combatSkillEffects.get(combatSkill.name)), 16) || EXTRA_ICONS.bolt}<strong>${h(combatSkill.name)}</strong>${tierBadge}</span>
           <span class="exp-mp-pill${combatSkill.mpDiscount > 0 ? ' is-discounted' : ''} dossier-mono">MP −${h(combatSkill.mpCost)}${mpDiscountBadge}</span>
         </span>
         <span class="expedition-tactic-body">
@@ -181,11 +182,14 @@ export function expeditionActionPad(state, choices, action) {
     } else if (combatTactic?.kind === 'retreat') {
       const crisis = Boolean(combatTactic.crisis);
       if (crisis) crisisRetreat = true;
+      const retreatMeta = crisis
+        ? `0층 문턱도시로 구조 철수 · 적 HP 초기화${combatTactic.coinLoss > 0 ? ` · 구조비 −${combatTactic.coinLoss}닢` : ''}${combatTactic.recoveryHp > 0 ? ` · 응급 HP +${combatTactic.recoveryHp}` : ''}`
+        : `전투 이탈 → 0층 문턱도시 귀환${Number.isInteger(combatTactic.recoveredHp) ? ` (적 HP 회복 → ${combatTactic.recoveredHp})` : ''}`;
       const contentHTML = `<span class="expedition-tactic-head">
           <span class="expedition-tactic-title">${EXTRA_ICONS.retreat}<strong>긴급 철수</strong></span>
           <span class="exp-retreat-pill dossier-mono${crisis ? ' is-crisis' : ''}">${crisis ? '위기 탈출' : 'RETREAT'}</span>
         </span>
-        <span class="expedition-tactic-meta">${h(crisis ? '0층 문턱도시로 즉시 철수 · 여관/보급 정비' : '전투 이탈 → 0층 문턱도시 귀환 (적 HP 유지)')}</span>`;
+        <span class="expedition-tactic-meta">${h(retreatMeta)}</span>`;
       tactics.push(renderButton({
         action,
         attrs: `${baseAttrs} data-tactic="retreat" data-crisis="${crisis ? 'true' : 'false'}"`,
@@ -213,14 +217,16 @@ export function expeditionActionPad(state, choices, action) {
     }
   }
 
+  const envMods = target ? environmentalCombatModifiers(state) : null;
   let supportBanner = '';
-  if (target && (support?.members?.length || charged)) {
+  if (target && (support?.members?.length || charged || envMods?.notes?.length)) {
     const bits = [];
     if (support.assistDamage > 0) bits.push(`협공 +${support.assistDamage} (${support.attackers.map(a => a.name).join('·')})`);
     if (support.guard > 0) bits.push(`방어 지원 −${support.guard}`);
     if (support.skillMpDiscount > 0) bits.push(`연인 시너지 · 전투 스킬 MP −${support.skillMpDiscount}`);
     if (support.assistDamage === 0 && support.defenders.length > 0) bits.push('호감도 10+부터 협공 합류');
     if (support.downed.length > 0) bits.push(`전투 불능: ${support.downed.map(d => d.name).join(', ')} (치료 필요)`);
+    if (envMods?.notes?.length) bits.push(`환경 페널티: ${envMods.notes.join(' · ')}`);
     supportBanner = `<div class="expedition-support-bar dossier-mono">
       <span class="exp-support-copy">${bits.length ? h(bits.join(' · ')) : '전술 태세 활성'}</span>
       ${charged ? '<span class="exp-charge-pill">반격 태세 +30% 활성</span>' : ''}
@@ -231,8 +237,12 @@ export function expeditionActionPad(state, choices, action) {
     ? `<div class="expedition-crisis-banner" role="alert"><strong>체력 0 · 전투 위기</strong><span>직접 공격을 이어갈 수 없어. 긴급 철수로 0층 문턱도시로 돌아가 여관이나 회복 보급품으로 전열을 정비해 줘.</span></div>`
     : '';
 
+  const victoryBonus = target ? combatVictoryBonus(target.floor) : null;
+  const victoryBonusNote = victoryBonus && (victoryBonus.xp > 0 || victoryBonus.coins > 0)
+    ? `격퇴 보너스 +${victoryBonus.xp} XP · +${victoryBonus.coins}닢`
+    : '';
   const attackSection = attacks.length
-    ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투</span>${counterTargetName ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
+    ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투${victoryBonusNote ? ` · ${h(victoryBonusNote)}` : ''}</span>${counterTargetName ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
        ${target?.bossCounterReady ? '<div class="expedition-crisis-banner" role="status"><strong>보스 강공 예고</strong><span>다음 반격이 강해집니다. 방어 태세로 막거나 전투 스킬로 끊을 수 있습니다.</span></div>' : ''}
        ${supportBanner}
        <div class="expedition-attack-grid">${attacks.join('')}</div>`

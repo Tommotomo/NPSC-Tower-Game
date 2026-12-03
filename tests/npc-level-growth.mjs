@@ -136,8 +136,8 @@ test('one monster victory awards the full same XP to player, support and a falle
   for (const name of state.partyMembers) assert.equal(xp(state,name),before.get(name));
   changeCompanionHp(state,'우림',-companionHealth(state,'우림').current);
   while (activeCombatTarget(state)) attack(state);
-  assert.equal(getJobView(state).totalXp-beforePlayer,100);
-  for (const name of state.partyMembers) assert.equal(xp(state,name)-before.get(name),100,name);
+  assert.equal(getJobView(state).totalXp-beforePlayer,125);
+  for (const name of state.partyMembers) assert.equal(xp(state,name)-before.get(name),125,name);
   assert.equal(companionHealth(state,'우림').current,0);
   const after=structuredClone(state.career.npcGrowth);
   assert.throws(()=>stageCityEncounter(state,'tower1-response'));
@@ -180,12 +180,12 @@ test('pending victory XP is staged for everyone and survives reload and rewritte
   for (const name of state.partyMembers) assert.equal(xp(state,name),before.get(name));
   state=reload(reload(state));
   const staged={...state,...state.pendingReply.scene,log:state.log.concat(state.pendingReply.scene.log)};
-  for (const name of state.partyMembers) assert.equal(xp(staged,name)-before.get(name),100,name);
+  for (const name of state.partyMembers) assert.equal(xp(staged,name)-before.get(name),125,name);
   const prompt=JSON.parse(buildSceneRequest(state,state.pendingReply.id).prompt);
   assert.equal(prompt.companion.progression.level,npcProgress(staged,prompt.companion.name).level);
   finishScene(state,state.pendingReply.id);
   const awarded=structuredClone(state.career.npcGrowth);
-  assert.equal(getJobView(state).totalXp-beforePlayer,100);
+  assert.equal(getJobView(state).totalXp-beforePlayer,125);
   replaceCompletedScene(state,completedSceneTarget(state),{text:JSON.stringify({gm:'일행은 쓰러진 길막이를 지나 조용히 발걸음을 옮겼다.',dialogue:[]})});
   assert.deepEqual(state.career.npcGrowth,awarded);
   assert.deepEqual(reload(state).career.npcGrowth,awarded);
@@ -275,7 +275,7 @@ test('old preexisting pending victory completes its original reward before start
   assert.equal(state.career.npcGrowth,undefined);
   finishScene(state,state.pendingReply.id);
   assert.equal(state.career.npcGrowth.version,1);
-  assert.equal(getJobView(state).totalXp-before,100);
+  assert.equal(getJobView(state).totalXp-before,125);
   assert.equal(xp(state,'남라온'),0);
   assert.equal(npcProgress(state,'남라온').level,42);
   assert.deepEqual(state.log.findLast(line=>line.enemyStrike).enemyStrike,originalStrike);

@@ -1,4 +1,5 @@
 import {floorRecipes,floorUseKinds,worksiteTargets,recordTargets,campMeal,riverFish} from './floor-reward-plans.js';
+import {gearBaseStats} from './gear-base-stats.js';
 import {changePlayResource} from './play-resources.js';
 import {floorByNumber,lootInZone,TOWER_LOOT} from './tower-db.js';
 import {expeditionEncounter,sideExpeditionEncounter,recordExpeditionEncounter,nearestScoutTrace} from './expedition.js';
@@ -6,13 +7,17 @@ import {wearSlot} from './equipment.js';
 import {recoveryAction} from './item-recovery.js';
 import {gatheringSites} from './region-encounters.js';
 import {forestSideScenes} from './forest-encounters.js';
+import {worldWeather} from './world-clock.js';
 
 const articles=new Map();
 for (const [floor,recipe] of floorRecipes) {
   const origin=floorByNumber(floor);
+  const id='item.floor-craft.'+floor;
+  const baseStats=gearBaseStats(id);
   articles.set(floor,{
-    id:'item.floor-craft.'+floor,name:recipe.name,category:recipe.slot ? '장비' : '도구',
+    id,name:recipe.name,category:recipe.slot ? '장비' : '도구',
     subcategory:recipe.slot ? '방어구' : '현장 도구',floor,zoneId:origin.zoneId,kind:recipe.kind,
+    ...(baseStats ? {baseStats} : {}),
     description:origin.reward+'에서 가공한 '+recipe.name+'. '+origin.zoneName+'과 이웃 구역에서 사용한다.',
   });
 }
@@ -144,7 +149,12 @@ export function applyFloorReward(s,item) {
       const bonus=recordExpeditionEncounter(s,a.trace);
       return {...receipt,text:[a.label+' · '+a.trace.receipt,bonus].filter(Boolean).join(' '),cityEvent:a.trace.id};
     }
-    case 'fish':
+    case 'fish': {
+      const rainy=Boolean(s?.clock && worldWeather(s).id==='rain');
+      const count=rainy ? 2 : 1;
+      s.items[a.material.id]=(s.items[a.material.id] || 0)+count;
+      return {...receipt,text:a.label+' · '+here+'에서 '+a.material.name+' '+count+'개를 챙겼다.'+(rainy ? ' (가랑비 수확 보너스 ×2)' : '')};
+    }
     case 'gather':
       s.items[a.material.id]=(s.items[a.material.id] || 0)+1;
       return {...receipt,text:a.label+' · '+here+'에서 '+a.material.name+' 1개를 챙겼다.'};

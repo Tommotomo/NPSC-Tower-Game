@@ -313,12 +313,12 @@ export function canEnterFloor(state, floor) {
   }
   const explored = new Set(t.exploredFloors || []);
   const cleared = new Set(t.clearedFloors || []);
-  if (entry.floor === TOWER_DB_META.unchartedStartFloor || explored.has(entry.floor) || explored.has(entry.floor - 1) || cleared.has(entry.floor - 1)) {
+  if (entry.floor === TOWER_DB_META.unchartedStartFloor || explored.has(entry.floor) || cleared.has(entry.floor - 1)) {
     return {ok: true, reason: ''};
   }
   return {
     ok: false,
-    reason: `미답지는 차례대로 탐사해야 해. 먼저 ${entry.floor - 1}층에 진입해 길을 기록해 줘.`,
+    reason: `미답지는 차례대로 공략해야 해. 먼저 ${entry.floor - 1}층 조우를 해결해 줘.`,
   };
 }
 

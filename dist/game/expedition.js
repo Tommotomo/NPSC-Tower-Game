@@ -5,7 +5,8 @@ import {recordNpcFloorPassage} from './tower-npc-services.js';
 import {spendJobPreparation} from './job-preparation.js';
 import {luckyHarvest} from './expedition-stats.js';
 import {changePlayResource,playResource} from './play-resources.js';
-import {activeCombatTarget,applyEnemyStrike,checkEnemyStrike} from './expedition-combat.js';
+import {activeCombatTarget,applyCombatRetreat,applyCombatSkillBonus,applyEnemyStrike,checkEnemyStrike,combatVictoryBonus} from './expedition-combat.js';
+import {formatMoney} from './currency.js';
 import {travellingParty} from './party.js';
 import {shareNpcExperience} from './npc-rewards.js';
 
@@ -78,6 +79,13 @@ const sideByPlace = new Map();
 const harvestByPlace = new Map();
 const seasonalByPlace = new Map();
 
+export function floorClearCoins(floor) {
+  if (!Number.isInteger(floor) || floor < 1) return 0;
+  const entry = floorByNumber(floor);
+  if (!entry) return 0;
+  return 4 + Math.floor(floor * 0.8) + (entry.isZoneBoss ? 20 + Math.floor(floor / 2) : 0);
+}
+
 export function seasonalFloorForZone(zoneId) {
   if (zoneId === 'Z01') return 7;
   return gatheringSites['loot.'+zoneId+'.1']?.floor ?? null;
@@ -146,6 +154,28 @@ for (const material of TOWER_LOOT.filter(entry=>entry.acquisitionType === '지�
   }
 }
 
+const UPPER_ZONE_FLAVOR = {
+  Z02: {observeVerb:'물살과 톱니의 흔적을 살핀다',resolveVerb:'물길을 돌려 길을 연다',observeLead:'물레 소리 사이로 젖은 바닥의 결이 드러난다.',resolveTail:'물살이 잦아든 틈을 타 전리품을 수습했다.'},
+  Z03: {observeVerb:'소금 절벽과 발자국을 살핀다',resolveVerb:'지반의 약점을 짚어 넘어선다',observeLead:'붉은 소금 먼지 너머로 움직임의 박자가 읽힌다.',resolveTail:'소금 가루가 가라앉은 자리에 전리품이 남았다.'},
+  Z04: {observeVerb:'버섯빛과 포자 결을 관찰한다',resolveVerb:'빛의 흐름을 돌려 돌파한다',observeLead:'어둠 속에서 인광이 번지는 방향이 뚜렷하다.',resolveTail:'포자 안개가 걷히며 전리품이 모습을 드러냈다.'},
+  Z05: {observeVerb:'불씨와 쇳소리의 결을 살핀다',resolveVerb:'열기와 장치의 틈을 노린다',observeLead:'잿눈 사이로 달궈진 쇠의 리듬이 울린다.',resolveTail:'식어 가는 불티 곁에서 전리품을 챙겼다.'},
+  Z06: {observeVerb:'물때와 회랑의 메아리를 살핀다',resolveVerb:'조수의 틈을 타 통과한다',observeLead:'밀물 자국을 따라 수도원 회랑의 규칙이 보인다.',resolveTail:'파도가 물러난 돌바닥에서 전리품을 거두었다.'},
+  Z07: {observeVerb:'바람길과 낙뢰 흔적을 살핀다',resolveVerb:'전하의 흐름을 피하며 돌파한다',observeLead:'정전기가 이는 공기를 타고 위협이 다가온다.',resolveTail:'천둥 소리가 잦아든 들판에서 전리품을 챙겼다.'},
+  Z08: {observeVerb:'빙벽의 금과 얼음결을 살핀다',resolveVerb:'얼음 틈새를 이용해 넘어선다',observeLead:'차가운 빙하 밑에서 낮고 긴 울림이 전해진다.',resolveTail:'서리 낀 빙판 위에서 전리품을 회수했다.'},
+  Z09: {observeVerb:'그림자와 모래결을 측량한다',resolveVerb:'햇빛과 그늘의 틈을 가른다',observeLead:'해시계 그림자가 가리키는 방향에 흔적이 모인다.',resolveTail:'모래바람이 잦아든 자리에서 전리품을 챙겼다.'},
+  Z10: {observeVerb:'성채의 표식과 경계선을 살핀다',resolveVerb:'성채의 규율에 맞춰 길을 연다',observeLead:'백야의 빛 아래 오래된 근무 표식이 선명하다.',resolveTail:'성채의 문턱에서 전리품을 수습했다.'},
+  Z11: {observeVerb:'거꾸로 흐르는 수류를 살핀다',resolveVerb:'상승 수류에 몸을 실어 돌파한다',observeLead:'머리 위 수면에서 떨어지는 물방울이 길을 알린다.',resolveTail:'수류가 가라앉은 산호 곁에서 전리품을 챙겼다.'},
+  Z12: {observeVerb:'거대한 뼈대와 바람구멍을 살핀다',resolveVerb:'울림의 박자를 맞춰 넘어선다',observeLead:'용골 사이를 지나는 바람이 빈자리를 드러낸다.',resolveTail:'하얀 뼈마디 곁에서 전리품을 수습했다.'},
+  Z13: {observeVerb:'비단 휘장과 달빛 그림자를 살핀다',resolveVerb:'휘장의 결을 가르고 나아간다',observeLead:'달빛이 비단 결을 따라 미묘하게 기운다.',resolveTail:'흩날린 비단 끝에서 전리품을 거두었다.'},
+  Z14: {observeVerb:'젖은 서가와 먹선 자국을 살핀다',resolveVerb:'지워진 문맥을 맞춰 돌파한다',observeLead:'빗방울이 번진 책등 사이로 단서가 이어진다.',resolveTail:'서가 바닥에 남은 전리품을 챙겼다.'},
+  Z15: {observeVerb:'분기공과 지열의 맥박을 살핀다',resolveVerb:'화산석 발판을 딛고 넘어선다',observeLead:'움직이는 섬의 진동과 증기가 박자를 맞춘다.',resolveTail:'식어 가는 현무암 위에서 전리품을 챙겼다.'},
+  Z16: {observeVerb:'서리 거울과 가지 결을 살핀다',resolveVerb:'반사각을 비틀어 돌파한다',observeLead:'거울처럼 언 껍질 위로 숨은 움직임이 비친다.',resolveTail:'서리 잎사귀 아래에서 전리품을 거두었다.'},
+  Z17: {observeVerb:'식탁의 배치와 종소리를 살핀다',resolveVerb:'예법의 빈틈을 짚어 통과한다',observeLead:'은식기가 부딪는 소리가 동선을 알려 준다.',resolveTail:'긴 식탁 끝자리에서 전리품을 수습했다.'},
+  Z18: {observeVerb:'별닻 궤도와 중력 결을 측량한다',resolveVerb:'궤도가 열리는 순간을 타 넘어선다',observeLead:'별빛 선로가 교차하는 지점에 틈이 생긴다.',resolveTail:'궤도석 곁에 남은 전리품을 챙겼다.'},
+  Z19: {observeVerb:'비문과 봉인 자국을 살핀다',resolveVerb:'옛 이름의 결을 맞춰 길을 연다',observeLead:'이름 없는 왕릉의 돌벽에 미세한 각인이 남았다.',resolveTail:'봉인이 풀린 자리에서 전리품을 수습했다.'},
+  Z20: {observeVerb:'물길과 계절 뿌리의 결을 살핀다',resolveVerb:'첫비의 흐름을 이끌어 길을 연다',observeLead:'정원의 물줄기가 사계절의 흙을 따라 갈린다.',resolveTail:'젖은 흙 위에서 전리품을 챙겼다.'},
+};
+
 export function expeditionEncounter(state) {
   const tower = state.tower;
   if (state.place === 'tower0' && tower?.activeFloor === 0 && !tower.clearedFloors.includes(0)) return register;
@@ -158,14 +188,26 @@ export function expeditionEncounter(state) {
   if (floor && !tower.clearedFloors.includes(floor.floor)) {
     const seen = tower.observedFloors.includes(floor.floor);
     const reward = towerItemSpec(floor.reward);
+    const flavor = UPPER_ZONE_FLAVOR[floor.zoneId];
+    const resolveLabel = floor.floor === 100
+      ? '귀환패를 빈 저울에 올려 성문을 연다'
+      : flavor ? `${floor.boss}의 틈을 짚어 ${flavor.resolveVerb}` : `${floor.boss} 조우를 기록한 단서대로 해결한다`;
+    const observeLabel = flavor
+      ? `${floor.dungeonName}에서 ${flavor.observeVerb}`
+      : `${floor.dungeonName}의 지형과 흔적을 조사한다`;
     return seen ? {
-      id:state.place+'-response', label:floor.floor === 100 ? '귀환패를 빈 저울에 올려 성문을 연다' : floor.boss+' 조우를 기록한 단서대로 해결한다',
+      id:state.place+'-response', label:resolveLabel,
+      aliases:[floor.boss+' 조우를 기록한 단서대로 해결한다', floor.boss+'의 단서에 대응한다'],
       invitation:floor.clueAndAction, people:[], completeFloor:floor.floor, rewards:[reward],
-      prose:floor.clueAndAction+' 원정 일지에 해결 기록과 전리품을 남긴다.',
+      prose:floor.clueAndAction+' '+(flavor ? flavor.resolveTail : '원정 일지에 해결 기록과 전리품을 남긴다.')+' 「'+reward.name+'」 1개를 확보했다.',
       receipt:floor.floor+'층 조우 완료 · '+floor.boss+' · '+reward.name+' 1개 획득.',
     } : {
-      id:state.place+'-trace', label:floor.dungeonName+'의 지형과 흔적을 조사한다', people:[], observeFloor:floor.floor,
-      invitation:floor.environment, prose:floor.environment+' '+floor.clueAndAction, receipt:floor.floor+'층 단서 발견 · '+floor.clueAndAction,
+      id:state.place+'-trace', label:observeLabel,
+      aliases:[floor.dungeonName+'의 지형과 흔적을 조사한다', floor.boss+'의 움직임을 관찰한다'],
+      people:[], observeFloor:floor.floor,
+      invitation:floor.environment,
+      prose:(flavor ? flavor.observeLead+' ' : '')+floor.environment+' '+floor.clueAndAction,
+      receipt:floor.floor+'층 단서 발견 · '+floor.clueAndAction,
     };
   }
   return null;
@@ -277,6 +319,8 @@ export function recordExpeditionEncounter(state, encounter) {
   const participants=state.career.npcGrowth?.battle && state.career.npcGrowth.battle.floor===(encounter.completeFloor ?? battleFloor)
     ? state.career.npcGrowth.battle.names : travellingParty(state);
   let floorXp=0;
+  let earnedCoins=0;
+  let combatBonus={xp:0,coins:0};
   if (encounter.observeFloor != null) {
     if (state.tower.observedFloors.includes(encounter.observeFloor)) throw Error('이미 기록한 층 단서야.');
     state.tower.observedFloors.push(encounter.observeFloor);
@@ -290,15 +334,22 @@ export function recordExpeditionEncounter(state, encounter) {
     delete state.tower.enemyHp[encounter.completeFloor];
     // The cleared-floor record already earns 100 XP. Bank the extra only on this clear.
     const floorBonus=10*Math.max(0,encounter.completeFloor-1);
-    state.career.bonusXp+=floorBonus;
-    floorXp+=100+floorBonus;
+    if (hit?.hp===0) combatBonus=combatVictoryBonus(encounter.completeFloor);
+    state.career.bonusXp+=floorBonus+combatBonus.xp;
+    floorXp+=100+floorBonus+combatBonus.xp;
+    earnedCoins=floorClearCoins(encounter.completeFloor)+combatBonus.coins;
+    if (earnedCoins>0 && Number.isSafeInteger((state.field?.coins ?? 0)+earnedCoins)) {
+      state.field.coins=(state.field.coins ?? 0)+earnedCoins;
+    }
     if (encounter.completeFloor > 0) recordNpcFloorPassage(state,encounter.completeFloor);
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
   }
   if (hit?.hp>0) state.tower.enemyHp[hit.floor]=hit.hp;
   if (encounter.combatSkill?.mpCost>0) changePlayResource(state,'mp',-encounter.combatSkill.mpCost);
   if (tactic?.kind==='defend' && tactic.mpGain>0) changePlayResource(state,'mp',tactic.mpGain);
+  if (tactic?.kind==='retreat') applyCombatRetreat(state,tactic);
   if (incoming) applyEnemyStrike(state,incoming);
+  if (hit?.attack==='skill') applyCombatSkillBonus(state,hit);
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
   const event=encounter.resultEvent || encounter.id;
   const newDiscovery=event && !state.log.some(line=>line.role==='system' && line.cityEvent===event);
@@ -315,7 +366,15 @@ export function recordExpeditionEncounter(state, encounter) {
     const {battle,...ledger}=state.career.npcGrowth;
     state.career={...state.career,npcGrowth:ledger};
   }
-  return [baseXp && '원정 +'+baseXp+' XP',preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP'].filter(Boolean).join(' · ');
+  const coinSummary=earnedCoins>0
+    ? (combatBonus.coins>0
+      ? '원정 보수 '+formatMoney(earnedCoins)+' (전투 격퇴 +'+combatBonus.coins+'닢 포함)'
+      : '원정 보수 '+formatMoney(earnedCoins))
+    : '';
+  const xpSummary=baseXp
+    ? '원정 +'+baseXp+' XP'+(combatBonus.xp>0 ? ' (전투 격퇴 +'+combatBonus.xp+' XP)' : '')
+    : '';
+  return [xpSummary,coinSummary,preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP'].filter(Boolean).join(' · ');
 }
 
 export function expeditionScene(state) {

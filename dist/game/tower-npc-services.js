@@ -2,6 +2,7 @@ import {TOWER_FLOORS,TOWER_LOOT} from './tower-db-data.js';
 import {changePlayResource,playResourceValues} from './play-resources.js';
 import {riverFish} from './floor-reward-plans.js';
 import {statBand} from './expedition-stats.js';
+import {worldWeather} from './world-clock.js';
 
 const entry = (id,name,category,subcategory,description)=>({id:'item.npc.'+id,name,category,subcategory,description});
 const fruit = entry('dry-fruit','마른 과일','식품','보존식·간식','대피소의 앞선 손님이 남긴 간식. 먹으면 체력을 2 회복한다.');
@@ -47,7 +48,8 @@ export function enterFieldFloor(s,floor) {
   const t=s.tower?.npcTrail;
   if (t?.lining && floorInfo.get(floor)?.zoneId !== t.lining.zoneId) t.lining=null;
   if (s.tower.activeFloor!==floor) {
-    if (t) clearExposure(t);
+    // Dungeon exposure persists across tower floors and clears only upon returning to a safe hub (0F/town).
+    if (t && !(floor>=1)) clearExposure(t);
     if (floor===163) ledger(s).stickyFloor=floor;
     else if (t?.stickyFloor!=null) t.stickyFloor=null;
   }
@@ -59,9 +61,13 @@ function floorExposure(s,f) {
   const wind=/강풍|바람|돌풍/u.test(terrain);
   const hazard=wind || /서리|얼음|낙뢰|낙석|눈보라/u.test(terrain);
   const lining=s.tower.npcTrail?.lining?.kind;
+  const weatherId=f.floor>10 && s?.clock ? worldWeather(s).id : null;
+  const rainExtra=weatherId==='rain' && lining!=='wet' ? 1 : 0;
+  const windExtra=weatherId==='windy' && lining!=='wind' ? 1 : 0;
   return {environmentFloor:f.floor,hazardFloor:hazard ? f.floor : null,
-    fatigue:wet || hazard ? 1-statBand(s,'VIT') : 0,wet:wet ? (lining==='wet' ? 1 : 2) : 0,
-    wind:wind ? (lining==='wind' ? 1 : 2) : 0};
+    fatigue:wet || hazard ? 1-statBand(s,'VIT') : 0,
+    wet:(wet ? (lining==='wet' ? 1 : 2) : 0)+rainExtra,
+    wind:(wind ? (lining==='wind' ? 1 : 2) : 0)+windExtra};
 }
 
 // Older slots combined exposure from every cleared floor. Retain at most the
@@ -89,7 +95,12 @@ export function recordNpcFloorPassage(s,floor) {
   const f=floorInfo.get(floor);
   if (!f || floor < 1 || f.isNonCombat) return;
   const t=ledger(s);
-  Object.assign(t,floorExposure(s,f));
+  const exposure=floorExposure(s,f);
+  t.environmentFloor=exposure.environmentFloor;
+  t.hazardFloor=exposure.hazardFloor ?? t.hazardFloor;
+  t.fatigue=Math.min(5,(t.fatigue || 0)+exposure.fatigue);
+  t.wet=Math.min(4,(t.wet || 0)+exposure.wet);
+  t.wind=Math.min(4,(t.wind || 0)+exposure.wind);
   for(const id of new Set(Object.values(s.field.equipped || {}).filter(Boolean))) {
     if (t.brace === id) t.brace=null;
     else t.wear[id]=Math.min(3,(t.wear[id] || 0)+1);
