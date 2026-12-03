@@ -22,6 +22,9 @@ const TOWNS = [
   {id:'charwood',name:'숯메',innPrice:3,specialties:['item.town.trade-charcoal','item.town.trade-mossmushroom'],
     chain:[['charwood','ribbon-tree'],['charwood','kiln-smoke'],['charwood','footprint-rope']],
     loreQuestion:'여기선 나무를 벤다고 안 하고 빌린다고 한다면서요?',loreTitle:'빌린 나무'},
+  {id:'sumbi',name:'숨비곶',innPrice:5,specialties:['item.town.trade-pearl','item.town.trade-driedkelp'],
+    chain:[['sumbi','breath-whistle'],['sumbi','empty-bags'],['sumbi','finger-script']],
+    loreQuestion:'여기 사람들은 물에서 나와 휘파람을 분다면서요?',loreTitle:'숨비소리'},
 ];
 // END TOWNS
 

@@ -151,6 +151,24 @@ export const cityMarkets = {
       description:'숯을 지고 숲으로 드는 짐꾼이 많은 날이다. 매대 주인이 짐꾼들 재를 털어 주고, 부러진 나무 자리에 묘목도 심어 달라고 부탁한다.',
       objective:'숯메에서 묘목 화분과 재 털이 솔을 각각 사용한 뒤 숯가마 매대에 알린다.'},
   },
+  sumbi: {
+    merchant:'불턱 곁 그물 난간',
+    items:[
+      {key:'kelp-bundle',name:'마른 해초 묶음',price:2,category:'재료',subcategory:'연료·화공',
+        description:'불턱 모닥불에 얹어 오래 타게 하는 마른 해초 다발. 물에서 막 나온 잠녀들이 몸을 녹일 불을 지킨다.',
+        finding:'해초 묶음을 불턱 불에 얹자 연기가 낮게 깔리며 불길이 오래 버틴다. 젖은 잠녀 셋이 말없이 불 쪽으로 손을 뻗는다.'},
+      {key:'wax-slate',name:'밀랍 본판',price:4,category:'도구',subcategory:'공예·수리',
+        description:'숨방 회랑 벽의 돋을새김을 눌러 뜨는 얇은 밀랍판. 깊은 방까지 내려가지 못하는 노인이 손끝으로 읽을 수 있게 한다.',
+        finding:'밀랍 본판을 벽에 대고 오래 누르자 자국이 또렷이 남았다. 손끝글 읽는 노인이 본판을 무릎에 얹고 눈을 감은 채 한 줄을 천천히 짚는다.'},
+    ],
+    visit:{id:'breath-sounds',name:'아직 찾지 못한 숨비소리',coins:7,
+      description:'물질을 배우는 아이가 아직 제 숨비소리를 찾지 못했다. 상군 잠녀가 아이의 연습을 봐 주고, 숨방 회랑의 공기주머니도 확인해 달라고 한다.',
+      objective:'숨비곶 기둥집 난간에서 아이의 숨비소리 연습을 돕고, 숨방 회랑의 공기주머니를 살핀 뒤 그물 난간에 보고한다.',
+      steps:[['기둥집 난간에서 아이의 숨비소리 연습 돕기','breath-whistle'],['숨방 회랑의 빈 공기주머니 살피기','empty-bags']]},
+    supply:{id:'fire-circle',name:'불턱의 불과 밀랍 본',coins:8,
+      description:'물질 나간 사람이 많은 날이라 불턱 불이 쉽게 사그라든다. 손끝글 읽는 노인은 깊은 방 벽글의 본도 새로 받고 싶어 한다.',
+      objective:'숨비곶에서 마른 해초 묶음과 밀랍 본판을 각각 사용한 뒤 그물 난간에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -264,6 +282,10 @@ const tradeCharcoal = localItem('trade-charcoal','숯메 참숯 자루',7,'재�
   '빌린 나무로 사흘 밤낮 구운 단단한 참숯. 대장간이 있는 마을에서 값을 잘 쳐준다.',{originPlace:'charwood'});
 const tradeMossMushroom = localItem('trade-mossmushroom','이끼못 버섯 묶음',6,'재료','식물·약재',
   '약초꾼이 뜯은 만큼 씨를 뿌리고 가져온 버섯. 약재와 요리에 두루 쓰여 다른 마을에서 귀하다.',{originPlace:'charwood'});
+const tradePearl = localItem('trade-pearl','숨비 진주',12,'기념품','선물·기념품',
+  '숨방 깊은 곳 조개에서 드물게 나온 진주. 대개 네갈래 상인을 거쳐 먼 비단집까지 간다.',{originPlace:'sumbi'});
+const tradeDriedKelp = localItem('trade-driedkelp','숨비 말린 해초',5,'식료품','보존식·간식',
+  '기둥집 난간에서 볕과 바닷바람에 사흘 말린 해초. 국에 넣으면 금세 풀려 바다 맛이 난다.',{originPlace:'sumbi'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -506,6 +528,30 @@ const townStores = {
       catalogOffer('item.gift.knit-basket'),
     ]),
   ],
+  sumbi:[
+    general('기둥집 잡화 다락',
+      [health,mana,smokedJerky,hempCord,beeswax,windBalm,pureWater],
+      [potion('deep-breath','깊은숨 포션',5,'mp',8),bandage,warmStew,waterproofWax]),
+    equipment('공기주머니 가죽방',[
+      weapon('창',7),
+      armor('diver-wrap','잠녀 물옷',6,'물속에서 몸에 붙어 물살을 덜 받는 무명 물옷. 소매 끝을 끈으로 조인다.'),
+      armor('seal-vest','물개 가죽 조끼',8,'공기주머니를 짓고 남은 물개 가죽을 덧댄 조끼. 젖어도 금세 마른다.'),
+      charm('conch-whistle','소라 피리',4,'소리를 잃은 늙은 잠녀들이 숨비소리 대신 부는 작은 소라 피리.'),
+      charm('breath-knot','숨 매듭',6,'공기주머니 주둥이를 묶는 매듭을 본떠 짰다. 빌린 숨은 채워서 돌려준다는 뜻이다.'),
+    ]),
+    special('불턱 안쪽 자리',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.crescent-necklace'),
+      catalogOffer('item.gift.glow-vase'),
+      catalogOffer('item.gift.spicy-jerky'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.VIT'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.brass-compass'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -576,11 +622,12 @@ export const townLocalExtras = {
   fourways: {merchant: cityMarkets.fourways.merchant, offers: [tradeSpice, tradeWayboard]},
   sunveil: {merchant: cityMarkets.sunveil.merchant, offers: [tradeGlassFlask, tradeDates]},
   charwood: {merchant: cityMarkets.charwood.merchant, offers: [tradeCharcoal, tradeMossMushroom]},
+  sumbi: {merchant: cityMarkets.sumbi.merchant, offers: [tradePearl, tradeDriedKelp]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['charwood',  'sunveil',  'fourways',  'orchardfold',  'bellgate',  'redforge',  'sailport',  'floodgarden',  'tower0'];
+const ROUTE_ORDER = ['sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

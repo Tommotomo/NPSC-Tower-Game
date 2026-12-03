@@ -117,7 +117,7 @@ export const PLACES = [
     description:'낮은 돌담 너머로 사과나무가 줄지어 섰다. 밭 가장자리 허수아비들이 저마다 다른 외투를 입었고, 그중 몇 벌은 소매 끝이 탑 쪽으로 묶여 있다.',
   },
   {
-    id:'fourways', name:'네갈래', region:'종문성 들녘 · 대상로 갈림목', exits:['orchardfold','sunveil','charwood'],
+    id:'fourways', name:'네갈래', region:'종문성 들녘 · 대상로 갈림목', exits:['orchardfold','sunveil','charwood','sumbi'],
     label:'FOURWAYS',
     description:'돌길 네 갈래가 만나는 자리에 늙은 느릅나무가 서 있다. 가지마다 색이 다른 천 조각과 끈에 묶인 편지 꾸러미가 매달려 바람에 돈다.',
   },
@@ -130,6 +130,11 @@ export const PLACES = [
     id:'charwood', name:'숯메', region:'산군숲 · 숯가마 마을', exits:['fourways'],
     label:'CHARWOOD',
     description:'숲 가장자리 비탈에 흙가마 여럿이 엎드려 연기를 뿜는다. 마을 뒤 나무마다 색 끈이 매여 있고, 그 너머 깊은 숲에서는 바람이 없는데도 잎이 한 방향으로 눕는다.',
+  },
+  {
+    id:'sumbi', name:'숨비곶', region:'숨비 바다 · 잠긴 유적 위', exits:['fourways'],
+    label:'SUMBI CAPE',
+    description:'곶 끝에서 바다 쪽으로 기둥집이 줄지어 섰다. 물 아래로 푸른 돌지붕들이 비친다. 물 위로 떠오르는 사람마다 짧고 높은 휘파람을 길게 내쉰다.',
   },
 ];
 

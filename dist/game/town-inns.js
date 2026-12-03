@@ -69,6 +69,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '숯가마 곁 행랑채. 가마 온기가 벽을 타고 들어와 겨울에도 이불 하나로 잔다. 옷에 숯 냄새가 밴다.',
     prose: '가마지기 행랑에 동화를 내고 가마 쪽 벽에 기대어 누웠다. 밤새 교대하는 발소리를 들으며 따뜻하게 잔 뒤, 다음 날 {wake}에 옷에 밴 숯 냄새와 함께 일어났다.',
   }),
+  sumbi: Object.freeze({
+    id: 'inn.sumbi',
+    place: 'sumbi',
+    name: '기둥집 해초 다락',
+    price: 5,
+    flavor: '해초 말리는 다락 한쪽을 비운 방. 마룻바닥 틈으로 물빛이 어른거리고, 밤에는 기둥에 부딪는 물소리가 들린다.',
+    prose: '기둥집 해초 다락에 동화를 내고 마른 해초 냄새 속에 누웠다. 마룻바닥 틈으로 어른거리는 물빛과 기둥에 부딪는 물소리를 들으며 잠든 뒤, 다음 날 {wake}에 멀리서 들려오는 첫 숨비소리에 일어났다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',
