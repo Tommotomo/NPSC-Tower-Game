@@ -6,7 +6,9 @@ import {join} from 'node:path';
 const source = process.argv[2];
 if (!source) throw Error('탑의 도시록 dist/data 폴더를 지정해 줘.');
 const read = async name => JSON.parse(await readFile(join(source,name+'.json'),'utf8'));
-const [cast, context, {jobs}] = await Promise.all([read('cast'),read('cast-context'),read('jobs')]);
+const [atlasCast, context, {jobs}] = await Promise.all([read('cast'),read('cast-context'),read('jobs')]);
+// Unofficial encounter NPCs keep their separate tower-npc-data.js records.
+const cast = atlasCast.filter(person => person.canon !== false);
 const branchesByJob = new Map(jobs.map(job => [job.id, new Set(job.branches.map(branch => branch.id))]));
 const castByName = new Map(cast.map(person => [person.name, person]));
 for (const {name, gender, progression, relationships = [], travelPartner} of cast) {
@@ -40,7 +42,9 @@ for (const {name, gender, progression, relationships = [], travelPartner} of cas
   }
 }
 const dest = new URL('../dist/game/cast-canon-data.js',import.meta.url);
-const gameContext = {relationshipIntro:context.relationshipIntro, groups:context.groups};
+const castGroups = new Set(cast.map(person => person.group));
+const gameContext = {relationshipIntro:context.relationshipIntro,
+  groups:Object.fromEntries(Object.entries(context.groups).filter(([name]) => castGroups.has(name)))};
 const text = '// Generated from Tower Atlas by model/sync-cast.mjs.\n' +
   'export const castCanon = '+JSON.stringify(cast,null,2)+';\n' +
   'export const castContext = '+JSON.stringify(gameContext,null,2)+';\n';
