@@ -169,6 +169,24 @@ export const cityMarkets = {
       description:'물질 나간 사람이 많은 날이라 불턱 불이 쉽게 사그라든다. 손끝글 읽는 노인은 깊은 방 벽글의 본도 새로 받고 싶어 한다.',
       objective:'숨비곶에서 마른 해초 묶음과 밀랍 본판을 각각 사용한 뒤 그물 난간에 알린다.'},
   },
+  cloudanchor: {
+    merchant:'날개천 잔교 짐 고리',
+    items:[
+      {key:'cloud-net',name:'구름그물 실타래',price:3,category:'재료',subcategory:'섬유·부자재',
+        description:'구름그물 밭의 고운 그물을 깁는 가는 실. 해진 그물코를 메우면 지나가는 구름에서 물을 더 받는다.',
+        finding:'해진 그물코를 메우자 지나가던 구름 자락이 그물에 걸려 물방울이 줄줄이 맺힌다. 아래 물통에 똑, 똑 소리가 다시 난다.'},
+      {key:'gear-oil',name:'톱니 기름병',price:4,category:'도구',subcategory:'정비·윤활',
+        description:'섬 밑 돌톱니 장치에 치는 기름. 톱니지기 견습생이 하루 두 번 사다리를 타고 내려가 나른다.',
+        finding:'톱니 사이에 기름을 치자 갈리던 소리가 잦아든다. 톱니지기가 박자를 세다가 장부에 오늘 날짜와 이상 없음을 적는다.'},
+    ],
+    visit:{id:'tied-guest',name:'허리끈을 맨 손님',coins:8,
+      description:'구름닻에 처음 온 손님은 허리끈부터 맨다. 줄지기가 끈을 매 준 뒤, 그물이 말라 가는 구름그물 밭도 같이 둘러보자고 한다.',
+      objective:'구름닻 닻섬 마을에서 허리끈 매듭을 받고, 구름그물 밭의 마른 그물을 살핀 뒤 잔교 짐 고리에 보고한다.',
+      steps:[['닻섬 마을에서 허리끈 매듭 받기','waist-knot'],['구름그물 밭의 마른 그물 살피기','dry-nets']]},
+    supply:{id:'gear-watch',name:'그물과 톱니를 지키는 날',coins:9,
+      description:'구름이 지나가는 날인데 그물코가 해졌다. 같은 날 섬 밑 돌톱니의 기름도 떨어졌다. 짐 고리 주인이 둘 다 맡아 달라고 한다.',
+      objective:'구름닻에서 구름그물 실타래와 톱니 기름병을 각각 사용한 뒤 잔교 짐 고리에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -286,6 +304,10 @@ const tradePearl = localItem('trade-pearl','숨비 진주',12,'기념품','선�
   '숨방 깊은 곳 조개에서 드물게 나온 진주. 대개 네갈래 상인을 거쳐 먼 비단집까지 간다.',{originPlace:'sumbi'});
 const tradeDriedKelp = localItem('trade-driedkelp','숨비 말린 해초',5,'식료품','보존식·간식',
   '기둥집 난간에서 볕과 바닷바람에 사흘 말린 해초. 국에 넣으면 금세 풀려 바다 맛이 난다.',{originPlace:'sumbi'});
+const tradeCloudWater = localItem('trade-cloudwater','구름물 병',6,'식료품','차·음료',
+  '구름그물로 받은 물을 병에 담았다. 돛나루 식당 몇 곳은 이 물로만 국을 끓인다.',{originPlace:'cloudanchor'});
+const tradeWindFeather = localItem('trade-windfeather','바람새 깃털',9,'기념품','선물·기념품',
+  '뜬섬 사이를 나는 바람새가 떨군 긴 깃털. 끝이 늘 바람 부는 쪽으로 기운다고 한다.',{originPlace:'cloudanchor'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -552,6 +574,30 @@ const townStores = {
       catalogOffer('item.gift.brass-compass'),
     ]),
   ],
+  cloudanchor:[
+    general('줄고리 잡화점',
+      [health,mana,hempCord,pureWater,windBalm,barleyRation,signalFlare],
+      [potion('updraft','상승풍 포션',6,'mp',9),bandage,warmStew,repairKit]),
+    equipment('날개천 수선방',[
+      weapon('단검',8),
+      armor('glide-cloak','날개천 덧옷',9,'팔을 펴면 천이 펼쳐지는 전령의 덧옷. 접으면 등에 납작하게 붙는다.'),
+      armor('rope-harness','줄고리 허리띠',6,'고리 셋이 달린 두꺼운 허리띠. 처음 온 손님에게 매 주는 것과 같은 모양이다.'),
+      charm('floatstone-charm','뜬돌 부스러기 부적',7,'희미하게 빛나는 뜬돌 부스러기를 실로 감쌌다. 손바닥에 올리면 아주 조금 가볍다.'),
+      charm('house-knot','집 매듭',5,'구름닻 집집이 다른 매듭 가운데 하나를 본떠 짰다. 떨어지면 따라 당겨 주겠다는 약속이다.'),
+    ]),
+    special('줄 회합 종루방',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.star-lantern'),
+      catalogOffer('item.gift.brass-compass'),
+      catalogOffer('item.gift.twin-knot'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.DEX'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.silk-scarf'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -623,11 +669,12 @@ export const townLocalExtras = {
   sunveil: {merchant: cityMarkets.sunveil.merchant, offers: [tradeGlassFlask, tradeDates]},
   charwood: {merchant: cityMarkets.charwood.merchant, offers: [tradeCharcoal, tradeMossMushroom]},
   sumbi: {merchant: cityMarkets.sumbi.merchant, offers: [tradePearl, tradeDriedKelp]},
+  cloudanchor: {merchant: cityMarkets.cloudanchor.merchant, offers: [tradeCloudWater, tradeWindFeather]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

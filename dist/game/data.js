@@ -77,7 +77,7 @@ export const PLACES = [
     description:'광차를 알리는 철종 소리가 골목을 따라 번진다. 열린 공방 문으로 쇠 냄새가 새고, 낮은 선반에는 수리를 기다리는 손잡이와 경첩이 놓였다.',
   },
   {
-    id:'sailport', name:'돛나루', region:'중층 · 푸른 돛 잔교', exits:['redforge','floodgarden'],
+    id:'sailport', name:'돛나루', region:'중층 · 푸른 돛 잔교', exits:['redforge','floodgarden','cloudanchor'],
     label:'SAILPORT', art:'./assets/sailport.webp',
     description:'승강항 푸른 돛 아래로 따뜻한 국 냄새가 올라온다. 잔교 식당의 선반에는 목마다 다른 색 끈이 매인 병들이 모여 있다.',
   },
@@ -122,7 +122,7 @@ export const PLACES = [
     description:'돌길 네 갈래가 만나는 자리에 늙은 느릅나무가 서 있다. 가지마다 색이 다른 천 조각과 끈에 묶인 편지 꾸러미가 매달려 바람에 돈다.',
   },
   {
-    id:'sunveil', name:'해가림', region:'볕모래 사막 · 앉은탑 그늘', exits:['fourways'],
+    id:'sunveil', name:'해가림', region:'볕모래 사막 · 앉은탑 그늘', exits:['fourways','cloudanchor'],
     label:'SUNVEIL',
     description:'모래 언덕 위로 계단 진 돌산이 앉아 있다. 그 그림자가 닿는 곳에만 천막이 줄지어 섰고, 해가 기울자 천막들이 한 칸씩 그림자를 따라 자리를 옮긴다.',
   },
@@ -135,6 +135,11 @@ export const PLACES = [
     id:'sumbi', name:'숨비곶', region:'숨비 바다 · 잠긴 유적 위', exits:['fourways'],
     label:'SUMBI CAPE',
     description:'곶 끝에서 바다 쪽으로 기둥집이 줄지어 섰다. 물 아래로 푸른 돌지붕들이 비친다. 물 위로 떠오르는 사람마다 짧고 높은 휘파람을 길게 내쉰다.',
+  },
+  {
+    id:'cloudanchor', name:'구름닻', region:'뜬섬 군도 · 닻섬', exits:['sailport','sunveil'],
+    label:'CLOUD ANCHOR',
+    description:'발밑 판자 틈으로 아득한 구름 바다가 지나간다. 섬 가장자리마다 굵은 사슬이 아래로 늘어졌고, 지붕과 물통, 아이의 허리까지 모든 것이 가는 끈으로 무언가에 묶여 있다.',
   },
 ];
 

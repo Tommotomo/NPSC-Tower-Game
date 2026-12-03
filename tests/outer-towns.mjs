@@ -25,6 +25,9 @@ const TOWNS = [
   {id:'sumbi',name:'숨비곶',innPrice:5,specialties:['item.town.trade-pearl','item.town.trade-driedkelp'],
     chain:[['sumbi','breath-whistle'],['sumbi','empty-bags'],['sumbi','finger-script']],
     loreQuestion:'여기 사람들은 물에서 나와 휘파람을 분다면서요?',loreTitle:'숨비소리'},
+  {id:'cloudanchor',name:'구름닻',innPrice:7,specialties:['item.town.trade-cloudwater','item.town.trade-windfeather'],
+    chain:[['cloudanchor','waist-knot'],['cloudanchor','dry-nets'],['cloudanchor','gear-beat']],
+    loreQuestion:'여기선 남의 허리끈에 매듭을 지어 준다면서요?',loreTitle:'매듭 이름'},
 ];
 // END TOWNS
 

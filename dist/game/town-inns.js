@@ -77,6 +77,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '해초 말리는 다락 한쪽을 비운 방. 마룻바닥 틈으로 물빛이 어른거리고, 밤에는 기둥에 부딪는 물소리가 들린다.',
     prose: '기둥집 해초 다락에 동화를 내고 마른 해초 냄새 속에 누웠다. 마룻바닥 틈으로 어른거리는 물빛과 기둥에 부딪는 물소리를 들으며 잠든 뒤, 다음 날 {wake}에 멀리서 들려오는 첫 숨비소리에 일어났다.',
   }),
+  cloudanchor: Object.freeze({
+    id: 'inn.cloudanchor',
+    place: 'cloudanchor',
+    name: '바람막이 둥지',
+    price: 7,
+    flavor: '돌담에 기대 지은 둥근 방. 침상에 허리끈 고리가 달려 있고, 바람 부는 밤에는 방 전체가 아주 조금씩 흔들린다.',
+    prose: '바람막이 둥지에 동화를 내고 침상 고리에 허리끈을 건 채 누웠다. 방이 바람결에 아주 조금씩 흔들리는 것을 느끼며 잠든 뒤, 다음 날 {wake}에 판자 틈으로 지나가는 구름 그림자에 눈을 떴다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',

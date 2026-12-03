@@ -415,6 +415,7 @@ OUTER_TOWNS = [
     ('16_sunveil.sql', 'sunveil', ['fourways']),
     ('17_charwood.sql', 'charwood', ['fourways']),
     ('18_sumbi.sql', 'sumbi', ['fourways']),
+    ('19_cloudanchor.sql', 'cloudanchor', ['sailport', 'sunveil']),
 ]
 for script, town, neighbours in OUTER_TOWNS:
     visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))

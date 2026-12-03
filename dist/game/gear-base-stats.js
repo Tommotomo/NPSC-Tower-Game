@@ -38,6 +38,10 @@ export const GEAR_BASE_STATS = Object.freeze({
   'item.town.seal-vest': Object.freeze({VIT: 1}),
   'item.town.conch-whistle': Object.freeze({LUK: 1}),
   'item.town.breath-knot': Object.freeze({WIS: 1}),
+  'item.town.glide-cloak': Object.freeze({DEX: 1, LUK: 1}),
+  'item.town.rope-harness': Object.freeze({VIT: 1}),
+  'item.town.floatstone-charm': Object.freeze({WIS: 1}),
+  'item.town.house-knot': Object.freeze({LUK: 1}),
   // Floor-crafted armors (floor-reward-plans.js / floor-reward-actions.js)
   'item.floor-craft.16': Object.freeze({VIT: 2, DEX: 1}),
   'item.floor-craft.43': Object.freeze({VIT: 3, STR: 1}),
