@@ -35,9 +35,24 @@ export function sceneResponseSchema(prompt) {
   return object(fields);
 }
 
+// Anthropic permits at most 16 union parameters. Empty strings already represent
+// absent text in the game, so narrow only string|null fields on its wire schema.
+// Keep numeric/object nulls and the canonical validator unchanged.
+function anthropicSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(anthropicSchema);
+  if (!schema || typeof schema!=='object') return schema;
+  if (schema.anyOf?.length===2 && ['string','null'].every(type=>
+    schema.anyOf.some(option=>option.type===type && Object.keys(option).length===1))) {
+    const {anyOf,...annotations}=schema;
+    return {...annotations,type:'string',description:[schema.description,
+      'Use an empty string when this value is absent or not applicable.'].filter(Boolean).join(' ')};
+  }
+  return Object.fromEntries(Object.entries(schema).map(([key,value])=>[key,anthropicSchema(value)]));
+}
+
 export function applyResponseSchema(body, provider, schema) {
   if (provider==='gemini') Object.assign(body.generationConfig,{responseMimeType:'application/json',responseJsonSchema:schema});
-  else if (provider==='anthropic') body.output_config={format:{type:'json_schema',schema}};
+  else if (provider==='anthropic') body.output_config={format:{type:'json_schema',schema:anthropicSchema(schema)}};
   else {
     body.response_format={type:'json_schema',json_schema:{name:'tower_scene_v1',strict:true,schema}};
     if (provider==='openrouter') body.provider={...body.provider,require_parameters:true};

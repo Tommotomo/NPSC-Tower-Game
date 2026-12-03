@@ -15,17 +15,55 @@ test('scene contract is validated locally and rejects malformed or unknown updat
     assert.throws(()=>validateStructuredScene({...emptyScene(),...change}),/형식/);
   }
 });
-test('all four provider adapters constrain the same schema, including RP focus',()=>{
+test('OpenAI, OpenRouter and Gemini retain the canonical schema, including RP focus',()=>{
   const schema=sceneResponseSchema('{"rpFocus":true}');
   assert.equal(schema.properties.choices,undefined);
   const opening=sceneResponseSchema('{"responseKind":"opening"}');
   assert.deepEqual(opening.required,['title','scene','choices']);
-  for (const provider of ['openai','openrouter','anthropic','gemini']) {
+  for (const provider of ['openai','openrouter','gemini']) {
     const body={generationConfig:{maxOutputTokens:4096}};
     applyResponseSchema(body,provider,schema);
-    const actual=provider==='gemini' ? body.generationConfig.responseJsonSchema : provider==='anthropic' ? body.output_config.format.schema : body.response_format.json_schema.schema;
+    const actual=provider==='gemini' ? body.generationConfig.responseJsonSchema : body.response_format.json_schema.schema;
     assert.equal(actual,schema);
     if (provider==='openrouter') assert.equal(body.provider.require_parameters,true);
+  }
+});
+test('Claude schemas stay within union limits without changing the canonical contract',()=>{
+  function inspect(node,stats={unions:0,optional:0}) {
+    if (!node || typeof node!=='object') return stats;
+    if (node.anyOf || Array.isArray(node.type)) stats.unions++;
+    if (node.properties) {
+      assert.equal(node.additionalProperties,false);
+      stats.optional+=Object.keys(node.properties).filter(key=>!node.required.includes(key)).length;
+    }
+    for (const value of Object.values(node)) inspect(value,stats);
+    return stats;
+  }
+  for (const context of [{},{rpFocus:true},{responseKind:'opening'}]) {
+    const schema=sceneResponseSchema(JSON.stringify(context)),before=structuredClone(schema);
+    const body=applyResponseSchema({},'anthropic',schema);
+    const wire=JSON.parse(JSON.stringify(body.output_config.format.schema));
+    const stats=inspect(wire);
+    assert.ok(stats.unions<=16,'Anthropic permits at most 16 union parameters');
+    assert.equal(stats.optional,0,'all existing required fields remain required');
+    assert.deepEqual(schema,before,'adapting Claude must not mutate shared schema nodes');
+    assert.deepEqual(wire.required,schema.required);
+    if (context.responseKind==='opening') {
+      assert.deepEqual(wire,schema);
+      continue;
+    }
+    assert.ok(inspect(schema).unions>16,'the canonical scene still reproduces the original limit violation');
+    const quest=wire.properties.questUpdates.items.properties;
+    const originalQuest=schema.properties.questUpdates.items.properties;
+    assert.equal(quest.description.type,'string');
+    assert.equal(quest.description.anyOf,undefined);
+    assert.match(quest.description.description,/empty string/i);
+    assert.equal(quest.rewardItem.anyOf[0].properties.description.type,'string');
+    for (const key of ['coins','step']) assert.deepEqual(quest[key],originalQuest[key]);
+    for (const key of ['choices','travel']) assert.deepEqual(wire.properties[key],schema.properties[key]);
+    assert.deepEqual(wire.properties.updates.items.properties.value,schema.properties.updates.items.properties.value);
+    assert.deepEqual(wire.properties.itemUpdates.items.properties.effect,schema.properties.itemUpdates.items.properties.effect);
+    assert.deepEqual(quest.rewardItem.anyOf[1],{type:'null'});
   }
 });
 test('one complete JSON envelope survives a short preface/fence but ambiguous and truncated replies fail',()=>{
