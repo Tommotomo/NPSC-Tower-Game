@@ -481,7 +481,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
       .map(line => ({role:line.role,...(line.speaker ? {speaker:line.speaker} : {}),text:clip(line.text,current.player.sceneAction==='start-campaign' ? 2000 : 700)}));
   }
   scene.offstageReferences = sheetInquiry ? {people:[]} : offstageReferences(current.player.text,publicContext,actor.name,
-    [...roster.present,...casting.candidates.map(person=>person.name)],state);
+    [...roster.present,...casting.candidates.map(person=>person.name)],state,{fullNames:dossier.fullNames,relationshipFocus:roster.present});
   const relatedNames = new Set([...roster.present,...scene.offstageReferences.people.map(person=>person.name)]);
   scene.confirmedRelationships = confirmedRelationships(state,current.player.text,relatedNames);
   const affinities = characterAffinities(state);

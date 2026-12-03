@@ -156,3 +156,34 @@ test('legacy protagonists stay playable in their existing records and outside th
     assert.deepEqual(packet.offstageReferences.people,[]);
   }
 });
+
+test('casual offstage mentions send compact dossiers without speech, appearance, or unrelated ties, while full inquiries retain complete text', () => {
+  const casual = request('라온아, 어제 본 백해든이 요즘 바쁜가?');
+  assert.deepEqual(casual.offstageReferences.people.map(p=>p.name),['백해든']);
+  const ref = casual.offstageReferences.people[0];
+  const source = castPerson('백해든');
+  assert.equal(ref.title,source.profile.title);
+  assert.deepEqual(ref.progression,partyPerson('백해든').progression);
+  assert.equal(ref.background[0],source.profile.background[0]);
+  assert.equal(ref.appearance,undefined);
+  assert.equal(ref.behavior,undefined);
+  assert.equal(ref.speech,undefined);
+  assert.equal(ref.voice,undefined);
+  assert.equal(ref.records,undefined);
+  // Only relationships connecting to people present in this scene (남라온) or mentioned in the turn are retained.
+  for (const tie of ref.relationships || []) {
+    assert.equal(tie.name,'남라온');
+  }
+  assert.ok(JSON.stringify(ref).length < 900, `expected compact offstage reference, got ${JSON.stringify(ref).length} chars`);
+
+  // Mentioning two offstage people together keeps their mutual tie while still omitting unrelated ones.
+  const pairTalk = request('라온아, 백해든이랑 차무연이 요새 자주 만나?');
+  const haedeun = pairTalk.offstageReferences.people.find(p=>p.name==='백해든');
+  assert.ok(haedeun.relationships.some(tie=>tie.name==='차무연'));
+  assert.ok(haedeun.relationships.every(tie=>['남라온','차무연'].includes(tie.name)));
+  assert.equal(haedeun.speech,undefined);
+
+  // Explicit inquiry still gets the full attributed dossier.
+  const full = request('라온아, 백해든은 어떤 사람이야?');
+  assertComplete(full.offstageReferences.people[0],source);
+});
