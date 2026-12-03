@@ -413,6 +413,7 @@ assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 OUTER_TOWNS = [
     ('15_fourways.sql', 'fourways', ['orchardfold']),
     ('16_sunveil.sql', 'sunveil', ['fourways']),
+    ('17_charwood.sql', 'charwood', ['fourways']),
 ]
 for script, town, neighbours in OUTER_TOWNS:
     visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))

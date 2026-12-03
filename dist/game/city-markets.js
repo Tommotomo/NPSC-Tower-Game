@@ -133,6 +133,24 @@ export const cityMarkets = {
       description:'오늘 장터의 그늘 순서를 미리 알리고, 물소리가 줄어든 물길굴 구간도 찾아야 한다. 계단 매대 주인이 두 가지를 한꺼번에 부탁한다.',
       objective:'해가림에서 그림자 표지돌과 물길굴 물통을 각각 사용한 뒤 계단 매대에 알린다.'},
   },
+  charwood: {
+    merchant:'숯가마 비탈 매대',
+    items:[
+      {key:'sapling-pot',name:'묘목 화분',price:3,category:'재료',subcategory:'식물·약재',
+        description:'끈나무 숲길에서 부러진 어린 나무 곁에 묘목을 옮겨 심고, 그 집 끈을 새 나무에 다시 묶는다.',
+        finding:'묘목 뿌리가 젖은 흙에 자리를 잡았다. 산지기가 바랜 끈을 풀지 않은 채 새 나무에 한 바퀴 더 감아 주었다.'},
+      {key:'ash-brush',name:'재 털이 솔',price:2,category:'도구',subcategory:'공예·수리',
+        description:'숯가마 비탈에서 숲으로 드는 짐꾼들의 옷과 짐에 묻은 재를 솔로 털어, 숲에 재를 들이지 않는 첫 약조를 지킨다.',
+        finding:'솔질을 마친 짐꾼들이 차례로 숲길에 들어섰다. 길목 이끼 위에 회색 가루가 한 점도 떨어지지 않았다.'},
+    ],
+    visit:{id:'borrowed-trees',name:'부러진 어린 나무',coins:6,
+      description:'끈나무 숲길의 어린 나무 하나가 부러졌다. 매인 끈의 집안은 오래전 마을을 떠났다. 산지기가 그 나무를 같이 살펴보고, 비탈의 가마 연기도 확인해 달라고 한다.',
+      objective:'숯메 끈나무 숲길에서 부러진 나무를 살피고, 숯가마 비탈의 연기 빛깔을 확인한 뒤 매대에 보고한다.',
+      steps:[['끈나무 숲길에서 부러진 나무 살피기','ribbon-tree'],['숯가마 연기 빛깔 확인하기','kiln-smoke']]},
+    supply:{id:'forest-oath',name:'숲에 재를 들이지 않는 약조',coins:7,
+      description:'숯을 지고 숲으로 드는 짐꾼이 많은 날이다. 매대 주인이 짐꾼들 재를 털어 주고, 부러진 나무 자리에 묘목도 심어 달라고 부탁한다.',
+      objective:'숯메에서 묘목 화분과 재 털이 솔을 각각 사용한 뒤 숯가마 매대에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -242,6 +260,10 @@ const tradeGlassFlask = localItem('trade-glassflask','해가림 무늬 유리병
   '밤가마에서 분 물병. 목에 집안 무늬가 감겨 있다. 다른 마을에서 귀하게 사고, 선물(+3)로도 좋다.',{originPlace:'sunveil',giftBonus:3});
 const tradeDates = localItem('trade-dates','그늘 대추야자',6,'식료품','보존식·간식',
   '앉은탑 그늘에서 말린 대추야자. HP 5 회복. 먼 마을로 가져가면 좋은 값을 받는다.',{originPlace:'sunveil',effect:{resource:'hp',amount:5},giftBonus:2});
+const tradeCharcoal = localItem('trade-charcoal','숯메 참숯 자루',7,'재료','연료·화공',
+  '빌린 나무로 사흘 밤낮 구운 단단한 참숯. 대장간이 있는 마을에서 값을 잘 쳐준다.',{originPlace:'charwood'});
+const tradeMossMushroom = localItem('trade-mossmushroom','이끼못 버섯 묶음',6,'재료','식물·약재',
+  '약초꾼이 뜯은 만큼 씨를 뿌리고 가져온 버섯. 약재와 요리에 두루 쓰여 다른 마을에서 귀하다.',{originPlace:'charwood'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -460,6 +482,30 @@ const townStores = {
       catalogOffer('item.gift.glow-vase'),
     ]),
   ],
+  charwood:[
+    general('숯가마 잡화점',
+      [health,mana,herbBundle,herbPack,hempCord,beeswax,barleyRation],
+      [potion('moss-spring','이끼샘 포션',5,'mp',8),bandage,warmStew,waterproofWax]),
+    equipment('산지기 도구방',[
+      weapon('전투망치',8),
+      armor('ash-apron','재막이 앞치마',6,'불티와 재를 막는 두꺼운 삼베 앞치마. 숲에 들기 전에 벗어 거는 고리가 달렸다.'),
+      armor('moss-cloak','이끼 덧옷',8,'깊은 숲에서 소리를 덜 내도록 겉에 부드러운 이끼빛 천을 댄 덧옷.'),
+      charm('acorn-ear','딸깍이 도토리 귀걸이',4,'숲 바닥에서 주운 도토리 두 알을 엮었다. 흔들면 딸깍 소리가 난다.'),
+      charm('first-ribbon','첫 끈 매듭',6,'아이가 태어나 처음 나무에 묶는 끈을 본떠 짠 매듭. 빌린 것을 갚겠다는 뜻이다.'),
+    ]),
+    special('산군 당집 공양방',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.white-lily'),
+      catalogOffer('item.gift.amethyst-shard'),
+      catalogOffer('item.gift.honey-cake'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.manual.VIT'),
+      catalogOffer('item.gift.knit-basket'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -529,11 +575,12 @@ export const townLocalExtras = {
   orchardfold: {merchant: cityMarkets.orchardfold.merchant, offers: [tradeCider, tradeWaxCloth]},
   fourways: {merchant: cityMarkets.fourways.merchant, offers: [tradeSpice, tradeWayboard]},
   sunveil: {merchant: cityMarkets.sunveil.merchant, offers: [tradeGlassFlask, tradeDates]},
+  charwood: {merchant: cityMarkets.charwood.merchant, offers: [tradeCharcoal, tradeMossMushroom]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['sunveil',  'fourways',  'orchardfold',  'bellgate',  'redforge',  'sailport',  'floodgarden',  'tower0'];
+const ROUTE_ORDER = ['charwood',  'sunveil',  'fourways',  'orchardfold',  'bellgate',  'redforge',  'sailport',  'floodgarden',  'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

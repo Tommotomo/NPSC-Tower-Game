@@ -61,6 +61,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '땅 밑 물길 곁에 판 돌방. 한낮에도 서늘하고, 벽 너머로 물 흐르는 소리가 밤새 들린다.',
     prose: '물길굴 서늘방에 동화를 내고 돌방 하나를 얻었다. 벽 너머 물소리를 들으며 한낮의 열기를 식히고 깊이 잔 뒤, 다음 날 {wake}에 서늘한 공기 속에서 눈을 떴다.',
   }),
+  charwood: Object.freeze({
+    id: 'inn.charwood',
+    place: 'charwood',
+    name: '가마지기 행랑',
+    price: 3,
+    flavor: '숯가마 곁 행랑채. 가마 온기가 벽을 타고 들어와 겨울에도 이불 하나로 잔다. 옷에 숯 냄새가 밴다.',
+    prose: '가마지기 행랑에 동화를 내고 가마 쪽 벽에 기대어 누웠다. 밤새 교대하는 발소리를 들으며 따뜻하게 잔 뒤, 다음 날 {wake}에 옷에 밴 숯 냄새와 함께 일어났다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',

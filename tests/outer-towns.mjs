@@ -19,6 +19,9 @@ const TOWNS = [
   {id:'sunveil',name:'해가림',innPrice:6,specialties:['item.town.trade-glassflask','item.town.trade-dates'],
     chain:[['sunveil','shade-ledger'],['sunveil','qanat-listen'],['sunveil','seated-tower']],
     loreQuestion:'여기 장터 자리는 어떻게 정해요? 그늘 따라 움직이던데.',loreTitle:'그림자 자리'},
+  {id:'charwood',name:'숯메',innPrice:3,specialties:['item.town.trade-charcoal','item.town.trade-mossmushroom'],
+    chain:[['charwood','ribbon-tree'],['charwood','kiln-smoke'],['charwood','footprint-rope']],
+    loreQuestion:'여기선 나무를 벤다고 안 하고 빌린다고 한다면서요?',loreTitle:'빌린 나무'},
 ];
 // END TOWNS
 

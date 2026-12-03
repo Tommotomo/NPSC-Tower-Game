@@ -832,6 +832,8 @@ const EXACT_QUEST_ICONS = new Map([
   ['post-yard', farmImg('193_Ticket.png')],
   ['shade-seats', farmImg('102_Stone.png')],
   ['qanat-flow', farmImg('078_WateringCan.png')],
+  ['borrowed-trees', farmImg('043_GrassStarter.png')],
+  ['forest-oath', farmImg('013_Brush.png')],
 ]);
 
 const QUEST_SEMANTIC_RULES = [
