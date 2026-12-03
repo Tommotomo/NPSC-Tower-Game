@@ -9,7 +9,7 @@ import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolFo
 // Town haunts live in each person's cast record (Tower Atlas cast.json `haunts`);
 // outer towns list only people whose trade, duty or search brings them there:
 // see the reasons beside localObservable below. Practice-floor rooms stay here.
-const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest'];
+const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest','glowmarsh'];
 const routes = {
   ...Object.fromEntries(TOWN_IDS.map(id => [id, castCanon.filter(person => person.haunts?.includes(id)).map(person => person.name)])),
   hall:['남라온','단우주','하늘','원새벽'],
@@ -118,6 +118,12 @@ const localObservable = {
     사공묵:'기사단 옛 막사 앞 눈을 묵묵히 치우다가, 흰 옷의 설교자가 지나간 계단 쪽을 한참 바라본다.',
     모세:'성문 밖 천막촌 계단에 앉아 순례자 가족과 눈높이를 맞추고 이야기한다. 종이 울리자 누구보다 먼저 입을 다문다.',
     주연호:'회랑 서고에서 참사회 기록을 빌려 열꽃성 봉쇄 날짜와 이름을 한 줄씩 옮겨 적는다.',
+  },
+  glowmarsh:{
+    미리암:'해독사의 병에 붙은 이름표 하나를 읽다가 멈칫한다. 처음 보는 이름인데 손이 먼저 그 병을 집는다.',
+    편도아:'갈대 다리 끝에 앉아 동생이 해독사의 오두막에서 나오기를 기다리며 실패를 감는다.',
+    천태율:'말뚝 장터에서 해열초 한 다발을 골라 들고, 꽃무늬가 지워지지 않는다는 해독사의 말을 묵묵히 듣는다.',
+    채이레:'해독사의 장부를 손대지 않고 펼쳐진 채로 읽으며, 약 이름과 독 이름이 바뀐 줄을 손끝으로 가리킨다.',
   },
 };
 

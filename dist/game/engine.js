@@ -20,7 +20,7 @@ import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
 import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
-import {advanceWorldClock,initialWorldClock,recordedTurnMinutes,restoreWorldClock,sameClockBasis,travelMinutes,validWorldClock,validNpcActivityClock,WORLD_MINUTES} from './world-clock.js';
+import {advanceWorldClock,initialWorldClock,pathDelayMinutes,recordedTurnMinutes,restoreWorldClock,sameClockBasis,travelMinutes,validWorldClock,validNpcActivityClock,WORLD_MINUTES,worldTime} from './world-clock.js';
 import {FIRST_VISIT_XP} from './rp-exploration.js';
 import {shareNpcExperience,validStagedNpcGrowth} from './npc-rewards.js';
 import {migrateNpcGrowth} from './npc-growth-migration.js';
@@ -537,15 +537,16 @@ export function moveTo(state, placeId) {
     enterFieldFloor(state,floor);
     state.tower.activeFloor=floor;
   }
+  const pathDelay = directFast ? 0 : pathDelayMinutes(place.id,placeId,visitedRoute,worldTime(state).hour);
   setLocation(state,placeId,{arriving:true,via});
   state.turn += 1;
-  advanceWorldClock(state,travelMinutes(place.id,placeId,visitedRoute));
+  advanceWorldClock(state,travelMinutes(place.id,placeId,visitedRoute)+pathDelay);
   state.field.revision += 1;
   const route = visitedRoute.length ? visitedRoute.map(id=>placeById[id].name) :
     [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
   const ascent = placeById[placeId].towerFloor > 0 &&
     (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
-  addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : ''), {departurePeople,npcParticipants:[...travellingParty(state)],...(directFast
+  addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : '') + (pathDelay ? ` · 안개 낀 낮길 +${pathDelay}분` : ''), {departurePeople,npcParticipants:[...travellingParty(state)],...(pathDelay ? {pathDelayMinutes:pathDelay} : {}),...(directFast
     ? {rpFastTravel:true} : visitedRoute.length
     ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {})});
   finishArrival(state,firstVisits,arrival);

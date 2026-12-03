@@ -142,7 +142,7 @@ export const PLACES = [
     description:'발밑 판자 틈으로 아득한 구름 바다가 지나간다. 섬 가장자리마다 굵은 사슬이 아래로 늘어졌고, 지붕과 물통, 아이의 허리까지 모든 것이 가는 끈으로 무언가에 묶여 있다.',
   },
   {
-    id:'scalemere', name:'비늘못', region:'청린국 · 용못 아래 고을', exits:['charwood','sumbi'],
+    id:'scalemere', name:'비늘못', region:'청린국 · 용못 아래 고을', exits:['charwood','sumbi','glowmarsh'],
     label:'SCALEMERE',
     description:'안개 낀 차밭 계단 위로 기와지붕들이 층층이 앉았다. 처마마다 푸른 비늘 한 장씩이 매달려 있고, 산마루 너머 큰 못에서 피어오른 구름이 고을 위에 낮게 머문다.',
   },
@@ -155,6 +155,11 @@ export const PLACES = [
     id:'snowcrest', name:'눈마루', region:'흰등성이 설산 · 대성당 고을', exits:['charwood'],
     label:'SNOWCREST',
     description:'눈 덮인 산마루에 흰 대성당과 종탑이 선다. 푸른 그림자 속 계단마다 새벽에 치운 눈이 양쪽으로 쌓였고, 어디선가 삽 소리만 들린다.',
+  },
+  {
+    id:'glowmarsh', name:'반딧늪', region:'물안개 저지대 · 약초꾼 마을', exits:['scalemere'],
+    label:'GLOWMARSH',
+    description:'갈대 위에 엮은 집들이 물안개 속에 떠 있다. 다리는 발밑에서 출렁이고, 어디선가 풀 달이는 쓴 냄새가 난다.',
   },
 ];
 

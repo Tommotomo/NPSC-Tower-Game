@@ -8,6 +8,7 @@ import {hasTownInn,innStayPreview,townInn} from '../dist/game/town-inns.js';
 import {dailyBoardQuestsForPlace,rollArrivalBoardQuests} from '../dist/game/board-quests.js';
 import {cityMarkets,townSpecialtySellPrice} from '../dist/game/city-markets.js';
 import {placeById} from '../dist/game/data.js';
+import {worldTime} from '../dist/game/world-clock.js';
 import {mapPlaces,outerPoints,renderMap} from '../dist/ui/map.js';
 import {statusData} from '../dist/ui/status-data.js';
 
@@ -37,6 +38,9 @@ const TOWNS = [
   {id:'snowcrest',name:'눈마루',innPrice:3,specialties:['item.town.trade-monkcandle','item.town.trade-woolshawl'],
     chain:[['snowcrest','snow-name'],['snowcrest','frozen-rope'],['snowcrest','saint-record']],
     loreQuestion:'여기선 종이 울리는 동안 말을 안 한다면서요?',loreTitle:'묵언 시각'},
+  {id:'glowmarsh',name:'반딧늪',innPrice:4,nightEvents:['firefly-walk'],specialties:['item.town.trade-glowmoss','item.town.trade-lotusroot'],
+    chain:[['glowmarsh','firefly-walk'],['glowmarsh','drifted-keepsake'],['glowmarsh','fever-trial']],
+    loreQuestion:'여기선 반딧불 길에서 등불을 켜면 안 된다면서요?',loreTitle:'등불 금지'},
 ];
 // END TOWNS
 
@@ -45,6 +49,7 @@ const visit=(s,discovery)=>step(s,{kind:'discover',discovery});
 const options=s=>cityActions(s).map(option=>option.id);
 const restore=s=>restoreRecord(JSON.parse(JSON.stringify(s)));
 const field=(s,type,id)=>performFieldAction(s,{type,id,expectedRevision:s.field.revision});
+const toNight=s=>{ while (worldTime(s).hour<19 && worldTime(s).hour>=5) s.clock={...s.clock,elapsedMinutes:s.clock.elapsedMinutes+60}; };
 
 function route(from,to) {
   const previous=new Map([[from,null]]);
@@ -95,6 +100,7 @@ for (const town of TOWNS) {
     field(s,'accept',market.visit.id);
     for (const [place,event] of town.chain) {
       travel(s,place);
+      if (town.nightEvents?.includes(event)) toNight(s);
       assert.ok(options(s).includes(event),event+' should be offered at '+place+': '+options(s).join(','));
       visit(s,event);
       assert.ok(!options(s).includes(event));

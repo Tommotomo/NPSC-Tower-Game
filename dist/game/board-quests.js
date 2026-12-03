@@ -21,7 +21,7 @@ const TOWN_PLACES = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'
 // 바깥 마을도 게시판 의뢰를 내지만, 기존 도시의 배달 행선지 추첨에는 넣지 않는다.
 // 이미 받은 일일 의뢰의 내용이 마을 추가로 바뀌지 않게 하기 위해서다.
 const BARTER_TOWNS = new Set(['glimmercove']);
-const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove', 'snowcrest'];
+const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove', 'snowcrest', 'glowmarsh'];
 
 const whole = n => Number.isSafeInteger(n) && n >= 0;
 const cleanText = (v, max) => typeof v === 'string'
@@ -99,6 +99,7 @@ const ISSUERS = {
   scalemere: ['객관지기', '기우당 서기', '차농', '먹장이'],
   glimmercove: ['민박 할머니', '배 고치는 목수', '소금 굽는 집 딸', '편지 바구니지기'],
   snowcrest: ['종지기 수사', '순례자 회랑의 원장 수녀', '눈길 내는 수련자', '얼음 납골당지기'],
+  glowmarsh: ['늪의 해독사', '반딧불 길잡이 아이', '갈대 엮는 장인', '늪배 사공'],
   tower0: ['문턱도시 원정 서기', '마른 우물 보급관', '등반 길드 안내원', '층계 점검관'],
   forestEntrance: ['경계 문틀 파수꾼', '숲 초입 정찰병'],
   tower: ['원정대 선행 정찰병', '층계 측량 서기', '길드 현장 연락원'],
@@ -248,6 +249,16 @@ const DAILY_SUPPLY_POOLS = {
     {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 9, rewardItemId: 'item.town.trade-woolshawl',
       name: '종탑 예비 줄', desc: '얼어서 끊기기 쉬운 종탑 줄의 예비 줄이 필요하다. 질긴 삼줄 한 타래를 가져오면 양털 숄을 내준다.'},
   ],
+  glowmarsh: [
+    {reqItemId: 'item.town.trade-pineink', reqItemName: '비늘못 송연먹', reqQty: 1, coins: 11, rewardItemId: 'item.town.trade-glowmoss',
+      name: '해독사 장부 먹', desc: '해독사의 장부를 쓸 먹이 떨어졌다. 비늘못 송연먹 하나를 가져다주면 반딧 이끼 등잔을 내준다.'},
+    {reqItemId: 'item.town.trade-charcoal', reqItemName: '숯메 참숯 자루', reqQty: 1, coins: 12, rewardItemId: 'item.town.herb-bundle',
+      name: '달임 솥 숯', desc: '풀 달이는 솥에 넣을 숯이 모자란다. 참숯 한 자루를 납품해 달라.'},
+    {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 8, rewardItemId: 'item.town.trade-lotusroot',
+      name: '다리 묶는 줄', desc: '떠내려간 다리 세 칸을 다시 묶을 줄이 필요하다. 질긴 삼줄 한 타래를 가져오면 연근을 준다.'},
+    {reqItemId: 'item.town.trade-glimmersalt', reqItemName: '윤슬 소금', reqQty: 1, coins: 10, rewardItemId: 'item.town.chamomile-tea',
+      name: '약초 절일 소금', desc: '독이 센 풀은 소금에 절여 독을 뺀다. 윤슬 소금 한 자루를 구한다.'},
+  ],
   tower0: [
     {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 10, rewardItemId: 'item.town.health',
       name: '초행 등반가 장비 보수용 원석', desc: '탑 1~10층에서 캔 구리 원석을 길드 보급대에 납품하면 즉시 정산해 준다.'},
@@ -366,6 +377,14 @@ const TOWN_WORK_POOLS = {
       desc: '눈이 어두운 순례자가 얼음벽에서 가족 이름을 찾는다. 새겨진 이름을 하나씩 읽어 달라.'},
     {name: '양털 깎기 거들기', stat: 'DEX', coins: 9, rewardItemId: 'item.town.chamomile-tea',
       desc: '숄을 짤 양털을 깎는 날이다. 수련자 곁에서 양을 붙잡고 털을 깎아 달라.'},
+  ],
+  glowmarsh: [
+    {name: '안개 속 갈대 베기', stat: 'STR', coins: 10, rewardItemId: 'item.town.trade-lotusroot',
+      desc: '안개가 걷히기 전에 갈대를 베어 다리 덧댈 곳까지 날라 달라.'},
+    {name: '풀 이름표 두 개 달기', stat: 'INT', coins: 11, rewardItemId: 'item.town.herb-bundle',
+      desc: '해독사 곁에서 병마다 약 이름과 독 이름을 나란히 써 붙여 달라. 순서를 틀리면 안 된다.'},
+    {name: '밤 손님 길 안내 거들기', stat: 'WIS', coins: 10, rewardItemId: 'item.town.trade-glowmoss',
+      desc: '오늘 밤 늪배 손님이 많다. 길잡이 아이와 함께 반딧불 길로 손님을 이끌어 달라. 등불은 켜지 않는다.'},
   ],
   tower0: [
     {name: '마른 우물 광장 게시판 정리', stat: 'INT', coins: 9, rewardItemId: 'item.town.flare',

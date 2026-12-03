@@ -113,6 +113,7 @@ export const TOWN_NAMES = Object.freeze({
   sumbi:'숨비곶', cloudanchor:'구름닻', scalemere:'비늘못',
   glimmercove:'윤슬개',
   snowcrest:'눈마루',
+  glowmarsh:'반딧늪',
 });
 
 export function castHometown(person) {

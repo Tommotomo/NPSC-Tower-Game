@@ -241,6 +241,24 @@ export const cityMarkets = {
       description:'밤새 내린 눈에 납골당으로 내려가는 계단이 묻혔고, 이름 앞의 초도 거의 다 탔다. 납골당지기가 둘 다 맡아 달라고 한다.',
       objective:'눈마루에서 눈길 삽과 순례 초를 각각 사용한 뒤 회랑 문간에 알린다.'},
   },
+  glowmarsh: {
+    merchant:'말뚝 장터 약초 좌판',
+    items:[
+      {key:'herb-net',name:'약초 채집망',price:3,category:'도구',subcategory:'현장 도구',
+        description:'물풀 사이에서 해열초를 건지는 가는 그물. 뿌리째 뽑지 않고 잎만 훑는다.',
+        finding:'채집망으로 물풀 사이를 훑자 끝이 푸른 해열초 잎이 걸려 올라온다. 해독사가 잎을 비벼 냄새를 맡더니 오늘 것은 약으로 부르겠다고 한다.'},
+      {key:'fever-pot',name:'해열초 달임 단지',price:4,category:'도구',subcategory:'공예·수리',
+        description:'해열초를 달이는 작은 질그릇 단지. 해독사의 솥이 모자랄 때 손님 몫으로 빌려준다.',
+        finding:'단지에 해열초를 넣고 숯불에 올리자 쓴 김이 오른다. 해독사가 김의 빛깔을 보고 장부에 한 줄을 적는다. 열은 내리지만 꽃무늬는 지우지 못한다는, 같은 줄이다.'},
+    ],
+    visit:{id:'firefly-guest',name:'반딧불 길의 손님',coins:8,
+      description:'반딧늪에 처음 온 손님은 밤에 반딧불 길을 걸어 본다. 길잡이 아이가 길을 안내하고, 사공은 강에서 건진 상자의 주인을 찾아 달라고 한다.',
+      objective:'반딧늪에서 밤에 반딧불 길을 걷고, 말뚝 장터에서 떠내려온 상자를 살핀 뒤 약초 좌판에 알린다.',
+      steps:[['밤에 아이를 따라 반딧불 길 걷기','firefly-walk'],['말뚝 장터에서 떠내려온 상자 살피기','drifted-keepsake']]},
+    supply:{id:'fever-brew',name:'해독사의 해열초 달임',coins:9,
+      description:'해독사가 열꽃병 장부에 새 줄을 쓰려 한다. 해열초를 건져 와 손님 몫 단지에 달여 달라고 한다.',
+      objective:'반딧늪에서 약초 채집망과 해열초 달임 단지를 각각 사용한 뒤 약초 좌판에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -374,6 +392,10 @@ const tradeWaxCandle = localItem('trade-monkcandle','수도회 밀랍초',7,'기
   '눈마루 수도회가 손으로 떠낸 밀랍초. 종소리 한 번이 지나는 동안 한 마디씩 탄다고 한다.',{originPlace:'snowcrest'});
 const tradeWoolShawl = localItem('trade-woolshawl','설산 양털 숄',10,'기념품','선물·기념품',
   '흰등성이 양털로 짠 두꺼운 숄. 눈마루에서 지니고 다니면 한기를 막아 준다.',{originPlace:'snowcrest'});
+const tradeGlowMoss = localItem('trade-glowmoss','반딧 이끼 등잔',9,'기념품','선물·기념품',
+  '빛나는 이끼를 유리병에 담은 작은 등잔. 반딧불 길에서도 켤 수 있는 유일한 불빛이다.',{originPlace:'glowmarsh'});
+const tradeLotusRoot = localItem('trade-lotusroot','늪 연근',5,'식료품','보존식·간식',
+  '갈대밭 진흙에서 캔 연근을 말렸다. 국에 넣으면 구멍마다 국물이 밴다.',{originPlace:'glowmarsh'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -717,6 +739,30 @@ const townStores = {
       catalogOffer('item.gift.porcelain-cup'),
     ]),
   ],
+  glowmarsh:[
+    general('말뚝 장터 약초상',
+      [health,mana,herbBundle,chamomileTea,pureWater,bandage,warmStew],
+      [potion('antidote-brew','해독 달임',5,'hp',8),smokedJerky,sugarDrop]),
+    equipment('늪배 수선방',[
+      weapon('창',7),
+      armor('reed-cape','갈대 도롱이',5,'갈대를 엮어 어깨에 두르는 도롱이. 물안개가 스며들지 않는다.'),
+      armor('marsh-boots','늪 장화',7,'갈대 다리에서 미끄러지지 않게 바닥에 갈대 심을 박은 장화.'),
+      charm('firefly-jar','반딧불 병',5,'반딧불 한 마리가 들었다가 아침이면 날아가는 작은 병. 밤마다 새로 담는다.'),
+      charm('two-name-charm','두 이름 부적',7,'앞면과 뒷면에 같은 풀의 두 이름을 새긴 나무패. 무엇에 쓸지 잊지 말라는 뜻이다.'),
+    ]),
+    special('해독사의 방',[
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.glow-vase'),
+      catalogOffer('item.gift.black-tea'),
+      catalogOffer('item.gift.porcelain-cup'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.INT'),
+      catalogOffer('item.manual.WIS'),
+      catalogOffer('item.gift.camellia-letter'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -792,11 +838,12 @@ export const townLocalExtras = {
   scalemere: {merchant: cityMarkets.scalemere.merchant, offers: [tradeMistTea, tradePineInk]},
   glimmercove: {merchant: cityMarkets.glimmercove.merchant, offers: [tradeGlimmerSalt, tradeSeaGlass]},
   snowcrest: {merchant: cityMarkets.snowcrest.merchant, offers: [tradeWaxCandle, tradeWoolShawl]},
+  glowmarsh: {merchant: cityMarkets.glowmarsh.merchant, offers: [tradeGlowMoss, tradeLotusRoot]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['snowcrest', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['glowmarsh', 'snowcrest', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

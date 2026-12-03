@@ -490,9 +490,23 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
 }
 
 // 도시 사이 한 구간은 기본 30분이다. 탑 바깥 들녘처럼 걸어서 오래 걸리는 구간만 따로 적는다.
-const LONG_LEGS = new Map([['charwood|snowcrest', 300], ['glimmercove|sumbi', 180], ['glimmercove|sunveil', 300], ['charwood|scalemere', 300], ['scalemere|sumbi', 360], ['cloudanchor|sailport', 120], ['cloudanchor|sunveil', 180], ['fourways|sumbi', 300], ['charwood|fourways', 240], ['fourways|sunveil', 360], ['fourways|orchardfold', 120], ['bellgate|orchardfold', 90]]);
+const LONG_LEGS = new Map([['glowmarsh|scalemere', 240], ['charwood|snowcrest', 300], ['glimmercove|sumbi', 180], ['glimmercove|sunveil', 300], ['charwood|scalemere', 300], ['scalemere|sumbi', 360], ['cloudanchor|sailport', 120], ['cloudanchor|sunveil', 180], ['fourways|sumbi', 300], ['charwood|fourways', 240], ['fourways|sunveil', 360], ['fourways|orchardfold', 120], ['bellgate|orchardfold', 90]]);
 function legMinutes(a,b) {
   return LONG_LEGS.get([a,b].sort().join('|')) ?? WORLD_MINUTES.travel;
+}
+
+// 반딧늪처럼 밤에만 길이 보이는 곳. 낮(05~19시)에 그 구간을 지나면 안개 속에서 길을 찾느라 시간이 두 배로 든다.
+// 늘어난 시간은 이동 기록(pathDelayMinutes)에 남겨 되돌리기·재계산이 같은 값을 쓴다.
+export const NIGHT_PATH_PLACES = new Set(['glowmarsh']);
+export const isNightHour = hour => hour >= 19 || hour < 5;
+export function pathDelayMinutes(from,to,route,hour) {
+  if (isNightHour(hour)) return 0;
+  const stops = route?.length > 1 ? route : [from,to];
+  let extra = 0;
+  for (let i = 1; i < stops.length; i++) {
+    if (NIGHT_PATH_PLACES.has(stops[i-1]) || NIGHT_PATH_PLACES.has(stops[i])) extra += legMinutes(stops[i-1],stops[i]);
+  }
+  return extra;
 }
 
 export function travelMinutes(from,to,route) {
@@ -527,7 +541,10 @@ export function recordedTurnMinutes(from,lines) {
   // 0층과 임시 거점을 잇는 승강 바구니는 층수와 관계없이 1시간이다.
   if (lines.some(line=>line.role==='system' && line.specialRoom?.basket===true)) return 60;
   const to = action?.place ?? lines[0]?.place;
-  if (from && to && from!==to) return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute);
+  if (from && to && from!==to) {
+    const delay=lines.find(line=>Number.isSafeInteger(line?.pathDelayMinutes) && line.pathDelayMinutes>0 && line.pathDelayMinutes<=1440)?.pathDelayMinutes ?? 0;
+    return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute)+delay;
+  }
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;
   const activity=lines.find(line=>line?.npcActivity && validNpcActivityClock(line) && line.place===action?.place);

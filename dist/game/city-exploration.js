@@ -20,7 +20,7 @@ import {catActions,noteCatEncounter} from './cats.js';
 import {awardNpcXp} from './npc-progression.js';
 import {npcGrowthProfile} from './npc-growth-data.js';
 import {syncCharacterLevel} from './job-system.js';
-import {advanceWorldClock,travelMinutes,WORLD_MINUTES,worldTime} from './world-clock.js';
+import {advanceWorldClock,isNightHour,travelMinutes,WORLD_MINUTES,worldTime} from './world-clock.js';
 import {applyColdExposure} from './town-climate.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
@@ -291,6 +291,28 @@ const encounters = {
     dialogue:[{speaker:'얼음 납골당지기',text:'잠드신 분은 깨우지 않는 법이오. 바람 소리요, 바람 소리.'},{speaker:'순례자 회랑의 원장 수녀',text:'문을 닫으라 하신 분의 글에, 왜 문 얘기보다 아래 얘기가 더 많을까요.'}],
     receipt:'눈마루 얼음 납골당 가장 깊은 자리 앞에서 첫눈 성녀의 마지막 기록을 읽었다. 열꽃성 봉쇄 명령의 이유 절반은 번져 있었고, "아래에서부터 덮인다"는 말이 남아 있었다.',
   },
+  'firefly-walk':{
+    invitation:'해가 지자 물안개가 가라앉고, 물풀밭 위로 반딧불이 하나둘 떠오른다. 다리 끝에서 맨발의 아이가 손짓한다. “불 켜지 마요! 불 켜면 길이 도망가요. 제 발만 보고 와요.”',
+    place:'glowmarsh', label:'밤에 반딧불 길잡이 아이를 따라 반딧불 길을 걷는다', night:true,
+    nightBlocked:'반딧불 길은 밤(19:00~05:00)에만 보인다. 해가 지기를 기다리자.', people:['반딧불 길잡이 아이'],
+    prose:'반딧불이 물 위에 한 줄로 늘어서 길 하나를 그린다. 아이의 맨발이 그 불빛 사이를 디디며 나아간다. 발밑은 물인데 디디는 곳마다 단단하다. 물에 잠긴 갈대 다발이 불빛 아래로 이어져 있다.\n\n중간쯤에서 아이가 멈춰 손가락을 입에 댄다. 앞쪽 물 위에서 반딧불 몇 마리가 흩어졌다 다시 모인다. 아이는 저기가 늪의 갈림이라고, 낮에는 아무도 저 길을 못 찾는다고 속삭인다. 건너편 섬의 오두막 창에서 풀 달이는 김이 희미하게 빛난다.',
+    dialogue:[{speaker:'반딧불 길잡이 아이',text:'탑에도 반딧불 있어요? 없으면 밤에 어떻게 걸어요?'}],
+    receipt:'반딧늪에서 밤에 길잡이 아이를 따라 반딧불 길을 건넜다. 늪 한가운데 해독사의 섬까지 이어지는 갈림길을 보았다.',
+  },
+  'drifted-keepsake':{
+    invitation:'말뚝 장터 끝 말뚝 위에 물기 마른 나무 상자 하나가 앉아 있다. 늪배 사공이 노를 닦다가 턱짓한다. “어제 강이 데려온 손님이야. 이름표가 붙었는데 내 눈으로는 못 읽겠어. 좀 봐 줄 텐가?”',
+    place:'glowmarsh', label:'늪배 사공과 떠내려온 상자의 이름표를 읽는다', people:['늪배 사공'],
+    prose:'상자 뚜껑에 붙은 이름표는 물에 번졌지만, 가장자리에 찍힌 붉은 꽃 모양 낙인은 또렷하다. 열꽃성 빈집 문에 붙는 목록 종이의 낙인과 같은 모양이다. 상자 안에는 아이 신발 한 켤레와 실패 하나가 들어 있다.\n\n사공은 상자를 다시 덮고 말뚝 위 다른 상자들 곁으로 옮긴다. 같은 낙인이 찍힌 상자가 벌써 여섯이다. 열꽃성 쪽에서 오는 사람이 있으면 먼저 보여 줄 거라며, 주인이 안 오면 늪이 대신 맡아 둔다고 한다.',
+    dialogue:[{speaker:'늪배 사공',text:'강이 데려온 건 손님이야. 주인 올 때까지 말뚝에 앉혀 두지.'}],
+    receipt:'반딧늪 말뚝 장터에서 열꽃성 문 목록과 같은 낙인이 찍힌 떠내려온 상자를 읽었다. 같은 낙인 상자가 여섯 개 모여 있었다.',
+  },
+  'fever-trial':{
+    invitation:'해독사의 섬 오두막에 솥 김이 자욱하다. 늙은 해독사가 장부를 펴 놓고 붓을 든 채 손님을 올려다본다. “떠내려온 상자를 봤다지. 그럼 이 장부도 볼 자격이 있네. 불 좀 봐 주겠나?”',
+    place:'glowmarsh', label:'해독사와 열꽃병 장부의 다음 줄을 시험한다', needs:['drifted-keepsake'], people:['늪의 해독사'],
+    prose:'해독사는 해열초를 세 가지 양으로 나눠 달이고, 김의 빛깔이 바뀔 때마다 장부에 적는다. 첫째 솥은 열을 내리는 약이고, 셋째 솥은 같은 풀인데 독이라 부른다. 둘째 솥 앞에서 해독사가 오래 멈춘다.\n\n장부의 열꽃병 쪽은 빼곡하다. 줄마다 "열은 내림. 꽃은 그대로"가 반복된다. 해독사는 마지막 빈 장을 손바닥으로 쓸며, 안뜰 우물물을 직접 봐야 다음 줄을 쓸 수 있다고 한다. 길어 오라고는 하지 않는다. 그 물이 봉쇄 너머에 있다는 것을 둘 다 알기 때문이다.',
+    dialogue:[{speaker:'늪의 해독사',text:'약으로 부르면 약이고, 독으로 부르면 독이야. 그 물은 아직 이름이 없어.'}],
+    receipt:'반딧늪 해독사의 오두막에서 해열초를 세 가지로 달여 열꽃병 장부에 새 줄을 보탰다. 열은 내리지만 꽃무늬는 남았고, 해독사는 안뜰 우물물을 봐야 한다고 했다.',
+  },
 };
 
 function discoveredEvents(state) {
@@ -305,8 +327,11 @@ function options(state) {
   // 곁방 안에서는 그 방의 행동만 고른다. 본길의 조우와 채집은 곁방을 나와서 한다.
   if (inSpecialRoom(state)) return [...specialRoomActions(state),...catActions(state)].map(entry=>[entry.id,entry]);
   const seen = discoveredEvents(state);
+  const night = state.clock ? isNightHour(worldTime(state).hour) : true;
   const available = Object.entries(encounters).filter(([id,entry]) => entry.place === state.place && !seen.has(id)
-    && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)));
+    && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key)))
+    // 밤에만 열리는 사건은 낮에는 막힌 채 보인다.
+    .map(([id,entry]) => entry.night && !night ? [id,{...entry,blocked:entry.nightBlocked || '밤(19:00~05:00)에만 할 수 있어.'}] : [id,entry]);
   for (const visit of castVisits) {
     if (visit.place !== state.place || seen.has(visit.id) || visit.people.includes(state.player.name)) continue;
     if (visit.needs && !seen.has(visit.needs)) continue;
@@ -457,6 +482,7 @@ export function cityObjective(state) {
     case 'scalemere': return discoveredEvents(state).has('petition-brush') ? '두루마리를 띄운 용못 기우당' : '객관 툇마루와 비늘기와 골목';
     case 'glimmercove': return discoveredEvents(state).has('glimmer-watch') ? '윤슬을 함께 본 조개껍데기 해변' : '곶의 창가 등불과 선착장';
     case 'snowcrest': return discoveredEvents(state).has('saint-record') ? '성녀의 기록을 읽은 얼음 납골당' : '성당 앞마당과 흰 종의 집';
+    case 'glowmarsh': return discoveredEvents(state).has('fever-trial') ? '열꽃병 장부를 펼친 해독사의 섬' : '밤의 반딧불 길과 말뚝 장터';
     default: return '';
   }
 }

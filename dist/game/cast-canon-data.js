@@ -581,6 +581,7 @@ export const castCanon = [
       "floodgarden",
       "charwood",
       "scalemere",
+      "glowmarsh",
       "tower",
       "tower-upper"
     ],
@@ -862,13 +863,17 @@ export const castCanon = [
       "note": "감정대에 놓인 유물은 손대기 전에 계열과 위험도를 읽는다. 위험 등급이면 감정료를 받지 않고 그 자리에서 유물을 봉한다."
     },
     "group": "감정과 요양",
-    "hometown": null,
+    "hometown": {
+      "place": "glowmarsh",
+      "note": "해독사의 병마다 이름표가 두 개씩 붙는 늪에서 자랐다. 같은 풀을 약과 독으로 가려 부르는 셈이, 손대지 않고 진짜와 가짜를 가리는 눈이 되었다."
+    },
     "haunts": [
       "redforge",
       "sailport",
       "fourways",
       "sunveil",
       "sumbi",
+      "glowmarsh",
       "tower",
       "tower-upper"
     ],
@@ -1200,6 +1205,7 @@ export const castCanon = [
       "sailport",
       "sunveil",
       "sumbi",
+      "glowmarsh",
       "tower",
       "tower-upper"
     ],
@@ -1902,7 +1908,8 @@ export const castCanon = [
     },
     "haunts": [
       "floodgarden",
-      "charwood"
+      "charwood",
+      "glowmarsh"
     ],
     "summary": "온실의 수확으로 이주민 첫겨울의 땔감을 마련한다. 작황을 묻는 날이면 어느 잎이 팔려 몇 집의 장작이 되었는지까지 답한다.",
     "details": [

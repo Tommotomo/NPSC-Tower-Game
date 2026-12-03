@@ -40,6 +40,7 @@ export const outerPoints = Object.freeze({
   scalemere: [440, 600], sunveil: [750, 640], cloudanchor: [750, 160],
   glimmercove: [610, 700],
   snowcrest: [500, 740],
+  glowmarsh: [380, 700],
 });
 const towerPoints = {
   prep: [148, 344],

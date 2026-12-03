@@ -120,6 +120,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '성당에 붙은 긴 숙소. 원장 수녀가 이름을 받고 발을 씻겨 준 뒤 방을 내준다. 헌금은 자율이지만 대개 동화 세 닢을 놓고 간다.',
     prose: '순례자 회랑에 헌금 세 닢을 놓고, 원장 수녀가 무엇을 두고 왔느냐고 묻는 말에 짧게 답했다. 발을 씻고 촛대에 초가 꽂힌 방에 누워 종소리 사이의 고요를 들으며 잠든 뒤, 다음 날 {wake}에 계단을 치우는 삽 소리에 일어났다.',
   }),
+  glowmarsh: Object.freeze({
+    id: 'inn.glowmarsh',
+    place: 'glowmarsh',
+    name: '갈대 다락',
+    price: 4,
+    flavor: '갈대를 엮은 집의 다락방. 바닥 틈으로 물빛이 비치고, 밤이면 창밖으로 반딧불이 지나간다.',
+    prose: '갈대 다락에 동화를 내고 출렁이는 바닥에 몸을 눕혔다. 창밖으로 반딧불이 지나가는 것을 세다 잠든 뒤, 다음 날 {wake}에 물안개 속에서 갈대 베는 소리에 일어났다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',
