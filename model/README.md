@@ -49,6 +49,8 @@
 | 수락·정산한 의뢰와 발견한 단서 | `training_field_quest`와 `training_field_discovery`. 의뢰를 제안할 수 있는 장소와 완료 조건은 게임 규칙에서 판정한다. |
 | 연습층·네 도시의 상품과 가격, 의뢰의 지급 내용 | `field_shop_stock`과 `field_quest_definition`. 상품과 보상은 기존 `game_definition`의 아이템을 가리킨다. |
 | 200층 탑 정보 DB (21구역 · 201층 · 60몬스터 · 61구역 전리품) 및 세이브 원정 진척 | `11_tower_atlas.sql`의 `tower_zone`, `tower_floor`, `tower_monster`, `tower_loot`와 `save_tower_progress`, `save_tower_floor_state`. 0~100층은 원정 기록 구간이며 101~200층 미답지는 `gate100_opened=1` 이후 탐사 시 기록된다. 브라우저 슬롯의 `state.tower`에 대응한다. |
+| 탑 바깥 세계의 지역·마을 설정 (6지역 · 7마을 · 29구역) | `13_world_regions.sql`의 `world_region`, `world_town`, `world_district`, `world_resident`, `world_lore`, `world_trade`, `world_route`. 세이브와 이동 그래프에는 아직 연결하지 않은 설정 원문이다. 마을을 열 때 `world_town.id`를 `training_place.id`로, 열린 `world_route` 구간을 `training_path`로 옮기고, `world_lore`는 도시록 `lore.json`의 섹션 형식(`rp='setting'`)으로 내보낸다. |
+| 사과울 이동·현장 물품·의뢰 | `14_orchardfold.sql`이 `world_town`의 사과울을 `training_place`로 열고 종문성과 한 구간으로 잇는다. 벌꿀 단지·허수아비 짚단을 `field_shop_stock`에, `orchard-coats`·`orchard-swarm`을 `field_quest_definition`에 더한다. 적용 시점에 종문성에 있는 슬롯만 새 길을 발견하고, 방문 순서·턴·보유금은 그대로다. |
 
 한 행동에 해당하는 이벤트, 대사, 진행도, 보상은 같은 트랜잭션에 기록한다. 보상은 해당 이벤트에서 통로 입구의 성공 판정이 기록된 뒤 지급할 수 있다. 같은 세이브의 같은 턴이나 같은 임무 보상에는 두 번째 기록이 들어가지 않는다.
 

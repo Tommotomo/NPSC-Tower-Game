@@ -826,6 +826,8 @@ const EXACT_QUEST_ICONS = new Map([
   ['bottle-rack', farmImg('119_basket.png')],
   ['garden-lines', itemImg(442)],
   ['garden-gauge', farmImg('110_Clay.png')],
+  ['orchard-coats', farmImg('151_Thread.png')],
+  ['orchard-swarm', farmImg('125_Honey.png')],
 ]);
 
 const QUEST_SEMANTIC_RULES = [

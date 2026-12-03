@@ -360,5 +360,53 @@ assert dict(db.execute('SELECT label,gender FROM training_companion')) == {
 }
 must_reject("UPDATE training_companion SET gender='임의' WHERE id='nam-raon'")
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
+
+# Outer-world regions are setting records only: they must not change saves or the playable graph.
+graph = list(db.execute('SELECT * FROM training_path ORDER BY a,b'))
+visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))
+db.executescript((MODEL/'13_world_regions.sql').read_text(encoding='utf-8'))
+assert list(db.execute('SELECT * FROM training_path ORDER BY a,b')) == graph
+assert list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal')) == visits
+assert value('SELECT count(*) FROM world_region') == 6
+assert value('SELECT count(*) FROM world_town') == 7
+assert value("SELECT count(*) FROM world_town WHERE region_id='heartland'") == 2
+assert value('SELECT count(*) FROM invalid_world_town') == 0
+assert value('SELECT count(*) FROM invalid_world_endpoint') == 0
+assert value('SELECT min(n) FROM (SELECT count(*) AS n FROM world_district GROUP BY town_id)') >= 2
+assert value('SELECT max(n) FROM (SELECT count(*) AS n FROM world_district GROUP BY town_id)') <= 5
+assert value("SELECT count(*) FROM world_town AS t WHERE NOT EXISTS (SELECT 1 FROM world_lore WHERE town_id=t.id AND kind='custom')") == 0
+assert value("SELECT count(*) FROM world_town AS t WHERE NOT EXISTS (SELECT 1 FROM world_lore WHERE town_id=t.id AND kind='dilemma')") == 0
+assert value("SELECT count(*) FROM world_town WHERE id IN (SELECT id FROM training_place)") == 0
+assert {row[0] for row in db.execute("SELECT destination FROM world_exit WHERE origin IN ('bellgate','sailport')")} == {'orchardfold','cloudanchor'}
+must_reject("INSERT INTO world_district VALUES ('orchardfold.extra4','orchardfold',6,'x','X','x','x','x','x','x')")
+must_reject("INSERT INTO world_district VALUES ('sunveil.wrong','orchardfold',4,'x','X','x','x','x','x','x')")
+for bad in (("bellgate','nowhere"), ("bellgate','redforge")):
+    try:
+        db.execute("INSERT INTO world_route VALUES ('"+bad+"','x',1,'x','x')")
+    except sqlite3.IntegrityError:
+        continue
+    raise AssertionError('world_route accepted '+bad)
+assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
+
+# 사과울 opens as the first playable outer-world town. Existing turns and visits stay intact.
+at_bellgate = 'orchard-check'
+db.execute("INSERT INTO save_game VALUES (?)",(at_bellgate,))
+db.execute("INSERT INTO training_progress (save_id,created_at,updated_at) VALUES (?,?,?)",(at_bellgate,'2026-12-04T00:00:00Z','2026-12-04T00:00:00Z'))
+visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))
+turns = list(db.execute('SELECT save_id,turn,place_id FROM training_progress ORDER BY save_id'))
+db.executescript((MODEL/'14_orchardfold.sql').read_text(encoding='utf-8'))
+assert list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal')) == visits
+assert list(db.execute('SELECT save_id,turn,place_id FROM training_progress ORDER BY save_id')) == turns
+assert value("SELECT label FROM training_place WHERE id='orchardfold'") == '사과울'
+assert value("SELECT count(*) FROM training_exit WHERE origin='orchardfold'") == 1
+assert value("SELECT count(*) FROM training_discovery WHERE save_id=? AND place_id='orchardfold'",(at_bellgate,)) == 1
+assert value("SELECT count(*) FROM training_discovery WHERE place_id='orchardfold' AND save_id IN (SELECT save_id FROM training_progress WHERE place_id<>'bellgate')") == 0
+assert value("SELECT count(*) FROM field_shop_stock WHERE place_id='orchardfold'") == 2
+assert value("SELECT count(*) FROM field_quest_definition WHERE place_id='orchardfold'") == 2
+db.execute("UPDATE training_progress SET place_id='orchardfold',turn=turn+1 WHERE save_id=?",(at_bellgate,))
+assert value("SELECT max(ordinal) FROM training_visit WHERE save_id=?",(at_bellgate,)) == 1
+assert value("SELECT count(*) FROM training_discovery WHERE save_id=? AND place_id='bellgate'",(at_bellgate,)) == 1
+must_reject("UPDATE training_progress SET place_id='redforge' WHERE save_id=?",(at_bellgate,))
+assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 assert value('PRAGMA integrity_check')=='ok'
-print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards, cascade, and 200-floor tower DB.')
+print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards, cascade, 200-floor tower DB, outer-world regions, and the 사과울 route.')

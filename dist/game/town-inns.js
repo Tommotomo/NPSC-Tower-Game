@@ -37,6 +37,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '버드나무 줄에 매인 조용한 수상 객실. 은은한 연꽃 차 향기와 맑은 물안개가 피로를 씻어 낸다.',
     prose: '물버들 수상 객잔에서 숙박을 청했다. 잔잔히 흔들리는 물 위의 침상에서 깊게 쉰 뒤, 다음 날 {wake}에 맑은 정신으로 눈을 떴다.',
   }),
+  orchardfold: Object.freeze({
+    id: 'inn.orchardfold',
+    place: 'orchardfold',
+    name: '압착기 헛간 다락방',
+    price: 3,
+    flavor: '사과 상자를 쌓아 올린 헛간 위층. 밤새 단 냄새가 올라오고, 새벽에는 벌통을 옮기는 소리가 들린다.',
+    prose: '압착기 헛간 다락방에 동화를 내고 짚 침상을 얻었다. 사과 냄새가 밴 이불을 덮고 푹 잔 뒤, 다음 날 {wake}에 벌통 옮기는 소리를 들으며 일어났다.',
+  }),
   tower0: Object.freeze({
     id: 'inn.tower0',
     place: 'tower0',

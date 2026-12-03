@@ -67,7 +67,7 @@ export const PLACES = [
     suggestion: '문지방을 살펴본다.',
   },
   {
-    id:'bellgate', name:'종문성', region:'탑 바깥 · 맷돌골', exits:['redforge','hall','tower0'],
+    id:'bellgate', name:'종문성', region:'탑 바깥 · 맷돌골', exits:['redforge','hall','tower0','orchardfold'],
     label:'BELLGATE', art:'./assets/bellgate.webp',
     description:'종문성은 탑 바깥의 도시다. 황동장 아치를 등지면 맷돌골이다. 화덕 돌턱에는 빵을 덮는 천이 놓여 있고, 국병을 오래 내려놓은 자리만 돌빛이 옅다.',
   },
@@ -85,6 +85,11 @@ export const PLACES = [
     id:'floodgarden', name:'물버들뜰', region:'상층 · 수몰 정원', exits:['sailport'],
     label:'FLOODGARDEN', art:'./assets/floodgarden.webp',
     description:'물 위의 집들이 버드나무 밧줄을 당기며 흔들린다. 배를 댈 말뚝 건너로 잠긴 돌담과 담장 끝의 마른 뜰이 보인다.',
+  },
+  {
+    id:'orchardfold', name:'사과울', region:'종문성 들녘 · 과수원 마을', exits:['bellgate'],
+    label:'ORCHARDFOLD',
+    description:'낮은 돌담 너머로 사과나무가 줄지어 섰다. 밭 가장자리 허수아비들이 저마다 다른 외투를 입었고, 그중 몇 벌은 소매 끝이 탑 쪽으로 묶여 있다.',
   },
   {
     id:'forestEntrance', name:'녹종의 숲 던전 입구', aliases:['던전 입구','녹종의 숲 입구'],

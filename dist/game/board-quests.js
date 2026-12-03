@@ -18,6 +18,9 @@ const BOARD_CATEGORIES = new Set(['supply', 'courier', 'investigate', 'social', 
 const VALID_STATS = new Set(STAT_FIELDS.map(f => f.key));
 const STAT_LABEL = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
 const TOWN_PLACES = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+// 바깥 마을도 게시판 의뢰를 내지만, 기존 도시의 배달 행선지 추첨에는 넣지 않는다.
+// 이미 받은 일일 의뢰의 내용이 마을 추가로 바뀌지 않게 하기 위해서다.
+const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold'];
 
 const whole = n => Number.isSafeInteger(n) && n >= 0;
 const cleanText = (v, max) => typeof v === 'string'
@@ -86,6 +89,7 @@ const ISSUERS = {
   redforge: ['노을쇠 대장간 장인', '광차 선로 감독', '공방 견습공', '화로 연료상'],
   sailport: ['푸른 돛 잔교지기', '승강항 선장', '잔교 식당 주인', '부두 화물 서기'],
   floodgarden: ['물버들뜰 뱃사공', '수몰 정원 약초상', '돌담 수위 관리인', '뱃전 장터 주인'],
+  orchardfold: ['압착기 당번', '사과울 양봉가', '허수아비 수선공', '과수원 밤지기'],
   tower0: ['문턱도시 원정 서기', '마른 우물 보급관', '등반 길드 안내원', '층계 점검관'],
   forestEntrance: ['경계 문틀 파수꾼', '숲 초입 정찰병'],
   tower: ['원정대 선행 정찰병', '층계 측량 서기', '길드 현장 연락원'],
@@ -145,6 +149,16 @@ const DAILY_SUPPLY_POOLS = {
     {reqItemId: 'item.town.beeswax', reqItemName: '밀랍 덩어리', reqQty: 1, coins: 8, rewardItemId: 'item.town.health',
       name: '나룻배 틈새 메울 밀랍 조달', desc: '배 밑바닥 나무 이음새에 먹일 밀랍 덩어리가 필요하다.'},
   ],
+  orchardfold: [
+    {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 8, rewardItemId: 'item.town.trade-cider',
+      name: '허수아비 기둥 묶음줄 보충', desc: '가을바람에 허수아비 기둥 매듭이 삭았다. 질긴 삼줄을 가져다주면 수선공이 첫물 사과즙을 내준다.'},
+    {reqItemId: 'item.field.winter-flour', reqItemName: '겨울밀가루', reqQty: 1, coins: 7, rewardItemId: 'item.town.honey-fruit',
+      name: '압착기 일꾼 새참 밀가루 조달', desc: '수확철 새참으로 구울 밀가루가 모자란다. 맷돌골 겨울밀가루 한 봉이면 충분하다.'},
+    {reqItemId: 'item.town.trade-rivet', reqItemName: '노을쇠 단조 리벳 묶음', reqQty: 1, coins: 15, rewardItemId: 'item.town.trade-waxcloth',
+      name: '압착기 나사틀 리벳 교체', desc: '압착기 나사틀을 잡아 주던 리벳이 헐거워졌다. 노을쇠 리벳 한 묶음을 구해 오면 밀랍 천으로 사례한다.'},
+    {reqItemId: 'item.town.herb-bundle', reqItemName: '약초 다발', reqQty: 1, coins: 9, rewardItemId: 'item.town.sugar-drop',
+      name: '벌통 연기용 약초 납품', desc: '벌을 달랠 연기를 피울 마른 약초가 떨어졌다. 약초 다발 하나를 벌통 언덕에 가져다 달라.'},
+  ],
   tower0: [
     {reqItemId: 'item.ore.copper', reqItemName: '구리 원석', reqQty: 1, coins: 10, rewardItemId: 'item.town.health',
       name: '초행 등반가 장비 보수용 원석', desc: '탑 1~10층에서 캔 구리 원석을 길드 보급대에 납품하면 즉시 정산해 준다.'},
@@ -191,6 +205,14 @@ const TOWN_WORK_POOLS = {
       desc: '물 위 집을 잇는 밧줄 다리가 흔들린다. 말뚝 묶음을 당겨 단단히 고정해 달라.'},
     {name: '물밑 떠내려온 약초 바구니 건지기', stat: 'LUK', coins: 11, rewardItemId: 'item.town.chamomile-tea',
       desc: '정원 수로 어딘가에 걸린 약초 바구니를 찾아 건져 오면 넉넉히 사례한다.'},
+  ],
+  orchardfold: [
+    {name: '사과 저장굴 상자 쌓기', stat: 'STR', coins: 9, rewardItemId: 'item.town.trade-cider',
+      desc: '수확한 사과 상자가 헛간 앞에 쌓였다. 마루 밑 저장굴까지 날라 멍들지 않게 쌓아 달라.'},
+    {name: '분봉 벌 떼 행방 살피기', stat: 'WIS', coins: 10, rewardItemId: 'item.town.honey-fruit',
+      desc: '아침에 벌통 하나에서 벌 떼가 나갔다. 날갯소리를 따라가 어느 나무에 모였는지 찾아 달라.'},
+    {name: '바랜 외투 솔기 손질', stat: 'DEX', coins: 9, rewardItemId: 'item.town.hemp-cord',
+      desc: '허수아비 외투 몇 벌의 솔기가 터졌다. 주인이 돌아와 입을 수 있게 단단히 기워 달라.'},
   ],
   tower0: [
     {name: '마른 우물 광장 게시판 정리', stat: 'INT', coins: 9, rewardItemId: 'item.town.flare',
@@ -278,7 +300,7 @@ export function dailyBoardQuestsForPlace(state, place = state.place) {
   }
 
   // Daily #2: Town courier OR local work / expedition survey
-  if (TOWN_PLACES.includes(place)) {
+  if (BOARD_TOWNS.includes(place)) {
     const useCourier = (hashSeed(seed, 23) % 2) === 0;
     if (useCourier) {
       const target = otherTown(place, seed, 29);
@@ -582,7 +604,7 @@ export function rollArrivalBoardQuests(state, place = state.place) {
       steps: [`${time.period} 순찰 완료`],
       reasonTag: `${time.period} 현장 의뢰`,
     });
-  } else if (TOWN_PLACES.includes(place)) {
+  } else if (BOARD_TOWNS.includes(place)) {
     const dest = otherTown(place, seed, 163);
     const destName = placeById[dest].name;
     pool.push({

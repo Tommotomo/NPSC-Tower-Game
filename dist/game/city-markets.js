@@ -79,6 +79,24 @@ export const cityMarkets = {
       description:'어제의 수위 표시가 씻겨 나갔다. 뱃전 상인이 오늘 물깊이와 돌턱 모양을 따로 남겨 달라고 청한다.',
       objective:'물버들뜰에서 수심 막대와 표식용 점토를 사용한 뒤 뱃전 장터에서 장부를 돌려준다.'},
   },
+  orchardfold: {
+    merchant:'압착기 헛간 매대',
+    items:[
+      {key:'orchard-honey',name:'벌꿀 단지',price:3,category:'재료',subcategory:'식재료·곡물',
+        description:'벌통 언덕에서 빈 벌통 안쪽에 꿀을 발라, 외투 속에 자리 잡은 벌 떼가 옮겨 갈 새 집을 마련한다.',
+        finding:'꿀 냄새가 퍼지자 외투 소매에 매달렸던 벌들이 한 줄로 빈 벌통 입구를 찾아 들어갔다. 양봉가가 외투를 흔들지 않고 허수아비에서 벗겨 냈다.'},
+      {key:'scarecrow-straw',name:'허수아비 짚단',price:2,category:'재료',subcategory:'섬유·부자재',
+        description:'허수아비 둑에서 주저앉은 허수아비 몸통에 새 짚을 채워, 바랜 외투가 어깨에서 흘러내리지 않게 한다.',
+        finding:'새 짚을 넣자 외투 어깨가 다시 섰다. 수선공이 소매 끈을 탑 쪽으로 고쳐 묶고, 남은 짚 한 줌을 허수아비 발치에 묶어 두었다.'},
+    ],
+    visit:{id:'orchard-coats',name:'탑 쪽으로 묶인 소매',coins:6,
+      description:'허수아비 수선공이 바랜 외투 하나를 가리킨다. 소매 끈이 풀렸는데 주인 가족이 오늘 둑에 나오지 못했단다. 대신 묶어 주고, 압착기 헛간에서 그 집 순번 이야기도 들어 달라고 한다.',
+      objective:'사과울 허수아비 둑에서 외투 소매를 다시 묶고, 압착기 헛간에서 비어 있는 순번 이야기를 들은 뒤 보고한다.',
+      steps:[['허수아비 둑에서 소매 다시 묶기','coat-sleeve'],['압착기 순번판의 빈 칸 이야기 듣기','empty-peg']]},
+    supply:{id:'orchard-swarm',name:'외투 속의 벌 떼',coins:7,
+      description:'분봉한 벌 떼가 허수아비 외투 속에 집을 지었다. 외투 주인 가족은 벌을 쫓고 싶지 않다며, 벌이 스스로 옮겨 가게 해 달라고 부탁한다.',
+      objective:'사과울에서 벌꿀 단지와 허수아비 짚단을 각각 사용한 뒤 압착기 헛간 매대에 알린다.'},
+  },
 };
 
 // Offers reference the canonical bag item so tools retain their field actions
@@ -176,6 +194,10 @@ const tradeLotus = localItem('trade-lotus','수몰정원 연꽃 찻잎',7,'식�
   '물버들뜰의 맑은 물가에서 딴 찻잎. MP 5 회복, 선물(+3)과 원거리 교역에 모두 좋다.',{originPlace:'floodgarden',effect:{resource:'mp',amount:5},giftBonus:3});
 const tradeGlass = localItem('trade-glass','초록 유리구슬 함',9,'기념품','선물·기념품',
   '수몰정원 빛을 닮은 유리구슬 상자. 타 지역 교역과 선물(+4)에 쓰인다.',{originPlace:'floodgarden',giftBonus:4});
+const tradeCider = localItem('trade-cider','사과울 첫물 사과즙',6,'식료품','차·음료',
+  '압착기 첫 순번에 짠 맑은 사과즙. MP 4 회복, 선물(+3)과 원거리 교역에 모두 좋다.',{originPlace:'orchardfold',effect:{resource:'mp',amount:4},giftBonus:3});
+const tradeWaxCloth = localItem('trade-waxcloth','벌통 언덕 밀랍 천',6,'재료','섬유·부자재',
+  '사과울 벌집 밀랍을 먹인 천. 종문성 화덕이 빵을 쌀 때 쓰며, 다른 마을 상인이 좋은 값에 사 간다.',{originPlace:'orchardfold'});
 const tradeMap = localItem('trade-map','원정대 초행 지도집',6,'문서·단서','장부·서적',
   '0층 길드에서 펴낸 층별 주의사항 요약집. 바깥 마을 수집가들이 비싸게 산다.',{originPlace:'tower0'});
 const tradeChalk = localItem('trade-chalk','형광 분필 묶음',5,'소모품','조사·기록용',
@@ -322,6 +344,30 @@ const townStores = {
       catalogOffer('item.manual.VIT'),
     ]),
   ],
+  orchardfold:[
+    general('압착기 헛간 잡화점',
+      [health,mana,honeyFruit,barleyRation,beeswax,hempCord,herbBundle],
+      [potion('cider','사과즙 포션',5,'hp',8),bandage,sugarDrop,waterproofWax]),
+    equipment('허수아비 수선 가게',[
+      weapon('창',7),
+      armor('orchard-smock','과수원 덧옷',5,'가지에 걸려도 찢어지지 않게 어깨와 팔꿈치를 두 겹으로 기운 작업 덧옷.'),
+      armor('beekeeper-veil','양봉 망사 두건',8,'벌통을 옮길 때 쓰는 촘촘한 망사 두건. 얼굴을 가려도 앞이 잘 보인다.'),
+      charm('apple-seed-charm','사과씨 소원 주머니',4,'아이들이 떠나는 등반자의 주머니에 넣어 주는 사과씨를 작은 천 주머니에 꿰맸다.'),
+      charm('press-peg','순번 나무못 목걸이',6,'압착기 순번판의 나무못을 깎아 만든 목걸이. 돌아올 차례를 잊지 말라는 뜻이다.'),
+    ]),
+    special('벌통 언덕 꿀방',[
+      catalogOffer('item.gift.honey-cake'),
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.caramel-box'),
+      catalogOffer('item.gift.knit-basket'),
+      catalogOffer('item.gift.plush-doll'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.gift.twin-knot'),
+      catalogOffer('item.manual.VIT'),
+      catalogOffer('item.manual.LUK'),
+    ]),
+  ],
   tower0:[
     general('마른 우물 원정 잡화점',
       [health,mana,rope,repairKit,windBalm,signalFlare,honeyFruit],
@@ -388,10 +434,12 @@ export const townLocalExtras = {
   redforge: {merchant: cityMarkets.redforge.merchant, offers: [tradeRivet, tradeIngot]},
   sailport: {merchant: cityMarkets.sailport.merchant, offers: [tradeSail, tradeSalt]},
   floodgarden: {merchant: cityMarkets.floodgarden.merchant, offers: [tradeLotus, tradeGlass]},
+  orchardfold: {merchant: cityMarkets.orchardfold.merchant, offers: [tradeCider, tradeWaxCloth]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
-const ROUTE_ORDER = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+// 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
+const ROUTE_ORDER = ['orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

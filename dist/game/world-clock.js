@@ -489,10 +489,16 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
     ...(calendarKind ? {calendarKind,calendarTime} : {}), ...(correctNarratedDate ? {correctNarratedDate} : {})};
 }
 
+// 도시 사이 한 구간은 기본 30분이다. 탑 바깥 들녘처럼 걸어서 오래 걸리는 구간만 따로 적는다.
+const LONG_LEGS = new Map([['bellgate|orchardfold', 90]]);
+function legMinutes(a,b) {
+  return LONG_LEGS.get([a,b].sort().join('|')) ?? WORLD_MINUTES.travel;
+}
+
 export function travelMinutes(from,to,route) {
   const viaEntrance = from === 'tower0' && to === 'tower1' || from === 'tower1' && to === 'tower0';
-  const legs = route?.length > 1 ? route.length-1 : viaEntrance ? 2 : 1;
-  return legs * WORLD_MINUTES.travel;
+  if (route?.length > 1) return route.slice(1).reduce((sum,place,index)=>sum+legMinutes(route[index],place),0);
+  return viaEntrance ? 2 * WORLD_MINUTES.travel : legMinutes(from,to);
 }
 
 // The committed journal in v1 slots has no timestamps. Read one charge per

@@ -4,7 +4,7 @@ import {canEnterFloor, floorByNumber, isFloorRecorded} from '../game/tower-db.js
 import {travelExits,visitedTravelRoute} from '../game/travel-exits.js';
 
 const signposts = new Set(['hall','bellgate','tower0','forestEntrance']);
-const rpFocusPlaces = new Set(['bellgate','redforge','sailport','floodgarden','tower0','forestEntrance']);
+const rpFocusPlaces = new Set(['bellgate','redforge','sailport','floodgarden','orchardfold','tower0','forestEntrance']);
 
 export function mapPlaces(state, current = state?.place || 'bellgate') {
   const known = new Set([current,...placeById[current].exits,...(state?.discovered || []),...(state?.visited || [])]);
@@ -42,10 +42,11 @@ const towerPoints = {
   redforge: [622, 198],
   sailport: [622, 76],
   floodgarden: [196, 76],
+  orchardfold: [196, 198],
 };
 const expeditionPoints = {
   tower1: [190, -14], forestEntrance: [190, 105], tower0: [145, 222], bellgate: [388, 222],
-  redforge: [622, 222], sailport: [622, 86], floodgarden: [388, 86],
+  redforge: [622, 222], sailport: [622, 86], floodgarden: [388, 86], orchardfold: [505, 150],
   prep: [145, 366], hall: [388, 366], gate: [622, 366],
 };
 export const mapZoomLevels = Object.freeze([0.2, 0.4, 0.6, 0.8, 1, 1.5, 2]);
