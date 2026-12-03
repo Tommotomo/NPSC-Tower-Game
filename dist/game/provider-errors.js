@@ -31,7 +31,7 @@ export function classifyProviderBadRequest(data) {
       /\bcredit balance (?:is )?too low\b|\binsufficient (?:credits?|balance)\b|\bcredits? (?:balance )?(?:is |are )?exhausted\b/i.test(message)) code='insufficient_credit';
   else if (hasCode('enforced_spend_limit_reached','spend_limit_reached','billing_hard_limit_reached') ||
       /\bspend(?:ing)? limit\b|\bmonthly (?:spend|usage) (?:limit|cap)\b|\bbudget (?:has been )?exceeded\b/i.test(message)) code='spend_limit';
-  else if (hasCode('schema_too_complex') || /\bschema\b[\s\S]{0,120}\b(?:too complex|complexity limit|compilation (?:timed out|timeout))\b|\b(?:too many|maximum number of) (?:union types?|optional parameters?)\b|\bgrammar (?:size|complexity)\b[\s\S]{0,60}\b(?:exceed|limit)/i.test(message)) code='schema_too_complex';
+  else if (hasCode('schema_too_complex') || /\bschema\b[\s\S]{0,120}\b(?:too complex|complexity limit|compilation (?:timed out|timeout))\b|\b(?:too many|maximum number of) (?:union types?|optional parameters?)\b|\bcompiled grammar (?:is )?too large\b|\bgrammar (?:size|complexity)\b[\s\S]{0,60}\b(?:exceed|limit)/i.test(message)) code='schema_too_complex';
   else if (hasCode('invalid_json_schema','unsupported_response_format','unsupported_schema') ||
       /\b(?:schema|output_config|output_format|output format|response_format|structured outputs?|json_schema)\b[\s\S]{0,160}\b(?:unsupported|not supported|invalid|not permitted|not allowed|extra inputs)\b|\b(?:unsupported|invalid|does not support|not supported)\b[\s\S]{0,80}\b(?:schema|output_config|output_format|output format|response_format|structured outputs?|json_schema)\b/i.test(message)) code='unsupported_schema';
   else if (hasCode('context_length_exceeded','input_too_long') ||

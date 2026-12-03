@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readSceneObject} from '../dist/game/scene-response.js';
-import {validateStructuredScene} from '../dist/game/scene-schema.js';
+import {decodeResponseText,sceneResponseSchema,validateStructuredScene} from '../dist/game/scene-schema.js';
 
 const emptyScene=()=>({version:1,scene:[{gm:'여울은 장부를 확인했다.'}],choices:null,
   updates:[],partyEvents:[],questUpdates:[],itemUpdates:[],coinUpdates:[],discoveries:[],travel:null});
@@ -78,4 +78,85 @@ test('Claude empty-string compatibility does not weaken required fields or numer
     change(reply);
     assert.throws(()=>validateStructuredScene(readSceneObject(JSON.stringify(reply))),/형식/);
   }
+});
+
+function wirePacket() {
+  const wire=packet('');
+  wire.scene=[{speaker:'',text:wire.scene[0].gm},{speaker:'여울',text:'확인했어.'}];
+  wire.choices=[];
+  wire.travel=[{destination:'town',evidence:'여울은 마을에 도착했다.'}];
+  wire.updates[0].value={kind:'integer',text:'',integer:0};
+  wire.updates.push({field:'title',value:{kind:'string',text:'0',integer:0},person:'',evidence:'여울의 칭호는 0이다.'});
+  wire.itemUpdates[0].effect=[];
+  wire.itemUpdates[1].effect=[{resource:'hp',amount:3}];
+  wire.questUpdates[0].step=[{kind:'integer',text:'',integer:0}];
+  wire.questUpdates[0].coins=[0];
+  wire.questUpdates[0].rewardItem=[{...wire.questUpdates[0].rewardItem,effect:[]}];
+  wire.questUpdates[1].step=[{kind:'string',text:'0',integer:0}];
+  wire.questUpdates[1].coins=[];
+  wire.questUpdates[1].rewardItem=[{...wire.questUpdates[1].rewardItem,effect:[{resource:'mp',amount:4}]}];
+  return wire;
+}
+
+const decode=(wire,context={})=>JSON.parse(decodeResponseText(JSON.stringify(wire),'anthropic',sceneResponseSchema(JSON.stringify(context))));
+
+test('Claude union-free packets decode narration, dialogue, zero values, typed steps and nested rewards',()=>{
+  const expected=packet('');
+  expected.scene.push({speaker:'여울',text:'확인했어.'});
+  expected.travel={destination:'town',evidence:'여울은 마을에 도착했다.'};
+  expected.updates.push({field:'title',value:'0',person:'',evidence:'여울의 칭호는 0이다.'});
+  expected.questUpdates[0].step=0;
+  expected.questUpdates[1].step='0';
+  expected.questUpdates[1].coins=null;
+  for (const focus of [false,true]) {
+    const wire=wirePacket(),answer=structuredClone(expected);
+    if (focus) {delete wire.choices;delete answer.choices;}
+    assert.deepEqual(decode(wire,{rpFocus:focus}),answer);
+    assert.equal(validateStructuredScene(answer),true);
+  }
+});
+
+test('Claude absent values preserve null separately from empty choices and zero',()=>{
+  const wire=wirePacket();
+  wire.travel=[];
+  wire.questUpdates[0].step=[];
+  wire.questUpdates[0].rewardItem=[];
+  for (const [choices,expected] of [[[],null],[[[]],[]],[[['문을 연다.','기다린다.']],['문을 연다.','기다린다.']]]) {
+    wire.choices=choices;
+    const answer=decode(wire);
+    assert.deepEqual(answer.choices,expected);
+    assert.equal(answer.travel,null);
+    assert.equal(answer.questUpdates[0].step,null);
+    assert.equal(answer.questUpdates[0].rewardItem,null);
+    assert.equal(answer.questUpdates[0].coins,0);
+    assert.equal(answer.questUpdates[0].completed,false);
+  }
+});
+
+test('Claude decoding rejects ambiguous wrappers and malformed data before discarding any fields',()=>{
+  for (const change of [
+    wire=>delete wire.version,
+    wire=>{wire.extra=true;},
+    wire=>{wire.scene[0].gm='중복 지문';},
+    wire=>{wire.travel.push(wire.travel[0]);},
+    wire=>{wire.choices=[[],[]];},
+    wire=>{wire.questUpdates[0].coins=[0,1];},
+    wire=>{wire.questUpdates[0].step.push(wire.questUpdates[0].step[0]);},
+    wire=>{wire.questUpdates[0].rewardItem.push(wire.questUpdates[0].rewardItem[0]);},
+    wire=>{wire.itemUpdates[1].effect.push(wire.itemUpdates[1].effect[0]);},
+    wire=>{wire.updates[0].value.kind='number';},
+    wire=>{wire.updates[0].value.text='혼합 값';},
+    wire=>{wire.updates[1].value.integer=1;},
+    wire=>{wire.updates[0].value.integer=0.5;},
+    wire=>{wire.questUpdates[0].coins=[-1];},
+    wire=>{wire.itemUpdates[1].effect[0].amount=0;},
+  ]) {
+    const wire=wirePacket();change(wire);
+    assert.throws(()=>decode(wire),/형식/);
+  }
+  assert.throws(()=>decodeResponseText('{','anthropic',sceneResponseSchema('{}')),/형식/);
+  const opening={title:'첫 만남',scene:[{speaker:'',text:'문이 열렸다.'}],choices:['말을 건다.','주변을 본다.']};
+  assert.deepEqual(decode(opening,{responseKind:'opening'}),{...opening,scene:[{gm:'문이 열렸다.'}]});
+  for (const provider of ['openai','openrouter','gemini']) assert.equal(decodeResponseText('unchanged',provider,sceneResponseSchema('{}')),'unchanged');
+  assert.equal(decodeResponseText('guide','anthropic',null),'guide');
 });

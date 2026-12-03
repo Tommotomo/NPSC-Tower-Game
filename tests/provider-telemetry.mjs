@@ -11,6 +11,10 @@ import {createTestD1} from './support/game-test-d1.mjs';
 const key='test-private-credential',system='탑의 규칙',prompt='비가 갠 길을 살핀다.',instruction='짧게 서술한다.';
 const model='test-model', responseModel='test-model-release';
 const answer='{"gm":"발자국이 드러난다."}';
+const claudeScene={version:1,scene:[{gm:'발자국이 드러난다.'}],choices:null,
+  updates:[],partyEvents:[],questUpdates:[],itemUpdates:[],coinUpdates:[],discoveries:[],travel:null};
+const claudeAnswer=JSON.stringify(claudeScene);
+const claudeWire=JSON.stringify({...claudeScene,scene:[{speaker:'',text:claudeScene.scene[0].gm}],choices:[],travel:[]});
 const blank={input:null,output:null,total:null};
 const expected={input:50,output:12,total:62};
 const openUsage={prompt_tokens:50,completion_tokens:12,total_tokens:62,
@@ -20,10 +24,10 @@ const claudeInput={input_tokens:30,cache_read_input_tokens:15,cache_creation_inp
 const googleUsage={promptTokenCount:47,toolUsePromptTokenCount:3,cachedContentTokenCount:20,
   candidatesTokenCount:8,thoughtsTokenCount:4,totalTokenCount:62};
 
-function packets(provider) {
+function packets(provider,{guide=false}={}) {
   if (provider==='gemini') return [{modelVersion:responseModel,candidates:[{content:{parts:[{text:answer}]},finishReason:'STOP'}],usageMetadata:googleUsage}];
   if (provider==='anthropic') return [{type:'message_start',message:{model:responseModel,usage:claudeInput}},
-    {type:'content_block_delta',delta:{type:'text_delta',text:answer}},
+    {type:'content_block_delta',delta:{type:'text_delta',text:guide ? answer : claudeWire}},
     {type:'message_delta',usage:{output_tokens:9}},{type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:12}}];
   return [{model:responseModel,choices:[{delta:{content:answer},finish_reason:'stop'}]}, {choices:[],usage:openUsage}];
 }
@@ -32,7 +36,7 @@ function stream(packets) {
 }
 function jsonReply(provider) {
   if (provider==='gemini') return packets(provider)[0];
-  if (provider==='anthropic') return {model:responseModel,content:[{type:'text',text:answer}],stop_reason:'end_turn',usage:{...claudeInput,output_tokens:12}};
+  if (provider==='anthropic') return {model:responseModel,content:[{type:'text',text:claudeWire}],stop_reason:'end_turn',usage:{...claudeInput,output_tokens:12}};
   return {model:responseModel,choices:[{message:{content:answer},finish_reason:'stop'}],usage:openUsage};
 }
 function local(fetcher) {
@@ -45,6 +49,7 @@ for (const provider of ['openai','openrouter','anthropic','gemini']) {
     const events=[];
     const onTelemetry=event=>events.push(event);
     const merged=systemWithInstructions(system,instruction);
+    let sentSystem;
     const fetcher=async (_url,options)=>{
       const sent=JSON.parse(options.body);
       const schema=provider==='gemini' ? sent.generationConfig.responseJsonSchema
@@ -53,13 +58,16 @@ for (const provider of ['openai','openrouter','anthropic','gemini']) {
       assert.equal(schema.additionalProperties,false);
       if (provider==='openrouter') assert.equal(sent.provider.require_parameters,true);
       if (provider==='openai' && sent.stream) assert.equal(sent.stream_options.include_usage,true);
-      if (provider==='gemini') assert.equal(sent.systemInstruction.parts[0].text,merged);
-      else assert.equal(sent.system || sent.messages[0].content,merged);
+      sentSystem=provider==='gemini' ? sent.systemInstruction.parts[0].text : sent.system || sent.messages[0].content;
+      if (provider==='anthropic') {
+        assert.ok(sentSystem.startsWith(merged+'\n\n[Claude 전송 형식]'));
+        assert.match(sentSystem,/scene의 모든 문단은 \{speaker,text\}/);
+      } else assert.equal(sentSystem,merged);
       return new Headers(options.headers).get('accept')==='text/event-stream' ? stream(packets(provider)) : Response.json(jsonReply(provider));
     };
     const selected=provider==='gemini' ? 'models/'+model : model;
     const hosted=await generateModelScene({provider,model:selected,key,system:merged,prompt,onTelemetry},fetcher);
-    assert.deepEqual(events[0],{phase:'sent',provider,model,system:merged,prompt,maxOutput:4096,usage:blank,usageFinal:false});
+    assert.deepEqual(events[0],{phase:'sent',provider,model,system:sentSystem,prompt,maxOutput:4096,usage:blank,usageFinal:false});
     const receipt={...events[0],phase:'usage',responseModel,usage:expected,usageFinal:true};
     assert.deepEqual(hosted.telemetry,receipt);
     if (provider==='anthropic') {
@@ -71,7 +79,7 @@ for (const provider of ['openai','openrouter','anthropic','gemini']) {
     await client.saveInstructions(instruction);
     events.length=0;
     const direct=await client.generate({system,prompt},{onTelemetry});
-    assert.equal(direct.text,answer);
+    assert.equal(direct.text,provider==='anthropic' ? claudeAnswer : answer);
     assert.deepEqual(direct.telemetry,receipt);
     assert.equal(events.length,2);
     assert.equal(JSON.stringify(events).includes(key),false);
@@ -173,7 +181,10 @@ test('서버는 계측을 요청한 세션에 실제 개인 지침을 보내고 
   await saveSettings(env,user,{provider:'anthropic',model,key});
   await saveInstructions(env,user,instruction);
   let fail=false;
-  t.mock.method(globalThis,'fetch',async()=>fail ? Response.json({error:{message:key}},{status:401}) : stream(packets('anthropic')));
+  t.mock.method(globalThis,'fetch',async(_url,options)=>{
+    const sent=JSON.parse(options.body);
+    return fail ? Response.json({error:{message:key}},{status:401}) : stream(packets('anthropic',{guide:!sent.output_config}));
+  });
   const call=async(path,inspect,accept='application/x-ndjson')=>handleModelRequest(await signedRequest(new Request('https://game.test/api/game-model/'+path,{
     method:'POST',headers:{'oai-authenticated-user-id':user,'Content-Type':'application/json',Accept:accept,
       ...(inspect ? {'X-Game-Model-Telemetry':'1'} : {})},body:JSON.stringify({system,prompt}),
@@ -181,7 +192,8 @@ test('서버는 계측을 요청한 세션에 실제 개인 지침을 보내고 
   const lines=async response=>(await response.text()).trim().split('\n').map(line=>JSON.parse(line));
   const [sent,...records]=await lines(await call('scene',true));
   assert.equal(sent.type,'telemetry');
-  assert.equal(sent.telemetry.system,systemWithInstructions(system,instruction));
+  assert.ok(sent.telemetry.system.startsWith(systemWithInstructions(system,instruction)+'\n\n[Claude 전송 형식]'));
+  assert.match(sent.telemetry.system,/scene의 모든 문단은 \{speaker,text\}/);
   const terminal=records.pop();
   assert.ok(records.length>0 && records.length<=2);
   for (const update of records) {
@@ -189,10 +201,10 @@ test('서버는 계측을 요청한 세션에 실제 개인 지침을 보내고 
     assert.equal(update.telemetry.system,undefined);
     assert.equal(update.telemetry.prompt,undefined);
   }
-  assert.equal(terminal.text,answer);
+  assert.equal(terminal.text,claudeAnswer);
   assert.deepEqual(terminal.telemetry.usage,expected);
   assert.equal((await (await call('guide',true,'application/json')).json()).telemetry.system,system);
-  assert.deepEqual(await lines(await call('scene',false)),[{text:answer,provider:'anthropic',model}]);
+  assert.deepEqual(await lines(await call('scene',false)),[{text:claudeAnswer,provider:'anthropic',model}]);
   fail=true;
   const error=(await lines(await call('scene',true))).at(-1);
   assert.equal(error.code,'invalid_key');

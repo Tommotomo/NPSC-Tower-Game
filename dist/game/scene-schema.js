@@ -35,29 +35,89 @@ export function sceneResponseSchema(prompt) {
   return object(fields);
 }
 
-// Anthropic permits at most 16 union parameters. Empty strings already represent
-// absent text in the game, so narrow only string|null fields on its wire schema.
-// Keep numeric/object nulls and the canonical validator unchanged.
+// Even schemas below Anthropic's 16-union limit can exceed its compiled grammar
+// size limit. Use a union-free wire representation, then validate and decode it
+// back to the canonical contract before any scene can reach the game.
+const scalar = object({kind:choice(['string','integer']),text,integer});
+const sceneRow = object({speaker:text,text});
+const isSceneRow = schema => schema.anyOf?.length===2 &&
+  schema.anyOf[0].properties?.gm && schema.anyOf[1].properties?.speaker;
+const withoutNull = schema => schema.anyOf?.find(option=>option.type==='null') &&
+  schema.anyOf.find(option=>option.type!=='null');
+const isScalar = schema => schema.anyOf?.length===2 &&
+  ['string','integer'].every(type=>schema.anyOf.some(option=>option.type===type));
+
 function anthropicSchema(schema) {
-  if (Array.isArray(schema)) return schema.map(anthropicSchema);
   if (!schema || typeof schema!=='object') return schema;
-  if (schema.anyOf?.length===2 && ['string','null'].every(type=>
-    schema.anyOf.some(option=>option.type===type && Object.keys(option).length===1))) {
-    const {anyOf,...annotations}=schema;
-    return {...annotations,type:'string',description:[schema.description,
-      'Use an empty string when this value is absent or not applicable.'].filter(Boolean).join(' ')};
+  if (isSceneRow(schema)) return {...sceneRow,
+    description:'One paragraph. Narration uses speaker="" and text for the narration; dialogue uses the speaker name and text for the spoken words.'};
+  const value=withoutNull(schema);
+  if (value) {
+    if (value.type==='string') return {...text,description:'Use an empty string when absent.'};
+    return {...list(anthropicSchema(value)),description:'Optional single value: [] means absent/null; [value] means present. At most one element. If the value is an array, wrap the whole array as one element.'};
   }
+  if (isScalar(schema)) return {...scalar,
+    description:'A typed value. Integer: {kind:"integer",text:"",integer:7}. String: {kind:"string",text:"value",integer:0}. The unused field must be empty/zero.'};
+  if (Array.isArray(schema)) return schema.map(anthropicSchema);
   return Object.fromEntries(Object.entries(schema).map(([key,value])=>[key,anthropicSchema(value)]));
 }
 
+const anthropicFormatInstructions='\n\n[Claude 전송 형식] 앞의 JSON 예시는 게임 내부 형식이다. 실제 출력은 제공된 JSON Schema를 따른다. '
+  +'scene의 모든 문단은 {speaker,text}이며 지문은 speaker를 빈 문자열로, 대사는 인물 이름으로 쓴다. gm 키는 출력하지 않는다. '
+  +'선택적 문자열은 빈 문자열로 쓴다. travel, effect, rewardItem, questUpdates의 coins와 step은 없으면 [], 있으면 값 하나를 감싼 [값]이다. '
+  +'일반 장면의 choices는 없으면 [], 있으면 [["선택1","선택2"]]다. 첫 장면의 choices는 스키마대로 ["선택1","선택2"]이며 RP 집중에서는 choices를 생략한다. '
+  +'updates의 value와 questUpdates의 step 안의 값은 정수일 때 {kind:"integer",text:"",integer:정수}, 문자열일 때 {kind:"string",text:"문자열",integer:0}이다. '
+  +'선택적 배열에는 값을 최대 하나만 넣는다. 서술·근거·장부에 관한 앞의 규칙은 그대로 따른다.';
+
 export function applyResponseSchema(body, provider, schema) {
   if (provider==='gemini') Object.assign(body.generationConfig,{responseMimeType:'application/json',responseJsonSchema:schema});
-  else if (provider==='anthropic') body.output_config={format:{type:'json_schema',schema:anthropicSchema(schema)}};
+  else if (provider==='anthropic') {
+    body.output_config={format:{type:'json_schema',schema:anthropicSchema(schema)}};
+    body.system=(body.system || '')+anthropicFormatInstructions;
+  }
   else {
     body.response_format={type:'json_schema',json_schema:{name:'tower_scene_v1',strict:true,schema}};
     if (provider==='openrouter') body.provider={...body.provider,require_parameters:true};
   }
   return body;
+}
+
+function invalidWire() {
+  throw Object.assign(Error('AI 장면 응답 형식 오류 · Claude 전송 형식이 맞지 않아.'),{code:'incomplete_scene',status:502});
+}
+
+function decodeAnthropic(value,schema) {
+  if (isSceneRow(schema)) return value.speaker==='' ? {gm:value.text} : value;
+  const inner=withoutNull(schema);
+  if (inner) {
+    if (inner.type==='string') return value;
+    if (value.length>1) invalidWire();
+    return value.length ? decodeAnthropic(value[0],inner) : null;
+  }
+  if (isScalar(schema)) {
+    if (value.kind==='integer') {
+      if (value.text!=='') invalidWire();
+      return value.integer;
+    }
+    if (value.integer!==0) invalidWire();
+    return value.text;
+  }
+  if (schema.type==='array') return value.map(entry=>decodeAnthropic(entry,schema.items));
+  if (schema.type==='object') return Object.fromEntries(Object.entries(value).map(([key,entry])=>[key,decodeAnthropic(entry,schema.properties[key])]));
+  return value;
+}
+
+export function decodeResponseText(raw,provider,schema) {
+  if (provider!=='anthropic' || !schema) return raw;
+  let wire;
+  try { wire=JSON.parse(raw); } catch { invalidWire(); }
+  if (!conforms(wire,anthropicSchema(schema))) invalidWire();
+  const reply=decodeAnthropic(wire,schema);
+  if (!conforms(reply,schema)) invalidWire();
+  if (Object.hasOwn(schema.properties,'version')) {
+    try { validateStructuredScene(reply); } catch { invalidWire(); }
+  }
+  return JSON.stringify(reply);
 }
 
 // Validate again locally: provider constraints are not a trusted application boundary.

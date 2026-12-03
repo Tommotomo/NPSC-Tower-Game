@@ -1,6 +1,6 @@
 import {characterCount, GUIDE_ALLOWANCE, INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT, SCENE_LIMIT, SYSTEM_LIMIT, systemWithInstructions} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
-import {applyResponseSchema,sceneResponseSchema} from './scene-schema.js';
+import {applyResponseSchema,decodeResponseText,sceneResponseSchema} from './scene-schema.js';
 import {classifyProviderBadRequest,providerErrorMessage} from './provider-errors.js';
 
 const STORAGE_KEY = 'npsc:tower:local-model-settings';
@@ -282,7 +282,8 @@ export function createLocalModelClient({
           [provider === 'openrouter' ? 'max_tokens' : 'max_completion_tokens']: maxOutput,
         };
       }
-      if (!guide) applyResponseSchema(body,provider,sceneResponseSchema(prompt));
+      const responseSchema=guide ? null : sceneResponseSchema(prompt);
+      if (responseSchema) applyResponseSchema(body,provider,responseSchema);
       onStage?.('requesting');
       const sent=fetchProvider(url,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal},send,observer);
       observer?.sent(provider,model,body);
@@ -300,7 +301,7 @@ export function createLocalModelClient({
         const message = guide ? '모델이 캐릭터 가이드를 완성하지 못했어. 같은 답변으로 다시 시도해 줘.' : '모델이 완성된 장면을 보내지 못했어. 같은 장면을 다시 받을 수 있어.';
         throw Object.assign(new Error(message), {code:'incomplete_scene'});
       }
-      return {text,provider,model,...(observer ? {telemetry:observer.latest} : {})};
+      return {text:decodeResponseText(text,provider,responseSchema),provider,model,...(observer ? {telemetry:observer.latest} : {})};
     } catch (error) {
       if (controller.signal.aborted) {
         const timeout=controller.signal.reason==='timeout';

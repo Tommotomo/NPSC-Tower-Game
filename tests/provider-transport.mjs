@@ -7,6 +7,10 @@ const key = 'TEST-KEY-ONLY';
 const system = '일반 장면은 한국어 800~1,500자로 쓴다.';
 const prompt = JSON.stringify({place:'노을쇠',declaration:'쇳소리를 살핀다.'});
 const answer = JSON.stringify({gm:'종지기가 먼저 계단을 가리킨다.',companion:'',choices:['소리를 살핀다.','골목을 걷는다.']});
+const claudeScene={version:1,scene:[{gm:'종지기가 먼저 계단을 가리킨다.'}],choices:['소리를 살핀다.','골목을 걷는다.'],
+  updates:[],partyEvents:[],questUpdates:[],itemUpdates:[],coinUpdates:[],discoveries:[],travel:null};
+const claudeAnswer=JSON.stringify(claudeScene);
+const claudeWire=JSON.stringify({...claudeScene,scene:[{speaker:'',text:claudeScene.scene[0].gm}],choices:[claudeScene.choices],travel:[]});
 const model = 'fixture-v1';
 
 function stream(packets) {
@@ -84,12 +88,13 @@ for (const provider of ['openai','openrouter','anthropic','gemini']) {
       if (provider==='anthropic') {
         assert.equal(headers.get('x-api-key'),key);
         assert.equal(uri.pathname,'/v1/messages');
-        assert.equal(body.system,system);
+        assert.ok(body.system.startsWith(system+'\n\n[Claude 전송 형식]'));
+        assert.match(body.system,/scene의 모든 문단은 \{speaker,text\}/);
         assert.deepEqual(body.messages,[{role:'user',content:prompt}]);
         assert.equal(body.max_tokens,4096);
         return stream([{type:'content_block_delta',delta:{type:'thinking_delta',thinking:'숨은 생각'}},
-          {type:'content_block_start',content_block:{type:'text',text:answer.slice(0,8)}},
-          {type:'content_block_delta',delta:{type:'text_delta',text:answer.slice(8)}},
+          {type:'content_block_start',content_block:{type:'text',text:claudeWire.slice(0,8)}},
+          {type:'content_block_delta',delta:{type:'text_delta',text:claudeWire.slice(8)}},
           {type:'message_delta',delta:{stop_reason:'end_turn'}},{type:'message_stop'}]);
       }
       assert.equal(headers.get('Authorization'),'Bearer '+key);
@@ -99,7 +104,7 @@ for (const provider of ['openai','openrouter','anthropic','gemini']) {
       return stream([{choices:[{delta:{reasoning_content:'숨은 생각',content:answer.slice(0,8)}}]},
         {choices:[{delta:{content:answer.slice(8)},finish_reason:'stop'}]}, '[DONE]']);
     };
-    assert.deepEqual(await generateModelScene({provider,key,model,system,prompt},fetcher),{text:answer,provider,model});
+    assert.deepEqual(await generateModelScene({provider,key,model,system,prompt},fetcher),{text:provider==='anthropic' ? claudeAnswer : answer,provider,model});
     assert.equal(calls,1);
   });
 }

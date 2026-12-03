@@ -28,7 +28,7 @@ test('OpenAI, OpenRouter and Gemini retain the canonical schema, including RP fo
     if (provider==='openrouter') assert.equal(body.provider.require_parameters,true);
   }
 });
-test('Claude schemas stay within union limits without changing the canonical contract',()=>{
+test('Claude schemas remove all grammar branches without changing the canonical contract',()=>{
   function inspect(node,stats={unions:0,optional:0}) {
     if (!node || typeof node!=='object') return stats;
     if (node.anyOf || Array.isArray(node.type)) stats.unions++;
@@ -44,26 +44,24 @@ test('Claude schemas stay within union limits without changing the canonical con
     const body=applyResponseSchema({},'anthropic',schema);
     const wire=JSON.parse(JSON.stringify(body.output_config.format.schema));
     const stats=inspect(wire);
-    assert.ok(stats.unions<=16,'Anthropic permits at most 16 union parameters');
+    assert.equal(stats.unions,0,'even nine unions exceeded the live compiled grammar limit');
     assert.equal(stats.optional,0,'all existing required fields remain required');
     assert.deepEqual(schema,before,'adapting Claude must not mutate shared schema nodes');
     assert.deepEqual(wire.required,schema.required);
-    if (context.responseKind==='opening') {
-      assert.deepEqual(wire,schema);
-      continue;
-    }
+    assert.deepEqual(wire.properties.scene.items.required,['speaker','text']);
+    assert.match(body.system,/Claude 전송 형식/);
+    if (context.responseKind==='opening') continue;
     assert.ok(inspect(schema).unions>16,'the canonical scene still reproduces the original limit violation');
     const quest=wire.properties.questUpdates.items.properties;
-    const originalQuest=schema.properties.questUpdates.items.properties;
     assert.equal(quest.description.type,'string');
     assert.equal(quest.description.anyOf,undefined);
     assert.match(quest.description.description,/empty string/i);
-    assert.equal(quest.rewardItem.anyOf[0].properties.description.type,'string');
-    for (const key of ['coins','step']) assert.deepEqual(quest[key],originalQuest[key]);
-    for (const key of ['choices','travel']) assert.deepEqual(wire.properties[key],schema.properties[key]);
-    assert.deepEqual(wire.properties.updates.items.properties.value,schema.properties.updates.items.properties.value);
-    assert.deepEqual(wire.properties.itemUpdates.items.properties.effect,schema.properties.itemUpdates.items.properties.effect);
-    assert.deepEqual(quest.rewardItem.anyOf[1],{type:'null'});
+    assert.equal(quest.rewardItem.items.properties.description.type,'string');
+    for (const key of ['coins','step','rewardItem']) assert.equal(quest[key].type,'array');
+    assert.equal(wire.properties.travel.type,'array');
+    if (!context.rpFocus) assert.equal(wire.properties.choices.items.type,'array');
+    assert.deepEqual(wire.properties.updates.items.properties.value.properties.kind.enum,['string','integer']);
+    assert.equal(wire.properties.itemUpdates.items.properties.effect.type,'array');
   }
 });
 test('one complete JSON envelope survives a short preface/fence but ambiguous and truncated replies fail',()=>{

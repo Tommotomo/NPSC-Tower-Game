@@ -1,6 +1,6 @@
 import {characterCount, GUIDE_ALLOWANCE, SCENE_LIMIT, SYSTEM_LIMIT} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
-import {applyResponseSchema,sceneResponseSchema} from './scene-schema.js';
+import {applyResponseSchema,decodeResponseText,sceneResponseSchema} from './scene-schema.js';
 import {classifyProviderBadRequest} from './provider-errors.js';
 
 // HTTP adapters for the four API providers supported by the game's model settings.
@@ -244,7 +244,8 @@ async function readScene(provider, response, signal, observer) {
 export async function generateModelScene({provider, key, model, system, prompt, signal,onTelemetry,kind='scene'}, fetcher = fetch) {
   const headers = {...apiHeaders(provider, key), 'Content-Type':'application/json', Accept:'text/event-stream'};
   const {url, body} = sceneRequest(provider, model, system, prompt);
-  if (kind==='scene') applyResponseSchema(body,provider,sceneResponseSchema(prompt));
+  const responseSchema=kind==='scene' ? sceneResponseSchema(prompt) : null;
+  if (responseSchema) applyResponseSchema(body,provider,responseSchema);
   const observer=observeGeneration(onTelemetry,key);
   if (observer && provider==='openai') body.stream_options={include_usage:true};
   try {
@@ -253,7 +254,7 @@ export async function generateModelScene({provider, key, model, system, prompt, 
       observer?.sent(provider,model,body);
       const response=await sent;
       const text=await readScene(provider,response,current,observer);
-      return {text,provider,model,...(observer ? {telemetry:observer.latest} : {})};
+      return {text:decodeResponseText(text,provider,responseSchema),provider,model,...(observer ? {telemetry:observer.latest} : {})};
     });
   } catch (error) {
     if (observer?.latest) error.telemetry=observer.latest;

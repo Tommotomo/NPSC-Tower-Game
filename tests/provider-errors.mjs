@@ -17,6 +17,7 @@ const fixtures=[
   ['spend_limit',{error:{details:{error_code:'enforced_spend_limit_reached'},message:secret}}],
   ['spend_limit',{error:{code:'invalid_request_error',details:{error_code:'enforced_spend_limit_reached'},message:secret}}],
   ['schema_too_complex',upstream('Schema is too complex for compilation.')],
+  ['schema_too_complex',upstream('The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.')],
   ['unsupported_schema',upstream('This model does not support output_config.format.')],
   ['unsupported_schema',upstream('This model does not support structured outputs.')],
   ['unsupported_schema',upstream("For 'array' type, schema property 'maxItems' is not supported.")],
