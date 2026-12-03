@@ -23,7 +23,62 @@ const privateBeat = /혼자(?:서)?\s*(?:있|쉴|쉬|남|걷)|아무도\s*(?:만
 const localRoles = '짐꾼|수레꾼|사공|뱃사공|도선사|항해사|행상|상인|장인|직공|수습공|제분공|종지기|돛지기|경비병?|문지기|안내인|배달부|전령|의무병|치유사|약사|서기|등반자|순례자|여행자|주민|길잡이|채집꾼|재봉사|도공|목수|대장장이|정비공|선원|수리공|탐험가|기록원|학생|점원';
 const roleThenName = new RegExp('(?:'+localRoles+')\\s+([가-힣A-Za-z][가-힣A-Za-z·-]{0,23}?)(?:(?:씨|님)?(?:은|는|이|가|도|만|와|과)\\s|[，,])','gu');
 const nameless = /^(?:그|그녀|그들|그 사람|그 남자|그 여자|상대|상대방|누군가|누구|나|너|우리|당신|이름 모를 .+|주민|행인|사람|NPC)$/iu;
-const ambiguousNames = new Set(['하늘','사랑','파도','새벽','나비','우주','하나']);
+// Given names that are also ordinary words ("혜성이 하늘을 가로질렀다", "이레가 지났다").
+const ambiguousNames = new Set(['하늘','사랑','파도','새벽','나비','우주','하나','혜성','이레','연호','새봄','라온','이한']);
+// "행상 하나가", "짐꾼 둘이", "주민 몇이" count people; they do not name anyone.
+const countWords = /^(?:하나|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열|열둘|스물|한둘|두셋|서넛|너덧|하나둘|몇|몇몇|여럿|여러|여럿이|일부|대부분|모두|전부|다들|몇사람|한명|두명|세명|네명|무리|일행|하나같이|누구|누군가|아무|아무도|다른|또다른|어떤|그중|그들|저들|이들)$/u;
+const countWord = name => countWords.test(String(name).replace(/\s+/gu,''));
+// Speakers and captures that only describe a kind of person or a sound.
+const genericPeople = new RegExp('^(?:'+[
+  '목소리','누군가','누구','사람들','사람','군중','인파','무리','일행','모두','다들','손님','주인','남자','여자','소년','소녀',
+  '노인','노파','아이','아이들','꼬마','청년','아가씨','아저씨','아주머니','할머니','할아버지','낯선\\s*사람','낯선\\s*이',
+  '그림자','형체','인영','기척','방송','안내\\s*방송','확성기','속삭임','외침','함성',
+].join('|')+')$','u');
+export function plausiblePersonName(name) {
+  if (typeof name !== 'string' || !validPartyName(name)) return false;
+  const clean = name.trim();
+  if (castPerson(clean)) return true;
+  return !nameless.test(clean) && !countWord(clean) && !genericPeople.test(clean) &&
+    !new RegExp('^(?:'+localRoles+')$','u').test(clean);
+}
+// Future and guesses: "곧 돌아올 것이다", "지금쯤 공방에 있을 것이다", "올지도 모른다".
+const rieulFinal = Array.from({length:11172},(_,i)=>String.fromCharCode(0xAC00+i)).filter((_,i)=>i%28===8).join('');
+const conjecture = new RegExp('['+rieulFinal+'](?:것(?:이다|이었다|이라|만같|같)|터(?:이다|였다)|모양이다|예정|참이었|지도몰|지도모)|지금쯤|머지않아|텐데|겠(?:지|군|네|다)[.!…]*$|오겠다|가겠다','u');
+const castGender = name => castPerson(name)?.gender || null;
+// "그녀" cannot point at a man in the cast. The prose also uses "그" for women, so it stays open.
+function pronounFits(narrator, person) {
+  const lead = /^(?:(?:이내|잠시\s*뒤|잠시\s*후|곧|그렇게|결국|마침내|그러고는|그리고는)\s*)?(그녀|그)(?:는|가|도)\s/u.exec(narrator);
+  if (!lead) return true;
+  const gender = castGender(person);
+  if (!gender) return true;
+  return lead[1]!=='그녀' || gender!=='남성';
+}
+// A subject that heads a relative clause ("사현서가 챙겨준 코트를 입었다",
+// "사현서와 나눴던 대화가 떠올랐다") describes an object or a memory. That person
+// is not the actor of the main sentence and need not be in the room.
+const relativeVerbToken = new RegExp('^(?:'+[
+  '[가-힣]*(?:준|둔|던|놓은)',
+  '[가-힣]+(?:낸|넨)',
+  '[가-힣]*(?:가져|데려|보내|들고|챙겨|싸|구해|빌려|얻어|사|부쳐)온',
+  '[가-힣]*(?:남|맡|챙|숨|옮|새|넘)긴',
+  '든','[가-힣]*만든',
+  '[가-힣]*(?:고른|그린|빌린|받은|얻은|잃은|입은|맡은|읽은|찾은|잡은|담은|접은|묶은|꽂은|얹은|심은|빚은|엮은|지은|붙인|쓴|보낸|건넨|꺼낸|남긴)',
+  '(?:준비|선물|추천|부탁|약속|말|소개|언급|설명|당부|제안|요청|주문|예약|마련|수선|수리|손질|기록|표시|지시|경고|전달|보관|정리|요리|대접|양보|허락|선택|고백|권유|건의|장담|예언|이야기|얘기|귀띔|조언|충고|처방|배달|포장|장만|구입|작성|번역|설계|제작|수놓|가르쳐|일러)(?:한|했던|하던)',
+].join('|')+')$','u');
+// "건넨 뒤 돌아섰다", "준비한 듯 웃었다": the clause is adverbial and the subject stays the actor.
+const adverbialHead = /^(?:듯|채|대로|척|체|양|만큼|뒤|후|다음|순간|때|동안|김에|참에|덕|탓|길에|사이|즉시|끝에|웃음|적|일|것처럼|마냥)/u;
+// A connective or final ending means the subject's own clause already has its verb.
+const clauseEnd = /(?:다|요|죠|고|며|면서|서|자|지만|는데|니|으니|도록|려고|러|면|어|아|여|해|워|와|과|라)[.,!?…]*$/u;
+
+function headsRelativeClause(rest) {
+  const tokens = rest.trim().split(/\s+/u).filter(Boolean);
+  for (let i=0;i<tokens.length-1;i++) {
+    const token = tokens[i].replace(/[.,!?…，"'“”‘’]+$/u,'');
+    if (relativeVerbToken.test(token)) return !adverbialHead.test(tokens[i+1]);
+    if (clauseEnd.test(tokens[i])) return false;
+  }
+  return false;
+}
 const humanAction = /(?:고개|손|눈|입|짐|지도)(?:을|를)\s*(?:끄덕|저었|들|내밀|흔들|뻗|맞추|떴|열|옮|펼)|말(?:을)?\s*(?:건네|건넸|걸|꺼내|이었)|인사(?:를)?\s*(?:건|나누|했)|(?:미소|목례|웃으며|웃었|속삭|대답|소개했|마주쳤)|서\s*(?:있|있었)|(?:등반자|일행)(?:의)?\s*뒤를?\s*따라/u;
 const biographicalOrAbsent = /(?:유명하|알려져|알려진|불린다|불리는|불렸|출신이|소속이|맡고있다는|지낸다고|살고있다|머문다고|있다고하|있었다고)/u;
 const withCompanion = /(?:함께|같이|나란히|일행과|등반자와)(?:.{0,12})?(?:돌아갔|돌아간|나갔|나섰|떠났|떠나갔|걸어갔|향했|발걸음을|발길을)/u;
@@ -44,6 +99,13 @@ const completed = {
   leave:/(?:동행|합류)(?:을|를)?(?:끝|마[치쳤친]|그만|정리)|(?:일행|대열|무리)(?:에서|을|를)(?:떠|빠|벗어|나와|나온|나왔|이탈)|(?:각자(?:의)?길|제갈길)로(?:향|돌|나|떠|간|갔)|(?:헤어졌|헤어진다|갈라섰|갈라졌)|(?:일행과|등반자와)(?:갈라|작별)/u,
   dismiss:/(?:대화|이야기|인사|만남)(?:를|을)?(?:마[치쳤친]|끝[냈낸난났내]?)|(?:작별|이별)(?:인사)?(?:를|을)?(?:고(?:했|한|하)|나[눈눴]|했|한|하[고며])|(?:헤어졌|헤어진다|갈라섰|갈라졌)|자리를(?:떴|뜬다|떠났|떠난다|떠나갔|비웠)|뒤로하고.{0,22}(?:떠났|떠난다|나섰|나선다|나갔|나간다|발걸음을|발길을|향했|걸어갔|멀어졌|돌아섰|물러났)|(?:골목|거리|가게|공방|여관|식당|천막|방|문|건물|광장|시장|성문|항구|잔교|군중|인파|사람들|모퉁이|어둠|안개|숲|길|시야|눈앞|등뒤|저편|너머|멀리)(?:밖으로|너머로?|속으로?|사이로?|끝으로?|뒤로?|쪽으로?|을|를|에서)?.{0,10}(?:사라졌|사라진다|사라져|멀어졌|멀어진다|멀어져|나갔|나간다|나섰|나선다|돌아갔|돌아간다|떠났|떠나갔|섞여들|스며들)|(?:문|가게|공방|여관|식당|천막|작업대|좌판|수레|방|건물|홀|객실|작업실|대장간)(?:밖으로|을|를|에서)(?:나갔|나간다|나섰|나선다|빠져나갔|떠났|떠난다|물러났|물러난다|벗어났|벗어난다)|(?:자기|자신의|원래|각자의|제갈|집|숙소|방|공방|가게|일터|자리|거처)(?:자리|일터|집|숙소|방|공방|가게|길)?(?:로|으로)(?:돌아갔|돌아간다|향했|떠났|물러났)|(?:인사|작별|손을흔들|고개를끄덕|미소|웃으며|등을돌|뒤돌아|돌아서|자리에서일어나|볼일|용무|시간이|먼저|이만).{0,22}(?:발걸음|발길)(?:을)?(?:돌렸|옮겼)|(?:^|이내|그대로|천천히|조용히|서둘러)(?:발걸음|발길)(?:을)?돌렸|(?:^|(?:뒤돌아|돌아서서?|먼저|조용히|서둘러|천천히|총총히|급히|결국|마침내|이내|그대로|홀연히|말없이|등을돌려|등을돌리고|자리에서일어나|손을흔들(?:고|며)|고개를끄덕이(?:고|며)|인사(?:를)?(?:남기|건네|하)(?:고|며)|미소(?:를)?짓(?:고|으며)|작별인사(?:를)?(?:건네|남기|하)(?:고|며)|배웅을받고).{0,16})(?:떠났|떠나갔|떠난다|떠나간다|물러났|물러갔|물러난다|멀어졌|멀어져갔|멀어진다)(?:다|고|으며|는데)?[.!?…]?$|(?:^|(?:뒤돌아|돌아서서?|먼저|조용히|서둘러|총총히|급히|결국|마침내|이내|그대로|홀연히|말없이|등을돌려|등을돌리고|자리에서일어나|손을흔들(?:고|며)|고개를끄덕이(?:고|며)|인사(?:를)?(?:남기|건네|하)(?:고|며)|미소(?:를)?짓(?:고|으며)|작별인사(?:를)?(?:건네|남기|하)(?:고|며)|배웅을받고|볼일이있다며|용무가있다며).{0,12})(?:돌아갔|돌아간다)(?:다|고|으며|는데)?[.!?…]?$/u,
 };
+// Leaving the room inside the same building ("2층으로 올라갔다", "방으로 들어가 쉬었다").
+const innerExit = '(?:층|계단|위층|아래층|이층|삼층|다락|안쪽|안채|뒤뜰|뒷마당|뒷문|부엌|주방|창고|방|객실|침실|작업실|지하|안방|별채)(?:으로|로|에)?(?:올라갔|올라간다|올라가|내려갔|내려간다|내려가|들어갔|들어간다|들어가|사라졌|사라진다)';
+// A short errand or a promise to return: the person is away, not gone.
+const temporaryLeave = '(?:잠시|잠깐|금방|이따|곧돌아오겠|돌아오겠다|다녀오겠다|다녀오마|다녀올게)(?:.{0,16})(?:자리를비웠|자리를떴|나갔|나섰|나간다|나선다|물러났|사라졌)|(?:길으러|가지러|가져오러|사러|부르러|찾으러|씻으러|확인하러|보러|구하러|챙기러|알아보러)(?:잠시|잠깐)?(?:나갔|나섰|나간다|나선다|자리를떴|자리를비웠|사라졌|다녀)';
+const temporaryAway = new RegExp(temporaryLeave,'u');
+completed.dismiss = new RegExp(completed.dismiss.source+'|'+innerExit+'|'+temporaryLeave,'u');
+
 const intention = {
   join:/(?:동행|합류)(?:을|를)?(?:하(?:자|겠|고|기|기?로)|해(?:요|줘|도|보|주|달|줄|준다)|한(?:다|대)|시작|요청|청(?:한|하)|부탁|제안|수락)|(?:함께|같이)(?:우리|길을|탑을|다음층까지|앞으로|먼저|여길|여정을|여행을)?(?:가(?:자|요|줘|주|기로|겠|도)|갈(?:래|까|게|수|텐)|간다|다니|떠나|걷(?:자|기)|걸어|오르|올라|여행하|이동)|(?:일행|동료)(?:으로|로|에)(?:받아|합류|들어|삼|맞)/u,
   cooperate:/(?:협력|협조|공조)(?:을|를)?(?:하|한|해|부탁|요청|청|제안|수락)|(?:손|힘)(?:을)?(?:보태|보탠|합치|합쳐|합한)|(?:도움|도와|도울)(?:을)?(?:청|받|요청|부탁|줘|주|줄|줄래|달|드|보|게|까|래)|(?:거들어|거들자|거든다|돕겠|돕는다)|(?:같이|함께|둘이|셋이).{0,26}(?:옮|들|밀|민다|조사|고치|수리|찾|수색|받치|잡|작업|정리|돌보)|(?:와|과)(?:수레|들것|짐|상자|작업|수문|단서|밧줄).{0,16}(?:옮|들|밀|민다|조사|살펴|잡)/u,
@@ -88,7 +150,20 @@ function sentences(text) {
 }
 
 function positive(text) {
-  return text && !/[?？]/u.test(text) && !uncertain.test(compact(text));
+  if (!text || /[?？]/u.test(text)) return false;
+  const c = compact(text);
+  return !uncertain.test(c) && !conjecture.test(c);
+}
+
+// "금방 돌아오겠다며 나갔다" contains a future verb, but the leaving itself already happened.
+function settledAway(text) {
+  if (!text || /[?？]/u.test(text)) return false;
+  const c = compact(text);
+  return temporaryAway.test(c) && !/만약|어쩌면|(?:다|라|으)면|지도몰|지도모/u.test(c);
+}
+
+export function awayForNow(text) {
+  return temporaryAway.test(compact(maskSpeech(text || '')));
 }
 
 function happensHere(state,text) {
@@ -127,6 +202,7 @@ function confirmsActor(action,person,narrator,others,physical=completed[action])
       const object=['을','를','에게','한테'].includes(marker[1]);
       if (object && action!=='meet' && !departureAction) continue;
       const rest=tail.slice(marker[0].length);
+      if (!object && headsRelativeClause(rest)) continue;
       const competing=otherSubject.exec(rest);
       // In "수린과 연두가 함께 …" both names govern the physical action.
       const grouped=joint && competing && !rest.slice(0,competing.index).trim();
@@ -157,7 +233,8 @@ function soleNamedSubject(narrator, candidates, playerName) {
     if (person === playerName) continue;
     for (const alias of aliases(person)) {
       const subj = new RegExp('(?:^|[^\\p{L}\\p{N}])'+escape(alias)+'(?:\\s*(?:씨|님))?(?:이|가|은|는|도|만)(?=\\s|[,，]|$)','u');
-      if (subj.test(narrator)) {
+      const hit = subj.exec(narrator);
+      if (hit && !headsRelativeClause(narrator.slice(hit.index+hit[0].length))) {
         subjects.add(person);
         break;
       }
@@ -179,6 +256,7 @@ function confirmsImplicitDeparture(narrator, action='dismiss', acceptDismiss=fal
 // talk beside the player supplies no new meeting there.
 const newMeeting = /마주(?:쳤|친|치|한다|했다)|맞닥[뜨트]|재회(?:했|한|하)|(?:다시|우연히)(?:만났다|만난다|나타났다|나타난다)|(?:저편|건너편|반대편|문안|가게안|골목안|맞은편).{0,18}(?:나타|나오|나왔|다가)/u;
 const followAlong = /뒤(?:를)?따라|뒤따라|뒤따르|뒤따랐|줄곧함께|(?:함께|나란히)(?:따라|걸어왔|도착했|이동했)/u;
+const strongReturn = /다가(?:왔|온|오|선|섰)|나타(?:났|난|나)|들어(?:왔|온|서)|모습을드러|얼굴을내밀|말을(?:걸|건|건넸|건네)|인사(?:를)?(?:건넸|건넨|건네|했|한)|불러세|따라(?:왔|온|붙)|쫓아(?:왔|온)|합류|마주(?:쳤|친|치)|맞닥[뜨트]|재회|앞을가로막|길을막|어깨를(?:두드|짚|붙잡)|손을(?:내밀|붙잡|잡)/u;
 const staysBehind = /배웅|(?:출발지|원래자리|그자리|제자리|뒤쪽|뒤편|그곳|자기자리)(?:에|에서|엔)?(?:그대로)?(?:남|머물)|남아서|남아있|남겨두/u;
 
 export function checkVisitorArrivals(state,gm,absent) {
@@ -199,13 +277,19 @@ export function checkVisitorArrivals(state,gm,absent) {
     }
   }
   const arrived=withTravelPartners([...meetings.keys()],state.player.name);
-  return {unexpected: rpFocus ? undefined : onstage.find(name=>!arrived.includes(name)),meetings};
+  const stray=onstage.filter(name=>!arrived.includes(name));
+  // Only a clear return ("다가왔다", "나타났다", "말을 걸었다") contradicts the earlier parting.
+  // A passing description keeps the answer; the person simply stays off the scene list.
+  const strong=stray.filter(name=>lines.some(({narrator})=>positive(narrator) && identifiesPerson(narrator,name) &&
+    happensHere(state,narrator) && confirmsActor('meet',name,narrator,actors,strongReturn)));
+  return {unexpected: rpFocus ? undefined : strong[0],mentioned: rpFocus ? [] : stray.filter(name=>!strong.includes(name)),meetings};
 }
 
 function evidenceFor(state,action,person,lines,excerpt,gm,others,{acceptDismiss=false}={}) {
   if (excerpt !== undefined && (typeof excerpt!=='string' || excerpt.trim().length<3 || excerpt.length>600 || !gm.includes(excerpt.trim()))) return null;
   const direct = lines.find(({raw,narrator}) => (excerpt===undefined || raw.includes(excerpt.trim()) || excerpt.trim().includes(raw)) &&
-    positive(narrator) && (action==='meet' ? identifiesPerson(narrator,person) : named(narrator,person)) &&
+    (positive(narrator) || action==='dismiss' && settledAway(narrator)) &&
+    (action==='meet' ? identifiesPerson(narrator,person) : named(narrator,person)) &&
     happensHere(state,narrator) && (confirmsActor(action,person,narrator,others) ||
       (acceptDismiss && confirmsActor('dismiss',person,narrator,others))));
   if (direct || (action!=='dismiss' && !(action==='leave' && acceptDismiss))) return direct;
@@ -216,7 +300,8 @@ function evidenceFor(state,action,person,lines,excerpt,gm,others,{acceptDismiss=
     const matchesExcerpt = excerpt===undefined || raw.includes(excerpt.trim()) || excerpt.trim().includes(raw);
     const anyNamed = others.some(name => name && named(narrator,name));
     if (lastSubject === person && matchesExcerpt && !anyNamed && !roleSubjectPattern.test(narrator) &&
-        positive(narrator) && happensHere(state,narrator) && confirmsImplicitDeparture(narrator,action,acceptDismiss)) {
+        positive(narrator) && happensHere(state,narrator) && pronounFits(narrator,person) &&
+        confirmsImplicitDeparture(narrator,action,acceptDismiss)) {
       return line;
     }
     lastSubject = soleNamedSubject(narrator,candidates,state.player?.name);
@@ -328,6 +413,7 @@ function confirmsPresenceInSentence(person, narrator, others) {
       if (!marker) continue;
       const joint = ['와','과','랑','이랑','하고'].includes(marker[1]);
       const rest = tail.slice(marker[0].length);
+      if (headsRelativeClause(rest)) continue;
       const competing = otherSubject.exec(rest);
       const grouped = joint && competing && !rest.slice(0, competing.index).trim();
       const own = (competing && !grouped ? rest.slice(0, competing.index) : rest).trim();
@@ -350,17 +436,21 @@ export function scanScenePresence(state, gm) {
   const playerName = state.player?.name || '';
   const roster = partyRoster(state);
   const candidates = new Set();
+  const knownNames = new Set(roster.known);
   for (const {name} of castCanon) {
-    if (name !== playerName && aliases(name).some(alias => gm.includes(alias))) candidates.add(name);
+    if (name === playerName || !aliases(name).some(alias => gm.includes(alias))) continue;
+    // A stranger is introduced by the full name; a given name alone only refers to someone already met.
+    if (gm.includes(name) || knownNames.has(name)) candidates.add(name);
   }
   for (const name of roster.known) {
-    if (name !== playerName && gm.includes(name)) candidates.add(name);
+    // Older turns may have stored a count word ("하나", "둘") or a generic speaker ("상인") as a person.
+    if (name !== playerName && gm.includes(name) && plausiblePersonName(name)) candidates.add(name);
   }
   const existingAliases = new Set([...candidates].flatMap(name => speakerAliases(name)));
   for (const {narrator} of lines) {
     for (const match of narrator.matchAll(roleThenName)) {
       const name = match[1];
-      if (name && name !== playerName && validPartyName(name) && !nameless.test(name) && !existingAliases.has(name)) {
+      if (name && name !== playerName && plausiblePersonName(name) && !existingAliases.has(name)) {
         candidates.add(name);
       }
     }
@@ -371,19 +461,20 @@ export function scanScenePresence(state, gm) {
   const status = new Map();
   let lastSubject = null;
   for (const {narrator} of lines) {
-    if (positive(narrator) && happensHere(state, narrator)) {
+    const settled = positive(narrator);
+    if ((settled || settledAway(narrator)) && happensHere(state, narrator)) {
       let matchedExplicit = false;
       for (const person of candidateList) {
         if (!identifiesPerson(narrator, person)) continue;
         matchedExplicit = true;
         if (confirmsDepartureInSentence(person, narrator, actors)) {
           status.set(person, 'departed');
-        } else if (confirmsPresenceInSentence(person, narrator, actors)) {
+        } else if (settled && confirmsPresenceInSentence(person, narrator, actors)) {
           status.set(person, 'present');
         }
       }
       if (!matchedExplicit && lastSubject && !actors.some(name => named(narrator, name)) &&
-          !roleSubjectPattern.test(narrator) && confirmsImplicitDeparture(narrator)) {
+          !roleSubjectPattern.test(narrator) && pronounFits(narrator, lastSubject) && confirmsImplicitDeparture(narrator)) {
         status.set(lastSubject, 'departed');
       }
     }
@@ -415,6 +506,7 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
   const accepted=[];
   const rpFocus = state?.ui?.rpFocus === true;
   const lookupOnly = isNonSceneLookup(player);
+  const priorFocus = state.encounter;
   const scanned = scanScenePresence(state, gm);
   const departedByProse = new Set(scanned.departed);
   const modelEvents = Array.isArray(partyEvents) && partyEvents.length>0
@@ -425,10 +517,11 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
   const scannedNames=new Set([...present,...candidates,...residents]);
   if (!lookupOnly) {
     for (const {name} of castCanon) {
-      if ((rpFocus ? aliases(name).some(alias => gm.includes(alias)) : gm.includes(name)) && canAppearHere(state,name)) scannedNames.add(name);
+      const aliasOnly = !gm.includes(name) && aliases(name).some(alias => gm.includes(alias));
+      if ((gm.includes(name) || rpFocus && aliasOnly && roster.known.includes(name)) && canAppearHere(state,name)) scannedNames.add(name);
     }
     if (casting.allowLocal || rpFocus) for (const {narrator} of lines) {
-      for (const match of narrator.matchAll(roleThenName)) if (!nameless.test(match[1])) scannedNames.add(match[1]);
+      for (const match of narrator.matchAll(roleThenName)) if (plausiblePersonName(match[1])) scannedNames.add(match[1]);
     }
   }
   const events=[
@@ -474,6 +567,12 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
       if (action==='meet' && meetings.has(person)) {
         for (const line of state.log.slice(start)) if (line.partyAction==='meet') line.arrivalMeeting=true;
       }
+      if (action==='dismiss' && awayForNow(proof.raw)) {
+        for (const line of state.log.slice(start)) if (line.partyAction==='dismiss') {
+          line.away=true;
+          line.text='잠시 자리 비움 · '+line.person;
+        }
+      }
       confirmedKeys.add(key);
       accepted.push({action,person,evidence:proof.raw});
       if (action==='meet' || action==='dismiss' || action==='leave') {
@@ -481,6 +580,11 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
         for (const name of partyRoster(state).present) present.add(name);
       }
     }
+  }
+  // A newcomer does not take over the conversation unless the player turned to them.
+  if (priorFocus && state.encounter!==priorFocus && partyRoster(state).present.includes(priorFocus) &&
+      !(state.encounter && named(player.text || '',state.encounter))) {
+    state.encounter=priorFocus;
   }
   return accepted;
 }

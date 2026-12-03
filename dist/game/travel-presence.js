@@ -1,6 +1,6 @@
 import {castCanon} from './cast-canon-data.js';
 import {placeById} from './data.js';
-import {checkVisitorArrivals,extractScenePresence,isNonSceneLookup} from './party-events.js';
+import {checkVisitorArrivals,extractScenePresence,isNonSceneLookup,plausiblePersonName} from './party-events.js';
 import {localShopkeepers,partyRoster,resolveSpeakerAlias,withTravelPartners} from './party.js';
 import {floorNpc,floorNpcParted} from './tower-npc.js';
 
@@ -40,7 +40,11 @@ function visitorsInLog(state,lines,place) {
       else visitors.add(line.person);
     }
     if (lookupTurns.has(line.turn)) continue;
-    if (line.role==='companion' && line.speaker) visitors.add(resolveSpeakerAlias(line.speaker,known) || line.speaker);
+    if (line.role==='companion' && line.speaker) {
+      // A generic voice ("상인", "목소리") is not someone who can be left behind.
+      const speaker=resolveSpeakerAlias(line.speaker,known) || line.speaker;
+      if (plausiblePersonName(speaker)) visitors.add(speaker);
+    }
     if (line.role==='gm') for (const person of extractScenePresence(context,line.text)) visitors.add(person);
   }
   visitors.delete(state.player.name);

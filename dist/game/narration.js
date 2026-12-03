@@ -13,7 +13,8 @@ import { isRpFocusMode, setLocation } from './engine.js';
 import { includeScenePeople, localShopkeepers, MAX_PARTY_SIZE, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
 import { addressedPartyName } from './party-story.js';
 import { canAppearHere, encounterCasting } from './encounter-casting.js';
-import { applyPartyEvents, checkVisitorArrivals, isNonSceneLookup, scanScenePresence } from './party-events.js';
+import { applyPartyEvents, checkVisitorArrivals, isNonSceneLookup, plausiblePersonName, scanScenePresence } from './party-events.js';
+import { fadeQuietVisitors, includeNarratedPeople } from './presence-fade.js';
 import {departurePeople, localPeopleAtDeparture} from './travel-presence.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
 import {playResourceValues} from './play-resources.js';
@@ -945,12 +946,15 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   const working = travel ? travel.next : state;
   const before = partyRoster(working);
   const absent = travel ? travel.departurePeople : departurePeople(working);
-  const {unexpected,meetings} = checkVisitorArrivals(working,sheetInquiry ? '' : gmText,absent);
+  const {unexpected,mentioned = [],meetings} = checkVisitorArrivals(working,sheetInquiry ? '' : gmText,absent);
   const next = proseOnly || (!rpFocus && unexpected) ? {...working,log:working.log.slice()} : projectParty(working,current,gmText,parsed.partyEvents,'ai',absent,meetings);
   const receipts = next.log.slice(working.log.length);
   const returned = new Set(receipts.filter(line=>line.arrivalMeeting).map(line=>line.person));
   if (!rpFocus) {
-    const missing = unexpected || [...meetings.keys()].find(name=>!returned.has(name));
+    // A left-behind person who only appears in description stays offstage, but one who speaks has returned.
+    const strayVoice = mentioned.find(name=>parsed.lines.some(line=>line.role==='companion' && line.speaker &&
+      resolveSpeakerAlias(line.speaker.trim(),[name])));
+    const missing = unexpected || strayVoice || [...meetings.keys()].find(name=>!returned.has(name));
     if (missing) {
       if (fixedLocation || proseOnly) throw Error('이전 장소에 남은 인물('+missing+')이 등장했어. 현재 장면을 다시 요청해 줘.');
       // Keep a successfully staged move or player action. This answer cannot
@@ -960,7 +964,7 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     }
   } else if (!proseOnly && meetings.size) {
     const returningNames = [...meetings.keys()].filter(name => !partyRoster(next).present.includes(name));
-    if (returningNames.length) includeScenePeople(next, returningNames);
+    if (returningNames.length) includeNarratedPeople(next, returningNames, {player:current.player, gm:gmText});
   }
   const offstage = rpFocus ? [] : absent.filter(name=>!returned.has(name));
   if (receipts.some(line=>line.partyFullFor)) {
@@ -979,7 +983,10 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     }
     const narratedPresent = scanned.present.filter(name => !offstage.includes(name) && !departedThisTurn.has(name) &&
       (rpFocus || (permitsMagoPresence(next,name) && (!castPerson(name) || before.present.includes(name) || canAppearHere(next,name)))));
-    if (narratedPresent.length) includeScenePeople(next, narratedPresent);
+    if (narratedPresent.length) includeNarratedPeople(next, narratedPresent, {player:current.player, gm:gmText});
+    // Visitors nobody has mentioned for a few turns quietly leave the scene list.
+    const heardSpeakers = parsed.lines.filter(line => line.role === 'companion' && line.speaker).map(line => line.speaker.trim());
+    fadeQuietVisitors(next, {player:current.player, text:gmText, speakers:heardSpeakers});
   }
   const cityPeople = current.aftermath
     .filter(line => line.role === 'system' && line.cityEvent && Array.isArray(line.people))
@@ -1028,9 +1035,10 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   if (rpFocus && !proseOnly && !sheetInquiry) {
     const rosterNow = partyRoster(next).present;
     const spokenNew = [...new Set(lines.filter(line => line.role === 'companion').map(line => line.speaker))]
-      .filter(name => !rosterNow.includes(name) && !departedThisTurn.has(name));
+      // A generic voice ("상인", "목소리", "둘") may speak a line without becoming a person in the roster.
+      .filter(name => !rosterNow.includes(name) && !departedThisTurn.has(name) && plausiblePersonName(name));
     if (spokenNew.length) {
-      includeScenePeople(next, spokenNew);
+      includeNarratedPeople(next, spokenNew, {player:current.player, gm:gmText, spoken:spokenNew});
       if (!next.encounter) next.encounter = spokenNew[0];
     }
   }
