@@ -85,7 +85,7 @@ export function fieldPrompt(field,current,previousTurn,privateLookup) {
 export function dossierSubjects(state,current,addressed) {
   const words=current.player.text;
   const personal=current.aftermath.some(line=>line.topic==='cast.record') ||
-    /어떤\s*사람|예전\s*(?:일|삶)|과거|자라온|살아온|배경|내력|말투|어투|옛날|어릴\s*때/u.test(words);
+    /어떤\s*사람|예전\s*(?:일|삶)|과거|자라온|살아온|배경|내력|말투|어투|옛날|어릴\s*때|고향|출신|태어난|태어났|자란\s*곳|어디\s*사람/u.test(words);
   if (!personal && !/인물|관해|대해/u.test(words)) return new Set();
   const subjectWords=words.replace(/[가-힣·]+(?:에게|한테|더러)\s*|[가-힣·]+(?:아|야)[,，]\s*/gu,' ');
   const stated=subjectWords.match(/([가-힣·]+)(?:에\s*(?:관해|대해)|의\s*(?:말투|어투|과거|배경|사연|기록|내력))/gu) || [];
@@ -99,7 +99,7 @@ export function speakerDossier(person,{fullNames,subjects,words}) {
   if (!person) return null;
   const {speech,voice,...profile}=person;
   if (fullNames.has(person.name) || !person.canon) return profile;
-  const {name,gender,role,canon,progression,craft,appearance,manner,relationships}=profile;
+  const {name,gender,role,canon,progression,craft,appearance,manner,relationships,hometown}=profile;
   // Literal topic terms can be any prop, field of work or story detail in
   // the canon (e.g. 수정 → 수정판). Always retain the introductory paragraph.
   const terms=(words.match(/[가-힣A-Za-z0-9]+/gu) || [])
@@ -107,5 +107,5 @@ export function speakerDossier(person,{fullNames,subjects,words}) {
     .filter(word=>word.length>=2);
   const background=craft.split('\n\n').filter((paragraph,i)=>!i || terms.some(term=>paragraph.includes(term))).join('\n\n');
   const ties=relationships.filter(tie=>subjects.has(tie.name) || words.includes(tie.name));
-  return {name,gender,role,canon,progression,craft:background,appearance,manner,...(ties.length ? {relationships:ties} : {})};
+  return {name,gender,role,canon,progression,craft:background,appearance,manner,...(hometown ? {hometown} : {}),...(ties.length ? {relationships:ties} : {})};
 }

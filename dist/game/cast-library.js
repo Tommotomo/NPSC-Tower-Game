@@ -9,7 +9,7 @@ const canaan = new Set(['모세','미리암','카인']);
 const ordinaryWords = new Set(['하늘','사랑','파도','새벽','나비','우주']);
 const humanContext = /^(?:\s*(?:씨|님|선생|이?라는\s*(?:사람|인물)|에\s*(?:대해|관해)|한테|에게)|(?:은|는|이|가|의|을|를)?\s*(?:누구|어떤 사람|어떤 분|몇\s*(?:레벨|렙)|(?:어떤|무슨)\s*(?:직업|전문직|기본직)|말투|역할|직업|레벨|전직|전문직|기본직|행동|인물|프로필|동료|설정|성별|외모|생김새|외견|배경|과거|관계|인연|성격|사람))/u;
 const continuesTopic = /그\s*(?:사람|분|둘|둘이|이야기|얘기|인물|선장|장인|수장|때|동안|친구)|(?:둘|두 사람)(?:의|이|은|은요|에게)|좀 더|더 (?:말해|들려)|그다음|그다음엔|그랬구나/u;
-const offstageFullInquiry = /(?:에\s*(?:대해|관해)|어떤\s*(?:사람|분|인물)|누구(?:야|인가|예요|에요|세요|냐|지|인지)|예전\s*(?:일|삶)|과거|자라온|살아온|배경|내력|사연|말투|어투|옛날|어릴\s*때|프로필|설정|인물\s*기록|외모|생김새|외견|성격|알려\s*줘|알려\s*줄래|설명해|소개해)/u;
+const offstageFullInquiry = /(?:에\s*(?:대해|관해)|어떤\s*(?:사람|분|인물)|고향|출신|태어난|태어났|자란\s*곳|누구(?:야|인가|예요|에요|세요|냐|지|인지)|예전\s*(?:일|삶)|과거|자라온|살아온|배경|내력|사연|말투|어투|옛날|어릴\s*때|프로필|설정|인물\s*기록|외모|생김새|외견|성격|알려\s*줘|알려\s*줄래|설명해|소개해)/u;
 
 function shortName(name) {
   return name.length === 3 && !canaan.has(name) && !name.startsWith('남궁') && !name.startsWith('사공') ? name.slice(1) : '';
@@ -146,6 +146,8 @@ export function compactCharacterReference(person, state, {words = '', present = 
     title: ref.title,
     background,
     progression: ref.progression,
+    // A passing mention keeps only the town; asking about the person restores the note.
+    ...(ref.hometown ? {hometown: {place: ref.hometown.place}} : {}),
     ...(relationships.length ? {relationships} : {}),
   };
 }

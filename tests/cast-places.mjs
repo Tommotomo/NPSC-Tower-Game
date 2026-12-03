@@ -54,3 +54,45 @@ test('the scene reference names a recorded hometown and leaves blanks out', () =
   assert.equal(castHometown(castPerson('원새벽')), null);
   assert.equal('hometown' in characterReference(castPerson('원새벽')), false);
 });
+
+import {advanceScene, buildSceneRequest} from '../dist/game/reply-turn.js';
+
+function askHometown(name, words) {
+  const state = createGame({name:'초행자'});
+  state.scenePeople = [name];
+  state.encounter = name;
+  advanceScene(state, {kind:'act', text:words, expectedTurn:state.turn}, true);
+  const {system, prompt} = buildSceneRequest(state, state.pendingReply.id);
+  return {system, prompt, scene:JSON.parse(prompt)};
+}
+
+test('the person asked about a hometown carries it into the scene request', () => {
+  const {system, prompt, scene} = askHometown('편도아', '편도아에게 고향이 어디냐고 묻는다.');
+  assert.equal(scene.companion.hometown.place, '숯메');
+  assert.match(system, /hometown은 그 인물이 나고 자란 마을/);
+  assert.ok(system.length <= 12_000 && system.length + prompt.length <= 32_000);
+});
+
+test('the hometown stays in an ordinary exchange without the extra rule', () => {
+  const {system, scene} = askHometown('편도아', '편도아에게 오늘 장터 사정을 묻는다.');
+  assert.equal(scene.companion.hometown.place, '숯메');
+  assert.doesNotMatch(system, /hometown은 그 인물이 나고 자란 마을/);
+});
+
+test('a person without a recorded hometown is told not to invent one', () => {
+  const {system, scene} = askHometown('원새벽', '원새벽에게 출신이 어디냐고 묻는다.');
+  assert.equal('hometown' in scene.companion, false);
+  assert.match(system, /실재하는 마을 이름을 고향으로 지어내지 않는다/);
+});
+
+test('a passing mention names only the hometown town; asking about it restores the note', () => {
+  const state = createGame({name:'초행자'});
+  advanceScene(state, {kind:'act', text:'백해든이 요즘 바쁜가?', expectedTurn:state.turn}, true);
+  const casual = JSON.parse(buildSceneRequest(state, state.pendingReply.id).prompt).offstageReferences.people[0];
+  assert.deepEqual(casual.hometown, {place:'노을쇠'});
+  const asked = createGame({name:'초행자'});
+  advanceScene(asked, {kind:'act', text:'백해든의 고향이 어딘지 궁금하다.', expectedTurn:asked.turn}, true);
+  const full = JSON.parse(buildSceneRequest(asked, asked.pendingReply.id).prompt).offstageReferences.people[0];
+  assert.equal(full.hometown.place, '노을쇠');
+  assert.match(full.hometown.note, /대장간 골목/);
+});

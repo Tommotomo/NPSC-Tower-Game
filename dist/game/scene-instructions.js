@@ -28,6 +28,7 @@ function partyRules(scene,rules) {
   rules.push('roster.present는 현장 인물, travellers는 이동 동행, helpers는 현지 협력자다. known과 단순 언급은 출석이 아니다.');
   if (turn.addressedTo) rules.push('thisTurn.addressedTo가 직접 답한다. 다른 인물이 대답을 가로채지 않는다.');
   if (scene.voiceGuide?.length) rules.push('화자별 voiceGuide.direction과 speech에서 종결어미·호칭·어휘·문장 호흡을 살린다. 반말·해라체·사투리·건조한 하십시오체인 인물을 평이한 존댓말로 뭉개지 않는다. 샘플을 이전 대사로 여기거나 그대로 베끼지 않는다.');
+  if (/고향|출신|태어난|태어났|자란\s*곳|어디\s*사람/u.test(turn.declaration || '')) rules.push('인물 자료의 hometown은 그 인물이 나고 자란 마을이다. 고향을 물으면 hometown.place와 note를 따른다. hometown이 없는 원작 인물은 자기 자료 안의 사연으로 답하고, 실재하는 마을 이름을 고향으로 지어내지 않는다.');
   if (roster.witnessAccounts?.length) rules.push('witnessAccounts는 그 화자가 직접 기억하거나 사실로 믿는 말이다. 잃어버린 기억을 다른 인물의 자료에서 가져오지 않는다.');
   if (roster.priorTies?.length || scene.confirmedRelationships?.length || scene.playerAffinities?.length) rules.push('기존 인연은 기록된 당사자 사이에서만 호칭·행동에 반영한다. 원정에서 겪은 일을 이어 가고, 친밀도·고백·사과만으로 연애·이별·용서를 확정하지 않는다.');
   if (turn.affinityAction) rules.push('affinityAction은 이번 PC의 행동이다. 상대의 반응을 현장에서 보여 준다.');

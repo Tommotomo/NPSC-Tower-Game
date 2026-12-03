@@ -91,6 +91,7 @@ export function partyPerson(name,state) {
   const ref = characterReference(person,state);
   return {name,gender:ref.gender,role:ref.title,canon:true,progression:ref.progression,craft:ref.background.join('\n\n'),appearance:ref.appearance.join('\n\n'),
     manner:ref.behavior.join('\n\n'),speech:ref.speech,...(ref.voice ? {voice:ref.voice} : {}),relationships:ref.relationships,
+    ...(ref.hometown ? {hometown:ref.hometown} : {}),
     ...(ref.brief ? {brief:ref.brief} : {}),...(ref.summary ? {summary:ref.summary} : {}),
     ...(ref.records ? {records:ref.records} : {})};
 }
