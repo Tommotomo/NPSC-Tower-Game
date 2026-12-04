@@ -44,7 +44,12 @@ function classifyRoute(place, id, label, hasAttacks) {
   let hero = false;
   let badge = '';
 
-  if(id.includes('-cat-')) {
+  if(/^tower\d+-room-/u.test(id)) {
+    // 곁방 안의 행동은 이 방에서 할 일의 전부라서 본 행동으로 크게 보인다.
+    iconHTML=icon('location-filled');kind='곁방';tone='clue';hero=true;
+  } else if(/^tower0-basket-\d+$/u.test(id)) {
+    iconHTML=icon('stack');kind='도르래 바구니';tone='support';badge='임시 거점행';
+  } else if(id.includes('-cat-')) {
     iconHTML=icon('star');kind='고양이';tone='rest';
   } else if(id.endsWith('-route-bypass')) {
     iconHTML=icon('location-filled');kind='안전 통과';tone='clue';hero=true;badge='45분 · 다른 해법';

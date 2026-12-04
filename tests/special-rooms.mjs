@@ -14,6 +14,7 @@ import {fieldView} from '../dist/game/field-kit.js';
 import {earnedXp} from '../dist/game/character-progression.js';
 import {isCombatFloor} from '../dist/game/expedition-combat.js';
 import {createSpecialRooms,inSpecialRoom,mimicMaxHp,roomCoins,validSpecialRooms} from '../dist/game/special-rooms.js';
+import {sceneStoryBody} from '../dist/ui/views.js';
 import {BOXNOSE,MEMENTO,ROOM_TYPES,TRAP_PART,cropByZone} from '../dist/game/special-room-data.js';
 
 function atFloor(floor,{level=60,hp=200,allocation={STR:20,VIT:10},stats={}}={}) {
@@ -330,4 +331,20 @@ test('turn rewind restores an opened chest, coins and the room presence',()=>{
   assert.equal(state.field.coins,snapshot.coins);
   assert.equal(state.tower.inRoom,snapshot.inRoom);
   assert.deepEqual(state.clock,snapshot.clock);
+});
+
+test('the side door stands above the scene as its own sign, and the room name replaces it inside',()=>{
+  let state=layout(atFloor(55),[{floor:55,type:'spring'}]);
+  const sign=html=>html.match(/<aside class="side-door-stop[^"]*"[\s\S]*?<\/aside>/u)?.[0]||'';
+  let html=sceneStoryBody(state,null);
+  assert.match(sign(html),/55층 곁문/u);
+  assert.match(sign(html),/data-id="tower55-room-enter"/u);
+  assert.equal(html.match(/data-id="tower55-room-enter"/gu).length,1,'the door button is not repeated in the action pad');
+  state=act(state,'tower55-room-enter').state;
+  html=sceneStoryBody(state,null);
+  assert.match(sign(html),/55층 곁방 안/u);
+  assert.match(sign(html),/data-id="tower55-room-leave"/u);
+  assert.match(html,/data-id="tower55-room-sip"/u);
+  state=layout(atFloor(56),[{floor:57,type:'spring'}]);
+  assert.equal(sign(sceneStoryBody(state,null)),'');
 });

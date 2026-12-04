@@ -42,6 +42,7 @@ import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-ed
 import { npcGrowthPanel } from './npc-growth.js';
 import {renderCombatActionParagraph, combatNarrationText, renderSystemReceipt} from './combat-log.js';
 import {catSceneStrip} from './cats.js';
+import {specialRoomSign} from '../game/special-rooms.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -369,6 +370,21 @@ export function townInnButton(state) {
   });
 }
 
+// 곁문은 본길 행동 사이에 묻히지 않도록 장면 위에 따로 세운다. 곁방 안에서는 방 이름과 나가는 문을 보여 준다.
+function sideDoorSign(state, discoveries, action) {
+  const sign = specialRoomSign(state);
+  if (!sign) return {id:'',html:''};
+  const choice = discoveries.find(({id}) => id === sign.actionId);
+  const locked = choice?.blocked || '';
+  const control = choice ? actionButton(sign.inside ? '본길로 돌아가기 (10분)' : '곁문 열기 (10분)',action,'','tower-btn'+(sign.inside ? ' secondary' : ''),
+    'data-id="'+h(choice.id)+'" data-turn="'+h(state.turn)+'"'+(state.pendingReply || locked ? ' disabled' : '')+(locked ? ' title="'+h(locked)+'"' : '')) : '';
+  const html = '<aside class="side-door-stop'+(sign.inside ? ' is-inside' : '')+'" aria-label="곁방">'
+    +'<div><span class="side-door-kicker dossier-mono">'+(sign.inside ? sign.floor+'층 곁방 안' : sign.floor+'층 곁문')+' · '+h(sign.kind)+'</span>'
+    +'<strong>'+h(sign.title)+'</strong><p>'+h(sign.text)+'</p>'+(locked ? '<p class="side-door-lock">'+h(locked)+'</p>' : '')+'</div>'
+    +control+'</aside>';
+  return {id:choice ? choice.id : '',html};
+}
+
 function sceneDiscoveries(state, action) {
   const discoveries = cityActions(state);
   const mago = magoAtFloor(state);
@@ -383,11 +399,12 @@ function sceneDiscoveries(state, action) {
         'data-id="'+h(meeting.id)+'" data-turn="'+h(state.turn)+'"'+disabled) : '';
     cart = '<aside class="mago-stop" aria-label="'+title+'"><div><strong>'+title+'</strong><p>원정로 옆 안전한 쉼터</p></div>'+control+'</aside>';
   }
-  const nearby = discoveries.filter(({id}) => !id.endsWith('-meet-mago'));
+  const door = sideDoorSign(state,discoveries,action);
+  const nearby = discoveries.filter(({id}) => !id.endsWith('-meet-mago') && id !== door.id);
   if (Number.isInteger(placeById[state.place].towerFloor)) {
     const tools=expeditionActionPad(state,nearby,action);
-    if (state.ui.rpFocus) return {before:'',after:cart+tools};
-    return {before:cart, after:tools};
+    if (state.ui.rpFocus) return {before:'',after:cart+door.html+tools};
+    return {before:cart+door.html, after:tools};
   }
   if (!nearby.length) return {before:'',after:''};
   const options = nearby.map(({id,label}) => actionButton((id.includes('-monster-') ? '선택 조우 · ' : '')+label,action,'','tower-btn secondary',

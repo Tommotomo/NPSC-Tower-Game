@@ -681,6 +681,19 @@ export function specialRoomScene(state) {
     specialRoom:{type:ROOM_TYPE_LABEL[room.type],name,detail:roomDetail(state,room)}};
 }
 
+// 화면에 띄우는 곁문 표지. 본길에서는 곁문을, 곁방 안에서는 방 이름과 나가는 길을 보여 준다.
+export function specialRoomSign(state) {
+  const inside=inSpecialRoom(state);
+  if (inside) return {inside:true,floor:inside.floor,title:specialRoomName(inside),kind:ROOM_TYPE_LABEL[inside.type],
+    text:roomDetail(state,inside),actionId:'tower'+inside.floor+'-room-leave'};
+  const door=specialRoomDoor(state);
+  if (!door) return null;
+  const room=specialRoomAt(state);
+  const hint=catDoorHint(state,room);
+  return {inside:false,floor:room.floor,title:room.found ? '곁방 · '+specialRoomName(room) : '이 층에 곁문이 있다',
+    kind:room.found || hint ? ROOM_TYPE_LABEL[room.type] : '정체 모름',text:door,actionId:'tower'+room.floor+'-room-enter'};
+}
+
 export function specialRoomDoor(state) {
   const room=specialRoomAt(state);
   if (!room || inSpecialRoom(state) || state.place!=='tower'+room.floor) return null;

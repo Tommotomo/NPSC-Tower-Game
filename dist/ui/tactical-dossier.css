@@ -4193,6 +4193,19 @@ html[data-skin="field"] .log-edit-actions .tower-btn {
 .mago-stop strong { font-size:14px; color:var(--sub); }
 .mago-stop p { margin:3px 0 0; font-size:12px; }
 .mago-stop .tower-btn { min-height:36px; }
+.side-door-stop {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:8px 16px; margin-bottom:12px; padding:10px 12px;
+  border:1px solid var(--sub-border); border-left:4px solid var(--sub); background:var(--sub-soft);
+  font-family:var(--dossier-font);
+}
+.side-door-stop > div { flex:1 1 240px; min-width:0; }
+.side-door-kicker { display:block; font-size:11px; letter-spacing:.04em; opacity:.8; }
+.side-door-stop strong { display:block; margin-top:2px; font-size:15px; color:var(--sub); }
+.side-door-stop p { margin:3px 0 0; font-size:12px; }
+.side-door-stop .side-door-lock { font-weight:600; }
+.side-door-stop .tower-btn { min-height:38px; }
+.side-door-stop.is-inside { border-left-style:double; }
 html[data-skin="field"] .city-discoveries {
   margin: 0 0 12px;
   padding: 5px 10px;
