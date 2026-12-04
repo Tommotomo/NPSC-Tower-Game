@@ -32,6 +32,7 @@ export const SFX_CATALOG = [
   {id: 'levelUp', label: '레벨업'},
   {id: 'jobAdvance', label: '전직 · 각성 상승'},
   {id: 'meow', label: '고양이 울음'},
+  {id: 'bark', label: '강아지 짖음'},
 ];
 
 const SFX_SET = new Set(SFX_CATALOG.map(item => item.id));
@@ -500,12 +501,41 @@ function meow(ctx, dest, fx, noiseBuffer, {variant} = {}) {
   return index;
 }
 
+// 강아지 소리. 같은 성대음·포먼트 틀에 짧고 센 시작, 떨어지는 음높이, 숨소리를 더한다. 열 가지 가운데 하나를 고른다.
+export const BARK_VARIANTS = [
+  {name: '멍', dur: 0.16, pitch: [[0, 520], [0.25, 640], [1, 330]], f1: [[0, 700], [0.3, 1150], [1, 520]], f2: [[0, 1700], [1, 1100]], breath: 0.05, gain: 0.34},
+  {name: '멍멍', dur: 0.13, pitch: [[0, 560], [0.3, 680], [1, 360]], f1: [[0, 720], [0.3, 1150], [1, 540]], f2: [[0, 1800], [1, 1150]], breath: 0.045, gain: 0.32, times: 2, gap: 0.2},
+  {name: '왈', dur: 0.11, pitch: [[0, 820], [0.3, 980], [1, 600]], f1: [[0, 800], [0.4, 1300], [1, 700]], f2: [[0, 2300], [1, 1500]], breath: 0.04, gain: 0.28},
+  {name: '컹', dur: 0.22, pitch: [[0, 280], [0.2, 340], [1, 190]], f1: [[0, 520], [0.3, 820], [1, 400]], f2: [[0, 1300], [1, 900]], breath: 0.06, gain: 0.38},
+  {name: '왕왕', dur: 0.09, pitch: [[0, 900], [0.3, 1080], [1, 720]], f1: [[0, 850], [0.4, 1350], [1, 760]], f2: [[0, 2400], [1, 1700]], breath: 0.035, gain: 0.26, times: 2, gap: 0.15},
+  {name: '낑', dur: 0.32, pitch: [[0, 900], [0.4, 1250], [1, 980]], f1: [[0, 600], [1, 900]], f2: [[0, 2400], [1, 2100]], gain: 0.2},
+  {name: '으르릉 멍', dur: 0.4, pitch: [[0, 140], [0.7, 170], [1, 150]], f1: [[0, 380], [1, 520]], f2: [[0, 1000], [1, 1100]], trill: 30, breath: 0.04, gain: 0.3, then: 0},
+  {name: '아우우', dur: 0.95, pitch: [[0, 480], [0.3, 700], [0.8, 650], [1, 520]], f1: [[0, 500], [0.3, 800], [1, 450]], f2: [[0, 1200], [1, 900]], vibrato: 0.03, gain: 0.24},
+  {name: '멍멍멍', dur: 0.12, pitch: [[0, 600], [0.3, 720], [1, 400]], f1: [[0, 740], [0.3, 1200], [1, 560]], f2: [[0, 1900], [1, 1200]], breath: 0.045, gain: 0.3, times: 3, gap: 0.17},
+  {name: '헥헥', dur: 0.09, pitch: [[0, 300], [1, 280]], f1: [[0, 1200], [1, 1000]], f2: [[0, 2600], [1, 2400]], breath: 0.09, gain: 0.03, times: 4, gap: 0.13},
+];
+
+function bark(ctx, dest, fx, noiseBuffer, {variant} = {}) {
+  const index = Number.isInteger(variant) && variant >= 0 && variant < BARK_VARIANTS.length
+    ? variant : Math.floor(Math.random() * BARK_VARIANTS.length);
+  const v = BARK_VARIANTS[index];
+  const scale = jitter(1, 0.06);
+  for (let k = 0; k < (v.times || 1); k++) meowVoice(ctx, dest, fx, noiseBuffer, v, k * (v.gap || 0), scale * (1 + k * 0.03));
+  // 으르릉 뒤에는 짧게 한 번 짖는다.
+  if (v.then !== undefined) meowVoice(ctx, dest, fx, noiseBuffer, BARK_VARIANTS[v.then], v.dur + 0.08, scale);
+  return index;
+}
+
 function synthesize(ctx, dest, fx, id, options = {}) {
   const noiseBuffer = fx.pinkNoise;
   const whiteNoise = fx.whiteNoise;
   switch (id) {
     case 'meow': {
       meow(ctx, dest, fx, noiseBuffer, options);
+      return;
+    }
+    case 'bark': {
+      bark(ctx, dest, fx, noiseBuffer, options);
       return;
     }
     case 'click': {

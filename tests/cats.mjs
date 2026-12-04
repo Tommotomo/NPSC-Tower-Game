@@ -12,9 +12,10 @@ import {fieldView} from '../dist/game/field-kit.js';
 import {changeParty} from '../dist/game/party.js';
 import {characterAffinities} from '../dist/game/affinity.js';
 import {TOWER_LOOT} from '../dist/game/tower-db-data.js';
-import {CATS,STARTER_CATS,DRIED_ANCHOVY} from '../dist/game/cat-data.js';
+import {CATS,DOGS,STARTER_CATS,STARTER_DOGS,DRIED_ANCHOVY,DRIED_JERKY,knownSheet,coatLabel} from '../dist/game/cat-data.js';
 import {
-  activeCat,catBond,catPromptContext,catRoster,catSceneMood,catSignFloors,initialCats,renameCat,talentLeft,validCats,
+  activeCat,ADOPT_GAP,catBond,catPromptContext,catRoster,catSceneMood,catSignFloors,catVisiting,initialCats,releaseCat,renameCat,
+  talentLeft,validCats,VISIT_CHANCE,VISIT_SLOT,adoptWait,strayHere,catMealBonus,catsHere,animalEntry,
 } from '../dist/game/cats.js';
 
 function at(floor,{cleared=floor-1,place='tower'+floor,coins=50}={}) {
@@ -28,6 +29,9 @@ function at(floor,{cleared=floor-1,place='tower'+floor,coins=50}={}) {
   Object.assign(state.tower,{activeFloor:place.startsWith('tower') ? floor : null,highestFloor:top,exploredFloors:floors,
     clearedFloors:floors.filter(n=>n<=cleared),observedFloors:floors.slice(1).filter(n=>n<=cleared),hornObserved:cleared>=1});
   state.field.coins=coins;
+  // 고양이가 들르는 때는 슬롯 id로 정해진다. 검수는 같은 슬롯 id로 돌린다.
+  state.id='cat-test-slot';
+  state.tower.cats.signs=catSignFloors(state.id);
   validateRecord(state);
   return state;
 }
@@ -47,6 +51,16 @@ function act(state,id) {
 const catIds=state=>cityActions(state).filter(row=>row.id.includes('-cat-')).map(row=>row.id);
 const blocked=(state,id)=>cityActions(state).find(row=>row.id===id)?.blocked;
 const later=(state,minutes)=>{state.clock={...state.clock,elapsedMinutes:state.clock.elapsedMinutes+minutes};return state;};
+// 지금(from) 이후로 ids가 모두 들르는 첫 때의 시작으로 시계를 옮긴다.
+function visit(state,ids,from=state.clock.elapsedMinutes) {
+  for (let slot=Math.floor(from/VISIT_SLOT)+1;slot<from/VISIT_SLOT+4000;slot++) {
+    if (ids.every(id=>catVisiting(state,id,slot*VISIT_SLOT))) {
+      state.clock={...state.clock,elapsedMinutes:slot*VISIT_SLOT};
+      return state;
+    }
+  }
+  throw Error('no visit for '+ids);
+}
 
 test('18 cats share six talent families, three each, and every favourite food is a real bag item',()=>{
   assert.equal(CATS.length,18);
@@ -67,22 +81,30 @@ test('18 cats share six talent families, three each, and every favourite food is
 test('the nest opens after floor 10, the first cat comes from the forest trio and earns one discovery',()=>{
   assert.deepEqual(catIds(at(0,{cleared:9})),[],'no nest before the forest is done');
   let state=at(0,{cleared:11});
-  assert.deepEqual(catIds(state),STARTER_CATS.map(id=>'tower0-cat-adopt-'+id),'only the forest trio before the first cat');
+  assert.deepEqual(catIds(state),[...STARTER_CATS,...STARTER_DOGS].map(id=>'tower0-cat-adopt-'+id),'only the forest trio and the kennel trio before the first pets');
   const before=earnedXp(state);
   const pick=act(state,'tower0-cat-adopt-mackerel');
   state=pick.state;
   assert.equal(pick.minutes,15);
   assert.equal(earnedXp(state)-before,60);
   assert.equal(activeCat(state).id,'mackerel');
-  // 고르지 않은 두 마리는 둥지에 남아 먹이나 지켜보기로 데려온다.
+  // 고르지 않은 두 마리는 둥지 근처에 이따금 들르고, 그때 먹이나 지켜보기로 데려온다.
+  const adoptedAt=state.tower.cats.adoptAt.cat;
+  visit(state,['cheese','calico']);
   const ids=catIds(state);
   for (const id of ['cheese','calico']) assert.ok(ids.includes('tower0-cat-watch-'+id) && ids.includes('tower0-cat-treat-'+id));
-  assert.ok(!ids.some(id=>id.startsWith('tower0-cat-adopt-')));
+  assert.ok(!ids.some(id=>/^tower0-cat-adopt-(?:cheese|mackerel|calico)$/u.test(id)),'the cat trio is done; the kennel trio still waits');
   for (let n=0;n<2;n++) {
+    if (!catVisiting(state,'calico')) visit(state,['calico']);
     const step=act(state,'tower0-cat-watch-calico');
     state=step.state;
     assert.equal(earnedXp(state)-before,60,'watching alone gives no XP');
   }
+  // 새 고양이는 게임 시간으로 이틀에 한 마리만 데려온다. 마지막 지켜보기와 먹이 내밀기가 막힌다.
+  const waiting=visit(structuredClone(state),['calico'],adoptedAt);
+  assert.ok(waiting.clock.elapsedMinutes<adoptedAt+ADOPT_GAP,'calico drops by during the wait');
+  assert.match(blocked(waiting,'tower0-cat-watch-calico'),/적응 중.*뒤에 데려올 수 있어/u);
+  visit(state,['calico'],adoptedAt+ADOPT_GAP-1);
   const third=act(state,'tower0-cat-watch-calico');
   state=third.state;
   assert.equal(earnedXp(state)-before,120,'the cat joining is a new discovery');
@@ -113,6 +135,10 @@ test('feeding raises bond once a day and travelling time adds one point per game
 test('a town cat is found in its own town and a zone cat only after that zone boss falls',()=>{
   let state=act(at(0,{cleared:11}),'tower0-cat-adopt-cheese').state;
   state.place='bellgate';state.tower.activeFloor=null;
+  // 마을 고양이는 늘 있지 않다. 안 들른 때에는 보이지 않고, 들른 때에만 지켜볼 수 있다.
+  while (catVisiting(state,'bell')) later(state,VISIT_SLOT);
+  assert.ok(!catIds(state).includes('bellgate-cat-watch-bell'));
+  visit(state,['bell']);
   assert.ok(catIds(state).includes('bellgate-cat-watch-bell'));
   const signs=catSignFloors(state.id);
   assert.deepEqual(signs,catSignFloors(state.id),'same slot, same trail');
@@ -123,6 +149,7 @@ test('a town cat is found in its own town and a zone cat only after that zone bo
   assert.ok(!catIds(shallow).some(id=>id.endsWith('-ink')),'no trail before the Z04 boss');
   const deep=at(inkFloor,{cleared:45});
   deep.tower.cats=structuredClone(state.tower.cats);deep.tower.cats.signs=signs;
+  visit(deep,['ink']);
   assert.ok(catIds(deep).includes('tower'+inkFloor+'-cat-watch-ink'));
 });
 
@@ -221,7 +248,7 @@ test('every regional material a cat brings home exists in the tower loot table',
 });
 
 test('the CAT menu, scene strip and cat window render from game state without trusting nicknames',async()=>{
-  const {catNavVisible,catSceneStrip,catWindowView} = await import('../dist/ui/cats.js');
+  const {catNavVisible,catWindowView} = await import('../dist/ui/cats.js');
   const locked=at(0,{cleared:9});
   assert.equal(catNavVisible(locked),false);
   assert.match(catWindowView(locked),/녹종의 숲/u);
@@ -230,10 +257,10 @@ test('the CAT menu, scene strip and cat window render from game state without tr
   state.tower.cats.owned[0].nickname='<b>';
   assert.equal(validCats(state.tower.cats),false,'markup is not a name');
   assert.ok(renameCat(state,'cheese','도토리').ok);
-  const strip=catSceneStrip(state);
-  assert.match(strip,/data-mood="idle"/u);
-  assert.match(strip,/assets\/cats\/cat-orange-00\.png/u);
-  assert.match(strip,/도토리가 /u);
+  const mood=catSceneMood(state);
+  assert.equal(mood.mood,'idle');
+  assert.equal(mood.sheet,'cat/StripedVanilla');
+  assert.match(mood.line,/도토리가 /u);
   const view=catWindowView(state,{tab:'all'});
   assert.match(view,/data-act="discover-city" data-id="tower0-cat-buy"/u);
   assert.equal((view.match(/class="cat-card/gu) || []).length,18);
@@ -245,4 +272,108 @@ test('the CAT menu, scene strip and cat window render from game state without tr
   assert.equal((full.match(/data-mover="1"/gu) || []).length,6,'at most six cats wander');
   state.place='tower1';
   assert.doesNotMatch(catWindowView(state),/data-nest-cat="cheese"/u,'a cat out with the climber is not in the nest');
+});
+
+test('cats drop by only now and then, at the planned rate, and a released cat goes home',()=>{
+  const state=at(0,{cleared:11});
+  for (const kind of ['starter','town','zone']) {
+    const id=CATS.find(cat=>cat.home.kind===kind).id;
+    let seen=0;
+    for (let slot=0;slot<4000;slot++) seen+=catVisiting(state,id,slot*VISIT_SLOT) ? 1 : 0;
+    assert.ok(Math.abs(seen/4000*100-VISIT_CHANCE[kind])<3,kind+' visits '+seen);
+    assert.equal(catVisiting(state,id,123),catVisiting(state,id,VISIT_SLOT-1),'one answer per time slot');
+  }
+  let kept=act(state,'tower0-cat-adopt-cheese').state;
+  kept.tower.cats.owned.push({id:'coal',points:3,fedDay:null,firsts:[],minutes:0,nickname:'사현'});
+  kept.tower.cats.uses={day:0,counts:{cheese:1}};
+  validateRecord(kept);
+  assert.equal(releaseCat(kept,'cheese'),true);
+  assert.equal(releaseCat(kept,'cheese'),false);
+  validateRecord(kept);
+  assert.equal(activeCat(kept),null,'the active cat went home');
+  assert.deepEqual(kept.tower.cats.owned.map(rec=>rec.nickname),['사현']);
+  assert.equal(catRoster(kept).find(row=>row.id==='cheese').owned,false);
+});
+
+test('18 named dogs share the six families, borrow a cat talent of their own family and draw from real sheets',()=>{
+  assert.equal(DOGS.length,18);
+  const families=new Map();
+  for (const dog of DOGS) {
+    families.set(dog.family,(families.get(dog.family) || 0)+1);
+    const base=CATS.find(cat=>cat.id===dog.skill);
+    assert.equal(base.family,dog.family,dog.name);
+    assert.ok(knownSheet(dog.sheet) && dog.sheet.startsWith('dog/'),dog.sheet);
+  }
+  assert.deepEqual([...families.values()],[3,3,3,3,3,3]);
+  assert.equal(new Set(DOGS.map(dog=>dog.skill)).size,18,'every cat talent has a dog twin');
+  for (const cat of CATS) assert.ok(knownSheet(cat.sheet) && cat.sheet.startsWith('cat/'),cat.sheet);
+  assert.equal(coatLabel('cat/FoldStripedFawn'),'살구빛 줄무늬 접힌귀');
+  assert.equal(coatLabel('dog/ShihTzuSolidCream'),'크림 시츄');
+  const state=at(0);
+  state.items[DRIED_JERKY.id]=1;
+  for (const dog of DOGS) state.items[dog.food.id]=1;
+  const bag=fieldView(state).bag.map(item=>[item.id,item.name]);
+  for (const dog of DOGS) assert.ok(bag.some(([id,name])=>id===dog.food.id && name===dog.food.name),dog.name+' food');
+  assert.ok(bag.some(([id,name])=>id===DRIED_JERKY.id && name===DRIED_JERKY.name));
+});
+
+test('a first cat and a first dog are picked separately, each kind waits two days on its own, and dogs use their twin talent',()=>{
+  let state=act(at(0,{cleared:11}),'tower0-cat-adopt-cheese').state;
+  assert.ok(catIds(state).includes('tower0-cat-adopt-dubu'),'the kennel trio waits until a dog is picked');
+  assert.ok(adoptWait(state,'cat')>0);
+  assert.equal(adoptWait(state,'dog'),0,'a new cat does not hold back a dog');
+  state=act(state,'tower0-cat-adopt-dubu').state;
+  assert.ok(!catIds(state).some(id=>id.startsWith('tower0-cat-adopt-')));
+  assert.equal(activeCat(state).id,'cheese','the first pet stays the companion');
+  assert.equal(catMealBonus(state),0);
+  state=act(state,'tower0-cat-take-dubu').state;
+  assert.equal(activeCat(state).species,'dog');
+  assert.equal(catMealBonus(state),2,'두부 borrows 삼색이 camp-meal talent');
+  assert.ok(catIds(state).includes('tower0-cat-buy-jerky'));
+  const loaded=restoreRecord(structuredClone(state));
+  validateRecord(loaded);
+});
+
+test('strays drop by with a random name, look and talent, can be adopted for good, and leave when the time slot ends',()=>{
+  let state=act(at(0,{cleared:11}),'tower0-cat-adopt-cheese').state;
+  state.place='bellgate';state.tower.activeFloor=null;
+  let stray=null;
+  for (let n=0;n<400 && !stray;n++) {
+    later(state,VISIT_SLOT);
+    stray=strayHere(state);
+  }
+  assert.ok(stray,'a stray turns up sooner or later');
+  assert.ok(knownSheet(stray.sheet) && stray.sheet.startsWith(stray.species+'/'));
+  assert.ok(catsHere(state).some(entry=>entry.id===stray.id));
+  assert.deepEqual(strayHere(state),stray,'the same stray for the whole time slot');
+  later(state,2*24*60);
+  while (!strayHere(state) || strayHere(state).species!=='dog') later(state,VISIT_SLOT);
+  stray=strayHere(state);
+  state.items[stray.food.id]=1;
+  state=act(state,'bellgate-cat-treat-'+stray.id).state;
+  const rec=state.tower.cats.owned.find(row=>row.id===stray.id);
+  assert.equal(rec.stray.name,stray.name);
+  assert.equal(animalEntry(state,stray.id).sheet,stray.sheet);
+  validateRecord(state);
+  assert.equal(adoptWait(state,'cat'),0);
+  assert.ok(adoptWait(state,'dog')>0,'the stray dog starts the dog wait');
+  later(state,VISIT_SLOT*3);
+  assert.equal(animalEntry(state,stray.id).name,stray.name,'an adopted stray keeps its look after leaving the street');
+  const forged=structuredClone(state.tower.cats);
+  forged.owned.find(row=>row.id===stray.id).stray.sheet='dog/NoSuchDog';
+  assert.equal(validCats(forged),false);
+  assert.equal(releaseCat(state,stray.id),true);
+  validateRecord(state);
+  assert.equal(catRoster(state).some(row=>row.id===stray.id),false,'a released stray is gone');
+});
+
+test('older saves gain the dog trails and the per-kind wait',()=>{
+  const state=act(at(0,{cleared:11}),'tower0-cat-adopt-cheese').state;
+  for (const dog of DOGS) delete state.tower.cats.signs[dog.id];
+  state.tower.cats.adoptAt=state.clock.elapsedMinutes;
+  const loaded=restoreRecord(structuredClone(state));
+  validateRecord(loaded);
+  assert.ok(loaded.tower.cats.signs.angae>0);
+  assert.ok(adoptWait(loaded,'cat')>0);
+  assert.equal(adoptWait(loaded,'dog'),0);
 });

@@ -50,7 +50,7 @@ function classifyRoute(place, id, label, hasAttacks) {
   } else if(/^tower0-basket-\d+$/u.test(id)) {
     iconHTML=icon('stack');kind='도르래 바구니';tone='support';badge='임시 거점행';
   } else if(id.includes('-cat-')) {
-    iconHTML=icon('star');kind='고양이';tone='rest';
+    iconHTML=icon('star');kind='동물';tone='rest';
   } else if(id.endsWith('-route-bypass')) {
     iconHTML=icon('location-filled');kind='안전 통과';tone='clue';hero=true;badge='45분 · 다른 해법';
   } else if(id.endsWith('-route-evidence')) {

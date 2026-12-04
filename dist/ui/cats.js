@@ -1,48 +1,62 @@
-// 고양이 화면. 장면 띠·고양이 창을 그린다. 그림은 Tiny Cat 시트를 CSS로 잘라 쓴다.
+// 고양이·강아지 화면. 동물 방 창과 페이지 바깥 동행을 그린다. 그림은 32px 프레임 시트를 CSS로 잘라 쓴다.
 import {escapeHTML as h, actionButton} from './shared.js';
 import {sfx} from './sfx.js';
 import {cityActions} from '../game/city-exploration.js';
 import {
-  activeCat,BOND_STAGES,catNestState,catRoster,catSceneMood,DRIED_ANCHOVY,josa,nestFeedState,talentLeft,talentLimit,
+  activeCat,animalEntry,BOND_STAGES,catNestState,catRoster,catSceneMood,catsHere,josa,nestFeedState,SPECIES,talentLeft,talentLimit,
+  adoptWait,adoptWaitText,
 } from '../game/cats.js';
 
-const SHEET_PATH = './assets/cats/';
+// 그림 주소는 CSS 변수로 넘기므로, 스타일시트 기준이 아니라 문서 기준의 완전한 주소로 만든다.
+const SHEET_PATH = new URL('../assets/animals/',import.meta.url).href;
+const ROOM_PATH = './assets/cats/';
 const BOND_MAX = 10;
 
-// 시트의 줄 번호. 방향 0 아래 · 1 왼아래 · 2 왼쪽 · 3 왼위 · 4 위 · 5 오른위 · 6 오른쪽 · 7 오른아래.
-const rows = {stand:d=>1+Math.floor(d/4), walk:d=>4+d, pounce:d=>13+d, sit:d=>22+d};
-
-// pose: sit(앉은 자세) · stand · walk · pounce · crouch · sitdown(앉는 중)
-export function catSprite(sheet,{size=32,pose='sit',dir=0,className='',label=''}={}) {
-  const row=pose==='stand' ? rows.stand(dir) : pose==='walk' ? rows.walk(dir) : ['pounce','crouch'].includes(pose) ? rows.pounce(dir) : rows.sit(dir);
-  const col=pose==='stand' ? dir%4 : pose==='sit' ? 3 : 0;
-  const role=label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"';
-  return `<span class="cat-sprite is-${h(pose)}${className ? ' '+h(className) : ''}"${role} style="--cat-size:${size}px;--cat-row:${row};--cat-col:${col};background-image:url('${SHEET_PATH}${h(sheet)}.png')"></span>`;
+// 시트: 32px 프레임, 가로 4칸. 0~3줄은 아래·오른쪽·위·왼쪽으로 걷기.
+// 고양이 4 앞으로 앉기 · 5 앉아 몸단장 · 6 오른쪽으로 엎드리기 · 7 웅크려 자기(0·1) + 옆으로 앉기(2·3)
+// 강아지 4 앞으로 앉기 · 5 옆으로 앉기 · 6 옆으로 앉아 헥헥(0~2) + 앞 앉기(3) · 7 엎드려 자기(0·1) · 8 오른쪽으로 뛰기(0~2)
+// 방향 0 아래 · 1 왼아래 · 2 왼쪽 · 3 왼위 · 4 위 · 5 오른위 · 6 오른쪽 · 7 오른아래 — 시트에 맞춰 네 방향으로 접는다.
+const facing = dir=>['down','left','left','left','up','right','right','right'][((dir%8)+8)%8];
+const WALK_ROW = {down:0,right:1,up:2,left:3};
+export function animalPose(sheet,pose='sit',dir=0) {
+  const dog=String(sheet).startsWith('dog/'), face=facing(dir), side=face==='left' || face==='right';
+  const flip=side && face==='left';
+  const pick=(row,col=0,frames=1,mirror=flip)=>({row,col,frames,flip:mirror});
+  switch (pose) {
+    case 'walk': return pick(WALK_ROW[face],0,4,false);
+    case 'stand': return pick(WALK_ROW[face],0,1,false);
+    case 'look': return dog ? (side ? pick(6,0,3) : pick(4,3)) : pick(5,0,4,false);
+    case 'crouch': return dog ? pick(5,1,1,face==='left') : pick(6,1,1,face==='left');
+    case 'pounce': return dog ? pick(8,0,3,face==='left') : pick(face==='left' ? 3 : 1,0,4,false);
+    case 'sleep': return pick(7,0,2,face==='left');
+    case 'lie': return dog ? pick(7,0,1,face==='left') : pick(6,3,1,face==='left');
+    default: return side ? (dog ? pick(6,0) : pick(7,2)) : pick(4,3,1,false);
+  }
 }
-
-const bubbleGlyph = {door:'!',battle:'',rest:'z',feed:'♥',victory:'♪',talent:'♥'};
-const moodPose = {
-  idle:{pose:'sit',dir:[1,0,0]},arrive:{pose:'walk',dir:[6,6,6]},travel:{pose:'walk',dir:[6,6,6]},
-  door:{pose:'crouch',dir:[6,6,6]},rest:{pose:'sit',dir:[0,0,0]},feed:{pose:'sit',dir:[0,0,0]},
-  victory:{pose:'pounce',dir:[6,6,6]},talent:{pose:'walk',dir:[2,2,2]},room:{pose:'sit',dir:[7,7,7]},battle:{pose:'sit',dir:[0,0,0]},
-};
-
-// 나레이션 아래의 장면 띠. 정이 깊을수록 등반자 쪽(왼쪽)에 가까이 머문다.
-export function catSceneStrip(state) {
-  const mood=catSceneMood(state);
-  if (!mood) return '';
-  const spec=moodPose[mood.mood] || moodPose.idle;
-  const dir=spec.dir[mood.stageIndex] ?? 0;
-  const glyph=bubbleGlyph[mood.mood] || '';
-  return `<div class="cat-strip" data-mood="${h(mood.mood)}" data-stage="${mood.stageIndex}" role="group" aria-label="고양이 · ${h(mood.name)}">
-    <span class="cat-strip-tag dossier-mono" aria-hidden="true">CAT // ${h(mood.name)}</span>
-    ${mood.mood==='door' ? '<span class="cat-strip-door" aria-hidden="true"></span>' : ''}
-    <div class="cat-strip-actor">
-      ${glyph ? `<span class="cat-strip-bubble" aria-hidden="true">${h(glyph)}</span>` : ''}
-      ${catSprite(mood.sheet,{size:32,pose:spec.pose,dir,className:'cat-strip-sprite'})}
-    </div>
-    <p class="cat-strip-line">${h(mood.line)}</p>
-  </div>`;
+function poseStyle(sheet,pose,dir) {
+  const p=animalPose(sheet,pose,dir);
+  const rows=String(sheet).startsWith('dog/') ? SPECIES.dog.rows : SPECIES.cat.rows;
+  return {p,vars:{'--cat-row':p.row,'--cat-col':p.col,'--cat-frames':p.frames,'--cat-rows':rows}};
+}
+// 크기(size)는 예전 16px 그림을 2배로 보이던 칸이다. 새 그림은 그 칸의 두 배 프레임을 발밑에 맞춰 그린다.
+export function catSprite(sheet,{size=32,pose='sit',dir=0,className='',label=''}={}) {
+  const {p,vars}=poseStyle(sheet,pose,dir);
+  const role=label ? ` role="img" aria-label="${h(label)}"` : ' aria-hidden="true"';
+  const style=Object.entries(vars).map(([k,v])=>k+':'+v).join(';');
+  return `<span class="cat-sprite is-${h(pose)}${p.frames>1 ? ' is-anim' : ''}${p.flip ? ' is-flip' : ''}${className ? ' '+h(className) : ''}" data-sheet="${h(sheet)}"${role} style="--cat-size:${size}px;${style};--cat-sheet:url('${SHEET_PATH}${h(sheet)}.png')"></span>`;
+}
+// 이미 그려진 동물의 자세만 바꾼다.
+export function setAnimalPose(sprite,pose,dir) {
+  if (!sprite) return;
+  const sheet=sprite.dataset.sheet || '';
+  const {p,vars}=poseStyle(sheet,pose,dir);
+  for (const [k,v] of Object.entries(vars)) sprite.style.setProperty(k,String(v));
+  const keep=[...sprite.classList].filter(name=>!/^is-(?:sit|stand|walk|look|crouch|pounce|sleep|lie|anim|flip)$/u.test(name));
+  sprite.className=[...keep,'is-'+pose,...(p.frames>1 ? ['is-anim'] : []),...(p.flip ? ['is-flip'] : [])].join(' ');
+}
+export function setAnimalSheet(sprite,sheet) {
+  sprite.dataset.sheet=sheet;
+  sprite.style.setProperty('--cat-sheet',`url('${SHEET_PATH}${sheet}.png')`);
 }
 
 function bondPips(bond) {
@@ -74,9 +88,9 @@ function heroSection(state,row,nest) {
   return `<section class="cat-hero" aria-label="${h(name)}">
     <div class="cat-hero-stage" data-active="${row.active}">
       <span class="cat-hero-badge" data-kind="${row.active ? 'active' : row.owned ? 'nest' : 'unknown'}">${h(badge)}</span>
-      ${catSprite(row.sheet,{size:96,pose:known ? 'sit' : 'stand',className:'cat-hero-sprite'+(known ? ' is-looking' : ' is-silhouette'),label:known ? name+' · '+row.coat+' 고양이' : '아직 못 만난 고양이'})}
+      ${catSprite(row.sheet,{size:64,pose:known ? 'look' : 'stand',className:'cat-hero-sprite'+(known ? '' : ' is-silhouette'),label:known ? name+' · '+row.coat+' '+row.speciesLabel : '아직 못 만난 '+row.speciesLabel})}
     </div>
-    <div class="cat-hero-title"><strong>${h(name)}</strong><span>${known ? h(row.coat+' 고양이 · '+row.temper) : h(row.where)}</span></div>
+    <div class="cat-hero-title"><strong>${h(name)}</strong><span>${known ? h(row.coat+' '+row.speciesLabel+' · '+row.temper+(row.stray ? ' · 떠돌이 출신' : '')) : h(row.where)}</span></div>
     ${rename}
     ${known ? `<div class="cat-bond">
       <div class="cat-bond-head"><b>정 · ${h(row.stage.label)}</b><span class="dossier-mono">${row.bond}/${BOND_MAX}</span></div>
@@ -87,12 +101,18 @@ function heroSection(state,row,nest) {
       <div class="cat-talent-head"><span class="cat-family">${h(known ? row.familyLabel : '?')}</span><span>${h(known ? row.status : '')}</span></div>
       <p>${h(known ? row.talent : row.where)}</p>
     </div>
-    ${known ? `<p class="cat-food">좋아하는 먹이 · <b>${h(row.food.name)}</b>${row.fedToday ? ' · 오늘은 먹었다' : ''}<br><span>가방 · ${h(DRIED_ANCHOVY.name)} ×${nest.anchovies}</span></p>` : ''}
+    ${known ? `<p class="cat-food">좋아하는 먹이 · <b>${h(row.food.name)}</b>${row.fedToday ? ' · 오늘은 먹었다' : ''}<br><span>가방 · ${h(SPECIES[row.species].snack.name)} ×${row.species==='dog' ? nest.jerky : nest.anchovies}</span></p>` : ''}
     ${nestFeedButton(state,row,nest)}
+    ${known ? `<details class="cat-release">
+      <summary>놓아주기</summary>
+      <p>${row.stray ? `${h(josa(row.name,'은','는'))} 다시 떠돌이가 되어 떠난다. 정과 첫 기록은 사라지고, 다시 만날 수는 없다.`
+        : `${h(josa(row.name,'은','는'))} 명부에서 빠지고 원래 살던 곳(${h(row.where.split(' · ')[0])})으로 돌아간다. 정과 첫 기록은 사라지고, 다시 데려오려면 그곳에서 다시 만나야 한다.`}</p>
+      <button type="button" class="cat-btn is-danger" data-act="cat-release" data-id="${h(row.id)}"${state.pendingReply ? ' disabled' : ''}>정말 놓아준다</button>
+    </details>` : ''}
   </section>`;
 }
 
-// 0층 둥지에서는 둥지 고양이에게도 먹이를 준다. 동행 고양이의 먹이는 원정 행동에 있다.
+// 0층 둥지에서는 둥지 동물에게도 먹이를 준다. 동행 동물의 먹이는 원정 행동에 있다.
 function nestFeedButton(state,row,nest) {
   if (!row.owned || row.active || !nest.atNest || state.place!=='tower0') return '';
   const check=nestFeedState(state,row.id);
@@ -100,12 +120,12 @@ function nestFeedButton(state,row,nest) {
     <span>먹이 주기 · 정 +1</span><small>${h(check.ok ? check.food.name : check.reason)}</small></button>`;
 }
 
-// 고양이 방의 행동을 성격별로 묶는다. 돌보기 → 재주 → 데려오기 → 둥지 관리 순서.
+// 동물 방의 행동을 성격별로 묶는다. 돌보기 → 재주 → 데려오기 → 둥지 관리 순서.
 const ACTION_GROUPS = [
-  {key:'care',title:'함께 다니기 · 돌보기',hint:'고른 고양이와 동행 고양이'},
-  {key:'talent',title:'재주',hint:'동행 고양이가 지금 쓸 수 있는 재주'},
-  {key:'recruit',title:'데려오기',hint:'여기서 만난 고양이 · 셋 중 한 가지 방법'},
-  {key:'nest',title:'둥지 관리',hint:''},
+  {key:'care',title:'함께 다니기 · 돌보기',hint:w=>'고른 '+w+'와 동행 동물'},
+  {key:'talent',title:'재주',hint:()=>'동행 동물이 지금 쓸 수 있는 재주'},
+  {key:'recruit',title:'데려오기',hint:w=>'여기서 만난 '+w+' · 셋 중 한 가지 방법 · 떠돌이는 때가 바뀌면 떠난다'},
+  {key:'nest',title:'둥지 관리',hint:()=>''},
 ];
 function actionVerb(option) {
   return option.catAction || option.id.split('-cat-')[1] || '';
@@ -113,8 +133,17 @@ function actionVerb(option) {
 function actionGroup(verb) {
   if (/^(?:adopt|treat|watch|ally)-/u.test(verb)) return 'recruit';
   if (/^(?:feed|leave|take-)/u.test(verb)) return 'care';
-  if (verb==='buy') return 'nest';
+  if (verb==='buy' || verb==='buy-jerky') return 'nest';
   return 'talent';
+}
+// 행동이 어느 방(고양이·강아지)에 속하는지. 대상 동물이 없으면 동행 동물을 따른다.
+function optionSpecies(state,option) {
+  const verb=actionVerb(option);
+  if (verb==='buy') return 'cat';
+  if (verb==='buy-jerky') return 'dog';
+  const match=/^(?:adopt|treat|watch|ally|take)-(.+)$/u.exec(verb);
+  const id=match ? match[1] : activeCat(state)?.id;
+  return animalEntry(state,id)?.species || 'cat';
 }
 // 원래 문장에서 괄호 안의 시간·조건만 떼어 작은 글씨로 쓴다.
 function splitLabel(label) {
@@ -129,7 +158,7 @@ function actButton(state,option,{label,meta,tone=''}={}) {
 }
 
 function recruitRows(state,options) {
-  const rows=catRoster(state);
+  const rows=catRoster(state,{extra:catsHere(state)});
   const byCat=new Map();
   for (const option of options) {
     const id=actionVerb(option).replace(/^(?:adopt|treat|watch|ally)-/u,'');
@@ -141,23 +170,25 @@ function recruitRows(state,options) {
     if (!row) return '';
     const buttons=list.map(option=>{
       const verb=actionVerb(option);
-      if (verb.startsWith('adopt-')) return actButton(state,option,{label:'데려간다',meta:'첫 고양이',tone:'accent'});
+      if (verb.startsWith('adopt-')) return actButton(state,option,{label:'데려간다',meta:'첫 '+row.speciesLabel,tone:'accent'});
       if (verb.startsWith('treat-')) return actButton(state,option,{label:'먹이 내밀기',meta:option.blocked ? '' : '바로 따라옴'});
       if (verb.startsWith('watch-')) return actButton(state,option,{label:'지켜보기 '+row.watched+'/3',meta:'15분'});
       return actButton(state,option,{label:(option.people?.[0] || '동료')+'에게 맡기기',meta:option.blocked ? '' : '지켜보기 +1'});
     }).join('');
     return `<li class="cat-recruit">
-      ${catSprite(row.sheet,{size:32,pose:'stand',dir:0,className:'is-silhouette-soft'})}
-      <div class="cat-recruit-name"><b>${h(row.baseName)}</b><small>${h(row.familyLabel+' · 좋아하는 먹이 '+row.food.name)}</small></div>
+      ${catSprite(row.sheet,{size:32,pose:'sit',dir:0})}
+      <div class="cat-recruit-name"><b>${h(row.baseName)}${row.stray ? ' <i class="cat-stray-tag">떠돌이</i>' : ''}</b><small>${h(row.coat+' · '+row.familyLabel+' · 좋아하는 먹이 '+row.food.name)}</small></div>
       <div class="cat-recruit-actions">${buttons}</div>
     </li>`;
   }).join('');
 }
 
-function actionsSection(state,selected) {
+function actionsSection(state,selected,species) {
   const options=state.pendingReply ? [] : cityActions(state).filter(option=>option.id.includes('-cat-') &&
-    // 데려가기는 지금 고른 고양이 것만 보인다.
+    optionSpecies(state,option)===species &&
+    // 데려가기는 지금 고른 동물 것만 보인다.
     !(/-cat-take-/u.test(option.id) && !option.id.endsWith('-cat-take-'+selected)));
+  const word=SPECIES[species].label;
   if (!options.length) return '';
   const groups=ACTION_GROUPS.map(group=>{
     const list=options.filter(option=>actionGroup(actionVerb(option))===group.key)
@@ -169,12 +200,14 @@ function actionsSection(state,selected) {
       : `<div class="cat-action-list">${list.map(option=>{
         const verb=actionVerb(option);
         if (verb==='feed' || verb.startsWith('take-')) return actButton(state,option,{tone:'accent'});
-        if (verb==='buy') return actButton(state,option,{label:'마른 멸치 사기'});
+        if (verb==='buy' || verb==='buy-jerky') return actButton(state,option,{label:SPECIES[species].snack.name+' 사기'});
         return actButton(state,option);
       }).join('')}</div>`;
     const ready=list.filter(option=>!option.blocked).length;
+    const wait=group.key==='recruit' ? adoptWait(state,species) : 0;
+    const hint=wait ? '새 '+word+' 적응 중 · '+adoptWaitText(wait)+' 뒤 데려오기 가능' : group.hint(word);
     return `<section class="cat-act-group" data-group="${group.key}">
-      <h4><i aria-hidden="true"></i>${h(group.title)}<span class="dossier-mono">${ready}/${list.length}</span>${group.hint ? `<small>${h(group.hint)}</small>` : ''}</h4>
+      <h4><i aria-hidden="true"></i>${h(group.title)}<span class="dossier-mono">${ready}/${list.length}</span>${hint ? `<small${wait ? ' class="is-wait"' : ''}>${h(hint)}</small>` : ''}</h4>
       ${body}
     </section>`;
   }).join('');
@@ -184,31 +217,36 @@ function actionsSection(state,selected) {
   </section>`;
 }
 
-function listSection(rows,selected,tab) {
+function listSection(rows,selected,tab,species) {
+  const word=SPECIES[species].label;
   const owned=rows.filter(row=>row.owned);
   const list=tab==='all' ? rows : owned;
   const cards=list.map(row=>`<button type="button" class="cat-card${row.id===selected ? ' is-selected' : ''}${row.owned ? '' : ' is-unknown'}" data-act="cat-select" data-id="${h(row.id)}" aria-pressed="${row.id===selected}">
     ${catSprite(row.sheet,{size:tab==='all' ? 32 : 48,pose:row.owned ? 'sit' : 'stand',className:row.owned ? '' : 'is-silhouette'})}
     <b>${h(row.owned ? row.name : '???')}</b>
-    ${tab==='all' ? `<small>${h(row.owned ? row.familyLabel : row.where.split(' · ')[0])}</small>`
+    ${tab==='all' ? `<small>${h(row.owned ? (row.stray ? '떠돌이 · ' : '')+row.familyLabel : row.where.split(' · ')[0])}</small>`
       : `<small class="cat-card-family">${h(row.familyLabel)}</small><small data-active="${row.active}">${h((row.active ? '동행 중 · ' : '둥지 · ')+row.stage.label)}</small>`}
   </button>`).join('');
-  return `<section class="cat-list" aria-label="고양이 목록">
+  const named=rows.filter(row=>!row.stray);
+  return `<section class="cat-list" aria-label="${h(word)} 목록">
     <div class="cat-tabs" role="group" aria-label="목록 보기">
-      <button type="button" class="cat-tab" data-act="cat-tab" data-id="owned" aria-pressed="${tab!=='all'}">함께한 고양이 ${owned.length}</button>
-      <button type="button" class="cat-tab" data-act="cat-tab" data-id="all" aria-pressed="${tab==='all'}">명부 ${owned.length}/${rows.length}</button>
+      <button type="button" class="cat-tab" data-act="cat-tab" data-id="owned" aria-pressed="${tab!=='all'}">함께한 ${h(word)} ${owned.length}</button>
+      <button type="button" class="cat-tab" data-act="cat-tab" data-id="all" aria-pressed="${tab==='all'}">명부 ${named.filter(row=>row.owned).length}/${named.length}${owned.length>named.filter(row=>row.owned).length ? ' · 떠돌이 '+(owned.length-named.filter(row=>row.owned).length) : ''}</button>
     </div>
-    ${list.length ? `<div class="cat-grid" data-tab="${tab==='all' ? 'all' : 'owned'}">${cards}</div>` : '<p class="cat-empty">아직 데려온 고양이가 없다.</p>'}
-    <p class="cat-note">다른 고양이를 고르면 정보만 바뀐다. 데려가는 고양이는 0층 고양이 둥지나 연 임시 거점에서 바꾼다.</p>
+    ${list.length ? `<div class="cat-grid" data-tab="${tab==='all' ? 'all' : 'owned'}">${cards}</div>` : `<p class="cat-empty">아직 데려온 ${h(word)}가 없다.</p>`}
+    <p class="cat-note">다른 ${h(word)}를 고르면 정보만 바뀐다. 데려갈 동물은 0층 둥지나 연 임시 거점에서 바꾼다. 이름 있는 ${h(word)} 말고도 이름 모를 떠돌이가 이따금 마을과 지나온 층에 들른다.</p>
   </section>`;
 }
 
 // ---------------------------------------------------------------- 0층 둥지 방
-// 방 그림은 264×168 픽셀아트를 2배(528×336)로 깐다. 고양이도 2배(32px)라 픽셀 밀도가 같다.
+// 방 그림은 264×168 픽셀아트를 2배(528×336)로 깐다. 동물 그림도 2배라 픽셀 밀도가 같다.
 const NEST_W = 528, NEST_MOVERS = 6;
 // 앞의 여섯 자리는 돌아다니는 고양이의 출발점, 나머지는 가구 위 자리다(바구니·캣타워·방석·상자…).
 const NEST_SPOTS = [[200,190],[300,230],[140,250],[360,180],[260,280],[80,280],
   [56,196],[454,36],[124,168],[340,136],[472,100],[230,220],[400,250],[30,150],[170,150],[310,160],[100,220],[380,290]];
+// 강아지 방: 개집 문 앞·바구니·방석·러그·상자 앞.
+const DOG_SPOTS = [[200,190],[300,230],[140,250],[360,180],[260,280],[80,280],
+  [446,192],[124,200],[124,168],[230,214],[300,250],[330,160],[180,200],[380,250],[100,262],[260,180],[30,180],[410,286]];
 const NEST_AREA = {x0:16,x1:420,y0:132,y1:290};
 
 // 함께 나간 고양이는 둥지에 없다. 등반자가 둥지에 있으면 같이 있다.
@@ -216,19 +254,22 @@ function nestRows(rows,nest) {
   return rows.filter(row=>row.owned && (!row.active || nest.atNest));
 }
 
-function nestRoom(rows,nest,selected) {
+const ROOM_ART = {cat:'nest-room.png',dog:'dog-room.png'};
+function nestRoom(rows,nest,selected,species) {
   const list=nestRows(rows,nest);
+  const word=SPECIES[species].label;
+  const spots=species==='dog' ? DOG_SPOTS : NEST_SPOTS;
   const cats=list.map((row,index)=>{
-    const [x,y]=NEST_SPOTS[index%NEST_SPOTS.length];
+    const [x,y]=spots[index%spots.length];
     const mover=index<NEST_MOVERS;
     return `<button type="button" class="cat-nest-cat${row.id===selected ? ' is-selected' : ''}" data-act="cat-select" data-id="${h(row.id)}" data-nest-cat="${h(row.id)}" data-mover="${mover ? 1 : 0}" aria-pressed="${row.id===selected}" aria-label="${h(row.name)}" style="left:${x}px;top:${y}px;z-index:${y}">
       ${catSprite(row.sheet,{size:32,pose:'sit',dir:0,className:'cat-nest-sprite'})}<span class="cat-nest-name" aria-hidden="true">${h(row.name)}</span>
     </button>`;
   }).join('');
-  const note=list.length ? `움직이는 고양이 최대 ${NEST_MOVERS} · 나머지는 앉아 있다`
-    : nest.owned ? '둥지 고양이는 모두 함께 나가 있다' : '아직 둥지가 비어 있다';
-  return `<section class="cat-nest" aria-label="0층 고양이 둥지">
-    <div class="cat-nest-scroll"><div class="cat-nest-stage" style="background-image:url('${SHEET_PATH}nest-room.png')">
+  const note=list.length ? `움직이는 ${word} 최대 ${NEST_MOVERS} · 나머지는 쉬고 있다`
+    : rows.some(row=>row.owned) ? `둥지 ${word}는 모두 함께 나가 있다` : `아직 ${SPECIES[species].room}이 비어 있다`;
+  return `<section class="cat-nest" data-species="${species}" aria-label="0층 ${h(SPECIES[species].room)}">
+    <div class="cat-nest-scroll"><div class="cat-nest-stage" style="background-image:url('${ROOM_PATH}${ROOM_ART[species]}')">
       ${cats}<span class="cat-nest-note dossier-mono">${h(note)}</span>
     </div></div>
   </section>`;
@@ -245,12 +286,7 @@ function nestDir(dx,dy) {
 }
 
 function nestPose(el,pose,dir) {
-  const sprite=el.querySelector('.cat-sprite');
-  if (!sprite) return;
-  sprite.classList.toggle('is-walk',pose==='walk');
-  sprite.classList.toggle('is-sit',pose!=='walk');
-  sprite.style.setProperty('--cat-row',String(pose==='walk' ? rows.walk(dir) : rows.sit(dir)));
-  sprite.style.setProperty('--cat-col',String(pose==='walk' ? 0 : 3));
+  setAnimalPose(el.querySelector('.cat-sprite'),pose,dir);
 }
 
 function nestMove(el,x,y,ms) {
@@ -309,9 +345,12 @@ function nestTick(doc) {
       nestPose(el,'walk',m.dir);
       nestMove(el,x,y,dur);
     } else {
+      // 쉬는 몸짓: 앉기·몸단장(헥헥)·잠깐 엎드려 졸기.
       m.dir=[0,0,1,7,2,6][Math.floor(Math.random()*6)];
-      m.until=now+1500+Math.random()*3500;
-      nestPose(el,'sit',m.dir);
+      m.pose=['sit','sit','look','sleep'][Math.floor(Math.random()*4)];
+      m.until=now+(m.pose==='sleep' ? 6000 : 1500)+Math.random()*3500;
+      nestPose(el,m.pose,m.dir);
+      m.pose='sit';
     }
   }
 }
@@ -322,17 +361,17 @@ export function startCatNest(doc=globalThis.document) {
   nestTimer=setInterval(()=>nestTick(doc),200);
 }
 
-export function catWindowView(state,{selected=null,tab='owned',extra=''}={}) {
+export function catWindowView(state,{selected=null,tab='owned',extra='',species='cat'}={}) {
   const nest=catNestState(state);
   if (!nest.open) {
-    return `<div class="cat-window is-locked"><p class="cat-empty">녹종의 숲(1~10층) 원정을 마치면 0층 길드 뒤편에 뒤뜰이 열린다. 고양이 방에서 숲에서 따라온 고양이 셋 가운데 하나를 데려갈 수 있다.</p></div>`;
+    return `<div class="cat-window is-locked"><p class="cat-empty">녹종의 숲(1~10층) 원정을 마치면 0층 길드 뒤편에 뒤뜰이 열린다. 고양이 방에서는 숲에서 따라온 고양이 셋, 강아지 방에서는 개집의 강아지 셋 가운데 하나씩을 데려갈 수 있다.</p></div>`;
   }
-  const rows=catRoster(state);
+  const rows=catRoster(state).filter(row=>row.species===species);
   const pick=rows.find(row=>row.id===selected) || rows.find(row=>row.active) || rows.find(row=>row.owned) || rows[0];
-  return `<div class="cat-window">
-    ${nestRoom(rows,nest,pick.id)}
+  return `<div class="cat-window" data-species="${species}">
+    ${nestRoom(rows,nest,pick.id,species)}
     ${heroSection(state,pick,nest)}
-    <div class="cat-side">${actionsSection(state,pick.id)}${extra}${listSection(rows,pick.id,tab)}</div>
+    <div class="cat-side">${actionsSection(state,pick.id,species)}${extra}${listSection(rows,pick.id,tab,species)}</div>
   </div>`;
 }
 
@@ -342,7 +381,7 @@ export function catWindowView(state,{selected=null,tab='owned',extra=''}={}) {
 const PAGE_GLYPH = {door:'!',rest:'z',feed:'♥',victory:'♪',talent:'♥',room:'?'};
 const STICKY_MOODS = new Set(['door','rest','room']);
 export const PAGE_CAT_BUBBLE = 'a';
-const pageCat = {el:null,timer:null,x:null,target:null,pose:'sit',dir:0,until:0,mood:'',moodKey:'',glyphUntil:0,sheet:''};
+const pageCat = {el:null,timer:null,x:null,target:null,pose:'sit',dir:0,until:0,mood:'',moodKey:'',glyphUntil:0,sheet:'',species:'cat'};
 
 function pageBounds(doc) {
   const view=doc.defaultView;
@@ -359,12 +398,7 @@ function pageBounds(doc) {
 }
 
 function pagePose(el,pose,dir) {
-  const sprite=el.querySelector('.cat-sprite');
-  if (!sprite) return;
-  const row=pose==='walk' ? rows.walk(dir) : pose==='pounce' || pose==='crouch' ? rows.pounce(dir) : rows.sit(dir);
-  sprite.className='cat-sprite is-'+pose;
-  sprite.style.setProperty('--cat-row',String(row));
-  sprite.style.setProperty('--cat-col',String(pose==='sit' ? 3 : 0));
+  setAnimalPose(el.querySelector('.cat-sprite'),pose,dir);
 }
 
 function pageMove(el,x,ms) {
@@ -394,8 +428,10 @@ function pageTick(doc) {
   }
   const roll=Math.random();
   if (roll<.45) {
-    c.until=now+4000+Math.random()*6000;
-    pagePose(el,'sit',[0,1,7,2,6][Math.floor(Math.random()*5)]);
+    // 앉아서 두리번거리거나 몸단장(강아지는 헥헥)하거나, 가끔 엎드려 존다.
+    const rest=roll<.08 ? 'sleep' : roll<.2 ? 'look' : 'sit';
+    c.until=now+(rest==='sleep' ? 9000 : 4000)+Math.random()*6000;
+    pagePose(el,rest,[0,1,7,2,6][Math.floor(Math.random()*5)]);
     return;
   }
   if (roll<.53) {
@@ -456,7 +492,7 @@ function bindPageCatDrag(el,doc) {
     el.classList.remove('is-held');
     if (!moved) {
       // 쓰다듬기: 울고 하트를 잠깐 띄운다.
-      sfx.play('meow');
+      sfx.play(pageCat.species==='dog' ? 'bark' : 'meow');
       el.dataset.glyph='♥';
       el.querySelector('.page-cat-bubble').textContent='♥';
       pageCat.glyphUntil=performance.now()+2500;
@@ -498,9 +534,10 @@ export function syncPageCat(state,doc=globalThis.document) {
   el.hidden=false;
   if (c.sheet!==mood.sheet) {
     c.sheet=mood.sheet;
+    c.species=mood.species || 'cat';
     const sprite=el.querySelector('.cat-sprite');
     sprite.style.setProperty('--cat-size','32px');
-    sprite.style.backgroundImage=`url('${SHEET_PATH}${mood.sheet}.png')`;
+    setAnimalSheet(sprite,mood.sheet);
     pagePose(el,'sit',0);
   }
   const key=mood.mood+':'+(state.log?.length ?? 0);

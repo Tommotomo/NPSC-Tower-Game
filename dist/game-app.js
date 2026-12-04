@@ -64,7 +64,7 @@ import {backyardWindowView, yardNavBadge} from './ui/yard.js';
 import {cancelResearch, claimFetch, labBlock, harvestAll, harvestPlot, plantSeed, startResearch, waterAll, waterPlot} from './game/yard.js';
 import {performCraft} from './game/field-crafting.js';
 import {feedNestCat, nestPlay} from './game/cats.js';
-import {renameCat} from './game/cats.js';
+import {animalEntry, catDisplayName, releaseCat, renameCat} from './game/cats.js';
 
 const $ = id => document.getElementById(id);
 bindItemIconFallback(document);
@@ -2090,7 +2090,7 @@ document.addEventListener('click',async event => {
     }
     const opened = openPanel(id,button);
     // 뒤뜰 창을 고양이 방으로 열면 고양이가 반긴다.
-    if (id === 'cat' && yardTab === 'cats') setTimeout(()=>sfx.play('meow'),120);
+    if (id === 'cat' && (yardTab === 'cats' || yardTab === 'dogs')) setTimeout(()=>sfx.play(yardTab === 'dogs' ? 'bark' : 'meow'),120);
     return opened;
   }
   if (action === 'model-settings') {sfx.play('click'); return openModelSettings(button);}
@@ -2494,10 +2494,12 @@ document.addEventListener('click',async event => {
   if (action === 'cat-select' || action === 'cat-tab' || action === 'yard-tab' || action === 'yard-plot') {
     if (action === 'cat-select') catSelected = id;
     else if (action === 'cat-tab') catTab = id === 'all' ? 'all' : 'owned';
-    else if (action === 'yard-tab') yardTab = ['cats','garden','lab'].includes(id) ? id : 'cats';
+    else if (action === 'yard-tab') yardTab = ['cats','dogs','garden','lab'].includes(id) ? id : 'cats';
     else yardPlot = Number(id) || 0;
-    const knownCat = action === 'cat-select' && !button.classList.contains('is-unknown');
-    sfx.play(knownCat || (action === 'yard-tab' && id === 'cats') ? 'meow' : 'click');
+    const knownAnimal = action === 'cat-select' && !button.classList.contains('is-unknown');
+    const voice = knownAnimal ? (animalEntry(state,id)?.species === 'dog' ? 'bark' : 'meow')
+      : action === 'yard-tab' && id === 'cats' ? 'meow' : action === 'yard-tab' && id === 'dogs' ? 'bark' : 'click';
+    sfx.play(voice);
     const host = playWindows.get('cat');
     if (host) renderInfoWindow('cat',host);
     return;
@@ -2520,8 +2522,22 @@ document.addEventListener('click',async event => {
     const ok = await update(next => { line = yardChange(next) || ''; });
     // 저장만으로는 창이 다시 그려지지 않는다. 바뀐 뒤뜰을 바로 보인다.
     if (ok) show();
-    if (ok && line) showToast(action.startsWith('cat-') ? '고양이 방' : '뒤뜰', line);
-    sfx.play(action.startsWith('cat-') ? 'meow' : action === 'yard-craft' ? 'buy' : action === 'yard-research' ? 'questAccept' : 'click');
+    const dogAct = action === 'cat-feed-nest' ? animalEntry(state,id)?.species === 'dog'
+      : action === 'cat-nest-play' && animalEntry(state,state?.tower?.cats?.active?.id)?.species === 'dog';
+    if (ok && line) showToast(action.startsWith('cat-') ? (dogAct ? '강아지 방' : '고양이 방') : '뒤뜰', line);
+    sfx.play(action.startsWith('cat-') ? (dogAct ? 'bark' : 'meow') : action === 'yard-craft' ? 'buy' : action === 'yard-research' ? 'questAccept' : 'click');
+    return;
+  }
+  if (action === 'cat-release') {
+    const name = catDisplayName(state,id);
+    const ok = await update(next => {
+      if (!releaseCat(next,id)) throw new Error('데려온 고양이만 놓아줄 수 있어.');
+    });
+    if (ok) {
+      show();
+      showToast('고양이 방','놓아줌 · '+name+' · 원래 살던 곳으로 돌아갔다');
+    }
+    sfx.play('click');
     return;
   }
   if (action === 'cat-rename') {
@@ -2535,12 +2551,15 @@ document.addEventListener('click',async event => {
       show();
       showToast('고양이 방','새 이름 · '+name.trim());
     }
-    sfx.play(ok ? 'meow' : 'click');
+    sfx.play(ok ? (animalEntry(state,id)?.species === 'dog' ? 'bark' : 'meow') : 'click');
     return;
   }
   if (action === 'discover-city') {
     // 고양이를 데려가거나 둥지에 맡기거나 처음 데려올 때 운다.
-    if (/-cat-(?:take-|leave$|adopt-|feed)/u.test(id || '')) sfx.play('meow');
+    const animalAct = /-cat-(?:take-|adopt-|treat-|watch-|ally-)(.+)$/u.exec(id || '')?.[1];
+    const voiceOf = animalId => animalEntry(state,animalId)?.species === 'dog' ? 'bark' : 'meow';
+    if (animalAct) sfx.play(voiceOf(animalAct));
+    else if (/-cat-(?:leave|feed)$/u.test(id || '')) sfx.play(voiceOf(state?.tower?.cats?.active?.id));
     return chooseScene('discover',id,Number(button.dataset.turn));
   }
   if (action === 'move') {

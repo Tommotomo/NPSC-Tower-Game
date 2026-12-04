@@ -1,30 +1,41 @@
-/* 고양이 — Tiny Cat 시트(64×512, 16px 프레임)를 CSS로 잘라 그린다. 표시 크기는 16px 배수. */
+/* 고양이·강아지 — 32px 프레임 시트(가로 4칸, 고양이 8줄 · 강아지 9줄)를 CSS로 잘라 그린다.
+   칸(--cat-size)은 예전 크기 그대로 두고, 그림은 칸의 두 배 프레임을 발밑에 맞춰 ::before에 그린다. */
 .cat-sprite {
   --cat-size: 32px;
+  --cat-frame: calc(var(--cat-size) * 2);
+  position: relative;
   display: inline-block;
   flex: none;
   width: var(--cat-size);
   height: var(--cat-size);
-  background-repeat: no-repeat;
-  background-size: calc(var(--cat-size) * 4) calc(var(--cat-size) * 32);
-  background-position: calc(var(--cat-col, 0) * var(--cat-size) * -1) calc(var(--cat-row, 22) * var(--cat-size) * -1);
   image-rendering: pixelated;
 }
-.cat-sprite.is-silhouette { filter: brightness(0); opacity: .22; }
-.cat-sprite.is-walk { animation: cat-frames-4 500ms steps(4) infinite; }
-.cat-sprite.is-crouch { animation: cat-frames-2 700ms steps(2) infinite; }
-.cat-sprite.is-pounce { animation: cat-frames-once 480ms steps(4, jump-none) forwards; }
-@keyframes cat-frames-4 { from { background-position-x: 0; } to { background-position-x: calc(var(--cat-size) * -4); } }
-@keyframes cat-frames-2 { from { background-position-x: 0; } to { background-position-x: calc(var(--cat-size) * -2); } }
-@keyframes cat-frames-once { from { background-position-x: 0; } to { background-position-x: calc(var(--cat-size) * -3); } }
-/* 앉은 고양이는 몇 초마다 고개 방향만 바꾼다(앉은 프레임: 22 + 방향 줄, 4번째 칸). */
-@keyframes cat-look {
-  0%, 30% { background-position-y: calc(var(--cat-size) * -22); }
-  31%, 52% { background-position-y: calc(var(--cat-size) * -23); }
-  53%, 74% { background-position-y: calc(var(--cat-size) * -22); }
-  75%, 100% { background-position-y: calc(var(--cat-size) * -29); }
+.cat-sprite::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--cat-size) * -.5);
+  bottom: calc(var(--cat-size) * -.0625);
+  width: var(--cat-frame);
+  height: var(--cat-frame);
+  background-image: var(--cat-sheet);
+  background-repeat: no-repeat;
+  background-size: calc(var(--cat-frame) * 4) calc(var(--cat-frame) * var(--cat-rows, 8));
+  background-position: calc(var(--cat-col, 0) * var(--cat-frame) * -1) calc(var(--cat-row, 4) * var(--cat-frame) * -1);
+  image-rendering: pixelated;
+  pointer-events: none;
 }
-.cat-sprite.is-looking { animation: cat-look 11s step-end infinite; }
+.cat-sprite.is-flip::before { transform: scaleX(-1); }
+.cat-sprite.is-silhouette { filter: brightness(0); opacity: .22; }
+.cat-sprite.is-anim::before { animation: animal-frames 520ms steps(var(--cat-frames, 4)) infinite; }
+.cat-sprite.is-walk::before { animation-duration: 520ms; }
+.cat-sprite.is-look::before { animation-duration: 1400ms; }
+.cat-sprite.is-sleep::before { animation-duration: 1800ms; }
+.cat-sprite.is-pounce::before { animation: animal-frames 420ms steps(var(--cat-frames, 3)) 2; }
+.cat-sprite.is-pounce:not([data-sheet^="dog/"]) { animation: cat-hop 420ms ease-in-out 2; }
+@keyframes animal-frames {
+  from { background-position-x: 0; }
+  to { background-position-x: calc(var(--cat-frame) * var(--cat-frames, 4) * -1); }
+}
 
 /* ---------------------------------------------------------------- 장면 띠 */
 .cat-strip {
@@ -223,7 +234,7 @@
   pointer-events: none;
 }
 .cat-nest-cat.is-selected::before {
-  content: ''; position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
+  content: ''; position: absolute; left: 50%; top: -22px; z-index: 1; transform: translateX(-50%);
   border: 5px solid transparent; border-bottom: 0; border-top-color: var(--point, #d63f24);
   animation: cat-hop 900ms ease-in-out infinite;
 }
@@ -235,7 +246,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cat-sprite, .cat-strip-actor, .cat-strip-bubble, .cat-nest-cat::before { animation: none !important; }
-  .cat-strip-sprite.is-sit { background-position-x: calc(var(--cat-size) * -3); }
+  .cat-sprite::before { animation: none !important; }
 }
 .cat-btn.is-accent:disabled { border-color: var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-elevated, #eef1f4); }
 .cat-btn.is-accent:disabled > span { color: var(--ink-muted, #69737e); }
@@ -287,3 +298,13 @@
 #page-cat .cat-sprite { pointer-events: auto; cursor: grab; touch-action: none; }
 #page-cat.is-held .cat-sprite { cursor: grabbing; filter: drop-shadow(0 6px 2px rgba(0, 0, 0, .3)); }
 #page-cat.is-off .cat-sprite, #page-cat[hidden] .cat-sprite { pointer-events: none; }
+
+/* 새 고양이 적응 기간(이틀에 한 마리) 안내 */
+.cat-act-group h4 small.is-wait { color: var(--warn, #a8642a); font-weight: 600; }
+
+/* 놓아주기: 접어 둔 확인 단계 뒤에 둔다 */
+.cat-release { margin-top: 8px; border-top: 1px dashed var(--line, #d4d0c6); padding-top: 6px; font-size: 11.5px; }
+.cat-release summary { cursor: pointer; color: var(--ink-muted, #69737e); width: max-content; }
+.cat-release p { margin: 6px 0; color: var(--ink-muted, #69737e); line-height: 1.5; }
+.cat-btn.is-danger { border-color: #b4533f; color: #b4533f; }
+.cat-btn.is-danger:hover:not(:disabled) { background: #b4533f; color: #fff; }

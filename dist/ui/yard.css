@@ -3,7 +3,7 @@
 .yard-window > .cat-window { padding: 12px 0; }
 
 .yard-tabs {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: var(--bg-input, #f6f7f8);
 }
 .yard-tab {
@@ -27,7 +27,7 @@
 /* 고양이 방: 뒤뜰 일 */
 .yard-duties ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; }
 .yard-duty {
-  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 8px 3px 4px;
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 8px 3px 4px; min-height: 44px; overflow: hidden;
   border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff);
 }
 .yard-duty.is-empty { opacity: .5; }
@@ -37,6 +37,7 @@
   font-size: 10.5px; line-height: 1.35; color: var(--ink-muted, #69737e);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.yard-duty > .cat-sprite { margin: 10px 4px 0 6px; }
 .yard-duty-empty { flex: none; width: 32px; height: 32px; box-sizing: border-box; border: 1px dashed var(--border-strong, rgba(24, 30, 36, .26)); }
 .yard-duties > .cat-btn { width: fit-content; max-width: 100%; }
 

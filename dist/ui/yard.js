@@ -42,6 +42,7 @@ function tabs(state,tab) {
   const item=(id,label,extra='')=>`<button type="button" class="yard-tab" role="tab" data-act="yard-tab" data-id="${id}" aria-selected="${tab===id}"${extra}>${label}</button>`;
   return `<div class="yard-tabs" role="tablist" aria-label="뒤뜰">
     ${item('cats','고양이 방')}
+    ${item('dogs','강아지 방')}
     ${item('garden','텃밭'+(ready ? ` <b class="yard-tab-badge">${ready}</b>` : ''))}
     ${item('lab',lab ? '연구실'+(labDone ? ' <b class="yard-tab-badge">완료</b>' : '') : '연구실 · 잠김',lab ? '' : ` title="${YARD_LAB_FLOOR}층을 공략하면 열린다"`)}
   </div>`;
@@ -55,13 +56,13 @@ function dutySection(state) {
     const cat=duties[family];
     return `<li class="yard-duty${cat ? '' : ' is-empty'}">
       ${cat ? catSprite(cat.sheet,{size:32,pose:'sit',dir:0}) : '<span class="yard-duty-empty" aria-hidden="true"></span>'}
-      <div><b>${h(info.label)}${cat ? ' · '+h(cat.name) : ''}</b><span>${h(cat ? DUTY_TEXT[family] : '이 계열 고양이를 둥지에 두면 맡는다')}</span></div>
+      <div><b>${h(info.label)}${cat ? ' · '+h(cat.name) : ''}</b><span>${h(cat ? DUTY_TEXT[family] : '이 계열 고양이나 강아지를 둥지에 두면 맡는다')}</span></div>
     </li>`;
   }).join('');
   const playButton=play.hidden ? '' : `<button type="button" class="cat-btn" data-act="cat-nest-play"${play.ok ? '' : ` disabled title="${h(play.reason)}"`}>
-      <span>${h(josa(play.duty.name,'과','와'))} 놀게 하기 · 동행 고양이 정 +1</span>${play.ok ? '' : `<small>${h(play.reason)}</small>`}</button>`;
+      <span>${h(josa(play.duty.name,'과','와'))} 놀게 하기 · 동행 동물 정 +1</span>${play.ok ? '' : `<small>${h(play.reason)}</small>`}</button>`;
   return `<section class="yard-duties" aria-label="뒤뜰 일">
-    <h3 class="cat-section-title dossier-mono">뒤뜰 일 · 계열별 둥지 고양이</h3>
+    <h3 class="cat-section-title dossier-mono">뒤뜰 일 · 계열별 둥지 동물(고양이·강아지)</h3>
     <ul>${rows}</ul>
     ${playButton}
   </section>`;
@@ -261,6 +262,6 @@ export function backyardWindowView(state,{tab='cats',selected=null,list='owned',
   if (!catNestState(state).open) return catWindowView(state,{selected,tab:list});
   const body=tab==='garden' ? gardenView(state,plot)
     : tab==='lab' ? labView(state)
-      : catWindowView(state,{selected,tab:list,extra:dutySection(state)});
+      : catWindowView(state,{selected,tab:list,extra:dutySection(state),species:tab==='dogs' ? 'dog' : 'cat'});
   return `<div class="yard-window">${tabs(state,tab)}${body}</div>`;
 }
