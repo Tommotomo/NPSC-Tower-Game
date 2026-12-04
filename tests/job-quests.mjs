@@ -8,7 +8,8 @@ import {stageCityEncounter} from '../dist/game/city-exploration.js';
 import {JOB_CATALOG} from '../dist/game/job-catalog.js';
 import {placeById} from '../dist/game/data.js';
 import {JOB_MENTORS, JOB_QUESTS, jobKeepsakeItems} from '../dist/game/job-quest-data.js';
-import {jobQuestSkill, jobStepPlace, jobStoryShelf, mentorSuggestedBranch} from '../dist/game/job-quests.js';
+import {jobQuestSkill, jobRecordShelf, jobStepPlace, jobStoryShelf, mentorSuggestedBranch} from '../dist/game/job-quests.js';
+import {jobRecordSection} from '../dist/ui/job-record.js';
 import {renderJobNotebook} from '../dist/ui/job-notebook.js';
 import {getJobView} from '../dist/game/job-system.js';
 
@@ -204,4 +205,21 @@ test('58편 모두 끝까지 진행할 수 있다', () => {
     play(s, 'jq.'+branch.id+'.3');
     assert.equal(s.items['item.job.'+branch.id+'.3'], 1);
   }
+});
+
+test('등반자 정보의 직업 기록 진열장은 받을 기념품 칸을 두고 받은 것만 채운다', () => {
+  let s = climber('archer');
+  assert.deepEqual(jobRecordShelf(s).slots.map(slot => [slot.id, slot.owned]), [['item.job.archer.1', false]]);
+  play(s, 'jq.archer.1');
+  play(s, 'jq.archer.2', 'sniper');
+  s = advanceJob(s, 'sniper').state;
+  const shelf = jobRecordShelf(s);
+  assert.deepEqual(shelf.slots.map(slot => [slot.id, slot.owned]), [['item.job.archer.1', true], ['item.job.sniper.3', false]]);
+  assert.equal(shelf.mentor, '윤가람');
+  const html = jobRecordSection(s);
+  assert.match(html, /망루의 분필 한 토막/);
+  assert.match(html, /기념품 1 \/ 2/);
+  assert.match(html, /아직 비어 있음/);
+  // 윤가람은 도시록 인물이 되어 궁수 이야기의 호감도를 받는다.
+  assert.ok(s.log.some(line => line.questAffinity?.person === '윤가람'));
 });

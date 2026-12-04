@@ -28,6 +28,8 @@ const portraits = [
   ["미리암", "npc-26.webp", "https://i.ibb.co/nqLq8xtd/6.png"],
   ["카인", "npc-27.webp", "https://i.ibb.co/wFRCsYNX/19.png"],
 ];
+// 도시록에 새로 올린 인물 가운데 아직 그림이 없는 사람. 그림이 오기 전까지 실루엣을 쓴다.
+export const PORTRAIT_PENDING = Object.freeze(['윤가람']);
 export const NPC_PORTRAITS = Object.freeze(Object.fromEntries(portraits.map(([name,,source])=>[name,source])));
 export const EXTRA_NPC_PORTRAIT = './assets/portraits/npc-extra-silhouette.webp';
 const localImages = new Map(portraits.map(([,file,source])=>[source,"./assets/portraits/"+file]));

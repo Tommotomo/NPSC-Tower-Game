@@ -21,6 +21,8 @@ export const COMPANION_KITS=Object.freeze({
     ability('플라즈마 절단',{type:'damage',mult:2.2},{text:'열을 모은 검으로 크게 벤다.'})),
   강서하:kit('dealer',role('강화 타격',{type:'damage',mult:1.3},{text:'강화한 몸으로 한 번 더 무겁게 친다.'}),
     ability('공동 견인',{type:'damage',mult:1.5,buff:25},{text:'등반자와 같은 대상을 함께 끌어당겨 이번 라운드 등반자 피해 +25%.'})),
+  윤가람:kit('dealer',role('조준점 표시',{type:'status',tag:'expose',turns:1},{text:'흔들려도 남는 조준점을 찍어 적의 빈틈을 드러낸다.'}),
+    ability('망루 저격',{type:'damage',mult:2},{text:'발판이 기울었다 돌아오는 순간을 기다려 한 발로 크게 맞힌다.'})),
   카인:kit('dealer',role('굴착 엄폐',{type:'guard',who:'self',pct:40},{text:'바닥을 파 엄폐를 만들어 자신이 받는 피해 −40%.'}),
     ability('정밀 발파',{type:'bomb',mult:3},{cooldown:3,text:'폭약을 설치하고 다음 라운드 끝에 터뜨린다.'})),
   백해든:kit('dealer',role('즉석 수리',{type:'guard',who:'ally',pct:30},{target:'ally',text:'아군 장비를 손봐 이번 라운드 받는 피해 −30%.'}),

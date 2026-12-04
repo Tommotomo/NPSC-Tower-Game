@@ -8,12 +8,12 @@ import {createGame, PRESETS, restoreRecord} from '../dist/game/engine.js';
 import {advanceScene, buildSceneRequest, finishScene} from '../dist/game/reply-turn.js';
 import {changeParty} from '../dist/game/party.js';
 
-test('the 37 setting biographies have separate entries and exclude the three playable presets', () => {
+test('the 38 setting biographies have separate entries and exclude the three playable presets', () => {
   const residents = castCanon.map(p=>({name:p.name, background:p.profile.background}));
   const people = [...residents, ...towerNpcs];
-  assert.equal(residents.length,27);
+  assert.equal(residents.length,28);
   assert.equal(towerNpcs.length,10);
-  assert.equal(new Set(people.map(p=>p.name)).size,37);
+  assert.equal(new Set(people.map(p=>p.name)).size,38);
   const paragraphs = new Set();
   for (const {name,background} of people) {
     assert.ok(background?.length >= 2,name);

@@ -38,6 +38,7 @@ import { npcPortrait, objectiveTargetRoom, operatorPortrait } from './tactical-i
 import { sceneFontSelectHTML } from './display-prefs.js';
 import { sceneEncounterBars } from './encounter-bar.js';
 import { expeditionActionPad } from './expedition-action-pad.js';
+import { jobRecordSection } from './job-record.js';
 import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-edit.js';
 import { npcGrowthPanel } from './npc-growth.js';
 import {renderCombatActionParagraph, combatNarrationText, renderSystemReceipt} from './combat-log.js';
@@ -688,6 +689,7 @@ export function characterView({state, editDraft = null, editOrigin = null, busy 
       </div>
       ${playerAnswers(player,career.level)}
     </section>
+    ${jobRecordSection(state)}
     <div class="character-loadout">${equipmentPanel(field.equipment,field.revision,state.pendingReply)}</div>
   </section>`;
 }

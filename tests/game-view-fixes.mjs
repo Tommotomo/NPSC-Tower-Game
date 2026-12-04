@@ -4,7 +4,7 @@ import {createGame, createTrainingGame, loadGame, saveGame, updatePlayerProfile,
 import {advanceScene, buildSceneRequest, finishScene} from '../dist/game/reply-turn.js';
 import {createModelClient} from '../dist/game/model-client.js';
 import {castCanon} from '../dist/game/cast-canon-data.js';
-import {npcPortraitUrl} from '../dist/game/portraits.js';
+import {npcPortraitUrl, PORTRAIT_PENDING} from '../dist/game/portraits.js';
 import {addressedPartyName} from '../dist/game/party-story.js';
 import {changeParty, includeScenePeople} from '../dist/game/party.js';
 import {playerEdits} from '../dist/game/player-profile.js';
@@ -169,9 +169,10 @@ test('extra and resident dialogue is preserved with alias linking while offstage
   assert.equal(statusData(bottleRun).nearby.find(p => p.name === '제분공')?.speech, millerSpeech.text);
 });
 
-test('all 27 canon NPCs map to worldbuilding portraits and render in the left slot of presence cards', () => {
-  assert.equal(castCanon.length, 27);
+test('all canon NPCs map to worldbuilding portraits (or wait on a listed pending portrait) and render in the left slot of presence cards', () => {
+  assert.equal(castCanon.length, 28);
   for (const person of castCanon) {
+    if (PORTRAIT_PENDING.includes(person.name)) { assert.equal(npcPortraitUrl(person.name), ''); continue; }
     const url = npcPortraitUrl(person.name);
     assert.match(url, /^https:\/\/i\.ibb\.co\//, `missing portrait for ${person.name}`);
   }

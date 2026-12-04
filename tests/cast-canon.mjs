@@ -34,7 +34,7 @@ function assertComplete(ref,source) {
 
 const raon = castPerson('남라온');
 test('named NPCs keep their civilian roles and link only to eligible expedition classes', () => {
-  const women = ['편도아','남라온','채이레','위새봄','권파도','태사랑','탁나비','강서하','미리암'];
+  const women = ['편도아','남라온','채이레','위새봄','권파도','태사랑','탁나비','강서하','미리암','윤가람'];
   assert.deepEqual(new Set(castCanon.filter(person=>person.gender==='여성').map(person=>person.name)),new Set(women));
   const levels = castCanon.map(person => person.progression.level);
   assert.equal(Math.min(...levels),10);
@@ -58,10 +58,10 @@ test('named NPCs keep their civilian roles and link only to eligible expedition 
   assert.equal(partyPerson('길에서 만난 상인').progression, undefined);
 });
 
-test('all 27 individually named NPCs reach the selected-model request with their full attributed text', () => {
-  assert.equal(castCanon.length,27);
+test('all 28 individually named NPCs reach the selected-model request with their full attributed text', () => {
+  assert.equal(castCanon.length,28);
   assert.equal(castCanon.filter(p=>p.profile.brief).length,4);
-  assert.equal(castCanon.flatMap(p=>p.profile.speech).length,65);
+  assert.equal(castCanon.flatMap(p=>p.profile.speech).length,68);
   const ordinary = request('조용히 주변에 귀를 기울인다.');
   assert.deepEqual(ordinary.offstageReferences,{people:[]});
   for (const person of castCanon) {
@@ -122,7 +122,7 @@ test('large requests keep whole dossiers, whole prior exchanges as space permits
   assert.deepEqual(scene.voiceGuide.find(person=>person.name===raon.name).speech,raon.profile.speech);
   const {people,withoutDossier=[]} = scene.offstageReferences;
   assert.ok(people.length>1);
-  assert.equal(people.length + withoutDossier.length,26);
+  assert.equal(people.length + withoutDossier.length,27);
   for (const ref of people) assertComplete(ref,castPerson(ref.name));
   assert.ok(scene.previousTurns.length>=1);
 });

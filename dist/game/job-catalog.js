@@ -1181,7 +1181,9 @@ export const JOB_CATALOG = [
       }
     ],
     "training": {
-      "stat": "DEX"
+      "stat": "DEX",
+      "mentor": "윤가람",
+      "place": "돛나루"
     }
   },
   {

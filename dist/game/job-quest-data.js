@@ -25,7 +25,7 @@ export const JOB_MENTORS = Object.freeze({
   swordsman:{name:'사현서', affinity:true},
   knight:{name:'사공묵', affinity:true},
   fighter:{name:'강서하', affinity:true},
-  archer:{name:'윤가람', affinity:false, note:'돛나루 망루지기. 차무연 배의 망루를 맡은 궁수. 활보다 발 디딘 자리를 먼저 본다.'},
+  archer:{name:'윤가람', affinity:true, note:'돛나루 망루지기. 차무연 배의 망루를 맡은 궁수. 활보다 발 디딘 자리를 먼저 본다.'},
   mechanic:{name:'남라온', affinity:true},
   rogue:{name:'원새벽', affinity:true},
   mage:{name:'편도아', affinity:true},

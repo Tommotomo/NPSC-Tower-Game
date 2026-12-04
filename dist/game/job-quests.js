@@ -239,3 +239,25 @@ export function performJobQuestAction(state, {type, id, role}) {
   }
   return {text:'「'+quest.title+'」 · '+result, extra:{jobQuest}, settled:false};
 }
+
+// 등반자 정보의 직업 기록 진열장. 지금 직업·갈래에서 받을 수 있는 기념품 칸을 모두 두고, 받은 것만 채운다.
+// 다른 갈래의 3편 기념품은 받은 적이 있을 때만 진열한다(갈래를 바꿀 수는 없지만 예전 세이브를 위해).
+export function jobRecordShelf(state) {
+  const career = state.career;
+  const items = state.items || {};
+  const owned = keepsake => (items[keepsake.id] || 0) > 0;
+  const slots = [];
+  for (const quest of JOB_QUESTS) {
+    const keepsake = jobKeepsakeFor(quest.id);
+    if (!keepsake) continue;
+    const mine = career?.jobId===quest.job && (quest.part===1 || !career.branchId || quest.branch===career.branchId);
+    if (!mine && !owned(keepsake)) continue;
+    if (quest.part===3 && !career?.branchId && !owned(keepsake)) continue;
+    slots.push({id:keepsake.id, name:keepsake.name, description:keepsake.description.replace(/ \(직업 이야기.*\)$/u,''),
+      quest:quest.title, part:quest.part, mentor:JOB_MENTORS[quest.job]?.name || quest.issuer,
+      branchName:quest.branch ? branchOf(quest.job,quest.branch)?.name || '' : '', owned:owned(keepsake),
+      category:'기념품', subcategory:'선물·기념품'});
+  }
+  const done = JOB_QUESTS.filter(quest=>state.field?.quests?.[quest.id]==='claimed');
+  return {slots, done:done.length, mentor:career?.jobId ? JOB_MENTORS[career.jobId]?.name || '' : ''};
+}

@@ -182,6 +182,43 @@
 }
 .climber-bag .field-bag-summary { justify-self: start; align-self: end; }
 .climber-profile { min-width: 0; --stat-label: var(--ink-secondary); }
+/* 직업 기록 진열장 */
+.climber-job-record { min-width: 0; display: grid; gap: 8px; }
+.job-record-count { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+.job-record-shelf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 6px;
+}
+.job-record-slot {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-hair);
+  background: var(--bg-elevated);
+}
+.job-record-art {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-hair);
+  background: var(--bg-input);
+}
+.job-record-art img { image-rendering: pixelated; }
+.job-record-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.job-record-copy b { font-size: 12px; font-weight: 700; color: var(--ink-primary); line-height: 1.35; overflow-wrap: anywhere; }
+.job-record-copy small { font-size: 10.5px; color: var(--ink-muted); line-height: 1.4; overflow-wrap: anywhere; }
+.job-record-slot.is-empty { border-style: dashed; background: transparent; }
+.job-record-slot.is-empty .job-record-art { color: var(--ink-muted); font-weight: 800; border-style: dashed; background: transparent; }
+.job-record-slot.is-empty b { color: var(--ink-muted); font-weight: 600; }
+.job-record-help { font-size: 10.5px; color: var(--ink-muted); line-height: 1.45; }
 .climber-heading-row {
   display: flex;
   align-items: center;

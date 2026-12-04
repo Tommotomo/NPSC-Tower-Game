@@ -56,7 +56,7 @@ const attack={kind:'defend',label:'방어 태세'};
 const strikeOn=(round,name)=>round.strikes.filter(row=>row.target.name===name);
 
 test('every authored companion has a kit drawn from their profile, and each authored pair is mutual',()=>{
-  assert.equal(Object.keys(COMPANION_KITS).length,27);
+  assert.equal(Object.keys(COMPANION_KITS).length,28);
   for (const name of Object.keys(NPC_GROWTH_PROFILES)) {
     const kit=companionKit(name);
     assert.ok(kit.roleSkill?.name && kit.ability?.name,name);

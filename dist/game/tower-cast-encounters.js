@@ -4,7 +4,7 @@ import {activeCombatTarget} from './expedition-combat.js';
 import {partyRoster, travelPartner} from './party.js';
 import {floorNpc, floorNpcParted} from './tower-npc.js';
 
-// Town-stationed residents (백해든, 차무연, 미리암, 탁나비, 강서하, 태사랑) and
+// Town-stationed residents (백해든, 차무연, 윤가람, 미리암, 탁나비, 강서하, 태사랑) and
 // 38F sanatorium staff (해원결, 권파도, 명이한) stay at their home posts.
 // The 18 travelling/climbing canon NPCs below can cross paths with the player
 // randomly inside the tower (15 frontline climbers continue past the 100F gate).

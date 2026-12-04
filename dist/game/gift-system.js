@@ -40,6 +40,7 @@ const CHARACTER_TASTES = Object.freeze({
   탁나비: {loves: ['mineral', 'craft'], likes: ['hearty', 'practical'], dislikes: ['luxury', 'flora'], tone: 'blunt'},
   남궁헌: {loves: ['book', 'tea'], likes: ['luxury', 'mineral'], dislikes: ['sweet', 'craft'], tone: 'formal'},
   강서하: {loves: ['hearty', 'spice_drink'], likes: ['practical', 'mineral'], dislikes: ['luxury', 'sweet'], tone: 'blunt'},
+  윤가람: {loves: ['practical', 'textile'], likes: ['hearty', 'tea'], dislikes: ['luxury', 'book'], tone: 'blunt'},
   모세: {loves: ['book', 'tea'], likes: ['textile', 'flora'], dislikes: ['luxury', 'spice_drink'], tone: 'formal'},
   미리암: {loves: ['flora', 'tea'], likes: ['book', 'textile'], dislikes: ['luxury', 'spice_drink'], tone: 'warm'},
   카인: {loves: ['mineral', 'spice_drink'], likes: ['hearty', 'craft'], dislikes: ['luxury', 'flora'], tone: 'casual'},
