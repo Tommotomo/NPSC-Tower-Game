@@ -736,11 +736,11 @@ function header() {
         <button type="button" class="topbutton top-drawer-btn top-cat-btn" data-act="open-panel" data-id="cat" aria-haspopup="dialog" aria-controls="window-cat">
           <span class="dossier-mono top-btn-code">YARD</span><span>뒤뜰</span>${yardNavBadge(state) || catNavBadge(state)}
         </button>` : ''}
-        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="journal" aria-haspopup="dialog" aria-controls="window-journal">
-          <span class="dossier-mono top-btn-code">LOG</span><span>일지</span>
-        </button>
         <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="field" aria-haspopup="dialog" aria-controls="window-field">
           <span class="dossier-mono top-btn-code">SUP</span><span>의뢰·보급</span>${supBadge}
+        </button>
+        <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="journal" aria-haspopup="dialog" aria-controls="window-journal">
+          <span class="dossier-mono top-btn-code">LOG</span><span>일지</span>
         </button>
         <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="character" aria-haspopup="dialog" aria-controls="window-character">
           <span class="dossier-mono top-btn-code">ID</span><span>등반자</span>

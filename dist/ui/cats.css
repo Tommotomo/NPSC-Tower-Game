@@ -311,3 +311,31 @@
 
 /* 화면에 부르기 · 돌려보내기 */
 .cat-hero > .cat-call { width: 100%; justify-content: space-between; }
+
+/* 화면 동물 메뉴 — 말풍선 A와 같은 픽셀 테두리(7×7 아홉 조각을 2배로) */
+#page-cat-menu {
+  position: fixed; z-index: 130; width: 188px; padding: 2px;
+  border: 6px solid transparent;
+  border-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAHCAYAAADEUlfTAAAAO0lEQVR4XmNkgIIoK6X/MPayY/cYYWywxO/3l+EYppARxFi4dSNcIQzEe/szMGGIIgG8kmCA0058rgUALX4p+QPaEj8AAAAASUVORK5CYII=") 3 fill / 6px / 0 stretch;
+  image-rendering: pixelated; color: #3b2f22; font: 700 12px/1.3 var(--field-type, inherit);
+  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, .35)); animation: page-cat-menu-in 120ms ease-out;
+}
+#page-cat-menu::after {
+  content: ''; position: absolute; left: calc(var(--tail, 94px) - 6px - 5px); top: calc(100% + 4px); width: 10px; height: 6px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAADCAYAAABbNsX4AAAAHUlEQVR4XmOIslL6//v9ZTgG8RlAACYBF4ABZAEA7nMXelrTwrsAAAAASUVORK5CYII=") 0 0 / 10px 6px no-repeat; image-rendering: pixelated;
+}
+#page-cat-menu .page-cat-menu-head { display: flex; align-items: baseline; gap: 6px; padding: 2px 6px 6px; margin-bottom: 2px; border-bottom: 2px dotted #c7ae82; }
+#page-cat-menu .page-cat-menu-head b { font-size: 13px; font-weight: 800; }
+#page-cat-menu .page-cat-menu-head span { font-size: 10.5px; font-weight: 500; color: #7a6446; }
+#page-cat-menu button {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 6px; border: 0; border-radius: 0;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+#page-cat-menu button span { flex: 1; }
+#page-cat-menu button:hover, #page-cat-menu button:focus-visible { background: #f0dcb4; outline: none; }
+#page-cat-menu button[aria-checked="true"] { background: #ead2a4; }
+#page-cat-menu button i { padding: 0 4px; border: 1px solid #b39a6e; font: 700 9px/14px var(--dossier-font, inherit); font-style: normal; color: #7a6446; }
+#page-cat-menu button.is-home { color: #a92a14; }
+#page-cat-menu hr { height: 2px; margin: 3px 4px; border: 0; background: repeating-linear-gradient(90deg, #c7ae82 0 2px, transparent 2px 4px); }
+@keyframes page-cat-menu-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { #page-cat-menu { animation: none; } }

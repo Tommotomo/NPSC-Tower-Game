@@ -401,7 +401,83 @@ export function catWindowView(state,{selected=null,tab='owned',extra='',species=
 const PAGE_GLYPH = {door:'!',rest:'z',feed:'♥',victory:'♪',talent:'♥',room:'?'};
 const STICKY_MOODS = new Set(['door','rest','room']);
 export const PAGE_CAT_BUBBLE = 'a';
-const pageCat = {el:null,timer:null,x:null,target:null,pose:'sit',dir:0,until:0,mood:'',moodKey:'',glyphUntil:0,sheet:'',species:'cat'};
+// mode: roam(돌아다니기) · sleep(그 자리에서 잠) · groom(그 자리에서 몸단장) · free(그 자리에서 앉아 자유롭게)
+const pageCat = {el:null,timer:null,x:null,target:null,pose:'sit',dir:0,until:0,mood:'',moodKey:'',glyphUntil:0,sheet:'',species:'cat',mode:'roam',menu:null,name:''};
+const PAGE_MODES = [
+  {id:'sleep',label:'여기서 잠자기'},
+  {id:'groom',label:'여기서 몸단장',dog:'여기서 헥헥 쉬기'},
+  {id:'free',label:'앉아서 자유롭게'},
+  {id:'roam',label:'다시 돌아다니기'},
+];
+const PAGE_ICONS = {
+  sleep:'<path d="M3 4h5L3 10h5M9 7h4l-4 5h4" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  groom:'<circle cx="5" cy="5" r="1.6" fill="currentColor"/><circle cx="11" cy="5" r="1.6" fill="currentColor"/><circle cx="3" cy="9" r="1.4" fill="currentColor"/><circle cx="13" cy="9" r="1.4" fill="currentColor"/><path d="M5 13c0-3 6-3 6 0z" fill="currentColor"/>',
+  free:'<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 5v3l2 2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  roam:'<path d="M2 8h12M10 4l4 4-4 4M6 4L2 8l4 4" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  home:'<path d="M2 8l6-5 6 5M4 7v6h8V7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 13v-3h2v3" fill="currentColor"/>',
+};
+const pageIcon = id=>`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${PAGE_ICONS[id]}</svg>`;
+
+// 그 자리에 머무는 모드의 자세. free는 앉기·몸단장·졸기를 번갈아 한다.
+function stayPose(c,now) {
+  const dir=[0,1,7,2,6][Math.floor(Math.random()*5)];
+  if (c.mode==='sleep') { c.until=now+12000; return ['sleep',c.dir===2 ? 2 : 6]; }
+  if (c.mode==='groom') { c.until=now+8000; return ['look',0]; }
+  const roll=Math.random();
+  const pose=roll<.25 ? 'sleep' : roll<.55 ? 'look' : 'sit';
+  c.until=now+(pose==='sleep' ? 9000 : 4000)+Math.random()*5000;
+  return [pose,dir];
+}
+
+function closePageMenu() {
+  const c=pageCat;
+  c.menu?.remove();
+  c.menu=null;
+  if (c.menuOff) { c.menuOff(); c.menuOff=null; }
+}
+// 누른 동물 위에 픽셀 말풍선 메뉴를 띄운다. 다른 곳을 누르거나 고르면 닫힌다.
+function openPageMenu(doc) {
+  const c=pageCat, el=c.el;
+  closePageMenu();
+  const word=c.species==='dog' ? '강아지' : '고양이';
+  const menu=doc.createElement('div');
+  menu.id='page-cat-menu';
+  menu.setAttribute('role','menu');
+  menu.setAttribute('aria-label',c.name || word);
+  const items=PAGE_MODES.map(mode=>`<button type="button" role="menuitemradio" aria-checked="${c.mode===mode.id}" data-mode="${mode.id}">${pageIcon(mode.id)}<span>${c.species==='dog' && mode.dog ? mode.dog : mode.label}</span>${c.mode===mode.id ? '<i>지금</i>' : ''}</button>`).join('');
+  menu.innerHTML=`<div class="page-cat-menu-head"><b></b><span>${word}</span></div>${items}<hr><button type="button" role="menuitem" data-mode="home" class="is-home">${pageIcon('home')}<span>${word} 방으로 보내기</span></button>`;
+  menu.querySelector('.page-cat-menu-head b').textContent=c.name || word;
+  doc.body.appendChild(menu);
+  const view=doc.defaultView, rect=el.getBoundingClientRect();
+  const width=menu.offsetWidth;
+  const left=Math.max(8,Math.min(view.innerWidth-width-8,rect.left+rect.width/2-width/2));
+  menu.style.left=left+'px';
+  menu.style.bottom=(view.innerHeight-rect.top+18)+'px';
+  menu.style.setProperty('--tail',Math.round(rect.left+rect.width/2-left)+'px');
+  c.menu=menu;
+  menu.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-mode]');
+    if (!button) return;
+    const mode=button.dataset.mode;
+    closePageMenu();
+    if (mode==='home') { doc.dispatchEvent(new CustomEvent('page-cat-home')); return; }
+    c.mode=mode;
+    c.until=0;
+    if (c.pose==='walk') {
+      // 걷던 자리에서 멈춘다.
+      const now=parseFloat(view.getComputedStyle(el).left);
+      if (Number.isFinite(now)) { c.x=Math.round(now); pageMove(el,c.x,0); }
+    }
+    c.pose='sit';
+    pageTick(doc);
+  });
+  const outside=event=>{
+    if (menu.contains(event.target) || el.contains(event.target)) return;
+    closePageMenu();
+  };
+  doc.addEventListener('pointerdown',outside,true);
+  c.menuOff=()=>doc.removeEventListener('pointerdown',outside,true);
+}
 
 function pageBounds(doc) {
   const view=doc.defaultView;
@@ -440,6 +516,13 @@ function pageTick(doc) {
   el.classList.toggle('has-glyph',Boolean(el.dataset.glyph) && (STICKY_MOODS.has(c.mood) || now<c.glyphUntil));
   const still=doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (still || now<c.until || c.mood==='battle') return;
+  if (c.mode!=='roam') {
+    // 그 자리에 머문다. 걷지 않는다.
+    const [pose,dir]=stayPose(c,now);
+    c.pose=pose==='sleep' ? 'sleep' : 'sit';
+    pagePose(el,pose,dir);
+    return;
+  }
   // 대부분 앉아서 두리번거리고, 가끔 몇 걸음 걷거나 틈 자리로 천천히 옮긴다. 아주 가끔 기지개처럼 웅크렸다 뛴다.
   if (c.pose==='walk' || c.pose==='pounce') {
     c.pose='sit'; c.until=now+6000+Math.random()*9000;
@@ -494,6 +577,7 @@ function bindPageCatDrag(el,doc) {
     if (!drag.moved && Math.hypot(event.clientX-drag.x0,event.clientY-drag.y0)<5) return;
     if (!drag.moved) {
       drag.moved=true;
+      closePageMenu();
       el.classList.add('is-held');
       el.style.transition='none';
       pageCat.pose='held';
@@ -517,6 +601,9 @@ function bindPageCatDrag(el,doc) {
       el.querySelector('.page-cat-bubble').textContent='♥';
       pageCat.glyphUntil=performance.now()+2500;
       pageCat.mood='';
+      // 누르면 메뉴를 연다. 열려 있으면 닫는다.
+      if (pageCat.menu) closePageMenu();
+      else openPageMenu(doc);
       return;
     }
     const left=parseFloat(el.style.left) || 0;
@@ -543,6 +630,7 @@ export function syncPageCat(state,doc=globalThis.document) {
   const c=pageCat;
   if (!mood) {
     if (c.el) c.el.hidden=true;
+    closePageMenu();
     return;
   }
   if (!c.el || !c.el.isConnected) {
@@ -557,7 +645,9 @@ export function syncPageCat(state,doc=globalThis.document) {
   }
   const el=c.el;
   el.hidden=false;
+  c.name=mood.name;
   if (c.sheet!==mood.sheet) {
+    if (c.sheet) { c.mode='roam'; closePageMenu(); }
     c.sheet=mood.sheet;
     c.species=mood.species || 'cat';
     const sprite=el.querySelector('.cat-sprite');
