@@ -67,7 +67,8 @@ import {advanceWorldClock,adventureDay,worldTime} from './world-clock.js';
 import {hasBorrowedBottle} from './city-exploration.js';
 import {expeditionItems,isReservedExpeditionReward} from './expedition.js';
 import {JOB_WEAPONS,getJobView,syncCharacterLevel} from './job-system.js';
-import {wearSlot,validEquipment,equippedSlots,changeEquipment} from './equipment.js';
+import {wearSlot,validEquipment,equippedSlots,changeEquipment,slotKind} from './equipment.js';
+import {MANA_STONES} from './mana-stones.js';
 import {equipmentIcon} from './equipment-art.js';
 import {resolveItemIcon, resolveQuestIcon} from './icon-db.js';
 import {companionHealAmount,itemRecovery,recoveryAction} from './item-recovery.js';
@@ -100,7 +101,7 @@ const prefix = 'item.field.';
 export const MAX_DAILY_SPECIALTY_BUY = 5;
 const dungeonItems = [...dungeonGoods,dungeonKnot];
 const dungeonItemIds = new Set(dungeonItems.map(item=>item.id));
-const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems,...catItems,...yardItems,...labItems];
+const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems,...catItems,...yardItems,...labItems,...MANA_STONES];
 const towerItemsById = new Map(towerBagItems.map(item=>[item.id,item]));
 function decorateItem(item) {
   const meta = itemCategoryMeta(item);
@@ -230,7 +231,7 @@ const cleanText = (value, max) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max)
   : '';
 const normKey = value => cleanText(value, 80).replace(/\s+/gu, '').toLowerCase();
-const reservedRewardKeys = new Set([...workshopItems,...floorCraftItems,...bossCraftItems,...dungeonItems,...specialRoomItems,...yardItems,...labItems].flatMap(item=>[normKey(item.id),normKey(item.name)]));
+const reservedRewardKeys = new Set([...workshopItems,...floorCraftItems,...bossCraftItems,...dungeonItems,...specialRoomItems,...yardItems,...labItems,...MANA_STONES].flatMap(item=>[normKey(item.id),normKey(item.name)]));
 
 export function dynamicItemIcon(category, subcategory = '', item = null) {
   if (category && typeof category === 'object') return resolveItemIcon(category);
@@ -477,7 +478,7 @@ export function grantDynamicItem(s, spec = {}) {
       else delete existing.effect;
     }
     const changedSlot = Object.entries(s.field.equipped || {}).find(([,id]) => id === existing.id)?.[0];
-    if (changedSlot && wearSlot({...existing,...existingMeta}) !== changedSlot) s.field.equipped[changedSlot] = null;
+    if (changedSlot && wearSlot({...existing,...existingMeta}) !== slotKind(changedSlot)) s.field.equipped[changedSlot] = null;
     return {
       id: existing.id, name: existing.name, quantity: qty, total: nextQty, dynamic: true,
       category: existingMeta.category, subcategory: existingMeta.subcategory, categoryLabel: existingMeta.categoryLabel,
@@ -505,8 +506,9 @@ export function takeDynamicItem(s, nameOrId, qty = 1) {
   if (fixed && (s.items[fixed.id] || 0) > 0) {
     const removed = Math.min(amount, s.items[fixed.id]);
     s.items[fixed.id] -= removed;
-    const slot=wearSlot(fixed);
-    if (!s.items[fixed.id] && slot && s.field.equipped?.[slot]===fixed.id) s.field.equipped[slot]=null;
+    if (!s.items[fixed.id] && wearSlot(fixed)) {
+      for (const [slot,worn] of Object.entries(s.field.equipped || {})) if (worn===fixed.id) s.field.equipped[slot]=null;
+    }
     return {
       id: fixed.id, name: fixed.name, removed, remaining: s.items[fixed.id], dynamic: false,
       category: fixed.category, subcategory: fixed.subcategory, categoryLabel: fixed.categoryLabel,
@@ -962,7 +964,8 @@ function computeFieldView(s) {
     p.icon = resolveItemIcon(p);
     return {...rawVein, primary: p};
   })() : null;
-  const enhanceTargets = bag.filter(item => Boolean(item.wearSlot)).map(item => ({
+  // 마력석은 광석으로 강화하지 않는다.
+  const enhanceTargets = bag.filter(item => Boolean(item.wearSlot) && item.wearSlot !== 'stone').map(item => ({
     id: item.id,
     name: item.name,
     icon: item.icon,
@@ -1081,7 +1084,7 @@ function dispatchDungeonCrow(s,cargo) {
     sale:{merchant:'던전 입구',price:total,cargo:delivery.map(({id,quantity,price})=>({id,quantity,price}))}};
 }
 
-export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace,quantity:requestedQty,tierId,person,oreId,cargo,role}={}) {
+export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,shopPlace,quantity:requestedQty,tierId,person,oreId,cargo,role,slot}={}) {
   // 종루 소식판은 전투 중에도 읽고 고를 수 있다. 턴과 게임 시간을 쓰지 않는다.
   if (WORLD_EVENT_ACTIONS.includes(type)) {
     const result=performWorldEventAction(s,{type,id,role,expectedRevision});
@@ -1112,7 +1115,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     if (!shop || shop.service || shopPlace!==s.place) throw Error(dungeon ? '현재 위치의 던전 상시상점을 다시 열어 줘.' : '현재 마을의 매장을 다시 선택해 줘.');
     if (!dungeon && String(tradeDay)!==String(view.tradeDay)) throw Error('게임 날짜가 바뀌었어. 오늘의 물품을 다시 확인해 줘.');
     const buying=type!=='town-sell';
-    const item=(buying ? shop.offers : view.sellOffers).find(row=>row.id===id);
+    const item=(buying ? [...shop.offers,...(shop.stoneOffers || [])] : view.sellOffers).find(row=>row.id===id);
     if (!item || item.blocked) throw Error(item?.blocked || '이 매장에서 지금 거래할 수 없는 물품이야.');
     if (buying) {
       const qty = requestedQty == null ? 1 : Number(requestedQty);
@@ -1127,7 +1130,10 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
         ? ` (${item.discountBy.name} 흥정 -${Math.round(item.discountRate * 100)}%)`
         : '';
       message=shop.name+' · '+item.name+' ×'+qty+' 구매 · '+formatMoney(totalCost)+' 사용'+discNote+'.';
-      extra=dungeon ? {dungeonTrade:{shopId:shop.id,price:totalCost,quantity:qty}} :
+      const stoneTrade=dungeon && item.stoneMerchant;
+      if (stoneTrade) message=item.stoneMerchant.name+' · '+item.name+' ×'+qty+' 구매 · '+formatMoney(totalCost)+' 사용'+discNote+'.';
+      extra=stoneTrade ? {dungeonTrade:{shopId:item.stoneMerchant.id,price:totalCost,quantity:qty,day:item.stoneMerchant.day}} :
+        dungeon ? {dungeonTrade:{shopId:shop.id,price:totalCost,quantity:qty}} :
         {townTrade:{shopId,day:view.tradeDay,price:totalCost,...(qty > 1 ? {quantity:qty} : {})}};
     } else {
       const {qty, total} = resolveSellQty(item);
@@ -1187,7 +1193,7 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
     extra = {sale: {merchant: merchantName, price: total, quantity: qty}};
   } else if (type === 'equip' || type === 'unequip') {
     const {equipment} = fieldView(s);
-    message = changeEquipment(s,equipment,type,id);
+    message = changeEquipment(s,equipment,type,id,typeof slot === 'string' && slot ? slot : undefined);
     if (type === 'equip' && s.field.equipped.weapon === id && s.career) {
       const career = getJobView(s);
       if (career.activeWeaponSlot) s.career.weaponSlot = career.activeWeaponSlot;

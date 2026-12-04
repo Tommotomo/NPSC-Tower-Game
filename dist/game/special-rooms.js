@@ -11,6 +11,8 @@ import {elapsedWorldDays,worldTime} from './world-clock.js';
 import {travellingParty} from './party.js';
 import {riverFish} from './floor-reward-plans.js';
 import {catDoorHint,catRestBonus,catStopsMimicBite} from './cats.js';
+import {chestManaStone} from './mana-stone-loot.js';
+import {isManaStoneId} from './mana-stones.js';
 import {
   BOXNOSE,CAMP_STORIES,CHEST_OUTCOME_LABEL,CHEST_SIGNS,CROP_GROW_MINUTES,CROP_SEASON_MINUTES,DOOR_SIGNS,MEMENTO,
   MIMIC_HINGE,ROOM_CROPS,ROOM_DESCRIPTIONS,ROOM_TYPE_LABEL,ROOM_TYPES,SPRING_MEMORIES,TRAP_PART,ZONE_ROOM_NAMES,cropByZone,
@@ -214,7 +216,7 @@ function mostWorn(s) {
 }
 function leastWorn(s) {
   const wear=s.tower.npcTrail?.wear || {};
-  return [...new Set(Object.values(s.field.equipped || {}).filter(Boolean))]
+  return [...new Set(Object.values(s.field.equipped || {}).filter(id=>id && !isManaStoneId(id)))]
     .filter(id=>(wear[id] || 0)<3).sort((a,b)=>(wear[a] || 0)-(wear[b] || 0))[0] || null;
 }
 const hurtAtLeastOne=(s,amount)=>{
@@ -442,12 +444,16 @@ function treasureRewards(state,room,{bold=false,hinge=false}={}) {
   const mats=materialsByZone.get(room.zoneId) || [];
   const nose=owns(state,BOXNOSE.id);
   const hidden=(bold || nose) && mats[1];
-  return [mats[0],...(hidden ? [mats[1]] : []),...(hinge ? [MIMIC_HINGE] : [])].filter(Boolean)
+  // 보물 상자와 미믹의 배 속에는 마력석이 한 점 들어 있다.
+  const stone=chestManaStone(state,room.floor);
+  return [mats[0],...(hidden ? [mats[1]] : []),...(hinge ? [MIMIC_HINGE] : []),stone].filter(Boolean)
     .map(item=>({id:item.id,name:item.name}));
 }
 
-function treasureText(room,{bold,coins,hidden}) {
+function treasureText(state,room,{bold,coins,hidden}) {
+  const stone=chestManaStone(state,room.floor);
   return '상자 안에서 동화 '+coins+'닢과 '+(materialsByZone.get(room.zoneId)?.[0]?.name || '지역 재료')+'를 찾았다.'+
+    (stone ? ' 바닥에 '+stone.name+' 한 점이 굴러다닌다.' : '')+
     (bold ? ' 확인하지 않고 연 대담함 보너스 · 동화 +50%.' : '')+
     (hidden ? ' 바닥의 숨은 칸에서 '+materialsByZone.get(room.zoneId)?.[1]?.name+'도 나왔다.' : '');
 }
@@ -498,7 +504,7 @@ function chestActions(state,room) {
     const boldCoins=bold ? base+Math.floor(base/2) : base;
     const hidden=Boolean((bold || nose) && materialsByZone.get(room.zoneId)?.[1]);
     const openSpec={
-      treasure:{receipt:treasureText(room,{bold,coins:boldCoins,hidden}),rewards:treasureRewards(state,room,{bold}),
+      treasure:{receipt:treasureText(state,room,{bold,coins:boldCoins,hidden}),rewards:treasureRewards(state,room,{bold}),
         apply:(s,r)=>{addCoins(s,boldCoins);r.chest.status='done';}},
       trap:{receipt:'뚜껑이 열리는 순간 걸쇠가 튀어 오른다. 튀어나온 동화 '+Math.floor(base/2)+'닢만 건졌다.',
         apply:(s,r)=>{
@@ -520,7 +526,7 @@ function chestActions(state,room) {
       receipt:openSpec.receipt,rewards:openSpec.rewards,apply:openSpec.apply}));
     const nimble=(effectiveStat(state,'DEX') ?? 0)>=15 || owns(state,'item.dungeon.toolbox');
     const disarmSpec={
-      treasure:{receipt:'걸쇠를 조심히 풀었다. 함정은 없었다. '+treasureText(room,{bold:false,coins:base,hidden:nose && hidden}),
+      treasure:{receipt:'걸쇠를 조심히 풀었다. 함정은 없었다. '+treasureText(state,room,{bold:false,coins:base,hidden:nose && hidden}),
         rewards:treasureRewards(state,room,{bold:false}),apply:(s,r)=>{addCoins(s,base);r.chest.status='done';}},
       trap:{receipt:'용수철을 눌러 둔 채 걸쇠를 뽑았다. 동화 '+Math.floor(base/2)+'닢과 함정 부품을 챙겼다.',
         rewards:[{id:TRAP_PART.id,name:TRAP_PART.name}],apply:(s,r)=>{addCoins(s,Math.floor(base/2));r.chest.status='done';}},

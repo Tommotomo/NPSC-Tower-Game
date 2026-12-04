@@ -13,6 +13,7 @@ import {formatMoney} from './currency.js';
 import {travellingParty} from './party.js';
 import {shareNpcExperience} from './npc-rewards.js';
 import {floorRouteBonus,recordFloorRoute,floorRouteContext} from './floor-routes.js';
+import {manaStoneDrop} from './mana-stone-loot.js';
 
 const plaza = floorByNumber(0);
 const trail = floorByNumber(1);
@@ -363,6 +364,11 @@ export function recordExpeditionEncounter(state, encounter) {
   for (const item of encounter.rewards || []) state.items[item.id] = (state.items[item.id] || 0) + 1;
   const event=encounter.resultEvent || encounter.id;
   const newDiscovery=event && !state.log.some(line=>line.role==='system' && line.cityEvent===event);
+  // 층 보스·구역 보스 공략과 처음 대응한 일반 몬스터는 마력석을 떨어뜨릴 수 있다.
+  const stone=(encounter.completeFloor>0 || newDiscovery) ? manaStoneDrop(state,encounter,event) : null;
+  const stoneNote=stone && Number.isSafeInteger((state.items[stone.id] || 0)+1)
+    ? (state.items[stone.id]=(state.items[stone.id] || 0)+1, '마력석 획득 · '+stone.name+' ('+Object.entries(stone.baseStats).map(([k,v])=>k+' +'+v).join(', ')+')')
+    : '';
   const baseXp=floorXp || (newDiscovery && !encounter.fieldUtility ? 60 : 0);
   const beforeBonus=state.career.bonusXp;
   const preparation=baseXp ? spendJobPreparation(state,{preserveDefeated:hit?.exchangeVersion>=4||tactic?.exchangeVersion>=4}) : '';
@@ -384,7 +390,7 @@ export function recordExpeditionEncounter(state, encounter) {
   const xpSummary=baseXp
     ? '원정 +'+baseXp+' XP'+(combatBonus.xp>0 ? ' ('+(encounter.floorRoute?.bonus?'원형 보존':'전투 격퇴')+' +'+combatBonus.xp+' XP)' : '')
     : '';
-  return [xpSummary,coinSummary,preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP',catNotes].filter(Boolean).join(' · ');
+  return [xpSummary,coinSummary,preparation,growth?.applied && growth.names.join('·')+' 각 +'+sharedXp+' XP',catNotes,stoneNote].filter(Boolean).join(' · ');
 }
 
 export function expeditionScene(state) {

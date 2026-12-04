@@ -1,5 +1,7 @@
 import {placeById} from './data.js';
 import {applyShopBuyDiscount} from './affinity-perks.js';
+import {combatEngaged} from './combat-rules.js';
+import {STONE_MERCHANT,stoneBoughtToday,stoneMerchantDay,stoneMerchantStones} from './mana-stone-loot.js';
 
 const stock = [
   ['recall','귀환스크롤',8,'부적·마도 소모품','파티 전원이 1턴(5분)에 녹종의 숲 던전 입구로 귀환한다.'],
@@ -20,24 +22,29 @@ export function atDungeonShop(state) {
   return state.place==='forestEntrance' || placeById[state.place]?.towerFloor>0;
 }
 
-export function dungeonSupplyCombatEngaged(state) {
-  const floor=state.tower?.activeFloor;
-  if (!(floor>0) || state.tower.clearedFloors.includes(floor)) return false;
-  const exchange=state.log.findLast(row=>row.combatHit?.floor===floor ||
-    row.combatTactic?.floor===floor || row.enemyStrike?.floor===floor);
-  return exchange ? exchange.combatTactic?.kind!=='retreat' : Boolean(state.tower.enemyHp?.[floor]);
-}
-
 export function dungeonSupplyBlock(state) {
   if (!atDungeonShop(state)) return '던전 입구 또는 던전 안에서 사용할 수 있어.';
   if (state.pendingReply) return '진행 중인 장면을 먼저 마쳐 줘.';
-  return dungeonSupplyCombatEngaged(state) ? '전투를 마치거나 철수한 뒤 사용할 수 있어.' : '';
+  return combatEngaged(state) ? '전투를 마치거나 철수한 뒤 사용할 수 있어.' : '';
 }
 
 export function dungeonShopView(state,perks,decorate) {
   if (!atDungeonShop(state)) return null;
   const busy=dungeonSupplyBlock(state);
-  return {id:'dungeon',name:'던전 상시상점',place:state.place,offers:dungeonGoods.map(item=>{
+  // 상시상점 옆에 떠돌이 마석상이 자리를 편다. 날마다 마력석 두 점을 하나씩만 판다.
+  const day=stoneMerchantDay(state);
+  const stoneOffers=stoneMerchantStones(state).map(stone=>{
+    const {price,basePrice,discount,rate,by}=applyShopBuyDiscount(stone.price,perks);
+    const owned=state.items[stone.id] || 0;
+    const sold=stoneBoughtToday(state,stone.id);
+    const blocked=busy || (sold ? '오늘 들여온 한 점은 이미 팔렸어. 내일 다른 돌을 가져온대.'
+      : state.field.coins<price ? '보유금이 부족해.' : !Number.isSafeInteger(owned+1) ? '가방 보유 수량이 한도에 도달했어.' : '');
+    const [stat,bonus]=Object.entries(stone.baseStats)[0];
+    return decorate({...stone,description:STONE_MERCHANT.name+'이 오늘 들여온 한 점. '+stone.description,baseStatsSummary:stat+' +'+bonus,owned,price,basePrice,priceDiscount:discount,discountRate:rate,discountBy:by,daily:true,
+      stoneMerchant:{id:STONE_MERCHANT.id,name:STONE_MERCHANT.name,day},
+      maxBuyable:blocked ? 0 : 1,action:'dungeon-buy',blocked});
+  });
+  return {id:'dungeon',name:'던전 상시상점',place:state.place,stoneMerchant:STONE_MERCHANT.name,stoneOffers,offers:dungeonGoods.map(item=>{
     const {price,basePrice,discount,rate,by}=applyShopBuyDiscount(item.price,perks);
     const owned=state.items[item.id] || 0;
     const maxBuyable=Math.min(20,Math.floor(state.field.coins/price),Number.MAX_SAFE_INTEGER-owned);

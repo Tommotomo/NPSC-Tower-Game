@@ -1,3 +1,5 @@
+import {manaStoneStats} from './mana-stones.js';
+
 // Single source of truth for innate baseStats of regular town gear,
 // floor-crafted armors, and regional workshop gear.
 export const GEAR_BASE_STATS = Object.freeze({
@@ -77,6 +79,7 @@ export const GEAR_BASE_STATS = Object.freeze({
   'item.workshop.loot.Z20.2': Object.freeze({VIT: 4, WIS: 3}),
 });
 
+// 마력석의 능력치는 도감(mana-stones.js)이 정한다.
 export function gearBaseStats(itemId) {
-  return GEAR_BASE_STATS[itemId] || null;
+  return GEAR_BASE_STATS[itemId] || manaStoneStats(itemId) || null;
 }

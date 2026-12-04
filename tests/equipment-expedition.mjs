@@ -29,7 +29,7 @@ test('INFO reads equipped gear per slot, keeps job weapons in sync and releases 
   assert.equal(getJobView(s).equippedWeapon,'소금빛 검');
   assert.throws(()=>performFieldAction(s,{type:'unequip',id:blade.id,expectedRevision:rev}),/바뀌/);
   s=restored(s);
-  const slots=fieldView(s).equipment;
+  const slots=fieldView(s).equipment.filter(slot=>slot.item);
   assert.deepEqual(slots.map(slot=>slot.item.name),['소금빛 검','바다 반지','벌집 어깨덮개']);
   assert.ok(slots.every(slot=>/^\.\/assets\/(?:equipment|icon-db\/(?:items|farming|potions|eggs|skills\/(?:buffs|debuffs|spells)))\/[\w.-]+\.png$/.test(slot.item.icon)));
   const markup=characterView({state:s});
@@ -41,7 +41,7 @@ test('INFO reads equipped gear per slot, keeps job weapons in sync and releases 
   command(s,'unequip',dagger);
   assert.equal(getJobView(s).equippedWeapon,null);
   takeDynamicItem(s,ring.id);
-  assert.deepEqual(fieldView(restored(s)).equipment.map(slot=>slot.item?.name || null),[null,null,'벌집 어깨덮개']);
+  assert.deepEqual(fieldView(restored(s)).equipment.map(slot=>slot.item?.name || null),[null,null,'벌집 어깨덮개',null,null]);
 });
 
 test('a forest expedition crafts equipment, applies its terrain effect, and tracks footsteps after the boss',()=>{

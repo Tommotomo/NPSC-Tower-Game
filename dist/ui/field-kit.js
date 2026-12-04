@@ -51,10 +51,11 @@ export function fieldKitLauncher(state) {
     contentHTML:pixel(kitArt('book'),'kit-launch-art',32,16)+'<span><strong>현장 수첩</strong><small>'+visibleSummary+'</small></span>'});
 }
 
-export function fieldCommand({command:type,id,revision,tradeDay,shopPlace,shopId,quantity,tierId,person,role}, button) {
+export function fieldCommand({command:type,id,revision,tradeDay,shopPlace,shopId,quantity,tierId,person,role,slot}, button) {
   return {
     type, id, expectedRevision: Number(revision), tradeDay, shopPlace, shopId,
     ...(role ? {role} : {}),
+    ...(slot ? {slot} : {}),
     ...(quantity != null && quantity !== '' ? {quantity: Number(quantity)} : {}),
     ...(tierId ? {tierId} : {}),
     ...(person ? {person} : {}),
@@ -74,7 +75,7 @@ function kitBar(state, model, tab, shop) {
   let title, sub;
   if (tab === 'shop') {
     title = shop?.name || model.merchant;
-    sub = shop?.id === 'dungeon' ? h(currentPlace) + ' · 상시 판매' :
+    sub = shop?.id === 'dungeon' ? h(currentPlace) + ' · 상시 판매' + (shop.stoneOffers?.length ? ' · ' + h(shop.stoneMerchant) + ' 입점' : '') :
       shop?.service === 'repair' ? h(currentPlace) + ' · 무기·방어구·장신구 수리' : shop ? h(currentPlace) + ' · 등반 ' + h(model.tradeDay) + '일차' :
       (model.atShop ? '거래 가능 · ' : '거래 장소 · ') + h(placeById[model.shopPlace].name);
   } else if (tab === 'bag') {
@@ -577,7 +578,8 @@ function townGoods(model, shop, mode, selectedCategory, selectedShopItem = null,
 }
 
 function shopShelf(model, shop, selectedShopItem, search, sort, tradeAttrs) {
-  const entries = shop.offers;
+  // 던전 상시상점 옆 떠돌이 마석상의 오늘 물건도 같은 선반에 놓는다.
+  const entries = [...shop.offers, ...(shop.stoneOffers || [])];
   if (!entries.length) {
     return '<p class="kit-empty">오늘은 입고된 물건이 없어.</p>';
   }

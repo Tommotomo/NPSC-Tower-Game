@@ -2,6 +2,7 @@
 // Every path maps to a verified PNG synced from model/02_asset_seed.sql into ./assets/icon-db/<folder>/.
 
 import {weaponStockIcon} from './weapon-stock-art.js';
+import {MANA_STONE_ICON_ENTRIES} from './mana-stones.js';
 
 export const ICON_DB_ROOT = './assets/icon-db';
 
@@ -190,6 +191,8 @@ const EXACT_ITEM_ICONS = new Map([
   ['장비 수리 키트', itemImg(443)],
   ['방수 밀랍', itemImg(290)],
   ['수몰정원 연꽃 찻잎', farmImg('107_Jasmine.png')],
+  // 마력석 18종: 능력치마다 보석 색, 등급마다 결정 모양이 다르다.
+  ...MANA_STONE_ICON_ENTRIES,
 ]);
 
 // ============================================================================
@@ -562,6 +565,7 @@ const SUBCATEGORY_FALLBACK_POOLS = {
   '방어구': [itemImg(138), itemImg(137), itemImg(126), itemImg(130), itemImg(154), itemImg(161), itemImg(416)],
   '장신구·부적': [itemImg(407), itemImg(408), itemImg(410), itemImg(412), itemImg(413), itemImg(411)],
   '아티팩트': [itemImg(308), itemImg(420), itemImg(343), itemImg(293), itemImg(618)],
+  '마력석': [farmImg('112_Ruby.png'), farmImg('113_Emerald.png'), farmImg('114_Sapphire.png'), farmImg('111_Topaz.png'), farmImg('115_Diamond.png'), farmImg('116_PinkDiamond.png')],
 
   '광물·금속': [farmImg('094_CopperOre.png'), farmImg('095_SilverOre.png'), itemImg(310), itemImg(314), itemImg(325)],
   '식물·약재': [farmImg('088_GreenHerb.png'), farmImg('093_BlueHerb.png'), itemImg(489), itemImg(504), farmImg('107_Jasmine.png')],

@@ -27,7 +27,8 @@ test('입구 상점의 구매 버튼, 두 가방의 광종 선택과 까마귀 �
   for(const id of [fork,crow]) {
     const shelf=fieldKitPanel(state,'shop',{shopId:'dungeon',selectedShopItem:id});
     assert.match(shelf,/던전 상시상점 상품 목록/);
-    assert.equal([...shelf.matchAll(/data-act="kit-shop-item"/g)].length,7);
+    // 상시 물품 일곱 가지와 떠돌이 마석상의 오늘 마력석 두 점.
+    assert.equal([...shelf.matchAll(/data-act="kit-shop-item"/g)].length,9);
     const button=actionTag(shelf,'dungeon-buy',id);
     const command=fieldCommand(dataset(button));
     assert.equal(command.shopPlace,'forestEntrance');

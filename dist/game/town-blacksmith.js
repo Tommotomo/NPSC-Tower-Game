@@ -23,7 +23,8 @@ export function townBlacksmithView(state,bag = [],equipment) {
   const wearById = state.tower?.npcTrail?.wear || {};
   const equippedIds = new Set(equipment ? equipment.map(slot=>slot.item?.id).filter(Boolean)
     : Object.values(state.field?.equipped || {}).filter(Boolean));
-  const offers = bag.filter(item => item.quantity > 0 && wearSlot(item)).map(item => {
+  // 마력석은 닳지 않으므로 수리 목록에 올리지 않는다.
+  const offers = bag.filter(item => item.quantity > 0 && wearSlot(item) && wearSlot(item) !== 'stone').map(item => {
     const wear = wearById[item.id] ?? 0;
     const validWear = Number.isSafeInteger(wear) && wear >= 0 && wear <= 3;
     const price = validWear ? wear * BLACKSMITH_PRICE_PER_WEAR : 0;

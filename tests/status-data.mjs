@@ -69,7 +69,7 @@ test('the status notebook reads only disclosed locations, actual party, and avai
   assert.deepEqual(book.vitals.map(v=>[v.current,v.max]),[[10,10],[10,10]]);
   assert.equal(book.progress.current,0);
   assert.ok(book.attributes.every(a=>a[2]===null));
-  assert.deepEqual(book.equipment.map(({id,item}) => [id,item]),[['weapon',null],['accessory',null],['armor',null]]);
+  assert.deepEqual(book.equipment.map(({id,item}) => [id,item]),[['weapon',null],['accessory',null],['armor',null],['stone1',null],['stone2',null]]);
   assert.equal(book.skills,null);
   assert.deepEqual(book.inventory,[]);
   assert.deepEqual(book.currency,{label:'동화',amount:8,transactions:[]});

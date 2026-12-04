@@ -4,6 +4,7 @@ import {riverFish} from './floor-reward-plans.js';
 import {statBand} from './expedition-stats.js';
 import {worldWeather} from './world-clock.js';
 import {catPassageRelief} from './cats.js';
+import {isManaStoneId} from './mana-stones.js';
 
 const entry = (id,name,category,subcategory,description)=>({id:'item.npc.'+id,name,category,subcategory,description});
 const fruit = entry('dry-fruit','마른 과일','식품','보존식·간식','대피소의 앞선 손님이 남긴 간식. 먹으면 체력을 2 회복한다.');
@@ -113,7 +114,8 @@ export function recordNpcFloorPassage(s,floor) {
   t.fatigue=Math.min(5,(t.fatigue || 0)+exposure.fatigue);
   if (s.tower.waxCover?.floor!==floor) t.wet=Math.min(4,(t.wet || 0)+exposure.wet);
   t.wind=Math.min(4,(t.wind || 0)+exposure.wind);
-  for(const id of new Set(Object.values(s.field.equipped || {}).filter(Boolean))) {
+  // 마력석은 닳지 않는다. 몸에 걸친 장비만 층을 지날 때마다 마모된다.
+  for(const id of new Set(Object.values(s.field.equipped || {}).filter(id=>id && !isManaStoneId(id)))) {
     if (t.brace === id) t.brace=null;
     else t.wear[id]=Math.min(3,(t.wear[id] || 0)+1);
   }

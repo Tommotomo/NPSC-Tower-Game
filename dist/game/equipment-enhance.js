@@ -160,7 +160,7 @@ function ownedMaterial(state, tier) {
 }
 
 export function enhanceOptionsForItem(state, item) {
-  if (!item?.wearSlot) return [];
+  if (!item?.wearSlot || item.wearSlot === 'stone') return [];
   const current = state.field?.enhancements?.[item.id]?.level || 0;
   const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
   const perks = partyAffinityPerks(state);
@@ -203,6 +203,7 @@ export function enhanceOptionsForItem(state, item) {
 
 export function enhanceEquipment(state, item, tierId) {
   if (!item?.wearSlot || !ownsItem(state, item.id)) throw Error('가방에 있는 강화 가능한 장비를 선택해 줘.');
+  if (item.wearSlot === 'stone') throw Error('마력석은 광석으로 강화할 수 없어.');
   const tier = ENHANCE_TIERS.find(t => t.id === tierId);
   if (!tier) throw Error('강화에 쓸 광석 단계를 선택해 줘.');
   const option = enhanceOptionsForItem(state, item).find(o => o.tierId === tierId);

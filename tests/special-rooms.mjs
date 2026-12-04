@@ -135,7 +135,9 @@ test('a treasure chest opened without checking pays half again and its hidden co
   assert.equal(earnedXp(state),xp+60);
   assert.match(opened.receipt.text,/대담함/);
   assert.match(opened.receipt.text,/숨은 칸/);
-  assert.equal(opened.receipt.towerRewards.length,2);
+  // 지역 재료 · 숨은 칸 재료 · 마력석 한 점
+  assert.equal(opened.receipt.towerRewards.length,3);
+  assert.match(opened.receipt.text,/의 마력석 한 점/);
   assert.ok(!ids(state).some(id=>/open|disarm|look/.test(id)),'a finished chest offers nothing more');
 });
 

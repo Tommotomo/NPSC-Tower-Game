@@ -1,10 +1,11 @@
 import {actionButton, escapeHTML as h} from './shared.js';
 
-const SLOT_CODES = {weapon:'WPN', armor:'ARM', accessory:'ACC'};
+const SLOT_CODES = {weapon:'WPN', armor:'ARM', accessory:'ACC', stone1:'GEM', stone2:'GEM'};
 
 function emptySlotSvg(id) {
   if (id === 'weapon') return '<svg class="equip-empty-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>';
   if (id === 'armor') return '<svg class="equip-empty-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/></svg>';
+  if (/^stone\d$/.test(id)) return '<svg class="equip-empty-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9l3-6z"/><path d="M3 9h18M9 3l3 6 3-6M12 9v12"/></svg>';
   return '<svg class="equip-empty-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="14" r="6"/><path d="M9 5l3-2 3 2-1.5 3h-3L9 5z"/></svg>';
 }
 
@@ -12,7 +13,7 @@ function wearButton(item, slot, revision, worn, busy, extraClass = '') {
   const label = worn ? '해제' : '장착';
   const cls = ['equipment-button', extraClass].filter(Boolean).join(' ');
   return actionButton(label, 'field-action', '', cls,
-    `data-command="${worn ? 'unequip' : 'equip'}" data-id="${h(item.id)}" data-revision="${h(revision)}" aria-label="${h(item.name+' · '+slot.label+' '+label)}"${busy ? ' disabled title="진행 중인 장면을 먼저 마쳐 주세요."' : ''}`);
+    `data-command="${worn ? 'unequip' : 'equip'}" data-id="${h(item.id)}" data-slot="${h(slot.id)}" data-revision="${h(revision)}" aria-label="${h(item.name+' · '+slot.label+' '+label)}"${busy ? ' disabled title="진행 중인 장면을 먼저 마쳐 주세요."' : ''}`);
 }
 
 export function equipmentPanel(equipment, revision, busy) {
@@ -20,7 +21,9 @@ export function equipmentPanel(equipment, revision, busy) {
   const slots = equipment.map(slot => {
     const {item} = slot;
     const code = SLOT_CODES[slot.id] || 'EQP';
-    const available = slot.candidates.filter(candidate => candidate.id !== item?.id);
+    // 마력석: 다른 칸에 이미 끼운 돌은 이 칸의 후보에서 뺀다.
+    const elsewhere = new Set(equipment.filter(other => other.kind === slot.kind && other.id !== slot.id && other.item).map(other => other.item.id));
+    const available = slot.candidates.filter(candidate => candidate.id !== item?.id && !elsewhere.has(candidate.id));
     const isWarn = Boolean(item?.condition && /마모|손상|주의|파손|금/.test(item.condition));
     const candRows = available.map(candidate => {
       const candStats = [
@@ -81,7 +84,9 @@ export function equipmentPanel(equipment, revision, busy) {
 
 export function bagEquipmentControl(item, field) {
   if (!item.wearSlot) return '';
-  const slot = field.equipment.find(entry => entry.id === item.wearSlot);
+  const kin = field.equipment.filter(entry => (entry.kind || entry.id) === item.wearSlot);
+  // 마력석처럼 칸이 여럿이면 끼운 칸, 빈 칸, 첫 칸 순서로 보여 준다.
+  const slot = kin.find(entry => entry.item?.id === item.id) || kin.find(entry => !entry.item) || kin[0];
   if (!slot) return '';
   const worn = slot.item?.id === item.id;
   if (!worn && !slot.candidates.some(candidate => candidate.id === item.id)) return '';
