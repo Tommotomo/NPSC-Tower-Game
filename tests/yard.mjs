@@ -180,7 +180,7 @@ test('the backyard window shows the tabs, four beds and the nest jobs',async()=>
   assert.match(cats,/role="tablist"/u);
   assert.match(cats,/고양이 방/u);
   assert.match(cats,/뒤뜰 일/u);
-  assert.match(cats,/사냥꾼 · 고등어/u);
+  assert.match(cats,/<b>사냥꾼<\/b> 고등어/u);
   state.items[YARD_ZONE_CROPS[0].seed.id]=2;
   const garden=backyardWindowView(state,{tab:'garden',plot:0});
   assert.equal((garden.match(/class="yard-bed[ "]/gu) || []).length,4);
@@ -250,7 +250,8 @@ test('the lab opens after floor 20 and only outside the tower',async()=>{
   assert.deepEqual(loaded.tower.yard.lab,{task:null,done:[]});
   const {backyardWindowView}=await import('../dist/ui/yard.js');
   const view=backyardWindowView(loaded,{tab:'lab'});
-  assert.match(view,/연구대 · 완료 0\/20/u);
+  assert.match(view,/완료 0 \/ 20/u);
+  assert.equal((view.match(/class="yard-card"/gu) || []).length,3,"one zone at a time, three cards");
   assert.match(view,/data-act="yard-research" data-id="lab.horn-bell"/u);
 });
 

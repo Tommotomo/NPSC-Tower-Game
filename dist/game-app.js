@@ -135,7 +135,7 @@ let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','news','shop','bag','craft']);
-let catSelected = null, catTab = 'owned', yardTab = 'cats', yardPlot = 0;
+let catSelected = null, catTab = 'owned', yardTab = 'cats', yardPlot = 0, yardZone = null, catMore = null;
 startCatNest();
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, fieldBagItem = null, fieldShopItem = null;
 let fieldSearch = {shop:'', bag:''}, fieldUsableOnly = false, fieldSort = {shop:'default', bag:'default'}, mapSearch = '', mapSearchOpen = false;
@@ -1098,7 +1098,7 @@ function renderInfoWindow(id,host,selectedCompanion) {
       break;
     }
     case 'atlas': body = atlasWindowView(state); break;
-    case 'cat': body = backyardWindowView(state,{tab:yardTab,selected:catSelected,list:catTab,plot:yardPlot}); break;
+    case 'cat': body = backyardWindowView(state,{tab:yardTab,selected:catSelected,list:catTab,plot:yardPlot,zone:yardZone,more:catMore}); break;
     default: return;
   }
   const previous = toolRender.get(host);
@@ -2510,7 +2510,16 @@ document.addEventListener('click',async event => {
   }
   if (fieldHost && action === 'kit-shop-item') return selectFieldShopItem(id,fieldHost);
   if (action === 'field-action') return transactField(button);
+  if (action === 'cat-more' || action === 'yard-zone') {
+    if (action === 'cat-more') catMore = catMore === id ? null : id;
+    else yardZone = id;
+    sfx.play('click');
+    const host = playWindows.get('cat');
+    if (host) renderInfoWindow('cat',host);
+    return;
+  }
   if (action === 'cat-select' || action === 'cat-tab' || action === 'yard-tab' || action === 'yard-plot') {
+    catMore = null;
     if (action === 'cat-select') catSelected = id;
     else if (action === 'cat-tab') catTab = id === 'all' ? 'all' : 'owned';
     else if (action === 'yard-tab') yardTab = ['cats','dogs','garden','lab'].includes(id) ? id : 'cats';
@@ -2557,6 +2566,7 @@ document.addEventListener('click',async event => {
       if (!releaseCat(next,id)) throw new Error('데려온 고양이만 놓아줄 수 있어.');
     });
     if (ok) {
+      catMore = null;
       show();
       showToast('고양이 방','놓아줌 · '+name+' · 원래 살던 곳으로 돌아갔다');
     }
@@ -2571,6 +2581,7 @@ document.addEventListener('click',async event => {
       if (!result.ok) throw new Error(result.reason);
     });
     if (ok) {
+      catMore = null;
       show();
       showToast('고양이 방','새 이름 · '+name.trim());
     }

@@ -1,48 +1,6 @@
-/* 뒤뜰 창 — 고양이 방 · 텃밭 · 연구실. 의뢰·보급 창과 같은 탭·버튼·패널 규칙을 쓴다. */
-.yard-window { display: flex; flex-direction: column; padding: 12px 12px 0; }
-.yard-window > .cat-window { padding: 12px 0; }
-
-.yard-tabs {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: var(--bg-input, #f6f7f8);
-}
-.yard-tab {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 6px 4px;
-  border: 0; border-radius: 0; background: transparent; color: var(--ink-secondary, #3f4750);
-  font: 700 var(--ui-type-label, 12px)/1.25 var(--field-type, inherit); cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
-}
-.yard-tab + .yard-tab { border-left: 1px solid var(--border-hair, rgba(24, 30, 36, .12)); }
-.yard-tab:hover { color: var(--ink-primary, #161a1e); background: var(--bg-elevated, #eef1f4); }
-.yard-tab[aria-selected="true"] {
-  background: var(--point-soft, rgba(214, 63, 36, .1)); color: var(--point-text, var(--point, #d63f24));
-  box-shadow: inset 0 -2px 0 var(--point, #d63f24);
-}
-.yard-tab-badge {
-  display: inline-block; min-width: 18px; padding: 0 4px; box-sizing: border-box;
-  border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: var(--bg-elevated, #eef1f4);
-  color: var(--ink-primary, #161a1e); font: 700 10px/16px var(--field-mono, inherit); text-align: center;
-}
-
-/* 고양이 방: 뒤뜰 일 */
-.yard-duties ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; }
-.yard-duty {
-  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 8px 3px 4px; min-height: 44px; overflow: hidden;
-  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff);
-}
-.yard-duty.is-empty { opacity: .5; }
-.yard-duty div { display: flex; flex-direction: column; min-width: 0; }
-.yard-duty b { font-size: 11.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.yard-duty span:not(.cat-sprite) {
-  font-size: 10.5px; line-height: 1.35; color: var(--ink-muted, #69737e);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.yard-duty > .cat-sprite { margin: 10px 4px 0 6px; }
-.yard-duty-empty { flex: none; width: 32px; height: 32px; box-sizing: border-box; border: 1px dashed var(--border-strong, rgba(24, 30, 36, .26)); }
-.yard-duties > .cat-btn { width: fit-content; max-width: 100%; }
+/* 뒤뜰 창 — 고양이 방 · 강아지 방 · 텃밭 · 연구실. 의뢰·보급 창과 같은 탭·버튼·패널 규칙을 쓴다. */
 
 /* 텃밭 */
-.yard-garden { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .yard-field .cat-nest-stage { background-color: #94bf5c; }
 .yard-bed {
   position: absolute; width: 88px; height: 40px; padding: 0; border: 0; cursor: pointer;
@@ -69,96 +27,24 @@
 .yard-duty-cat .cat-sprite { display: block; }
 
 .yard-notice {
-  margin: 0; padding: 7px 12px; font-size: var(--ui-type-label, 12px); line-height: 1.5;
+  margin: 0; padding: 7px 10px; font-size: 11.5px; line-height: 1.5;
   border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); border-left: 3px solid var(--sub, #3d6d84);
   background: var(--bg-elevated, #eef1f4); color: var(--ink-secondary, #3f4750);
 }
 .yard-notice[data-kind="blocked"] { border-left-color: var(--point, #d63f24); }
-.yard-garden-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.yard-detail, .yard-side-actions, .yard-log {
-  min-width: 0; padding: 10px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff);
-}
-.yard-garden-side { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.yard-detail-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
-.yard-detail-head > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-.yard-detail-head b { font-size: var(--ui-type-label, 12px); }
-.yard-detail-head small { font-size: 10.5px; color: var(--ink-muted, #69737e); }
-.yard-detail-head p { margin: 2px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-secondary, #3f4750); }
-.yard-progress { display: block; height: 4px; margin-top: 3px; background: var(--border-strong, #d5dce2); }
+.yard-progress { display: block; height: 5px; background: var(--border-hair, #dde2e7); }
 .yard-progress i { display: block; height: 100%; background: var(--point, #d63f24); }
-.yard-detail > .cat-btn { width: 100%; }
 .cat-btn.is-primary { justify-content: center; border-color: var(--point, #d63f24); background: var(--point, #d63f24); color: #fff; }
+.cat-btn.is-primary > span, .cat-btn.is-primary small { color: #fff; }
 .cat-btn.is-primary:hover:not(:disabled) { background: var(--point, #d63f24); filter: brightness(1.1); }
-.yard-seed-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.yard-seed {
-  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 8px 2px 2px;
-  border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); border-radius: 0;
-  background: var(--bg-elevated, #eef1f4); color: var(--ink-primary, #161a1e); font: inherit; text-align: left; cursor: pointer;
-}
-.yard-seed:hover:not(:disabled) { border-color: var(--point-border, var(--point, #d63f24)); background: var(--point-soft, rgba(214, 63, 36, .1)); }
-.yard-seed:disabled { cursor: not-allowed; opacity: .6; }
-.yard-seed span { display: flex; flex-direction: column; min-width: 0; }
-.yard-seed b, .yard-seed small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.yard-seed b { font-size: 11.5px; line-height: 1.35; }
-.yard-seed small { font-size: 10.5px; line-height: 1.35; color: var(--ink-muted, #69737e); }
-.yard-side-actions .cat-action-list > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-.yard-side-actions .cat-note { margin-top: 8px; font-size: 10.5px; line-height: 1.5; }
-.yard-log ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.yard-log li { font-size: 10.5px; line-height: 1.5; color: var(--ink-secondary, #3f4750); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.yard-lab { padding: 12px 0; }
-.yard-lab > .cat-empty { margin: 0; padding: 10px 12px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); border-left: 3px solid var(--sub, #3d6d84); background: var(--bg-elevated, #eef1f4); }
-.yard-lab-body { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 2fr); gap: 12px; align-items: start; }
-.yard-lab-body .yard-detail .cat-empty { margin: 0; }
-.yard-lab-body .yard-detail > .cat-btn { width: 100%; }
-.yard-lab-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.yard-lab-zone > summary {
-  display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; cursor: pointer; list-style: none;
-  font-size: 12px; color: var(--ink-primary, #161a1e);
-}
-.yard-lab-zone > summary::-webkit-details-marker { display: none; }
-.yard-lab-zone > summary::before { content: '▸'; font-size: 10px; color: var(--ink-muted, #69737e); }
-.yard-lab-zone[open] > summary::before { content: '▾'; }
-.yard-lab-zone > summary span { font-size: 10px; color: var(--ink-muted, #69737e); }
-.yard-lab-zone > ul { margin-top: 4px; }
-.yard-lab-go { flex-direction: column; align-items: stretch; gap: 1px; min-width: 96px; }
-.yard-lab-go small { margin-left: 0; max-width: none; }
-.yard-lab-zone ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-.yard-lab-row {
-  display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px;
-  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff);
-}
-.yard-lab-row[data-done="true"] { border-left: 3px solid var(--point, #d63f24); }
-.yard-lab-kind {
-  justify-self: start; padding: 1px 6px; border: 1px solid var(--sub-border, #3d6d84); color: var(--sub, #3d6d84);
-  font-size: 10px; font-weight: 800; white-space: nowrap;
-}
-.yard-lab-row[data-kind="artifact"] .yard-lab-kind { border-color: var(--kit-gold-bd, #c9a043); color: var(--kit-gold, #b48a2c); }
-.yard-lab-row[data-kind="dish"] .yard-lab-kind { border-color: var(--kit-rp-bd, #a983d1); color: var(--kit-rp, #8a62c9); }
-.yard-lab-row[data-kind="tool"] .yard-lab-kind { border-color: var(--kit-ready-bd, #7db460); color: var(--kit-ready, #5f9a44); }
-.yard-lab-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.yard-lab-main b { font-size: 12px; line-height: 1.35; }
-.yard-lab-main b small { margin-left: 4px; font-weight: 600; color: var(--ink-muted, #69737e); }
-.yard-lab-main > small { font-size: 10.5px; line-height: 1.4; color: var(--ink-secondary, #3f4750); }
-.yard-lab-needs { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 10.5px; line-height: 1.4; }
-.yard-lab-needs span[data-ok="true"] { color: var(--kit-ready, #5f9a44); }
-.yard-lab-needs span[data-ok="false"] { color: var(--ink-muted, #69737e); }
-.yard-lab-make { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.yard-lab-make .yard-lab-needs { justify-content: flex-end; max-width: 240px; }
-.yard-lab-row .cat-btn { white-space: nowrap; }
-.yard-lab-state { font-size: 11px; font-weight: 800; color: var(--point-text, var(--point, #d63f24)); }
+.cat-btn.is-primary:disabled { border-color: var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-elevated, #eef1f4); }
+.cat-btn.is-primary:disabled > span, .cat-btn.is-primary:disabled small { color: var(--ink-muted, #69737e); }
 .yard-lab-bubble {
   position: absolute; left: 318px; top: 138px; z-index: 300; padding: 1px 7px; border: 1px solid #2e3846;
   font: 700 10px/16px var(--field-type, inherit); color: #0f1519; background: #c8f3ff; white-space: nowrap;
   animation: cat-hop 1100ms ease-in-out infinite;
 }
 .yard-lab-bubble[data-done="true"] { background: #ffe08a; color: #3a2a10; border-color: #8a5c1c; }
-
-@media (max-width: 760px) {
-  .yard-garden-body, .yard-lab-body { grid-template-columns: minmax(0, 1fr); }
-  .yard-lab-row { grid-template-columns: 52px minmax(0, 1fr); }
-  .yard-lab-row > :last-child { grid-column: 1 / -1; }
-  .yard-duties ul, .yard-seed-list, .cat-action-list { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* 고양이 방 연출: 누른 고양이 위 하트, 앉아 있는 고양이의 졸음 */
 .cat-nest-cat.is-selected::after {
@@ -178,23 +64,213 @@
   .yard-bed-flag, .yard-lab-bubble, .cat-nest-cat::after { animation: none !important; opacity: 1; }
 }
 
-/* 뒤뜰 창은 기본 580px이다. 창 너비에 맞춰 한 열로 접는다(창을 넓히면 두 열로 돌아간다). */
-.yard-window { container-type: inline-size; }
-@container (max-width: 760px) {
-  .yard-window .cat-hero { flex-basis: 100%; max-width: none; display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; align-items: start; }
-  .yard-window .cat-hero > .cat-hero-stage { grid-row: span 3; height: 132px; }
-  .yard-window .cat-hero > :not(.cat-hero-stage) { grid-column: 2; }
-  .yard-window .cat-hero > .cat-talent, .yard-window .cat-hero > .cat-food, .yard-window .cat-hero > .cat-feed-nest { grid-column: 1 / -1; }
-  .yard-window .cat-side { flex-basis: 100%; }
-  .yard-window .cat-recruit { grid-template-columns: 32px minmax(0, 1fr); }
-  .yard-window .cat-recruit-actions { grid-column: 1 / -1; }
-  .yard-window .yard-duties ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .yard-window .yard-garden-body, .yard-window .yard-lab-body { grid-template-columns: minmax(0, 1fr); }
-  .yard-window .yard-lab-row { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px; }
-  .yard-window .yard-lab-make { flex-direction: column; align-items: flex-end; gap: 4px; }
-  .yard-window .yard-lab-make .yard-lab-needs { max-width: 180px; }
+/* ================================================================ 뒤뜰 창 A안
+   다른 창과 같은 바깥 여백(창 몸통 12px) 하나만 쓴다. 탭 → 상태 띠 → 장면 → 핵심 카드 → 목록. */
+.yard-window { display: flex; flex-direction: column; container-type: inline-size; }
+.yard-window > .cat-window.yard-room { display: flex; flex-wrap: nowrap; gap: 0; padding: 0; }
+.yard-tabs {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: var(--bg-input, #fff);
 }
-@container (max-width: 460px) {
-  .yard-window .cat-action-list, .yard-window .yard-seed-list, .yard-window .yard-duties ul { grid-template-columns: minmax(0, 1fr); }
-  .yard-window .cat-recruit-actions { grid-template-columns: minmax(0, 1fr); }
+.yard-tab {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 4px;
+  border: 0; border-radius: 0; background: transparent; color: var(--ink-secondary, #3f4750);
+  font: 700 var(--ui-type-label, 12px)/1.25 var(--field-type, inherit); cursor: pointer; white-space: nowrap;
+}
+.yard-tab + .yard-tab { border-left: 1px solid var(--border-hair, rgba(24, 30, 36, .12)); }
+.yard-tab:hover { color: var(--ink-primary, #161a1e); background: var(--bg-elevated, #eef1f4); }
+.yard-tab[aria-selected="true"] { background: var(--point-soft, rgba(214, 63, 36, .08)); color: var(--point-text, #a92a14); box-shadow: inset 0 -2px 0 var(--point, #d63f24); }
+
+.yard-chip {
+  display: inline-block; padding: 0 5px; border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: var(--bg-input, #fff);
+  font: 700 10px/16px var(--dossier-font, inherit); letter-spacing: .02em; color: var(--ink-secondary, #3f4750); white-space: nowrap;
+}
+.yard-chip[data-tone="point"] { color: var(--point-text, #a92a14); border-color: var(--point-border, rgba(214, 63, 36, .45)); }
+.yard-chip[data-tone="sub"] { color: var(--sub, #3d6d84); border-color: color-mix(in srgb, var(--sub, #3d6d84) 45%, transparent); }
+.yard-chip[data-tone="warn"] { color: #8a5a12; border-color: #d9b46a; background: #fff8e8; }
+.yard-chip[data-tone="ok"] { color: #2f6b3a; border-color: #8fbf98; background: #eef8f0; }
+
+.yard-room { display: flex; flex-direction: column; padding: 0; }
+.yard-status {
+  display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 4px 10px; flex-wrap: wrap;
+  border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); border-top: 0; background: var(--bg-input, #fff);
+  font-size: 11.5px;
+}
+.yard-status-who { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.yard-status-who b { font-size: 12px; }
+.yard-status-who .cat-sprite { margin: 0 4px 0 6px; }
+.yard-status-gap { flex: 1; }
+.yard-status-muted { color: var(--ink-muted, #69737e); }
+.yard-status-muted b { color: var(--ink-primary, #161a1e); }
+.yard-status-muted b[data-empty="true"] { color: var(--point-text, #a92a14); }
+.cat-btn.is-mini { min-height: 26px; padding: 2px 8px; font-size: 11px; }
+
+.yard-pane { display: flex; flex-direction: column; gap: 10px; padding: 10px 0 4px; min-width: 0; }
+.yard-pane > .cat-nest { flex: none; }
+.yard-pane .cat-nest-scroll { width: 100%; height: 264px; display: flex; justify-content: center; overflow: hidden; }
+.yard-pane .cat-nest-stage { flex: none; margin-top: -64px; }
+.yard-pane .yard-lab-scene .cat-nest-scroll { height: 210px; }
+.yard-pane .yard-lab-scene .cat-nest-stage { margin-top: -56px; }
+
+.yard-label { font: 700 10px/1 var(--dossier-font, inherit); letter-spacing: .06em; color: var(--ink-muted, #69737e); }
+.yard-head { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 800; flex-wrap: wrap; }
+.yard-head-note { font-size: 11px; font-weight: 500; color: var(--ink-muted, #69737e); }
+.yard-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.yard-empty { margin: 0; font-size: 11.5px; color: var(--ink-muted, #69737e); }
+.yard-foot { margin: 0; font-size: 10.5px; color: var(--ink-muted, #69737e); }
+.yard-dot { display: inline-block; width: 6px; height: 6px; margin-left: 3px; border-radius: 50%; background: var(--point, #d63f24); vertical-align: middle; }
+.is-muted { color: var(--ink-muted, #69737e); }
+.is-point { color: var(--point-text, #a92a14); }
+
+/* 고른 동물(칸) 카드: 그림 | 정보 | 행동 */
+.yard-hero {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) 150px; gap: 8px 12px; align-items: start; padding: 10px;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff);
+}
+.yard-hero.is-unknown { grid-template-columns: 72px minmax(0, 1fr); }
+.yard-hero-pic { width: 72px; height: 72px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; box-sizing: border-box; overflow: hidden; background: var(--bg-elevated, #eef1f4); }
+.yard-hero-pic.is-soil { padding: 0; align-items: center; background: #85583a; box-shadow: inset 0 -14px 0 #6f4730; }
+.yard-hero-pic .yard-crop.is-big { background-color: transparent; box-shadow: none; }
+.yard-hero-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.yard-hero-info p { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-secondary, #3f4750); }
+.yard-hero-info p.is-muted { font-size: 11px; color: var(--ink-muted, #69737e); }
+.yard-hero-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.yard-hero-name strong { font-size: 16px; font-weight: 800; white-space: nowrap; }
+.yard-hero-name span { font-size: 11px; color: var(--ink-muted, #69737e); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yard-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.yard-bond { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; margin-top: 1px; }
+.yard-bond i { height: 5px; background: var(--border-hair, #d0d6dc); }
+.yard-bond i.is-on { background: var(--point, #d63f24); }
+.yard-hero-acts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.yard-hero-acts .cat-btn { justify-content: center; }
+.yard-hero-acts .cat-btn small { display: none; }
+.yard-hero-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.yard-hero-pair .cat-btn { padding: 4px; }
+.yard-hero-pair .cat-btn[aria-expanded="true"] { border-color: var(--ink-primary, #161a1e); }
+.cat-btn.is-danger-text > span { color: var(--point-text, #a92a14); }
+.yard-hero-talents, .yard-more { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed var(--border-hair, rgba(24, 30, 36, .2)); }
+.yard-more p { margin: 0; flex: 1 1 240px; font-size: 11.5px; line-height: 1.5; color: var(--ink-secondary, #3f4750); }
+.yard-more.cat-rename input { flex: 1; min-width: 0; height: 32px; }
+
+/* 여기 온 동물 */
+.yard-visits { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.yard-visit {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 10px 6px 6px;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff);
+}
+.yard-visit > .cat-sprite { margin: 12px 0 0 4px; }
+.yard-visit-name { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.yard-visit-name b { font-size: 12.5px; }
+.yard-visit-name small { flex-basis: 100%; font-size: 10.5px; color: var(--ink-muted, #69737e); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yard-visit-acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.yard-visit-acts .cat-btn { flex-direction: column; align-items: center; gap: 0; padding: 3px 9px; min-height: 34px; }
+.yard-visit-acts .cat-btn small { margin: 0; max-width: 110px; font-size: 10px; }
+
+/* 함께한 동물 줄 */
+.yard-seg { display: inline-flex; border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); }
+.yard-seg button { min-height: 24px; padding: 0 9px; border: 0; background: var(--bg-input, #fff); font: 700 11px var(--field-type, inherit); color: var(--ink-secondary, #3f4750); cursor: pointer; }
+.yard-seg button[aria-pressed="true"] { background: var(--ink-primary, #161a1e); color: #fff; }
+.yard-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.yard-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 30px 2px 5px; min-width: 0;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff); cursor: pointer;
+  font: 700 11px/1.3 var(--field-type, inherit); color: var(--ink-primary, #161a1e);
+}
+.yard-tile span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yard-tile.is-selected { border-color: var(--point, #d63f24); background: var(--point-soft, rgba(214, 63, 36, .08)); }
+.yard-tile.is-unknown { color: var(--ink-muted, #69737e); }
+.yard-tile:hover { border-color: var(--point-border, rgba(214, 63, 36, .45)); }
+
+/* 뒤뜰 일 요약 */
+.yard-duties ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.yard-duty { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 22px 6px 4px 2px; font-size: 11px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .12)); background: var(--bg-input, #fff); }
+.yard-duty > .cat-sprite { margin: 0 10px 0 12px; }
+.yard-duty span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yard-duty.is-empty { color: var(--ink-muted, #69737e); padding-top: 3px; }
+.yard-duty-empty { flex: none; width: 24px; height: 24px; margin: 0 4px; border: 1px dashed var(--border-strong, rgba(24, 30, 36, .26)); }
+
+/* 텃밭 */
+.yard-plotbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.yard-plotbar > button {
+  display: flex; flex-direction: column; gap: 1px; padding: 6px 8px 5px; min-width: 0; text-align: left; cursor: pointer;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff); font: 12px/1.3 var(--field-type, inherit); color: var(--ink-primary, #161a1e);
+}
+.yard-plotbar > button b, .yard-plotbar > button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yard-plotbar > button small { font-size: 10.5px; font-weight: 700; color: var(--sub, #3d6d84); }
+.yard-plotbar > button[data-tone="ready"] small { color: var(--point-text, #a92a14); }
+.yard-plotbar > button[data-tone="empty"] { border-style: dashed; background: none; color: var(--ink-muted, #69737e); }
+.yard-plotbar > button[data-tone="empty"] small { color: var(--ink-muted, #69737e); font-weight: 500; }
+.yard-plotbar > button > i { display: block; height: 3px; margin-top: 4px; background: var(--border-hair, #dde2e7); }
+.yard-plotbar > button > i > i { display: block; height: 100%; background: var(--sub, #3d6d84); }
+.yard-plotbar > button[data-tone="ready"] > i > i { background: var(--point, #d63f24); }
+.yard-plotbar > button[aria-selected="true"] { border: 1px solid var(--point, #d63f24); background: var(--point-soft, rgba(214, 63, 36, .08)); }
+.yard-plot { grid-template-columns: 72px minmax(0, 1fr) 128px; }
+.yard-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.yard-pair .cat-btn { justify-content: center; min-height: 34px; }
+.yard-pair .cat-btn .yard-chip { margin-left: 2px; }
+.yard-seeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.yard-seed {
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px 4px 4px; cursor: pointer; text-align: left;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff); font: inherit; color: var(--ink-primary, #161a1e);
+}
+.yard-seed:hover:not(:disabled) { border-color: var(--point-border, rgba(214, 63, 36, .45)); background: var(--point-soft, rgba(214, 63, 36, .08)); }
+.yard-seed:disabled { cursor: default; }
+.yard-seed span { display: flex; flex-direction: column; min-width: 0; }
+.yard-seed b, .yard-seed small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yard-seed b { font-size: 11.5px; }
+.yard-seed small { font-size: 10.5px; color: var(--ink-muted, #69737e); }
+.yard-log { padding: 7px 10px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff); }
+.yard-log > summary { cursor: pointer; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yard-log > summary span { color: var(--ink-muted, #69737e); }
+.yard-log ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.yard-log li { font-size: 11px; line-height: 1.5; color: var(--ink-secondary, #3f4750); }
+
+/* 연구실 */
+.yard-bench { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff); }
+.yard-bench.is-empty { flex-direction: row; align-items: center; gap: 6px; flex-wrap: wrap; }
+.yard-bench-top { display: flex; align-items: center; gap: 6px; }
+.yard-bench-top b { font-size: 13px; }
+.yard-bench-bar { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-secondary, #3f4750); }
+.yard-bench-bar .yard-progress { flex: 1; }
+.yard-kind { padding: 0 5px; border: 1px solid #9cbccc; font: 800 10px/16px var(--field-type, inherit); color: #3d6d84; white-space: nowrap; }
+.yard-kind[data-kind="tool"] { border-color: #8fbf98; color: #2f6b3a; }
+.yard-kind[data-kind="artifact"] { border-color: #d9b46a; color: #8a5a12; }
+.yard-kind[data-kind="dish"] { border-color: #b9a5d6; color: #6a4c93; }
+.yard-zones { display: flex; flex-wrap: wrap; gap: 4px; }
+.yard-zones > button {
+  min-height: 28px; padding: 0 9px; border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: var(--bg-input, #fff);
+  font: 700 11px var(--field-type, inherit); color: var(--ink-primary, #161a1e); cursor: pointer;
+}
+.yard-zones > button span { font-weight: 500; color: var(--ink-muted, #69737e); }
+.yard-zones > button[aria-selected="true"] { background: var(--ink-primary, #161a1e); border-color: var(--ink-primary, #161a1e); color: #fff; }
+.yard-zones > button[aria-selected="true"] span { color: rgba(255, 255, 255, .7); }
+.yard-cards { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.yard-card {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-input, #fff);
+}
+.yard-card[data-state="active"] { border-color: #e6cf9c; background: #fff8e8; }
+.yard-card[data-state="done"] { border-color: var(--point-border, rgba(214, 63, 36, .45)); }
+.yard-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
+.yard-card-ico { width: 40px; height: 40px; padding: 4px; box-sizing: content-box; background: var(--bg-elevated, #eef1f4); image-rendering: pixelated; object-fit: contain; }
+.yard-card > b { font-size: 12.5px; line-height: 1.35; }
+.yard-card > small { font-size: 11px; line-height: 1.45; color: var(--ink-secondary, #3f4750); }
+.yard-needs { display: flex; flex-wrap: wrap; gap: 1px 8px; font-size: 10.5px; line-height: 1.45; }
+.yard-needs span[data-ok="true"] { color: #2f6b3a; }
+.yard-needs span[data-ok="false"] { color: var(--point-text, #a92a14); }
+.yard-own { font-size: 10.5px; color: var(--ink-muted, #69737e); }
+.yard-card-act { margin-top: auto; padding-top: 6px; }
+.yard-card-act .cat-btn { width: 100%; flex-direction: column; align-items: center; gap: 0; min-height: 38px; }
+.yard-card-act .cat-btn small { margin: 0; max-width: 100%; font-size: 10px; }
+.yard-card-state { display: block; padding: 10px 0; text-align: center; font-size: 11px; font-weight: 800; color: #8a5a12; }
+
+/* 창을 좁히면 한 열로 접는다 */
+@container (max-width: 520px) {
+  .yard-hero, .yard-plot { grid-template-columns: 64px minmax(0, 1fr); }
+  .yard-hero-acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .yard-hero-pair { grid-column: 1 / -1; }
+  .yard-cards, .yard-seeds, .yard-duties ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .yard-plotbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .yard-visit { grid-template-columns: 40px minmax(0, 1fr); }
+  .yard-visit-acts { grid-column: 1 / -1; justify-content: flex-start; }
 }
