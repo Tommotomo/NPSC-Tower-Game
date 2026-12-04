@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createGame,restoreRecord,validateRecord,moveTo} from '../dist/game/engine.js';
 import {cityActions} from '../dist/game/city-exploration.js';
 import {advanceScene,finishScene} from '../dist/game/reply-turn.js';
+import {travelMinutes} from '../dist/game/world-clock.js';
 import {getJobView,syncCharacterLevel} from '../dist/game/job-system.js';
 import {growingCurve} from '../dist/game/level-xp.js';
 import {investStat} from '../dist/game/stat-growth.js';
@@ -359,4 +360,29 @@ test('the map grows a side branch only on visited floors, and names the room onc
   assert.doesNotMatch(draw('map'),/미믹|보물|함정/u,'상자의 정체는 지도에 적지 않는다');
   assert.match(draw('map'),/floor-map__key-door/u);
   assert.match(draw('list'),/곁방 수상한 방/u);
+  const picked=renderMap({places:mapPlaces(state,state.place),current:state.place,visited:state.visited,selected:'tower55',view:'map',zoom:1,state,roomPick:true});
+  assert.match(picked,/floor-map__side-room is-right is-known is-picked/u,'곁가지 칸을 눌러 고른 곁방은 강조된다');
+});
+
+test('a room entered once can be reached from the map in one move, opening the door on arrival',()=>{
+  let state=layout(atFloor(58),[{floor:52,type:'garden'},{floor:55,type:'spring',found:true}]);
+  const trip=(state,floor)=>{
+    const minutes=state.clock.elapsedMinutes,from=state.place;
+    advanceScene(state,{kind:'move',place:'tower'+floor,room:true,expectedTurn:state.turn},true);
+    validateRecord(state);
+    const loaded=restoreRecord(structuredClone(state));
+    finishScene(loaded,loaded.pendingReply.id);
+    validateRecord(loaded);
+    const again=restoreRecord(structuredClone(loaded));
+    assert.equal(again.clock.elapsedMinutes,loaded.clock.elapsedMinutes,'the clock rebuilds to the same minute');
+    return {state:loaded,minutes:loaded.clock.elapsedMinutes-minutes,from};
+  };
+  assert.throws(()=>advanceScene(structuredClone(state),{kind:'move',place:'tower52',room:true,expectedTurn:state.turn},true),/한 번 들어가 본 곁방/u);
+  const {state:inside,minutes,from}=trip(state,55);
+  assert.equal(inside.place,'tower55');
+  assert.equal(inSpecialRoom(inside)?.floor,55);
+  const route=inside.log.findLast(line=>line.travelRoute)?.travelRoute;
+  assert.equal(minutes,travelMinutes(from,'tower55',route)+10);
+  assert.match(inside.log.at(-1).text,/곧장 들어갔다/u);
+  assert.ok(ids(inside).includes('tower55-room-leave'));
 });

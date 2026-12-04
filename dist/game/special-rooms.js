@@ -259,11 +259,39 @@ function action(state,room,verb,spec) {
   return entry;
 }
 
+// 곁문을 열 수 없는 사정. 본길에서 들어갈 때와 지도에서 곧장 찾아갈 때 같은 규칙을 쓴다.
+function roomEntryBlock(state,room) {
+  if (combatEngaged(state)) return '교전 중에는 곁방에 들어갈 수 없어. 먼저 전투를 마치거나 철수해 줘.';
+  if (room.type==='echo' && !state.tower.clearedFloors.includes(room.floor)) return '이 층의 조우를 해결해야 잔향이 깨어난다.';
+  return '';
+}
+
+// ------------------------------------------------------------------ map trip
+// 한 번 들어가 본 곁방은 지도에서 골라 곧장 찾아간다. 층까지 가는 시간에 곁문을 여는 10분을 더한다.
+export const ROOM_TRIP_MINUTES = 10;
+
+export function roomTripTarget(state,floor) {
+  const room=specialRoomAt(state,floor);
+  if (!room?.found) return null;
+  return {floor,type:room.type,name:specialRoomName(room),kind:ROOM_TYPE_LABEL[room.type],short:MAP_SHORT_LABEL[room.type]};
+}
+
+// 도착한 직후에 부른다. 들어갔으면 영수증 줄을, 못 들어갔으면 사정을 적은 줄을 돌려준다.
+export function enterRoomOnArrival(state,floor) {
+  const room=specialRoomAt(state,floor);
+  if (!room?.found || state.place!=='tower'+floor || state.tower.activeFloor!==floor) return null;
+  const name=specialRoomName(room);
+  const blocked=roomEntryBlock(state,room);
+  if (blocked) return {entered:false,text:'곁방 · '+name+'에 바로 들어가지 못했다. '+blocked};
+  state.tower.inRoom=floor;
+  return {entered:true,text:floor+'층 곁방 · '+name+' ('+ROOM_TYPE_LABEL[room.type]+')에 곧장 들어갔다. 곁문 +'+ROOM_TRIP_MINUTES+'분',
+    specialRoom:{floor,type:room.type,action:'trip',trip:true}};
+}
+
 function enterAction(state,room) {
   const name=specialRoomName(room);
   const seen=Boolean(room.found);
-  const engaged=combatEngaged(state);
-  const echoLocked=room.type==='echo' && !state.tower.clearedFloors.includes(room.floor);
+  const blocked=roomEntryBlock(state,room);
   return action(state,room,'enter',{
     minutes:10,
     label:seen ? '곁방 · '+name+'에 들어간다 (10분)' : catDoorHint(state,room) ? '곁문을 열고 들어가 본다 (10분 · '+ROOM_TYPE_LABEL[room.type]+')' : '곁문을 열고 들어가 본다 (10분)',
@@ -271,8 +299,7 @@ function enterAction(state,room) {
     invitation:DOOR_SIGNS[room.type],
     prose:DOOR_SIGNS[room.type]+' 문을 밀고 들어서자 '+ROOM_DESCRIPTIONS[room.type],
     receipt:room.floor+'층 곁방 · '+name+' ('+ROOM_TYPE_LABEL[room.type]+')에 들어갔다.',
-    ...(engaged ? {blocked:'교전 중에는 곁방에 들어갈 수 없어. 먼저 전투를 마치거나 철수해 줘.'}
-      : echoLocked ? {blocked:'이 층의 조우를 해결해야 잔향이 깨어난다.'} : {}),
+    ...(blocked ? {blocked} : {}),
     apply:(s,r)=>{r.found=true;s.tower.inRoom=r.floor;},
   });
 }

@@ -126,14 +126,14 @@ function pinState({id,signposted}, current, visited, regional) {
 }
 
 // 곁방은 본길에서 바깥쪽으로 뻗은 작은 칸으로 그린다. 안쪽은 같은 줄의 본길이 지나가므로 비워 둔다.
-function sideRoomBranch(room, place, x) {
+function sideRoomBranch(room, place, x, picked) {
   if (!room) return '';
   const side = x < artSize.width / 2 ? 'is-left' : 'is-right';
-  return `<span class="floor-map__side-room ${side}${room.known ? ' is-known' : ''}"${room.type ? ` data-room="${escape(room.type)}"` : ''} aria-hidden="true">` +
+  return `<span class="floor-map__side-room ${side}${room.known ? ' is-known' : ''}${picked ? ' is-picked' : ''}"${room.type ? ` data-room="${escape(room.type)}"` : ''} aria-hidden="true">` +
     `<i class="floor-map__side-door"></i>${escape(room.label)}</span>`;
 }
 
-function mapPins(places, current, visited, selected, target, readonly, points, top, height = artSize.height - top, sideRooms = new Map()) {
+function mapPins(places, current, visited, selected, target, readonly, points, top, height = artSize.height - top, sideRooms = new Map(), roomPick = false) {
   return places.filter(place => points[place.id]).map(place => {
     const [x, y] = points[place.id];
     const regional = points !== trainingPoints;
@@ -150,7 +150,7 @@ function mapPins(places, current, visited, selected, target, readonly, points, t
       attrs: `data-id="${escape(place.id)}" aria-pressed="${chosen}" aria-label="${escape(title)}" title="${escape(title)}" data-state="${key}" style="${position}"`,
       contentHTML: `${key === 'here' ? '<span class="beacon-diamond" aria-hidden="true"></span>' : ''}` +
         `${isTarget ? '<span class="floor-map__target-bang dossier-mono" aria-hidden="true">!</span>' : ''}` +
-        `<span class="floor-map__node-plate"><i class="floor-map__node-notch" aria-hidden="true"></i><span class="floor-map__caption">${escape(place.name)}</span>${sideRoomBranch(room, place, x)}</span>`,
+        `<span class="floor-map__node-plate"><i class="floor-map__node-notch" aria-hidden="true"></i><span class="floor-map__caption">${escape(place.name)}</span>${sideRoomBranch(room, place, x, roomPick && chosen && room?.known)}</span>`,
     });
   }).join('');
 }
@@ -297,7 +297,7 @@ function mapControls(zoom) {
     '<span>' + Math.round(zoom * 100) + '%</span>' + change(1, '지도 확대', '+') + '</div>';
 }
 
-export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1, state, search = '', searchOpen = false }) {
+export function renderMap({ places, current, visited, selected, target = null, view, readonly = false, zoom = 1, state, search = '', searchOpen = false, roomPick = false }) {
   if (state) places = places.map(place=>chartedPlace(state,place));
   const base = readonly ? 'floor-peek' : 'floor-explore';
   const inList = view === 'list';
@@ -366,7 +366,7 @@ export function renderMap({ places, current, visited, selected, target = null, v
     '<div class="floor-map__world" style="--map-zoom:' + scale + ';--map-y-zoom:' + (scale * height / artSize.height) + '"><div class="floor-map__art">' +
     '<svg class="floor-map__routes" viewBox="0 '+top+' '+artSize.width+' '+height+'" preserveAspectRatio="none" aria-hidden="true">' +
     floorGuides(places, points) + routes(places, current, visited, selected, points, state && mapTravelPlan(state,places,selected).path) + '</svg>' +
-    mapPins(places, current, visited, selected, target, readonly, points, top, height, sideRooms) +
+    mapPins(places, current, visited, selected, target, readonly, points, top, height, sideRooms, roomPick) +
     '</div></div></div><div class="floor-map__bottom"><div class="floor-map__key dossier-mono" aria-label="지도 기호">' +
     '<span><i class="diamond key-dot is-here"></i>현재</span><span><i class="diamond key-dot is-target"></i>목표</span>' +
     '<span><i class="diamond key-dot is-visited"></i>방문</span>' +

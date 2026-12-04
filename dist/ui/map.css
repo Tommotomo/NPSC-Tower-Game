@@ -381,7 +381,9 @@ html :is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"]) *
   border:1.3px dashed #ef9f27; background:#1c1810; color:#fac775;
   font-size:10.5px; font-weight:700; line-height:1; white-space:nowrap; pointer-events:none;
 }
-.floor-map__side-room.is-known { border-style:solid; }
+.floor-map__side-room.is-known { border-style:solid; pointer-events:auto; cursor:pointer; }
+.floor-map__side-room.is-known:hover { background:#2a2112; }
+.floor-map__side-room.is-picked { border-width:2px; background:#3a2a10; color:#ffe2a8; }
 .floor-map__side-room.is-left { right:calc(100% + 12px); }
 .floor-map__side-room.is-right { left:calc(100% + 12px); }
 .floor-map__side-room::before { content:""; position:absolute; top:50%; width:12px; border-top:1.3px dashed #ef9f27; }

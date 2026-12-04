@@ -19,6 +19,7 @@ import {combatEngaged,initializeCombatRules,usesLegacyCombatRules} from './comba
 import {migrateRelationshipTrust} from './relationship-trust.js';
 import {restoreSchedules} from './event-schedules.js';
 import {restoreFloorRoutes} from './floor-routes.js';
+import {ROOM_TRIP_MINUTES,enterRoomOnArrival,roomTripTarget} from './special-rooms.js';
 
 export { needsOpeningChoice };
 export {completedSceneTarget,buildCompletedSceneRequest,replaceCompletedScene} from './completed-scene.js';
@@ -293,7 +294,18 @@ export function advanceScene(state, command, useAI) {
     const firstAscent = state.place === 'bellgate' && destination === 'redforge'
       && !state.visited.includes('redforge') && !state.tower.exploredFloors.some(floor => floor > 0)
       && campaignStarted(state);
+    const roomFloor = command.kind === 'move' && command.room === true ? placeById[destination]?.towerFloor : null;
+    if (command.kind === 'move' && command.room === true && !roomTripTarget(state,roomFloor)) throw Error('한 번 들어가 본 곁방만 지도에서 바로 찾아갈 수 있어.');
     moveTo(next,destination);
+    if (Number.isInteger(roomFloor)) {
+      // 지도에서 고른 곁방이면 도착하자마자 곁문을 연다. 들어가지 못하면 본길에 선 채로 사정을 남긴다.
+      const trip = enterRoomOnArrival(next,roomFloor);
+      if (trip) {
+        next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,text:trip.text,
+          ...(trip.entered ? {specialRoom:trip.specialRoom} : {})});
+        if (trip.entered) advanceWorldClock(next,ROOM_TRIP_MINUTES);
+      }
+    }
     if (firstAscent) {
       next.log.findLast(line => line.role === 'gm').text = FIRST_ASCENT_TEXT;
       next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,

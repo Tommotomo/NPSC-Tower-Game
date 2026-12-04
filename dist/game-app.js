@@ -1,6 +1,8 @@
 import {atlasWindowView,bindAtlas} from './ui/discovery-atlas.js';
 import {bindScenePopovers} from './ui/scene-popovers.js';
 import {confirmSceneTravel} from './ui/scene-travel.js';
+import {cityActions} from './game/city-exploration.js';
+import {inSpecialRoom,mapSideRooms,roomTripTarget} from './game/special-rooms.js';
 import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
 // Define <wa-select> before the first render. A deferred import let every saved
@@ -119,6 +121,8 @@ let toolBeforeSettings = 'map', modelOpen = false, settingsTab = 'general';
 let statusTab = 'status', notebookOpen = false, bagCategory = 'all', bagItem = null, relationFilter = 'all', relationSort = 'score';
 let activePanel = 'map', returnFocus = null, editingBeforePanel = null;
 let peekScroll = null;
+// 지도에서 층 칸 대신 곁가지 칸(곁방)을 누른 층. 저장하지 않는 화면 상태다.
+let mapRoomPick = null;
 let closing = false, afterClose = null;
 let activeReplyKind = null, activeReplyStage = null, activeReplyTelemetry = null, changingModel = false, replyError = '';
 let regenerationDraft = null, regenerationSubmitPending = false;
@@ -966,7 +970,7 @@ function mapContent() {
   const place = byId.get(ui.mapPick) || byId.get(current);
   const target = playing() ? objectiveTargetRoom(state) : 'redforge';
   const map = renderMap({places:knownPlaces,current,visited,selected:place.id,target,
-    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1,state:record,search:mapSearch,searchOpen:mapSearchOpen});
+    view:ui.mapView,readonly:!playing(),zoom:ui.peekZoom||1,state:record,search:mapSearch,searchOpen:mapSearchOpen,roomPick:mapRoomPick === place.id});
   const here = place.id === current;
   const plan = mapTravelPlan(record,knownPlaces,place.id);
   const adjacent = Boolean(plan.adjacent);
@@ -982,16 +986,38 @@ function mapContent() {
     ? btn('자료·도감 ↗','open-panel','','dest-atlas-btn dossier-mono',
       'data-id="atlas" aria-haspopup="dialog" aria-controls="window-atlas" title="발견 도감 · 도면 · 스케치 열기"')
     : '';
+  // 한 번 들어가 본 곁방은 층과 마찬가지로 한 번에 찾아간다. 곁가지 칸을 눌렀으면 곁방 버튼이 앞에 선다.
+  const floorRoom = playing() && Number.isInteger(place.towerFloor) ? mapSideRooms(state).get(place.towerFloor) : null;
+  const trip = floorRoom?.known ? roomTripTarget(state,place.towerFloor) : null;
+  const roomFocus = Boolean(trip && mapRoomPick === place.id);
+  const insideHere = Boolean(here && trip && inSpecialRoom(state)?.floor === trip.floor);
+  let roomMove = '';
+  if (trip && here && !insideHere) {
+    const enter = cityActions(state).find(row => row.id === place.id+'-room-enter');
+    if (enter) roomMove = btn('곁방 · '+trip.short+' 들어가기','discover-city','','tower-btn dest-move-btn dossier-mono'+(roomFocus ? '' : ' secondary'),
+      `data-id="${h(enter.id)}" data-turn="${state.turn}"${enter.blocked ? ` disabled title="${h(enter.blocked)}"` : ''}`);
+  } else if (trip && !here && plan.next === place.id) {
+    const roomLabel = '곁방 · '+trip.short+' 바로 이동'+(plan.fast ? ' · '+(plan.path.length-1)+'칸 · 1턴' : '');
+    roomMove = btn(roomLabel,'move','','tower-btn dest-move-btn dossier-mono'+(roomFocus ? '' : ' secondary'),
+      `data-id="${h(place.id)}" data-room="1" data-turn="${state.turn}" aria-label="${h(roomLabel)}"${canMove(place.id) ? '' : ' disabled'}`);
+  }
+  const floorMove = playing() && !here && nextStep
+    ? btn(adjacent ? '여기로 이동 ↗' : nextLabel,'move','','tower-btn dest-move-btn dossier-mono'+(roomFocus ? ' secondary' : ''),
+      `data-id="${h(nextStep)}" data-turn="${state.turn}" aria-label="${h(nextLabel)}"${canMove(nextStep) ? '' : ' disabled'}`)
+    : '';
+  const currentPill = here ? `<span class="dest-current-pill dossier-mono">${themeLabel('CURRENT',insideHere ? '곁방 안' : '현재 위치')}</span>` : '';
+  const moveButtons = roomFocus ? roomMove+floorMove : floorMove+roomMove;
   const move = playing()
-    ? here
-      ? `<span class="dest-current-pill dossier-mono">${themeLabel('CURRENT','현재 위치')}</span>`
-      : nextStep ? '<div class="dest-actions">' + btn(adjacent ? '여기로 이동 ↗' : nextLabel,'move','','tower-btn dest-move-btn dossier-mono',
-        `data-id="${h(nextStep)}" data-turn="${state.turn}" aria-label="${h(nextLabel)}"${canMove(nextStep) ? '' : ' disabled'}`) + '</div>' : ''
+    ? currentPill + (moveButtons ? '<div class="dest-actions">'+moveButtons+'</div>' : '')
+    : '';
+  const roomNote = floorRoom
+    ? '<p class="transition-note">'+(trip ? '곁방 · '+h(trip.name)+' ('+h(trip.kind)+')'+(insideHere ? ' · 지금 이 안에 있다' : '') : '곁문 · 아직 열어 보지 않았다')+'</p>'
     : '';
   return `<section class="explore-board">${map}<div class="explore-dest" data-place="${h(place.id)}">
     <div class="loc-detail">
       <div class="loc-detail-head"><h3>${h(place.name)}</h3><span class="dossier-mono loc-floor-tag">${h(floorLabel)}</span></div>
       <p>${h(place.description)}</p>
+      ${roomNote}
       ${marked ? '<p class="transition-note">직접 남긴 귀환 표식</p>' : ''}
       ${rainSite ? '<p class="transition-note">첫비의 계절 채집지 · '+h(rainSite)+'층</p>' : ''}
       ${restored ? '<p class="transition-note">'+h(restored)+'</p>' : ''}
@@ -1376,7 +1402,7 @@ async function adjustMap(trigger) {
   (control || host.querySelector(`[data-act="${action}"]:not(:disabled)`))?.focus({preventScroll:true});
 }
 
-async function chooseScene(kind, destination, renderedTurn) {
+async function chooseScene(kind, destination, renderedTurn, extra = {}) {
   if (!canAct() || renderedTurn !== state.turn || (kind === 'move' && !canMove(destination))) return;
   const route = kind === 'act' && (!state.ui.stay || isRpFocusMode(state)) ? travelFromDeclaration(state,destination) : kind === 'move' ? destination : null;
   const enteringCampaign = kind === 'start-campaign' || (route === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate');
@@ -1390,7 +1416,10 @@ async function chooseScene(kind, destination, renderedTurn) {
   const innStay = kind === 'inn-rest';
   const useAI = !camping && !innStay && !designPreview && state.ui.replyMode === 'ai';
   const command = (camping || innStay) ? {...destination,expectedTurn:renderedTurn} : {kind,expectedTurn:renderedTurn};
-  if (kind === 'move') command.place = destination;
+  if (kind === 'move') {
+    command.place = destination;
+    if (extra.room === true) command.room = true;
+  }
   if (kind === 'discover') command.discovery = destination;
   if (kind === 'act') {
     if (typeof destination !== 'string' || !destination.trim()) return;
@@ -1946,6 +1975,7 @@ document.addEventListener('click',async event => {
   }
   if (button.disabled) return;
   const {act:action,id} = button.dataset;
+  if (action === 'pick') mapRoomPick = event.target.closest('.floor-map__side-room.is-known') ? id : null;
   if (action === 'save-recovery') {
     if (recoveryBackup) downloadBackup(recoveryBackup,'저장실패_복구');
     return;
@@ -2471,8 +2501,12 @@ document.addEventListener('click',async event => {
   if (action === 'move') {
     const turn=Number(button.dataset.turn), slot=state?.id, from=state?.place;
     if (!canMove(id) || state.turn!==turn) return;
-    const confirmed=await confirmSceneTravel(button,placeName(id));
-    if (confirmed && state?.id===slot && state.place===from) return chooseScene('move',id,turn);
+    const room=button.dataset.room==='1' ? roomTripTarget(state,places[id]?.towerFloor) : null;
+    const confirmed=await confirmSceneTravel(button,room ? placeName(id)+' 곁방 · '+room.name : placeName(id));
+    if (confirmed && state?.id===slot && state.place===from) {
+      mapRoomPick=null;
+      return chooseScene('move',id,turn,{room:Boolean(room)});
+    }
     return;
   }
   if (action === 'inspect') return chooseScene(action,id,Number(button.dataset.turn));
