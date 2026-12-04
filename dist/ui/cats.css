@@ -239,3 +239,51 @@
 }
 .cat-btn.is-accent:disabled { border-color: var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-elevated, #eef1f4); }
 .cat-btn.is-accent:disabled > span { color: var(--ink-muted, #69737e); }
+
+/* ---------------------------------------------------------------- 페이지 고양이 (화면 아래 바깥 바닥) */
+#page-cat {
+  position: fixed; bottom: 0; left: 0; z-index: 110; width: 32px; height: 32px;
+  pointer-events: none; opacity: 1; image-rendering: pixelated;
+}
+#page-cat[hidden], #page-cat.is-off { opacity: 0; }
+#page-cat .cat-sprite { position: absolute; left: 0; bottom: 0; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .35)); }
+#page-cat .page-cat-bubble {
+  position: absolute; left: 50%; bottom: 36px; transform: translate(-50%, 4px) scale(.7); opacity: 0;
+  transition: opacity 200ms ease, transform 200ms ease; white-space: nowrap; pointer-events: none;
+}
+#page-cat.has-glyph .page-cat-bubble { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+/* 말풍선 A · 픽셀 말풍선: 크림색 칸에 1px 갈색 테두리, 계단 모서리와 아래 꼬리. 고양이 그림과 같은 2배 픽셀 결 */
+#page-cat[data-bubble="a"] .page-cat-bubble {
+  min-width: 10px; padding: 0 2px; color: #5a3a22; text-align: center;
+  font: 900 12px/12px var(--field-mono, monospace);
+  border: 6px solid transparent; border-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAcAAAAHCAYAAADEUlfTAAAAO0lEQVR4XmNkgIIoK6X/MPayY/cYYWywxO/3l+EYppARxFi4dSNcIQzEe/szMGGIIgG8kmCA0058rgUALX4p+QPaEj8AAAAASUVORK5CYII=") 3 fill / 6px / 0 stretch; image-rendering: pixelated;
+}
+#page-cat[data-bubble="a"] .page-cat-bubble::after {
+  content: ''; position: absolute; left: 50%; top: calc(100% + 4px); width: 10px; height: 6px; margin-left: -5px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAADCAYAAABbNsX4AAAAHUlEQVR4XmOIslL6//v9ZTgG8RlAACYBF4ABZAEA7nMXelrTwrsAAAAASUVORK5CYII=") 0 0 / 10px 6px no-repeat; image-rendering: pixelated;
+}
+/* (보관) 말풍선 B · 전술 태그: 사이트 패널처럼 각진 검정 칸, 붉은 왼쪽 띠, 가는 지시선 */
+#page-cat[data-bubble="b"] .page-cat-bubble {
+  padding: 1px 6px 1px 5px; border: 1px solid var(--border-strong, rgba(232, 236, 240, .2)); border-left: 3px solid var(--point, #ed5135);
+  background: var(--bg-panel, #17191e); color: var(--point-text, #f38873); font: 800 11px/16px var(--field-mono, monospace); letter-spacing: .06em;
+}
+#page-cat[data-bubble="b"] .page-cat-bubble::before { content: 'CAT '; color: var(--ink-muted, #767e89); font-size: 9px; }
+#page-cat[data-bubble="b"] .page-cat-bubble::after {
+  content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 6px; background: var(--point, #ed5135);
+}
+/* (보관) 말풍선 C · 둥근 칩: 기분마다 색이 다른 동그란 칩. 살짝 떠오르며 흔들린다 */
+#page-cat[data-bubble="c"] .page-cat-bubble {
+  width: 20px; height: 20px; border-radius: 50%; background: #ec8f96; color: #fff;
+  font: 900 12px/20px var(--field-type, sans-serif); text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, .25);
+}
+#page-cat[data-bubble="c"][data-mood="rest"] .page-cat-bubble { background: #6fa6c9; }
+#page-cat[data-bubble="c"][data-mood="door"] .page-cat-bubble, #page-cat[data-bubble="c"][data-mood="room"] .page-cat-bubble { background: #f0bb4c; color: #3a2a10; }
+#page-cat[data-bubble="c"][data-mood="victory"] .page-cat-bubble { background: #7db460; }
+#page-cat[data-bubble="c"].has-glyph .page-cat-bubble { animation: page-cat-bob 1600ms ease-in-out infinite; }
+@keyframes page-cat-bob { 0%, 100% { transform: translate(-50%, 0) rotate(-6deg); } 50% { transform: translate(-50%, -3px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { #page-cat .page-cat-bubble { animation: none !important; transition: none; } }
+#page-cat .cat-sprite.is-walk { animation-duration: 760ms; }
+#page-cat .cat-sprite { pointer-events: auto; cursor: grab; touch-action: none; }
+#page-cat.is-held .cat-sprite { cursor: grabbing; filter: drop-shadow(0 6px 2px rgba(0, 0, 0, .3)); }
+#page-cat.is-off .cat-sprite, #page-cat[hidden] .cat-sprite { pointer-events: none; }

@@ -41,7 +41,6 @@ import { expeditionActionPad } from './expedition-action-pad.js';
 import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-edit.js';
 import { npcGrowthPanel } from './npc-growth.js';
 import {renderCombatActionParagraph, combatNarrationText, renderSystemReceipt} from './combat-log.js';
-import {catSceneStrip} from './cats.js';
 import {specialRoomSign} from '../game/special-rooms.js';
 
 const h = value => escapeHTML(String(value ?? ''));
@@ -421,7 +420,7 @@ export function cityDiscoveryControls(state, action = 'discover-city') {
 export function sceneStoryBody(state,companion,discoveryAction='discover-city',options={}) {
   const {before,after} = Number.isInteger(placeById[state.place]?.towerFloor)
     ? sceneDiscoveries(state,discoveryAction) : {before:'',after:''};
-  return before+sceneReading(state,options)+catSceneStrip(state)+after;
+  return before+sceneReading(state,options)+after;
 }
 
 export function sceneReadingTitle(state) {

@@ -1,5 +1,6 @@
 // 고양이 화면. 장면 띠·고양이 창을 그린다. 그림은 Tiny Cat 시트를 CSS로 잘라 쓴다.
 import {escapeHTML as h, actionButton} from './shared.js';
+import {sfx} from './sfx.js';
 import {cityActions} from '../game/city-exploration.js';
 import {
   activeCat,BOND_STAGES,catNestState,catRoster,catSceneMood,DRIED_ANCHOVY,josa,nestFeedState,talentLeft,talentLimit,
@@ -333,4 +334,189 @@ export function catWindowView(state,{selected=null,tab='owned',extra=''}={}) {
     ${heroSection(state,pick,nest)}
     <div class="cat-side">${actionsSection(state,pick.id)}${extra}${listSection(rows,pick.id,tab)}</div>
   </div>`;
+}
+
+// ---------------------------------------------------------------- 페이지 고양이
+// 동행 고양이는 장면 안이 아니라 페이지 가장 바깥 바닥(화면 아래 가장자리)을 오간다. 문장은 없고 말풍선 기호만 띄운다.
+// 패널 위에 겹치지만 창(뒤뜰·의뢰 창)보다는 아래에 있고, 클릭을 막지 않는다.
+const PAGE_GLYPH = {door:'!',rest:'z',feed:'♥',victory:'♪',talent:'♥',room:'?'};
+const STICKY_MOODS = new Set(['door','rest','room']);
+export const PAGE_CAT_BUBBLE = 'a';
+const pageCat = {el:null,timer:null,x:null,target:null,pose:'sit',dir:0,until:0,mood:'',moodKey:'',glyphUntil:0,sheet:''};
+
+function pageBounds(doc) {
+  const view=doc.defaultView;
+  const width=view?.innerWidth || 1280;
+  const rail=doc.getElementById('play-status-rail')?.getBoundingClientRect();
+  const stage=doc.querySelector('.play-stage')?.getBoundingClientRect();
+  const tool=doc.getElementById('play-tool')?.getBoundingClientRect();
+  if (!rail?.width || !stage?.width) return {min:0,max:0,spots:[],hidden:true};
+  const min=rail.right-8;
+  const max=(tool && tool.width ? tool.right : width)-40;
+  // 앉는 자리: 왼쪽 패널 사이 틈, 장면 오른쪽 틈, 오른쪽 패널 아래.
+  const spots=[min,stage.right-16,max,stage.left+stage.width*.62].map(x=>Math.round(Math.max(min,Math.min(max,x))));
+  return {min,max,spots,hidden:width<900};
+}
+
+function pagePose(el,pose,dir) {
+  const sprite=el.querySelector('.cat-sprite');
+  if (!sprite) return;
+  const row=pose==='walk' ? rows.walk(dir) : pose==='pounce' || pose==='crouch' ? rows.pounce(dir) : rows.sit(dir);
+  sprite.className='cat-sprite is-'+pose;
+  sprite.style.setProperty('--cat-row',String(row));
+  sprite.style.setProperty('--cat-col',String(pose==='sit' ? 3 : 0));
+}
+
+function pageMove(el,x,ms) {
+  el.style.transition=ms>0 ? `left ${Math.round(ms)}ms linear, opacity 300ms` : 'opacity 300ms';
+  el.style.left=x+'px';
+}
+
+function pageTick(doc) {
+  const c=pageCat, el=c.el;
+  if (!el || !el.isConnected || el.hidden || el.classList.contains('is-held')) return;
+  const bounds=pageBounds(doc);
+  el.classList.toggle('is-off',bounds.hidden || c.mood==='battle');
+  if (bounds.hidden) return;
+  if (c.x===null) {
+    c.x=bounds.spots[0]; c.until=0;
+    pageMove(el,c.x,0);
+  }
+  const now=performance.now();
+  el.classList.toggle('has-glyph',Boolean(el.dataset.glyph) && (STICKY_MOODS.has(c.mood) || now<c.glyphUntil));
+  const still=doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (still || now<c.until || c.mood==='battle') return;
+  // 대부분 앉아서 두리번거리고, 가끔 몇 걸음 걷거나 틈 자리로 천천히 옮긴다. 아주 가끔 기지개처럼 웅크렸다 뛴다.
+  if (c.pose==='walk' || c.pose==='pounce') {
+    c.pose='sit'; c.until=now+6000+Math.random()*9000;
+    pagePose(el,c.mood==='door' ? 'crouch' : 'sit',c.mood==='door' ? 6 : [0,1,7][Math.floor(Math.random()*3)]);
+    return;
+  }
+  const roll=Math.random();
+  if (roll<.45) {
+    c.until=now+4000+Math.random()*6000;
+    pagePose(el,'sit',[0,1,7,2,6][Math.floor(Math.random()*5)]);
+    return;
+  }
+  if (roll<.53) {
+    c.pose='pounce'; c.until=now+900;
+    pagePose(el,'pounce',c.dir===2 ? 2 : 6);
+    return;
+  }
+  let target;
+  if (roll<.85) {
+    const step=(40+Math.random()*120)*(Math.random()<.5 ? -1 : 1);
+    target=Math.round(Math.max(bounds.min,Math.min(bounds.max,c.x+step)));
+  } else {
+    const options=bounds.spots.filter(x=>Math.abs(x-c.x)>40);
+    target=options[Math.floor(Math.random()*options.length)] ?? c.x;
+  }
+  if (Math.abs(target-c.x)<12) { c.until=now+3000; return; }
+  const dur=Math.abs(target-c.x)/34*1000;
+  c.dir=target<c.x ? 2 : 6;
+  c.pose='walk'; c.until=now+dur;
+  pagePose(el,'walk',c.dir);
+  pageMove(el,target,dur);
+  c.x=target;
+}
+
+// 고양이를 끌어 옮긴다. 들어 올리면 버둥거리고, 놓으면 바닥으로 떨어져 그 자리에 한동안 앉아 있는다.
+// 끌지 않고 누르기만 하면 운다.
+function bindPageCatDrag(el,doc) {
+  const sprite=el.querySelector('.cat-sprite');
+  const view=doc.defaultView;
+  let drag=null;
+  sprite.addEventListener('pointerdown',event=>{
+    if (event.button!==0) return;
+    const rect=el.getBoundingClientRect();
+    drag={id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top,x0:event.clientX,y0:event.clientY,moved:false};
+    sprite.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  });
+  sprite.addEventListener('pointermove',event=>{
+    if (!drag || event.pointerId!==drag.id) return;
+    if (!drag.moved && Math.hypot(event.clientX-drag.x0,event.clientY-drag.y0)<5) return;
+    if (!drag.moved) {
+      drag.moved=true;
+      el.classList.add('is-held');
+      el.style.transition='none';
+      pageCat.pose='held';
+      pagePose(el,'pounce',pageCat.dir===2 ? 2 : 6);
+    }
+    const width=view.innerWidth, height=view.innerHeight;
+    const left=Math.max(0,Math.min(width-32,event.clientX-drag.dx));
+    const bottom=Math.max(0,Math.min(height-80,height-(event.clientY-drag.dy)-32));
+    el.style.left=left+'px';
+    el.style.bottom=bottom+'px';
+  });
+  const end=event=>{
+    if (!drag || event.pointerId!==drag.id) return;
+    const moved=drag.moved;
+    drag=null;
+    el.classList.remove('is-held');
+    if (!moved) {
+      // 쓰다듬기: 울고 하트를 잠깐 띄운다.
+      sfx.play('meow');
+      el.dataset.glyph='♥';
+      el.querySelector('.page-cat-bubble').textContent='♥';
+      pageCat.glyphUntil=performance.now()+2500;
+      pageCat.mood='';
+      return;
+    }
+    const left=parseFloat(el.style.left) || 0;
+    el.style.transition='bottom 280ms cubic-bezier(.5,0,1,1), opacity 300ms';
+    el.style.bottom='0px';
+    pageCat.x=Math.round(left);
+    pageCat.pose='sit';
+    pageCat.until=performance.now()+20000;
+    setTimeout(()=>{ if (pageCat.pose==='sit') pagePose(el,'sit',0); },280);
+  };
+  sprite.addEventListener('pointerup',end);
+  sprite.addEventListener('pointercancel',end);
+}
+
+// 화면을 그릴 때마다 부른다. 동행 고양이가 없거나 플레이 화면이 아니면 숨긴다.
+export function syncPageCat(state,doc=globalThis.document) {
+  if (!doc) return;
+  const mood=state ? catSceneMood(state) : null;
+  const c=pageCat;
+  if (!mood) {
+    if (c.el) c.el.hidden=true;
+    return;
+  }
+  if (!c.el || !c.el.isConnected) {
+    c.el=doc.createElement('div');
+    c.el.id='page-cat';
+    c.el.setAttribute('aria-hidden','true');
+    c.el.dataset.bubble=PAGE_CAT_BUBBLE;
+    c.el.innerHTML='<span class="page-cat-bubble"></span><span class="cat-sprite is-sit"></span>';
+    doc.body.appendChild(c.el);
+    c.x=null;
+    bindPageCatDrag(c.el,doc);
+  }
+  const el=c.el;
+  el.hidden=false;
+  if (c.sheet!==mood.sheet) {
+    c.sheet=mood.sheet;
+    const sprite=el.querySelector('.cat-sprite');
+    sprite.style.setProperty('--cat-size','32px');
+    sprite.style.backgroundImage=`url('${SHEET_PATH}${mood.sheet}.png')`;
+    pagePose(el,'sit',0);
+  }
+  const key=mood.mood+':'+(state.log?.length ?? 0);
+  if (key!==c.moodKey) {
+    const fresh=mood.mood!==c.mood || !STICKY_MOODS.has(mood.mood);
+    c.moodKey=key; c.mood=mood.mood;
+    const glyph=PAGE_GLYPH[mood.mood] || '';
+    el.dataset.mood=mood.mood;
+    el.dataset.glyph=glyph;
+    el.querySelector('.page-cat-bubble').textContent=glyph;
+    if (fresh && glyph) c.glyphUntil=performance.now()+5000;
+    // 반응이 생기면 그 자리에서 바로 자세를 바꾼다.
+    if (mood.mood==='victory') { c.pose='pounce'; c.until=performance.now()+1200; pagePose(el,'pounce',6); }
+    else if (mood.mood==='door') { c.pose='crouch'; c.until=performance.now()+6000; pagePose(el,'crouch',6); }
+    else if (['travel','arrive','talent'].includes(mood.mood)) c.until=0;
+  }
+  if (!c.timer) c.timer=setInterval(()=>pageTick(doc),300);
+  pageTick(doc);
 }
