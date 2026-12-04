@@ -128,8 +128,11 @@ export function jobQuestView(state, quest) {
   const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
   const stepPlace = step ? jobStepPlace(state,step) : quest.place;
   const away = step && !atStepPlace(state,step) ? placeName(stepPlace)+'에서 진행할 수 있어.' : '';
+  // 이미 전직을 마쳤으면 자기 갈래의 방식을 맨 위에 두고 "이미 걷는 길"로 적는다.
+  const walking = state.career?.stage>=2 ? state.career.branchId : null;
   const options = step?.choose ? step.options.map(option=>({role:option.branch, label:option.label,
-      branch:branchOf(quest.job,option.branch)?.name || ''}))
+      branch:(branchOf(quest.job,option.branch)?.name || '')+(option.branch===walking ? ' · 이미 걷는 길' : '')}))
+      .sort((a,b)=>Number(b.role===walking)-Number(a.role===walking))
     : step?.choices ? step.choices.map(choice=>({role:choice.key, label:choice.label})) : null;
   const reward = JOB_QUEST_REWARDS[quest.part];
   const job = jobs.get(quest.job);

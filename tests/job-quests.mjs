@@ -172,6 +172,20 @@ test('2편에서 고른 방식은 전직 화면에 "스승이 본 길"로만 남
   assert.equal(jobStoryShelf(next.state).rows.length, 3);
 });
 
+test('이미 전직한 등반자에게는 2편에서 자기 갈래의 방식이 맨 위에 "이미 걷는 길"로 뜬다', () => {
+  let s = climber('fighter');
+  play(s, 'jq.fighter.1');
+  s = advanceJob(s, 'destroyer').state;
+  op(s, {type:'accept', id:'jq.fighter.2'});
+  go(s, 'fourways');
+  op(s, {type:'job-step', id:'jq.fighter.2'});
+  op(s, {type:'job-step', id:'jq.fighter.2'});
+  const options = questOf(s, 'jq.fighter.2').options;
+  assert.equal(options[0].role, 'destroyer');
+  assert.match(options[0].branch, /이미 걷는 길/);
+  assert.doesNotMatch(options[1].branch, /이미 걷는 길/);
+});
+
 test('사제 2편은 38층에 가 보지 않았으면 돛나루에서 진행한다', () => {
   const s = climber('priest');
   play(s, 'jq.priest.1');
