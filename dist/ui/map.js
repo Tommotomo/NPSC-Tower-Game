@@ -395,8 +395,9 @@ export function readMapPosition(viewport) {
 export function restoreMapPosition(viewport, previous) {
   const current = readMapPosition(viewport);
   if (!current) return;
-  if (previous?.zoom !== current.zoom && Number.isFinite(previous?.x) && Number.isFinite(previous?.y)) {
-    // Zoom around the point the player was reading.
+  if (Number.isFinite(previous?.x) && Number.isFinite(previous?.y)) {
+    // Return to the point the player was reading. The centre survives zoom
+    // changes and a panel that is a different size after a reload.
     const art = viewport.querySelector('.floor-map__art').getBoundingClientRect();
     viewport.scrollLeft += (previous.x - current.x) * art.width;
     viewport.scrollTop += (previous.y - current.y) * art.height;

@@ -3,7 +3,9 @@ import {bindScenePopovers} from './ui/scene-popovers.js';
 import {confirmSceneTravel} from './ui/scene-travel.js';
 import {chooseCampfireTime, chooseInnStay} from './ui/campfire.js';
 import {correctWorldClock,formatWorldClock} from './game/world-clock.js';
-void import('./ui/scene/vendor/components/select.js');
+// Define <wa-select> before the first render. A deferred import let every saved
+// model's <wa-option> paint as plain stacked text until the chunk arrived.
+import './ui/scene/vendor/components/select.js';
 import {derivedView, withDerivedCache} from './game/derived-cache.js';
 import {createAnswerCache} from './game/answer-cache.js';
 import {withRegenerationGuidance} from './game/regeneration-guidance.js';
@@ -919,9 +921,31 @@ function mapHost() {
   return dialog.open && activePanel === 'map' ? peek : $('play-tool');
 }
 
+// Keep the map's last view per save in browser storage. The IndexedDB save on
+// pagehide is asynchronous and usually does not finish before a reload.
+const mapPanKey = id => 'npsc:tower:map-pan:' + id;
+let panSaveTimer = 0;
+
+function storedPan(id) {
+  if (designPreview || !id) return null;
+  try {
+    const pan = JSON.parse(localStorage.getItem(mapPanKey(id)));
+    return pan && Number.isFinite(pan.x) && Number.isFinite(pan.y) ? pan : null;
+  } catch { return null; }
+}
+
+function rememberPan() {
+  clearTimeout(panSaveTimer);
+  panSaveTimer = 0;
+  if (designPreview || !state?.id || !peekScroll) return;
+  try { localStorage.setItem(mapPanKey(state.id),JSON.stringify(peekScroll)); } catch { /* The save file still keeps the last picked view. */ }
+}
+
 function readPan() {
   const position = readMapPosition(mapHost()?.querySelector('.floor-map__viewport'));
-  if (position) peekScroll = position;
+  if (!position) return;
+  peekScroll = position;
+  panSaveTimer ||= setTimeout(rememberPan,200);
 }
 
 function restoreMapViewport(host) {
@@ -1813,6 +1837,7 @@ async function saveLogEdit(form) {
 }
 
 function setGame(next) {
+  rememberPan();
   dismissRegenerationDialog();
   regenerationDraft=null;
   editDraft = null; editStart = null; editSurface = null;
@@ -1841,7 +1866,7 @@ function setGame(next) {
       }
     } catch { /* The durable save already contains the last committed draft. */ }
   }
-  peekScroll = state?.ui.peekPan || null;
+  peekScroll = storedPan(state?.id) || state?.ui.peekPan || null;
 }
 
 async function start() {
@@ -2797,6 +2822,9 @@ window.addEventListener('pagehide',() => {
   stopWaitingTimer();
   if (!designPreview) modelClient.cancelGeneration('pagehide');
   saveDraft();
+  // The sidebar map lives outside the dialog, so record it before the panel check below.
+  if (playing() && mapHost()?.querySelector('.floor-map__viewport')) readPan();
+  rememberPan();
   if (!playing() || activePanel !== 'map' || !panelHost()?.querySelector('.floor-map__viewport')) return;
   readPan();
   const last = state.ui.peekPan;

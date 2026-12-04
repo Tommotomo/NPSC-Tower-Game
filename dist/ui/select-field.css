@@ -148,3 +148,36 @@
   .app .scene-wa-select { --wa-transition-fast: 0ms; }
 }
 .select-group-label { display: block; padding: 7px 10px 3px; font-size: .78rem; color: var(--field-muted); }
+
+/* Until <wa-select> is defined, keep it one control tall and show only the
+   chosen label. Without this, many saved models paint as stacked raw text and
+   push the scene off screen on a slow reload. */
+wa-select:not(:defined) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: var(--ui-control-height, 36px);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+wa-select:not(:defined) [role="group"] { display: contents; }
+wa-select:not(:defined) :is(wa-option:not([selected]), .select-group-label) { display: none !important; }
+wa-select:not(:defined) wa-option[selected] {
+  display: block !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+wa-select:not(:defined):not(:has(wa-option[selected]))::before {
+  content: attr(placeholder);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: .7;
+}
