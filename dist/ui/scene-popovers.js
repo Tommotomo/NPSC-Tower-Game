@@ -1,8 +1,8 @@
-import {escapeHTML as h,icon,renderButton} from './shared.js';
+import {escapeHTML as h,popupHead,renderButton} from './shared.js';
 import {schedulePopupContents} from './event-schedules.js';
 import {sceneActivityContents} from './scene-activities.js';
 
-const panels = [['schedule','일정','calendar'],['explore','둘러보기','compass']];
+const panels = [['schedule','일정','calendar','SCHEDULE'],['explore','둘러보기','compass','EXPLORE']];
 
 export function scenePopupTriggers() {
   return panels.map(([kind,label,glyph]) => renderButton({
@@ -13,10 +13,10 @@ export function scenePopupTriggers() {
 
 export function scenePopovers(state,action='discover-city') {
   const context=[state.id,state.place,state.turn,state.pendingReply?.id || ''].join('/');
-  return `<div class="scene-popovers" data-scene-popup-context="${h(context)}">`+panels.map(([kind,label,glyph]) =>
+  return `<div class="scene-popovers" data-scene-popup-context="${h(context)}">`+panels.map(([kind,label,,code]) =>
     `<section id="scene-${kind}-popup" class="scene-popover scene-${kind}-popover" data-scene-popover="${kind}" popover="manual" role="dialog" aria-modal="false" aria-labelledby="scene-${kind}-title" tabindex="-1">
-      <div class="scene-popover-head"><h2 id="scene-${kind}-title">${icon(glyph)}${label}</h2>${renderButton({glyph:'x',className:'scene-popover-close',attrs:`data-scene-popup-close aria-label="${label} 닫기"`})}</div>
-      ${kind==='schedule' ? schedulePopupContents(state,action) : sceneActivityContents(state,action)}
+      ${popupHead({titleId:`scene-${kind}-title`,code,titleHTML:label,closeLabel:`${label} 닫기`,closeAttrs:'data-scene-popup-close'})}
+      <div class="scene-popover-body">${kind==='schedule' ? schedulePopupContents(state,action) : sceneActivityContents(state,action)}</div>
     </section>`).join('')+'</div>';
 }
 

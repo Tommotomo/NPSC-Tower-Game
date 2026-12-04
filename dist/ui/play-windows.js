@@ -109,13 +109,13 @@ export function createPlayWindows(root, {panels, render, onSound, onClose, stora
     el.setAttribute('role','dialog');
     el.setAttribute('aria-labelledby',el.id+'-title');
     const titleId = h(el.id)+'-title', bodyId = h(el.id)+'-body';
-    el.innerHTML = `<header class="window-titlebar hatch-strip" tabindex="0" role="group"
+    el.innerHTML = `<header class="window-titlebar popup-head hatch-strip" tabindex="0" role="group"
       aria-label="${h(label)} 제목 표시줄, 방향키로 이동, Ctrl과 방향키로 크기 조절"
       aria-keyshortcuts="Control+ArrowLeft Control+ArrowRight Control+ArrowUp Control+ArrowDown"
       title="드래그하거나 방향키로 이동 · Ctrl과 방향키로 크기 조절">
       <h2 id="${titleId}">${code ? '<span class="window-code dossier-mono" aria-hidden="true">'+h(code)+' // </span>' : ''}${h(label)}</h2>
       <div class="window-actions"><button type="button" class="window-control" aria-controls="${bodyId}"></button>
-      <button type="button" class="window-control" data-window-action="close" aria-label="${h(label)} 닫기" title="${h(label)} 닫기">${icon('x')}</button></div>
+      <button type="button" class="window-control popup-close" data-window-action="close" aria-label="${h(label)} 닫기" title="${h(label)} 닫기">${icon('x')}</button></div>
       </header><div class="tool-body" id="${bodyId}"></div>
       ${corners.map(corner => `<span class="window-resize-handle" aria-hidden="true" data-window-resize="${corner}"></span>`).join('')}`;
     const win = {id,label,el,opener:trigger,layout:{},bar:el.firstElementChild,body:el.querySelector('.tool-body'),toggle:el.querySelector('button')};

@@ -482,6 +482,18 @@ html[data-skin="field"][data-visual-theme="rpg"] .topbar {
   border-color:var(--border-hair);
   color:var(--ink-primary);
 }
+/* The shortcut help lives inside the header but is a parchment popup like the game windows. */
+html[data-skin="field"][data-visual-theme="rpg"] .topbar .shortcut-help-popover {
+  --ink-primary:#3b2f22;
+  --ink-secondary:#5e4b33;
+  --ink-muted:#6c593d;
+  --border-hair:#c4ad83;
+  --border-strong:#9a7d48;
+  --bg-input:#f7eedb;
+  --bg-elevated:#e5d4b4;
+  color:var(--ink-primary);
+}
+html[data-skin="field"][data-visual-theme="rpg"] .window-code {color:var(--sub-text)}
 html[data-skin="field"][data-visual-theme="rpg"] #game .topbar :is(.topbutton,.topbutton.secondary,.settings-toggle) {
   background:transparent;
   color:var(--ink-primary);
@@ -490,7 +502,9 @@ html[data-skin="field"][data-visual-theme="rpg"] #game .topbar :is(.topbutton,.t
 html[data-skin="field"][data-visual-theme="rpg"] #game .topbar .topbutton:hover {background:#ffffff12}
 html[data-skin="field"][data-visual-theme="rpg"] .topbar :is(.brand-title,.wordmark,.brand-subtitle,.dossier-brand-sub,.brand-slash,.top-action-k) {color:var(--ink-primary)}
 html[data-skin="field"][data-visual-theme="rpg"] .topbar .theme-toggle:disabled {opacity:.45;cursor:default}
-html[data-skin="field"][data-visual-theme="rpg"] .dossier-toast {background:var(--bg-input);color:var(--ink-primary);border-color:var(--sub);border-left-color:var(--point)}
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-toast {background:var(--bg-input);color:var(--ink-primary);border-color:var(--sub)}
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-toast[data-tone="error"] {border-color:var(--point)}
+html[data-skin="field"][data-visual-theme="rpg"] .dossier-toast:not([data-tone="error"]) .dossier-toast-badge {color:var(--sub-text)}
 html[data-skin="field"][data-visual-theme="rpg"] .skip-link:focus {background:var(--bg-input);color:var(--ink-primary)}
 
 /* Shared controls must not reintroduce the original coral hover or slate icons. */

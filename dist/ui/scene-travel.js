@@ -1,4 +1,4 @@
-import {escapeHTML as h} from './shared.js';
+import {escapeHTML as h, popupHead} from './shared.js';
 
 export function confirmSceneTravel(button,destinationName) {
   const doc=button.ownerDocument;
@@ -10,7 +10,7 @@ export function confirmSceneTravel(button,destinationName) {
   modal.className='scene-travel-dialog';
   modal.setAttribute('aria-labelledby','scene-travel-title');
   modal.innerHTML=`<form method="dialog">
-    <h2 id="scene-travel-title">${h(name)}${direction} 이동할까요?</h2>
+    ${popupHead({titleId:'scene-travel-title',code:'MOVE',titleHTML:`${h(name)}${direction} 이동할까요?`,closeLabel:'이동 취소',closeAttrs:'data-dialog-close'})}
     <div class="scene-travel-actions">
       <button type="button" data-travel-cancel autofocus>취소</button>
       <button type="submit" data-travel-confirm>이동</button>
@@ -20,6 +20,7 @@ export function confirmSceneTravel(button,destinationName) {
     let confirmed=false, outsideStart=false;
     const confirm=modal.querySelector('[data-travel-confirm]');
     modal.querySelector('[data-travel-cancel]').addEventListener('click',()=>modal.close());
+    modal.querySelector('[data-dialog-close]').addEventListener('click',()=>modal.close());
     modal.querySelector('form').addEventListener('submit',event=>{
       event.preventDefault();
       event.stopPropagation();

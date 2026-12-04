@@ -304,15 +304,16 @@ html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene
   height: fit-content;
   max-height: calc(100dvh - 24px);
   margin: 0;
-  padding: 10px 12px;
+  padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
   border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--point);
   border-radius: 0;
-  background: var(--bg-elevated);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
+  background: var(--bg-panel);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
   color: var(--ink-primary);
   font-family: var(--scene-refined-font);
   font-size: 12px;
@@ -336,53 +337,15 @@ html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene
   z-index: 2000;
 }
 
-html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 0 7px;
-  margin: 0 0 2px;
-  border-bottom: 1px solid var(--border-hair);
+/* Header and × come from the shared popup chrome (.popup-head / .popup-close). */
+html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover .popup-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
-html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover-head h2 {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  color: var(--ink-primary);
-  font-family: var(--scene-refined-font);
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.5;
-  letter-spacing: 0;
-}
-
-html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover-close {
-  box-sizing: border-box;
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  min-height: 26px;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border-hair);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink-secondary);
-  font: 700 12px/1 var(--scene-refined-font);
-}
-
-html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover-close .scene-icon {
-  width: 13px;
-  height: 13px;
+html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover-body {
+  padding: 10px 12px 12px;
 }
 
 html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover :is(button, summary):focus-visible {
@@ -390,11 +353,6 @@ html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene
   outline-offset: 2px;
 }
 
-html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined .scene-popover-close:enabled:hover {
-  border-color: var(--sub-border);
-  background: var(--sub-soft);
-  color: var(--ink-primary);
-}
 
 html[data-skin="field"] :is(#game, .kit-preview).tower-app .scene-refined :is(.scene-activity-list, .scene-schedule-list) {
   display: flex;
@@ -657,12 +615,13 @@ html[data-skin="field"] dialog.scene-travel-dialog {
   height: fit-content;
   max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: 18px;
+  padding: 0;
   overflow: auto;
   border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--point);
   border-radius: 0;
   background: var(--bg-panel);
-  box-shadow: 0 16px 42px rgba(0, 0, 0, .38);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
   color: var(--ink-primary);
   font: 500 13px/1.5 var(--scene-travel-font);
   text-align: start;
@@ -683,14 +642,6 @@ html[data-skin="field"] dialog.scene-travel-dialog form {
   margin: 0;
 }
 
-html[data-skin="field"] dialog.scene-travel-dialog h2 {
-  margin: 0;
-  color: var(--ink-primary);
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.6;
-  letter-spacing: -.01em;
-}
 
 html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions {
   display: flex;
@@ -698,7 +649,8 @@ html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 16px;
+  margin: 0;
+  padding: 14px 16px 16px;
 }
 
 html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions button {
@@ -706,19 +658,19 @@ html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions button 
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 64px;
-  min-height: 34px;
+  min-width: 72px;
+  min-height: 36px;
   max-width: 100%;
   margin: 0;
-  padding: 6px 12px;
+  padding: 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: 0;
   background: var(--bg-elevated);
   box-shadow: none;
   color: var(--ink-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
   white-space: normal;
   cursor: pointer;
 }
@@ -729,17 +681,17 @@ html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions button:
 }
 
 html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions [data-travel-confirm] {
-  min-width: 80px;
-  border-color: #e9573a;
-  background: #e9573a;
+  border-color: var(--point);
+  background: var(--point);
   color: #fff;
   font-weight: 800;
 }
 
 html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions [data-travel-confirm]:enabled:hover {
-  border-color: #f36546;
-  background: #f36546;
+  border-color: var(--point);
+  background: var(--point);
   color: #fff;
+  filter: brightness(1.08);
 }
 
 html[data-skin="field"] dialog.scene-travel-dialog .scene-travel-actions button:focus-visible {

@@ -1,7 +1,7 @@
 import {CAMP_WAIT_HOURS, WAKE_HOURS, restPlan} from '../game/world-clock.js';
 import {innStayPreview, townInn} from '../game/town-inns.js';
 import {renderMoney} from './money.js';
-import {escapeHTML as h} from './shared.js';
+import {escapeHTML as h, popupHead} from './shared.js';
 
 export function chooseCampfireTime(button,state) {
   const doc=button.ownerDocument;
@@ -15,17 +15,19 @@ export function chooseCampfireTime(button,state) {
     return values.map(value=>{
       const wait=kind==='camp-wait';
       const label=wait ? value+'시간' : String(value).padStart(2,'0')+':00';
-      return `<label><input type="radio" name="camp-duration" data-kind="${kind}" value="${value}"${wait && value===1 ? ' checked' : ''}><span>${label}</span></label>`;
+      return `<label><input type="radio" name="camp-duration" data-kind="${kind}" value="${value}"${wait && value===1 ? ' checked autofocus' : ''}><span>${label}</span></label>`;
     }).join('');
   }
   modal.innerHTML=`<form method="dialog">
-    <h2 id="campfire-title">모닥불</h2>
+    ${popupHead({titleId:'campfire-title',code:'CAMP',titleHTML:'모닥불',closeLabel:'모닥불 닫기',closeAttrs:'data-dialog-close'})}
+    <div class="campfire-body">
     <fieldset><legend>시간 보내기</legend><div class="campfire-options">${options('camp-wait',CAMP_WAIT_HOURS)}</div></fieldset>
     <fieldset><legend>잠들기 · 다음 날</legend><div class="campfire-options">${options('rest-until-morning',WAKE_HOURS)}</div></fieldset>
     ${inn ? `<p class="campfire-inn-hint">HP·MP·피로·동료 체력 완전 회복은 <strong>${h(inn.name)}</strong>(${innInfo?.free ? '무료' : `동화 ${innInfo ? innInfo.price : inn.price}닢`})에서 숙박할 수 있어.</p>` : ''}
     <p class="campfire-plan" aria-live="polite">예정 시각 <strong class="campfire-arrival"></strong></p>
     <div class="campfire-actions"><button type="button" data-act="campfire-cancel">취소</button>
       <button type="submit" data-act="campfire-confirm">시간 보내기</button></div>
+    </div>
   </form>`;
   const form=modal.querySelector('form');
   const confirm=form.querySelector('[data-act="campfire-confirm"]');
@@ -44,6 +46,7 @@ export function chooseCampfireTime(button,state) {
     if (event.repeat && (event.key==='Enter' || event.key===' ')) event.preventDefault();
   });
   form.querySelector('[data-act="campfire-cancel"]').addEventListener('click',()=>modal.close());
+  form.querySelector('[data-dialog-close]').addEventListener('click',()=>modal.close());
   return new Promise(resolve=>{
     let chosen;
     form.addEventListener('submit',event=>{
@@ -99,7 +102,7 @@ export function chooseInnStay(button, state) {
 
   const wakeOptions = WAKE_HOURS.map(hour => {
     const label = String(hour).padStart(2, '0') + ':00';
-    return `<label><input type="radio" name="inn-wake" value="${hour}"${hour === 8 ? ' checked' : ''}><span>${label}</span></label>`;
+    return `<label><input type="radio" name="inn-wake" value="${hour}"${hour === 8 ? ' checked autofocus' : ''}><span>${label}</span></label>`;
   }).join('');
 
   const discountTag = info.free && info.discountBy
@@ -112,10 +115,9 @@ export function chooseInnStay(button, state) {
   const submitLabel = info.free ? '숙박하기 · 무료' : `숙박하기 · 동화 ${info.price}닢`;
 
   modal.innerHTML = `<form method="dialog">
-    <div class="inn-head">
-      <h2 id="inn-title">${h(info.inn.name)}</h2>
-      <p class="inn-flavor">${h(info.inn.flavor)}</p>
-    </div>
+    ${popupHead({titleId:'inn-title',code:'INN',titleHTML:h(info.inn.name),closeLabel:'여관 닫기',closeAttrs:'data-dialog-close'})}
+    <div class="campfire-body">
+    <p class="inn-flavor">${h(info.inn.flavor)}</p>
     <div class="inn-cost-row">
       <span>1박 숙박비 ${origPriceHTML}${priceDisplay}${discountTag}</span>
       <span class="inn-wallet">보유 ${renderMoney(info.coins, {balance: true})}</span>
@@ -127,6 +129,7 @@ export function chooseInnStay(button, state) {
     <div class="campfire-actions">
       <button type="button" data-act="inn-cancel">취소</button>
       <button type="submit" data-act="inn-confirm"${info.blocked ? ' disabled' : ''}>${submitLabel}</button>
+    </div>
     </div>
   </form>`;
 
@@ -145,6 +148,7 @@ export function chooseInnStay(button, state) {
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
   });
   form.querySelector('[data-act="inn-cancel"]').addEventListener('click', () => modal.close());
+  form.querySelector('[data-dialog-close]').addEventListener('click', () => modal.close());
 
   return new Promise(resolve => {
     let chosen;

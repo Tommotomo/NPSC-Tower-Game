@@ -289,9 +289,9 @@ export function shortcutHelpPopover({open = false} = {}) {
     return `<section class="shortcut-help-group"><h4 class="dossier-mono">${h(group)}</h4><ul class="shortcut-help-list">${rows}</ul></section>`;
   }).join('');
   return `<div id="shortcut-help-popover" class="shortcut-help-popover" role="dialog" aria-labelledby="shortcut-help-title"${open ? '' : ' hidden'}>
-    <header class="shortcut-help-head">
-      <strong id="shortcut-help-title" class="dossier-mono">${icon('info-circle')}<span>키보드 단축키</span></strong>
-      ${renderButton({action:'close-shortcut-help', glyph:'x', className:'shortcut-help-close', attrs:'aria-label="단축키 안내 닫기"'})}
+    <header class="shortcut-help-head popup-head hatch-strip">
+      <strong id="shortcut-help-title"><span class="window-code dossier-mono" aria-hidden="true">HELP // </span>단축키 안내</strong>
+      ${renderButton({action:'close-shortcut-help', glyph:'x', className:'shortcut-help-close window-control popup-close', attrs:'aria-label="단축키 안내 닫기" title="닫기"'})}
     </header>
     <div class="shortcut-help-body">${sections}</div>
     <p class="shortcut-help-note">입력창에 커서가 있을 때는 문자 단축키가 동작하지 않아.</p>

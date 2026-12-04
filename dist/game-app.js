@@ -189,18 +189,23 @@ function refreshModelSettings() {
   if (!designPreview) return modelClient.getSettings().catch(() => null);
 }
 
-function notice(message) {
+// Blocked actions and failed requests share the HUD toast: it overlays the page,
+// closes itself, and only a save failure with a recovery backup stays until handled.
+function notice(message, {recovery = false} = {}) {
   sfx.play('fail');
-  const box = dialog.open ? $('modal-error') : $('error');
-  box.hidden = false;
-  box.innerHTML = h(message) + ' ' + (recoveryBackup ? btn('저장 실패 상태 JSON 백업','save-recovery','download','tower-btn secondary') + ' ' : '')
-    + btn('닫기','dismiss','','tower-btn secondary dismiss','aria-label="알림 닫기"');
+  if (recovery && recoveryBackup) {
+    showToast('저장 실패', message, {id:'save-failure', tone:'error', sticky:true, actionLabel:'JSON 백업',
+      onAction:() => { if (recoveryBackup) downloadBackup(recoveryBackup,'저장실패_복구'); }});
+    return;
+  }
+  showToast('안내', message, {id:'notice', tone:'notice', duration:4500});
 }
 
 function saveFailure(error, onError=notice) {
-  if (error.recoveryBackup) recoveryBackup = error.recoveryBackup;
-  onError(error.message);
-  if (error.recoveryBackup && onError !== notice) notice(error.message);
+  if (!error.recoveryBackup) return onError(error.message);
+  recoveryBackup = error.recoveryBackup;
+  if (onError !== notice) onError(error.message);
+  notice(error.message,{recovery:true});
 }
 
 function downloadBackup(json, name='모험') {
@@ -1133,7 +1138,7 @@ function renderPanel(host = dialog.open ? peek : $('play-tool')) {
     default: return;
   }
   const [label, , code = 'DOSSIER'] = panels[activePanel];
-  const heading = `<header class="drawer-top hatch-strip"><h2 id="panel-title" class="dossier-mono">[ ↘ ${h(code)} // ${h(label)} ]</h2>${drawerCloseButton(label)}</header>`;
+  const heading = `<header class="drawer-top popup-head hatch-strip"><h2 id="panel-title"><span class="window-code dossier-mono" aria-hidden="true">${h(code)} // </span>${h(label)}</h2>${drawerCloseButton(label)}</header>`;
   const page = activePanel === 'settings' && modelOpen ? 'model' : activePanel === 'settings' && editDraft && editSurface === 'settings' ? 'edit' : '';
   const view = activePanel + '/' + page;
   const previous = host.firstElementChild && toolRender.get(host);
@@ -1318,7 +1323,6 @@ function openPanel(id,trigger=null,fromHistory=false) {
   }
   editingBeforePanel = null;
   sfx.play(wasOpen ? 'paper' : 'panelOpen');
-  $('modal-error').hidden = true;
   renderPanel(peek);
   if (!wasOpen) {
     dialog.showModal();
@@ -2071,7 +2075,6 @@ document.addEventListener('click',async event => {
     announce(`화면 테마: ${selected === 'rpg' ? 'RPG' : '오리지널'}`);
     return;
   }
-  if (action === 'dismiss') {sfx.play('click'); button.closest('[role="alert"]').hidden = true; return;}
   if (action === 'open-panel') {
     if (switching && !playing()) return;
     if (id === 'settings' && store) {

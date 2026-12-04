@@ -29,8 +29,16 @@ export function actionButton(label, action, glyph, className = '', attrs = '', r
   return renderButton({label,action,glyph,className,attrs,rpgLabel});
 }
 
+// One header for every popup: "CODE // 제목" plus the boxed × (the × always means cancel).
+// titleHTML must already be escaped.
+export function popupHead({titleId, code, titleHTML, closeLabel, closeAttrs = ''}) {
+  return `<header class="popup-head hatch-strip"><h2 id="${escapeHTML(titleId)}"><span class="window-code dossier-mono" aria-hidden="true">${code} // </span>${titleHTML}</h2>`
+    + renderButton({glyph:'x', className:'window-control popup-close', attrs:`aria-label="${escapeHTML(closeLabel)}" title="닫기"${closeAttrs ? ' '+closeAttrs : ''}`})
+    + '</header>';
+}
+
 export function drawerCloseButton(title,action='close-panel') {
-  return actionButton('닫기',action,'x','topbutton close-map',`aria-label="${escapeHTML(title)} 닫기"`);
+  return actionButton('',action,'x','window-control popup-close',`aria-label="${escapeHTML(title)} 닫기" title="닫기"`);
 }
 
 export function actionLink(label,href,{className='link-btn',glyph='',newTab=false}={}) {

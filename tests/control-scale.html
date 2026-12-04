@@ -239,7 +239,7 @@ async function measure(width,page) {
     input.dispatchEvent(new w.Event('input',{bubbles:true}));
   }
   await click('[data-command="meet"]');
-  const dismiss='[role="alert"] '+act('dismiss');
+  const dismiss='.dossier-toast[data-tone="notice"] [data-toast-close]';
   await wait(()=>visible(dismiss),'자기 자신과 만나기 오류 알림');sample('dismiss',dismiss);
   await click(dismiss);check(!visible(dismiss),'알림 닫기');
   await close();await click('#game-settings-button');await wait(()=>visible(act('edit-player')),'설정 열기');

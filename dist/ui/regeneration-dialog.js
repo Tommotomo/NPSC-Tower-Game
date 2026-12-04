@@ -1,4 +1,5 @@
 import {MAX_REGENERATION_INSTRUCTIONS} from '../game/regeneration-guidance.js';
+import {popupHead} from './shared.js';
 
 let activeDialog = null;
 
@@ -16,11 +17,9 @@ export async function promptRegeneration({turn, initialInstructions = '', onDraf
   modal.setAttribute('aria-labelledby', 'regeneration-title');
   modal.setAttribute('aria-describedby', 'regeneration-description');
   modal.innerHTML = `<form data-regeneration-form>
-    <header class="regeneration-heading">
-      <p class="regeneration-turn dossier-mono"></p>
-      <h2 id="regeneration-title">장면 다시 받기</h2>
-      <p id="regeneration-description">원하는 방향이나 피할 전개를 적어 줘.<br>지침은 이번 리롤에만 적용돼.</p>
-    </header>
+    ${popupHead({titleId:'regeneration-title',code:'REROLL · <span class="regeneration-turn"></span>',titleHTML:'장면 다시 받기',closeLabel:'장면 다시 받기 닫기',closeAttrs:'data-regeneration-cancel'})}
+    <div class="regeneration-body">
+    <p id="regeneration-description">원하는 방향이나 피할 전개를 적어 줘.<br>지침은 이번 리롤에만 적용돼.</p>
     <div class="regeneration-field">
       <label for="regeneration-instructions">추가 지침 <span>(선택)</span></label>
       <textarea id="regeneration-instructions" name="regenerationInstructions" rows="5" maxlength="${MAX_REGENERATION_INSTRUCTIONS}" aria-describedby="regeneration-counter" placeholder="인물 A는 인물 B를 공격하지 않는다.&#10;갑자기 화해하는 전개가 되지 않도록 나레이션한다."></textarea>
@@ -30,6 +29,7 @@ export async function promptRegeneration({turn, initialInstructions = '', onDraf
       <button type="button" data-regeneration-cancel>취소</button>
       <button type="submit" data-regeneration-submit>다시 받기</button>
     </footer>
+    </div>
   </form>`;
   const form = modal.querySelector('form');
   const input = form.elements.regenerationInstructions;
@@ -70,7 +70,7 @@ export async function promptRegeneration({turn, initialInstructions = '', onDraf
       onSubmit?.();
       finish(input.value.trim());
     });
-    modal.querySelector('[data-regeneration-cancel]').addEventListener('click', event => {
+    for (const cancel of modal.querySelectorAll('[data-regeneration-cancel]')) cancel.addEventListener('click', event => {
       event.stopPropagation();
       finish(null);
     });

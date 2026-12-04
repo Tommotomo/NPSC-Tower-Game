@@ -39,8 +39,6 @@ html[data-skin="field"] {
     min-height:0;height:auto;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;
     scrollbar-color:var(--ui-scroll-thumb) var(--field-panel);scrollbar-width:thin;
   }
-  & #peek .drawer-top {flex:none;z-index:3;min-height:60px;padding:7px 20px;}
-  & #peek .drawer-top h2 {font-size:1.1rem;}
   & #peek .vx-sheet {margin:0;width:100%;max-width:none;min-height:0;padding:24px;background:var(--field-panel);}
   & #peek .vx-sheet-columns {display:grid;grid-template-columns:minmax(0,1fr);gap:24px;}
   & #peek .vx-sheet :is(h3,h4) {margin:0 0 8px;font-size:1rem;font-weight:750;line-height:1.45;}
@@ -88,7 +86,6 @@ html[data-skin="field"] {
       max-height:min(calc(100dvh - 20px),92dvh);border-inline:0;border-bottom:0;
     }
     & #peek {padding-bottom:env(safe-area-inset-bottom);}
-    & #peek .drawer-top {min-height:50px;padding:4px 13px;}
     & #peek .vx-sheet {padding:18px 16px;}
     & #peek .slots {padding:0 16px 14px;}
     & #peek .floor-map {--map-height:clamp(160px,min(55vw,36dvh),320px);}

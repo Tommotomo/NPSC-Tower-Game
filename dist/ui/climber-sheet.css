@@ -241,11 +241,6 @@
   .climber-supplies { grid-template-columns: minmax(0, 1fr); }
 }
 
-.play-window:is([data-panel="character"], [data-panel="companion"]) {
-  & .window-titlebar h2 { font-size: 13px; }
-  & .window-code { font-size: 9.5px; }
-}
-
 .play-window[data-panel="character"] {
   & .tool-body { font-size: calc(.85rem - 1px); }
   & .climber-bag .money-part { font-size: calc(var(--ui-type-meta) - 1px); }

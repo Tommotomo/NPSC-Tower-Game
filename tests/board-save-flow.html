@@ -43,7 +43,7 @@ window.setupBoardCheck=w=>{
 function check(ok,message) {if (!ok) throw Error(message);}
 async function until(fn,message) {
   for (let i=0;i<150;i++) {
-    const error=find('#error:not([hidden]),#modal-error:not([hidden])')?.textContent.trim();
+    const error=find('.dossier-toast:is([data-tone="notice"],[data-tone="error"]) .dossier-toast-text')?.textContent.trim();
     if (error) throw Error(message+' · '+error);
     const result=await fn();
     if (result) return result;

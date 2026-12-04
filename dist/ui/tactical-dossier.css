@@ -388,7 +388,9 @@ html[data-skin="field"] .stage-prose::-webkit-scrollbar-thumb:hover {
   background: var(--point);
 }
 
-/* Toast Stack — floats cleanly below top HUD bar without covering choices */
+/* Toast Stack — overlays just below the HUD bar; never pushes the page.
+   One look for every message: steel for info/blocked notices, vermilion for errors.
+   Auto-dismiss with a top progress line; hover/focus pauses; × always available. */
 .dossier-toast-container {
   position: fixed;
   top: calc(var(--game-header-height, 46px) + 10px);
@@ -400,56 +402,87 @@ html[data-skin="field"] .stage-prose::-webkit-scrollbar-thumb:hover {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  max-width: min(520px, calc(100vw - 24px));
+  width: min(440px, calc(100vw - 24px));
+}
+/* Inside an open modal <dialog> (settings / map drawer, etc.), under its header. */
+.dossier-toast-container.is-in-dialog {
+  position: absolute;
+  top: 54px;
+  width: min(440px, calc(100% - 24px));
 }
 .dossier-toast {
   position: relative;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  padding: 8px 14px;
-  background: #14171c;
-  border: 1px solid var(--sub);
-  border-left: 4px solid var(--point);
-  color: #eef0f3;
-  font-size: 12px;
-  font-weight: 600;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 11px 6px 11px 14px;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--sub-border);
+  color: var(--ink-primary);
   line-height: 1.45;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   animation: dossierToastIn 180ms ease-out forwards;
 }
-.dossier-toast.is-actionable {
-  pointer-events: auto;
-  padding: 9px 12px 11px 14px;
-  overflow: hidden;
+html[data-theme="day"] .dossier-toast {
+  box-shadow: 0 12px 30px rgba(15, 23, 34, 0.18);
 }
-.dossier-toast-text {
+.dossier-toast[data-tone="error"] { border-color: var(--point-border); }
+.dossier-toast-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
-  flex: 1 1 auto;
+  padding-top: 2px;
 }
 .dossier-toast-badge {
-  flex: none;
   padding: 2px 6px;
-  background: var(--point);
-  color: #ffffff;
+  background: var(--sub-soft);
+  color: var(--sub);
   font-family: var(--dossier-font);
   font-variant-numeric: tabular-nums;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+}
+.dossier-toast[data-tone="error"] .dossier-toast-badge {
+  background: var(--point-soft);
+  color: var(--point-text);
+}
+.dossier-toast-text {
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.dossier-toast-detail {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.dossier-toast-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .dossier-toast-action {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 26px;
+  min-height: 32px;
   padding: 0 10px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid var(--sub-border);
   border-radius: 0;
-  background: rgba(255, 255, 255, 0.10);
-  color: #ffffff;
+  background: transparent;
+  color: var(--ink-primary);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -457,12 +490,21 @@ html[data-skin="field"] .stage-prose::-webkit-scrollbar-thumb:hover {
   cursor: pointer;
   transition: background 120ms ease, border-color 120ms ease;
 }
+.dossier-toast[data-tone="error"] .dossier-toast-action {
+  border-color: var(--point);
+  background: var(--point);
+  color: #ffffff;
+}
 .dossier-toast-action:hover,
 .dossier-toast-action:focus-visible {
-  background: var(--point);
-  border-color: var(--point);
-  color: #ffffff;
+  background: var(--sub-soft);
+  border-color: var(--sub);
   outline: none;
+}
+.dossier-toast[data-tone="error"] .dossier-toast-action:hover,
+.dossier-toast[data-tone="error"] .dossier-toast-action:focus-visible {
+  background: var(--point-text);
+  border-color: var(--point-text);
 }
 .dossier-toast-sec {
   opacity: 0.84;
@@ -472,34 +514,33 @@ html[data-skin="field"] .stage-prose::-webkit-scrollbar-thumb:hover {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: rgba(238, 240, 243, 0.64);
-  font-size: 15px;
-  line-height: 1;
+  color: var(--ink-secondary);
   cursor: pointer;
 }
 .dossier-toast-close:hover,
 .dossier-toast-close:focus-visible {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.10);
+  color: var(--ink-primary);
+  background: var(--sub-soft);
   outline: none;
 }
 .dossier-toast-progress {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  top: 0;
   height: 2px;
-  background: var(--point);
+  background: var(--sub);
   transform-origin: left center;
   animation-name: dossierToastCountdown;
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
+.dossier-toast[data-tone="error"] .dossier-toast-progress { background: var(--point); }
 @keyframes dossierToastCountdown {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
@@ -3328,17 +3369,17 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
   width: min(22.5rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   margin: auto;
-  padding: 18px;
+  padding: 0;
   border: 1px solid var(--border-strong);
   border-top: 2px solid var(--point);
   background: var(--bg-panel);
   color: var(--ink-primary);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.58);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
   font: 500 13px/1.45 var(--dossier-font);
 }
 .campfire-dialog::backdrop { background: rgba(8, 10, 14, 0.68); }
-.campfire-dialog form { display: grid; gap: 14px; }
-.campfire-dialog h2 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+.campfire-dialog form { display: grid; gap: 0; margin: 0; }
+.campfire-body { display: grid; gap: 14px; padding: 14px 16px 16px; }
 .campfire-dialog fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .campfire-dialog legend { padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--ink-secondary); }
 .campfire-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -3358,7 +3399,7 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
 .campfire-options label:hover { border-color: var(--sub-border); color: var(--ink-primary); }
 .campfire-options input { margin: 0; accent-color: var(--point); }
 .campfire-options label:has(:checked) { border-color: var(--point); background: var(--point-soft); color: var(--ink-primary); font-weight: 700; }
-.campfire-options label:focus-within, .campfire-open:focus-visible, .campfire-actions button:focus-visible {
+.campfire-open:focus-visible, .campfire-actions button:focus-visible {
   outline: 2px solid var(--sub);
   outline-offset: 2px;
 }
@@ -3394,8 +3435,7 @@ html[data-skin="field"] :is(.play-stage, .preview-scene) .is-compact-banner .vx-
   color: var(--ink-secondary);
 }
 .campfire-inn-hint strong { color: var(--ink-primary); }
-.inn-dialog { border-top-color: var(--sub); width: min(25rem, calc(100% - 24px)); }
-.inn-head { display: grid; gap: 4px; }
+.inn-dialog { width: min(25rem, calc(100% - 24px)); }
 .inn-flavor { margin: 0; font-size: 12px; color: var(--ink-secondary); line-height: 1.45; }
 .inn-cost-row {
   display: flex;
@@ -5869,7 +5909,8 @@ html[data-skin="field"] #map-dialog[data-panel="map"] {
   background: var(--bg-panel);
   color: var(--ink-primary);
   border: 0;
-  border-left: 2px solid var(--point);
+  border-left: 1px solid var(--border-strong);
+  border-top: 2px solid var(--point);
   box-shadow: -16px 0 48px rgba(0, 0, 0, 0.55);
   overflow: hidden;
 }
@@ -5886,31 +5927,13 @@ html[data-skin="field"] #peek {
   overflow: hidden;
   background: var(--bg-panel);
 }
+/* Drawer header: same bar as the game windows (see "Popup chrome" below). */
 html[data-skin="field"] #peek .drawer-top {
-  min-height: 44px;
-  padding: 8px 16px;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border-strong);
-  display: flex;
-  align-items: center;
+  position: relative;
+  z-index: 3;
   justify-content: space-between;
 }
-html[data-skin="field"] #peek .drawer-top h2 {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: var(--ink-primary);
-}
-html[data-skin="field"] .tower-app #peek .drawer-top .close-map {
-  min-height: 28px;
-  padding: 0 9px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-strong);
-  color: var(--ink-primary);
-  font-size: 11px;
-  font-weight: 700;
-}
+html[data-skin="field"] #game #peek .drawer-top > h2 { font: 800 14px/1.35 var(--dossier-font); } /* beats sidebar-type.css heading weight */
 html[data-skin="field"] #peek .tool-body {
   flex: 1 1 0;
   min-height: 0;
@@ -5951,8 +5974,11 @@ html[data-skin="field"] .play-window .field-kit .kit-page {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
   pointer-events: auto;
 }
-html[data-theme="day"] .play-window {
+html[data-theme="day"] :is(.play-window, .shortcut-help-popover) {
   box-shadow: 0 18px 44px rgba(15, 23, 34, 0.2);
+}
+html[data-theme="day"][data-skin="field"] #map-dialog {
+  box-shadow: -16px 0 44px rgba(15, 23, 34, 0.2);
 }
 .play-window.is-folded {
   height: auto;
@@ -5985,30 +6011,42 @@ html[data-theme="day"] .play-window {
 .window-resize-handle[data-window-resize="se"] { --corner-angle: 180deg; bottom: -7px; right: -7px; cursor: nwse-resize; }
 .window-resize-handle[data-window-resize="sw"] { --corner-angle: 270deg; bottom: -7px; left: -7px; cursor: nesw-resize; }
 .play-window .window-titlebar {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 8px;
-  padding: 3px 4px 3px 10px;
-  color: var(--ink-primary);
-  background-color: var(--bg-elevated);
-  border-bottom: 1px solid var(--border-strong);
   touch-action: none;
   user-select: none;
   cursor: grab;
 }
 .play-window.is-folded .window-titlebar { border: 0; }
 .play-window[data-dragging="true"] .window-titlebar { cursor: grabbing; }
-.play-window .window-titlebar h2 {
+/* ----------------------------------------------------------------------------
+   Popup chrome — game windows (LOG/SUP/ID/NPC), the settings & map drawer and
+   the shortcut help share one header bar, one "CODE // 제목" title and one ×.
+   ---------------------------------------------------------------------------- */
+html[data-skin="field"] .popup-head,
+.popup-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-height: 40px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px 4px 4px 12px;
+  color: var(--ink-primary);
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-strong);
+}
+.popup-head > :is(h2, strong) {
   flex: 1;
   min-width: 0;
   margin: 0;
+  color: var(--ink-primary);
   font: 800 14px/1.35 var(--dossier-font);
+  letter-spacing: 0;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.play-window .window-code {
+.window-code {
   color: var(--sub);
   font-size: 10.5px;
   letter-spacing: 0.06em;
@@ -6026,7 +6064,8 @@ html[data-theme="day"] .play-window {
 }
 .window-control .scene-icon { width: 15px; height: 15px; }
 .window-control:hover { color: var(--ink-primary); background: var(--sub-soft); }
-.window-control[data-window-action="close"]:hover { color: var(--point-text); background: var(--point-soft); }
+.popup-close:hover { color: var(--point-text); background: var(--point-soft); }
+.popup-close:focus-visible { outline: 2px solid var(--sub); outline-offset: -2px; }
 .play-window :is(.window-titlebar, .window-control):focus-visible {
   outline: 2px solid var(--sub);
   outline-offset: -2px;
@@ -6340,7 +6379,7 @@ html[data-skin="field"] .kit-preview .preview-scene .scene-writer {
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes dossierToastIn {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 

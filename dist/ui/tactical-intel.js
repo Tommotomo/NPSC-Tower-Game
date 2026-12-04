@@ -20,8 +20,31 @@ const isPresenceCharacter = person => person.kind === 'party' || Boolean(castPer
 
 const activeToasts = new Map();
 
+const TOAST_CLOSE_ICON = '<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+
+// A modal <dialog> sits in the browser's top layer, so page-level toasts would hide behind it.
+// While one is open, toasts go into a stack inside that dialog instead.
+function toastContainer() {
+  const modal = [...document.querySelectorAll('dialog[open]')].pop();
+  if (!modal) return document.getElementById('toast-container');
+  let host = modal.querySelector(':scope > .dossier-toast-container');
+  if (!host) {
+    host = document.createElement('div');
+    host.className = 'dossier-toast-container is-in-dialog';
+    host.setAttribute('aria-live', 'polite');
+    modal.prepend(host);
+  }
+  return host;
+}
+
+/**
+ * One toast style for every HUD message.
+ * tone: 'info' (default, steel) · 'notice' (blocked action, steel) · 'error' (vermilion).
+ * sticky: stays until closed or its action is used (used for save failures).
+ * Hovering or focusing a toast pauses its timer.
+ */
 export function showToast(badge, text, options = {}) {
-  const container = document.getElementById('toast-container');
+  const container = toastContainer();
   if (!container) return {dismiss() {}};
   const {
     duration = 3400,
@@ -30,6 +53,9 @@ export function showToast(badge, text, options = {}) {
     onExpire = null,
     countdown = false,
     id = '',
+    tone = 'info',
+    detail = '',
+    sticky = false,
   } = options || {};
 
   if (id && activeToasts.has(id)) {
@@ -39,27 +65,31 @@ export function showToast(badge, text, options = {}) {
   const actionable = Boolean(actionLabel && typeof onAction === 'function');
   const item = document.createElement('div');
   item.className = 'dossier-toast' + (actionable ? ' is-actionable' : '');
-  if (actionable) item.dataset.stickyAction = 'true';
+  item.dataset.tone = tone === 'error' || tone === 'notice' ? tone : 'info';
+  if (actionable || sticky) item.dataset.stickyAction = 'true';
+  if (sticky) item.dataset.sticky = 'true';
   if (id) item.dataset.toastId = id;
-  item.setAttribute('role', 'status');
+  item.setAttribute('role', tone === 'error' ? 'alert' : 'status');
 
   const totalSec = Math.max(1, Math.ceil(duration / 1000));
   const actionHTML = actionable
-    ? `<button type="button" class="dossier-toast-action dossier-mono" data-toast-action>${h(actionLabel)}${countdown ? ` <span class="dossier-toast-sec" data-toast-sec>(${totalSec}초)</span>` : ''}</button>`
-      + `<button type="button" class="dossier-toast-close dossier-mono" data-toast-close aria-label="알림 닫기" title="닫기">×</button>`
+    ? `<button type="button" class="dossier-toast-action dossier-mono" data-toast-action>${h(actionLabel)}${countdown && !sticky ? ` <span class="dossier-toast-sec" data-toast-sec>(${totalSec}초)</span>` : ''}</button>`
     : '';
-  const progressHTML = actionable && countdown
-    ? `<span class="dossier-toast-progress" style="animation-duration:${duration}ms" aria-hidden="true"></span>`
-    : '';
+  const progressHTML = sticky ? '' : `<span class="dossier-toast-progress" style="animation-duration:${duration}ms" aria-hidden="true"></span>`;
 
-  item.innerHTML = `<span class="dossier-toast-badge">${h(badge)}</span>`
-    + `<span class="dossier-toast-text">${h(text)}</span>`
-    + actionHTML
-    + progressHTML;
+  item.innerHTML = progressHTML
+    + `<div class="dossier-toast-main"><span class="dossier-toast-badge dossier-mono">${h(badge)}</span>`
+    + `<span class="dossier-toast-text">${h(text)}${detail ? `<small class="dossier-toast-detail">${h(detail)}</small>` : ''}</span></div>`
+    + `<div class="dossier-toast-tools">${actionHTML}`
+    + `<button type="button" class="dossier-toast-close" data-toast-close aria-label="알림 닫기" title="닫기">${TOAST_CLOSE_ICON}</button></div>`;
 
   let closed = false;
   let expireTimer = 0;
   let tickTimer = 0;
+  let remaining = duration;
+  let startedAt = 0;
+  let paused = false;
+  const progress = item.querySelector('.dossier-toast-progress');
 
   function cleanup({silent = false, expired = false} = {}) {
     if (closed) return;
@@ -73,24 +103,38 @@ export function showToast(badge, text, options = {}) {
     }
   }
 
-  if (actionable) {
-    const actionBtn = item.querySelector('[data-toast-action]');
-    const closeBtn = item.querySelector('[data-toast-close]');
-    actionBtn?.addEventListener('click', () => {
-      if (closed) return;
-      cleanup({silent: true});
-      onAction();
-    });
-    closeBtn?.addEventListener('click', () => cleanup({expired: true}));
-    if (countdown) {
-      const secEl = item.querySelector('[data-toast-sec]');
-      const started = Date.now();
-      tickTimer = window.setInterval(() => {
-        if (closed) return;
-        const left = Math.max(1, Math.ceil((duration - (Date.now() - started)) / 1000));
-        if (secEl) secEl.textContent = `(${left}초)`;
-      }, 250);
-    }
+  const left = () => paused ? remaining : remaining - (Date.now() - startedAt);
+  function run() {
+    if (closed || sticky) return;
+    paused = false;
+    startedAt = Date.now();
+    expireTimer = window.setTimeout(() => cleanup({expired: true}), Math.max(0, remaining));
+    if (progress) progress.style.animationPlayState = 'running';
+  }
+  function hold() {
+    if (closed || sticky || paused) return;
+    window.clearTimeout(expireTimer);
+    remaining = left();
+    paused = true;
+    if (progress) progress.style.animationPlayState = 'paused';
+  }
+  item.addEventListener('pointerenter', hold);
+  item.addEventListener('pointerleave', () => { if (!item.contains(document.activeElement)) run(); });
+  item.addEventListener('focusin', hold);
+  item.addEventListener('focusout', event => { if (!item.contains(event.relatedTarget) && !item.matches(':hover')) run(); });
+
+  item.querySelector('[data-toast-action]')?.addEventListener('click', () => {
+    if (closed) return;
+    cleanup({silent: true});
+    onAction();
+  });
+  item.querySelector('[data-toast-close]')?.addEventListener('click', () => cleanup({expired: true}));
+  if (actionable && countdown && !sticky) {
+    const secEl = item.querySelector('[data-toast-sec]');
+    tickTimer = window.setInterval(() => {
+      if (closed || !secEl) return;
+      secEl.textContent = `(${Math.max(1, Math.ceil(left() / 1000))}초)`;
+    }, 250);
   }
 
   container.appendChild(item);
@@ -100,7 +144,7 @@ export function showToast(badge, text, options = {}) {
     victim.remove();
   }
 
-  expireTimer = window.setTimeout(() => cleanup({expired: true}), duration);
+  run();
   const handle = {item, dismiss: opts => cleanup(opts)};
   if (id) activeToasts.set(id, handle);
   return handle;

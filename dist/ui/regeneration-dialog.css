@@ -9,19 +9,17 @@ html[data-skin="field"] .regeneration-dialog {
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--border-strong);
-  border-top: 3px solid var(--point);
+  border-top: 2px solid var(--point);
   border-radius: 0;
   background: var(--bg-panel);
   color: var(--ink-primary);
   font: 400 13px/1.6 var(--field-type);
-  box-shadow: 0 16px 56px #0005;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
 }
 .regeneration-dialog::backdrop { background: rgba(8, 10, 14, .68); }
 .regeneration-dialog *, .regeneration-dialog *::before, .regeneration-dialog *::after { box-sizing: border-box; }
-.regeneration-dialog form { display: grid; gap: 18px; margin: 0; padding: 22px; }
-.regeneration-dialog .regeneration-heading { display: grid; gap: 6px; }
-.regeneration-dialog .regeneration-turn { margin: 0; color: var(--sub); font-size: 11px; font-weight: 700; }
-.regeneration-dialog h2 { margin: 0; color: var(--ink-primary); font: 800 18px/1.4 var(--field-type); letter-spacing: -.02em; }
+.regeneration-dialog form { display: grid; gap: 0; margin: 0; padding: 0; }
+.regeneration-dialog .regeneration-body { display: grid; gap: 16px; padding: 14px 16px 16px; }
 .regeneration-dialog #regeneration-description { margin: 0; color: var(--ink-secondary); font-size: 13px; line-height: 1.65; }
 .regeneration-dialog .regeneration-field { display: grid; gap: 7px; min-width: 0; }
 .regeneration-dialog label { color: var(--ink-primary); font-size: 13px; font-weight: 700; }
@@ -45,33 +43,35 @@ html[data-skin="field"] .regeneration-dialog textarea {
 .regeneration-dialog textarea::placeholder { color: var(--ink-secondary); opacity: 1; }
 .regeneration-dialog .regeneration-counter { margin: 0; text-align: right; color: var(--ink-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
 .regeneration-dialog .regeneration-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border-hair); }
-html[data-skin="field"] .regeneration-dialog button {
-  min-height: 40px;
-  min-width: 76px;
+/* Footer buttons match the campfire / inn / travel dialogs. */
+html[data-skin="field"] .regeneration-dialog .regeneration-actions button {
+  min-height: 36px;
+  min-width: 72px;
   margin: 0;
-  padding: 8px 16px;
+  padding: 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: 0;
   background: var(--bg-elevated);
-  color: var(--ink-primary);
-  font: 700 13px/1.5 var(--field-type);
+  color: var(--ink-secondary);
+  font: 600 12.5px/1.2 var(--dossier-font);
   cursor: pointer;
 }
-html[data-skin="field"] .regeneration-dialog button[data-regeneration-submit] {
+html[data-skin="field"] .regeneration-dialog .regeneration-actions button[data-regeneration-submit] {
   border-color: var(--point);
-  background: color-mix(in srgb, var(--point) 78%, #000);
+  background: var(--point);
   color: #fff;
+  font-weight: 800;
 }
-html[data-skin="field"] .regeneration-dialog button:hover { border-color: var(--sub); }
-html[data-skin="field"] .regeneration-dialog button[data-regeneration-submit]:hover { background: color-mix(in srgb, var(--point) 70%, #000); border-color: var(--point-text); }
-html[data-skin="field"] .regeneration-dialog :is(textarea,button):focus-visible { outline: 2px solid var(--sub); outline-offset: 3px; }
+html[data-skin="field"] .regeneration-dialog .regeneration-actions button:hover { border-color: var(--sub-border); color: var(--ink-primary); }
+html[data-skin="field"] .regeneration-dialog .regeneration-actions button[data-regeneration-submit]:hover { border-color: var(--point); color: #fff; filter: brightness(1.08); }
+html[data-skin="field"] .regeneration-dialog .regeneration-actions button:focus-visible { outline: 2px solid var(--sub); outline-offset: 2px; }
 @media (max-width: 420px) {
-  .regeneration-dialog form { gap: 15px; padding: 18px 15px; }
+  .regeneration-dialog .regeneration-body { gap: 14px; padding: 14px; }
   .regeneration-dialog .regeneration-actions button { flex: 1; }
 }
 @media (max-height: 440px) {
   html[data-skin="field"] .regeneration-dialog textarea { min-height: 90px; }
 }
 @media (forced-colors: active) {
-  html[data-skin="field"] .regeneration-dialog :is(textarea,button):focus-visible { outline-color: Highlight; }
+  html[data-skin="field"] .regeneration-dialog .regeneration-actions button:focus-visible { outline-color: Highlight; }
 }
