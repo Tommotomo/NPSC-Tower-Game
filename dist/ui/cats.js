@@ -4,7 +4,7 @@ import {sfx} from './sfx.js';
 import {cityActions} from '../game/city-exploration.js';
 import {
   activeCat,animalEntry,BOND_STAGES,catNestState,catRoster,catSceneMood,catsHere,josa,nestFeedState,SPECIES,talentLeft,talentLimit,
-  adoptWait,adoptWaitText,
+  adoptWait,adoptWaitText,callState,sendHomeState,
 } from '../game/cats.js';
 
 // 그림 주소는 CSS 변수로 넘기므로, 스타일시트 기준이 아니라 문서 기준의 완전한 주소로 만든다.
@@ -91,6 +91,7 @@ function heroSection(state,row,nest) {
       ${catSprite(row.sheet,{size:64,pose:known ? 'look' : 'stand',className:'cat-hero-sprite'+(known ? '' : ' is-silhouette'),label:known ? name+' · '+row.coat+' '+row.speciesLabel : '아직 못 만난 '+row.speciesLabel})}
     </div>
     <div class="cat-hero-title"><strong>${h(name)}</strong><span>${known ? h(row.coat+' '+row.speciesLabel+' · '+row.temper+(row.stray ? ' · 떠돌이 출신' : '')) : h(row.where)}</span></div>
+    ${callButton(state,row)}
     ${rename}
     ${known ? `<div class="cat-bond">
       <div class="cat-bond-head"><b>정 · ${h(row.stage.label)}</b><span class="dossier-mono">${row.bond}/${BOND_MAX}</span></div>
@@ -110,6 +111,19 @@ function heroSection(state,row,nest) {
       <button type="button" class="cat-btn is-danger" data-act="cat-release" data-id="${h(row.id)}"${state.pendingReply ? ' disabled' : ''}>정말 놓아준다</button>
     </details>` : ''}
   </section>`;
+}
+
+// 고른 동물을 화면(페이지 바깥 바닥)으로 부르거나, 곁에 있는 동물을 방으로 돌려보낸다. 턴을 쓰지 않는다.
+function callButton(state,row) {
+  if (!row.owned) return '';
+  if (row.active) {
+    const check=sendHomeState(state);
+    return `<button type="button" class="cat-btn cat-call" data-act="cat-home" data-id="${h(row.id)}"${check.ok ? '' : ` disabled title="${h(check.reason)}"`}>
+      <span>${h(SPECIES[row.species].room)}으로 돌려보내기</span><small>${h(check.ok ? '화면의 '+row.speciesLabel+'를 우클릭해도 돌아간다' : check.reason)}</small></button>`;
+  }
+  const check=callState(state,row.id);
+  return `<button type="button" class="cat-btn cat-call is-accent" data-act="cat-call" data-id="${h(row.id)}"${check.ok ? '' : ` disabled title="${h(check.reason)}"`}>
+    <span>화면에 부르기</span><small>${h(check.ok ? '함께 다닌다 · 턴을 쓰지 않음' : check.reason)}</small></button>`;
 }
 
 // 0층 둥지에서는 둥지 동물에게도 먹이를 준다. 동행 동물의 먹이는 원정 행동에 있다.
@@ -509,6 +523,11 @@ function bindPageCatDrag(el,doc) {
   };
   sprite.addEventListener('pointerup',end);
   sprite.addEventListener('pointercancel',end);
+  // 우클릭: 방으로 돌려보낸다. 상태 변경은 앱이 맡는다.
+  sprite.addEventListener('contextmenu',event=>{
+    event.preventDefault();
+    doc.dispatchEvent(new CustomEvent('page-cat-home'));
+  });
 }
 
 // 화면을 그릴 때마다 부른다. 동행 고양이가 없거나 플레이 화면이 아니면 숨긴다.

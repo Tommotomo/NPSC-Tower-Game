@@ -266,6 +266,45 @@ function addFirst(s,key) {
   return true;
 }
 
+// 창에서 바로 부르고 돌려보낸다. 턴과 게임 시간을 쓰지 않는다.
+// 부르기는 탑 밖(도시·0층)이나 연 임시 거점에서만, 돌려보내기는 어디서든 된다. 교전 중이거나 장면이 진행 중이면 안 된다.
+function windowBlock(state) {
+  if (state.pendingReply) return '진행 중인 장면을 먼저 마쳐 줘.';
+  if (combatEngaged(state)) return '교전 중에는 안 돼. 먼저 전투를 마치거나 철수해 줘.';
+  return '';
+}
+export function callState(state,id) {
+  const c=cats(state), entry=animalEntry(state,id);
+  if (!own(state,id)) return {ok:false,reason:'데려온 동물만 부를 수 있어.'};
+  if (c.active?.id===id) return {ok:false,reason:'이미 곁에 있어.'};
+  const block=windowBlock(state);
+  if (block) return {ok:false,reason:block};
+  const floor=placeFloor(state);
+  if (floor!==null && floor>0 && !atNest(state)) return {ok:false,reason:'탑 안에서는 부를 수 없어. 0층·도시나 연 임시 거점에서 불러 줘.'};
+  return {ok:true,entry};
+}
+export function callAnimal(state,id) {
+  const check=callState(state,id);
+  if (!check.ok) return check;
+  const before=cats(state).active?.id;
+  setActive(state,id);
+  const name=catDisplayName(state,id);
+  return {ok:true,note:josa(name,'이','가')+' 곁으로 왔다'+(before ? ' · '+josa(catDisplayName(state,before),'은','는')+' 둥지로 돌아갔다' : '')};
+}
+export function sendHomeState(state) {
+  const c=cats(state);
+  if (!c?.active) return {ok:false,reason:'곁에 있는 동물이 없어.'};
+  const block=windowBlock(state);
+  return block ? {ok:false,reason:block} : {ok:true};
+}
+export function sendAnimalHome(state) {
+  const check=sendHomeState(state);
+  if (!check.ok) return check;
+  const id=cats(state).active.id, entry=animalEntry(state,id);
+  bank(state);
+  return {ok:true,note:josa(catDisplayName(state,id),'이','가')+' '+SPECIES[entry?.species || 'cat'].room+'으로 돌아갔다'};
+}
+
 // 놓아준 동물은 명부에서 빠지고 원래 살던 곳으로 돌아간다(떠돌이는 다시 떠난다). 정과 첫 기록은 사라진다.
 export function releaseCat(state,id) {
   const c=cats(state);

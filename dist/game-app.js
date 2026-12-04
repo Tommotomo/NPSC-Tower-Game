@@ -64,7 +64,7 @@ import {backyardWindowView, yardNavBadge} from './ui/yard.js';
 import {cancelResearch, claimFetch, labBlock, harvestAll, harvestPlot, plantSeed, startResearch, waterAll, waterPlot} from './game/yard.js';
 import {performCraft} from './game/field-crafting.js';
 import {feedNestCat, nestPlay} from './game/cats.js';
-import {animalEntry, catDisplayName, releaseCat, renameCat} from './game/cats.js';
+import {animalEntry, callAnimal, catDisplayName, releaseCat, renameCat, sendAnimalHome} from './game/cats.js';
 
 const $ = id => document.getElementById(id);
 bindItemIconFallback(document);
@@ -1969,6 +1969,25 @@ document.addEventListener('pointerdown',event => {
   const focused = document.activeElement;
   editingBeforePanel = event.target.closest('[data-act="open-panel"]') && focused?.matches('#create-form input, #create-form textarea, #draft') ? focused : null;
 },true);
+// 동물을 화면으로 부르거나(id) 방으로 돌려보낸다(null). 턴과 게임 시간을 쓰지 않는다.
+async function moveCompanion(id) {
+  if (!playing()) return;
+  const who = id || state?.tower?.cats?.active?.id;
+  const dog = animalEntry(state,who)?.species === 'dog';
+  let note = '';
+  const ok = await update(next => {
+    const result = id ? callAnimal(next,id) : sendAnimalHome(next);
+    if (!result.ok) throw new Error(result.reason);
+    note = result.note;
+  });
+  if (ok) {
+    show();
+    showToast(dog ? '강아지 방' : '고양이 방', note);
+  }
+  sfx.play(ok ? (dog ? 'bark' : 'meow') : 'click');
+}
+document.addEventListener('page-cat-home',()=>{ moveCompanion(null); });
+
 document.addEventListener('click',async event => {
   if (shortcutHelpOpen && !event.target.closest('#shortcut-help-popover, #shortcut-help-button')) {
     setShortcutHelp(false);
@@ -2526,6 +2545,10 @@ document.addEventListener('click',async event => {
       : action === 'cat-nest-play' && animalEntry(state,state?.tower?.cats?.active?.id)?.species === 'dog';
     if (ok && line) showToast(action.startsWith('cat-') ? (dogAct ? '강아지 방' : '고양이 방') : '뒤뜰', line);
     sfx.play(action.startsWith('cat-') ? (dogAct ? 'bark' : 'meow') : action === 'yard-craft' ? 'buy' : action === 'yard-research' ? 'questAccept' : 'click');
+    return;
+  }
+  if (action === 'cat-call' || action === 'cat-home') {
+    await moveCompanion(action === 'cat-call' ? id : null);
     return;
   }
   if (action === 'cat-release') {

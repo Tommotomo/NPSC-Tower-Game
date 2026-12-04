@@ -15,7 +15,7 @@ import {TOWER_LOOT} from '../dist/game/tower-db-data.js';
 import {CATS,DOGS,STARTER_CATS,STARTER_DOGS,DRIED_ANCHOVY,DRIED_JERKY,knownSheet,coatLabel} from '../dist/game/cat-data.js';
 import {
   activeCat,ADOPT_GAP,catBond,catPromptContext,catRoster,catSceneMood,catSignFloors,catVisiting,initialCats,releaseCat,renameCat,
-  talentLeft,validCats,VISIT_CHANCE,VISIT_SLOT,adoptWait,strayHere,catMealBonus,catsHere,animalEntry,
+  talentLeft,validCats,VISIT_CHANCE,VISIT_SLOT,adoptWait,callAnimal,callState,sendAnimalHome,strayHere,catMealBonus,catsHere,animalEntry,
 } from '../dist/game/cats.js';
 
 function at(floor,{cleared=floor-1,place='tower'+floor,coins=50}={}) {
@@ -376,4 +376,24 @@ test('older saves gain the dog trails and the per-kind wait',()=>{
   assert.ok(loaded.tower.cats.signs.angae>0);
   assert.ok(adoptWait(loaded,'cat')>0);
   assert.equal(adoptWait(loaded,'dog'),0);
+});
+
+test('the window can call a pet to the screen outside the tower and send it home anywhere, without spending a turn',()=>{
+  let state=act(at(0,{cleared:11}),'tower0-cat-adopt-cheese').state;
+  state=act(state,'tower0-cat-adopt-bori').state;
+  const turn=state.turn, minutes=state.clock.elapsedMinutes;
+  assert.equal(callState(state,'cheese').ok,false,'already here');
+  assert.match(callAnimal(state,'bori').note,/보리가 곁으로 왔다 · 치즈는 둥지로 돌아갔다/u);
+  assert.equal(activeCat(state).id,'bori');
+  assert.equal(state.turn,turn);assert.equal(state.clock.elapsedMinutes,minutes);
+  validateRecord(state);
+  assert.match(sendAnimalHome(state).note,/보리가 강아지 방으로 돌아갔다/u);
+  assert.equal(activeCat(state),null);
+  assert.equal(sendAnimalHome(state).ok,false);
+  const climb=at(12,{cleared:12});
+  climb.tower.cats=structuredClone(state.tower.cats);
+  assert.match(callState(climb,'cheese').reason,/탑 안에서는 부를 수 없어/u);
+  climb.tower.cats.active={id:'cheese',since:climb.clock.elapsedMinutes};
+  assert.equal(sendAnimalHome(climb).ok,true,'sending home works inside the tower too');
+  assert.equal(callState(state,'calico').ok,false,'only adopted pets');
 });
