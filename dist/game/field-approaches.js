@@ -4,7 +4,7 @@ import {changePlayResource,playResourceValues} from './play-resources.js';
 import {combatActions} from './expedition-combat.js';
 import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
 import {statBand} from './expedition-stats.js';
-import {effectiveStat} from './stat-growth.js';
+import {effectiveStat,statTier} from './stat-growth.js';
 import {castPerson,castProgression} from './cast-library.js';
 import {characterAffinities} from './affinity.js';
 import {companionHealth,companionRestGains,restCompanions} from './party-health.js';
@@ -27,19 +27,22 @@ function directRoute(state,trace) {
   const trail=state.tower?.npcTrail;
   if ((trail?.fatigue ?? 0)>=3 || trail?.stickyFloor===floor) return null;
   const hp=playResourceValues(state).hp;
-  const dex=statBand(state,'DEX');
+  // 민첩은 15·30·50·80 구간마다 급행 피해를 1씩 줄인다. 6 미만이면 1 늘어난다.
+  const dex=statTier(state,'DEX');
   const lift=floor===2 || floor===6 || (isUpperRush && floor%4===0);
-  const strong=lift && statBand(state,'STR')>0;
+  // 근력은 들어 올리는 급행에서 15·30·50 구간마다 1씩 줄인다.
+  const might=lift ? Math.min(3,Math.max(0,statTier(state,'STR'))) : 0;
+  const strong=might>0;
   const rope=lift && state.items['item.tower.rope']>0;
   const baseCost=isForestRush ? 3 : 4+Math.floor(floor/30);
-  const cost=Math.max(1,baseCost-dex-Number(strong)-Number(rope));
+  const cost=Math.max(1,baseCost-dex-might-Number(rope));
   if (!Number.isInteger(hp) || hp<cost) return null;
   const action=isForestRush
     ? (lift ? (floor===2 ? '기운 벌통을 ' : '쓰러진 옆가지를 ')+(strong ? '직접 들어 올려' : rope ? '로프로 당겨' : '밀어') : '흔적을 따라 바로 뛰어들어')
     : (lift ? meta.dungeonName+'의 장애물을 '+(strong ? '힘으로 밀어내' : rope ? '로프로 걸어 당겨' : '몸으로 밀고') : meta.dungeonName+'의 틈을 단숨에 돌파해');
   const result=expeditionEncounter({...state,tower:{...state.tower,hornObserved:floor===1 || state.tower.hornObserved,
     observedFloors:[...state.tower.observedFloors,floor]}});
-  const adjustment=[strong && '근력 15 이상',rope && '로프',dex!==0 && '민첩 '+effectiveStat(state,'DEX')].filter(Boolean).join(' · ');
+  const adjustment=[strong && '근력 '+effectiveStat(state,'STR'),rope && '로프',dex!==0 && '민첩 '+effectiveStat(state,'DEX')].filter(Boolean).join(' · ');
   return {...result,id:state.place+'-rush',aliases:[],resultEvent:result.id,observeFloor:floor,
     label:action+' 길을 연다 (HP −'+cost+')',invitation:'조사를 마치고 안전하게 대응하거나, HP '+cost+'를 들여 곧장 돌파할 수 있다.',
     prose:trace.prose+' '+result.prose,receipt:result.receipt+' · 급행 중 HP −'+cost+(adjustment?' · '+adjustment:''),

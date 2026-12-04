@@ -745,3 +745,41 @@ html[data-theme="day"] .expedition-action-pad {
 }
 @keyframes prc-ready { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--expedition-accent) 28%, transparent); } }
 .combat-round-events { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.5; color: var(--ink-secondary, inherit); }
+
+/* 결과가 같은 공격과 아직 필요 없는 전술은 접어 두고, 펼치면 같은 카드를 그대로 고른다. */
+.expedition-fold {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+}
+.expedition-fold > summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  list-style: none;
+}
+.expedition-fold > summary::-webkit-details-marker { display: none; }
+.expedition-fold > summary > span::before {
+  content: "+";
+  display: inline-block;
+  width: 1.1em;
+  color: var(--ink-muted);
+}
+.expedition-fold[open] > summary > span::before { content: "−"; }
+.expedition-fold > summary small {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.expedition-fold > summary:hover { color: var(--ink-primary); }
+.expedition-fold > summary:focus-visible { outline: 2px solid var(--sub); outline-offset: -2px; }
+.expedition-fold[open] { border-style: solid; border-color: var(--border-hair); }
+.expedition-fold > .expedition-attack-grid,
+.expedition-fold > .expedition-tactic-grid { padding: 0 8px 8px; }

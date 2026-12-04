@@ -39,7 +39,8 @@ test('the tactical pad follows the latest narrative and dispatches only actions 
   const pad=html.slice(html.indexOf(story)+story.length);
   assert.ok(html.includes(story));
   assert.match(pad,/^\s*<section class="expedition-action-pad"/u);
-  assert.doesNotMatch(pad,/<details|<summary|mago-stop/u);
+  // 결과가 같은 공격·아직 필요 없는 전술의 접기(expedition-fold)만 허용한다.
+  assert.doesNotMatch(pad.replace(/<details class="expedition-fold"[\s\S]*?<\/details>/gu,''),/<details|<summary|mago-stop/u);
   assert.ok(pad.includes(sceneIcons.compass) && pad.includes(sceneIcons.bulb));
   assert.ok(!pad.includes(sceneIcons['arrow-up-right']));
   for (const command of ['response','attack-melee','attack-precision','attack-arcane']) {

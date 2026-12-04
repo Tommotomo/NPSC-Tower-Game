@@ -5,7 +5,7 @@ import {changePlayResource,growPlayResources,playResource} from './play-resource
 import {advanceWorldClock,WORLD_MINUTES} from './world-clock.js';
 import {expeditionEncounter, nearestScoutTrace, recordExpeditionEncounter} from './expedition.js';
 import {matchSkillProfile,traitProfile} from './job-aptitude.js';
-import {effectiveStat,initialStatGrowth,MAX_GROWTH_POINTS,unpaidVitalMilestones,validStatGrowth,VITAL_GAIN_PER_MILESTONE} from './stat-growth.js';
+import {effectiveStat,initialStatGrowth,trainingMpDiscount,MAX_GROWTH_POINTS,unpaidVitalMilestones,validStatGrowth,VITAL_GAIN_PER_MILESTONE} from './stat-growth.js';
 import {BASE_LEVEL_XP,flatCurve,growingCurve,MAX_LEVEL,xpToNextLevel} from './level-xp.js';
 import {curveFor,earnedXp,initialCareer,JOB_STAGE_LEVELS as levels,progression,sheetLevel,supportedLevel} from './character-progression.js';
 import {clampCompanionHealth} from './party-health.js';
@@ -225,7 +225,7 @@ export function getJobView(state) {
   const traits = state.player.traits || traitProfile(state.player.bio);
   const mana = playResource(state,'mp');
   const discipline=job?.training;
-  const trained=discipline && effectiveStat(state,discipline.stat)>=15;
+  const trained=trainingMpDiscount(state,discipline?.stat);
   const surplusXp=level===MAX_LEVEL ? withinLevel : 0;
   const masteryBonus=c.masteredId ? Math.min(2,Math.floor(surplusXp/masteryStep)) : 0;
   const skills = acquired(job,branch,c.stage).map(skill=>{
@@ -240,7 +240,7 @@ export function getJobView(state) {
     }
     const mastered=skill.id===c.masteredId;
     const baseCost=skill.mpCost || 0;
-    const discount=Number(Boolean(trained))+Number(activeWeaponSlot==='side');
+    const discount=trained+Number(activeWeaponSlot==='side');
     const cost=baseCost ? Math.max(1,baseCost-discount) : 0;
     const abilityCost=Math.max(1,baseCost+skill.power+1-discount);
     const baseCooldown=skill.kind==='각성기' ? levels.indexOf(skill.level) : 1;

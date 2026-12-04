@@ -1,4 +1,5 @@
-import {activeCombatTarget, combatDamageProfile, combatVictoryBonus, environmentalCombatModifiers, isGuardCharged, partyCombatSupport} from '../game/expedition-combat.js';
+import {activeCombatTarget, combatDamageProfile, combatVictoryBonus, environmentalCombatModifiers, isCombatFloor, isGuardCharged, partyCombatSupport} from '../game/expedition-combat.js';
+import {playResource} from '../game/play-resources.js';
 import {JOB_CATALOG} from '../game/job-catalog.js';
 import {jobGlyph} from './job-marks.js';
 import {escapeHTML as h, icon, renderButton} from './shared.js';
@@ -120,7 +121,8 @@ export function expeditionActionPad(state, choices, action) {
   const target = (hasAttacks || hasTactics) ? activeCombatTarget(state) : null;
   const support = target ? partyCombatSupport(state) : null;
   const charged = target ? isGuardCharged(state, target.floor) : false;
-  const heroRoutes = [], utilRoutes = [], attacks = [], tactics = [];
+  const heroRoutes = [], utilRoutes = [], attacks = [], tactics = [], attackMeta = [];
+  let tacticLethal = false;
   let counterTargetName = '';
   let crisisRetreat = false;
 
@@ -153,6 +155,7 @@ export function expeditionActionPad(state, choices, action) {
           ${bonusBadges}${statusPill}
         </span>
         ${exchange ? '<span class="expedition-attack-foot dossier-mono"><small>' + h(exchange) + '</small></span>' : ''}`;
+      attackMeta.push({damage, lethal: Boolean(defeatsTarget), disabled});
       attacks.push(renderButton({
         action,
         attrs: `${baseAttrs} data-attack="${h(attack.id)}" data-lethal="${defeatsTarget ? 'true' : 'false'}"`,
@@ -178,6 +181,7 @@ export function expeditionActionPad(state, choices, action) {
           ${defeatsTarget ? '<span class="exp-lethal-pill dossier-mono">격퇴 LETHAL</span>' : (remHp !== null ? `<span class="exp-rem-pill dossier-mono">잔여 HP ${h(remHp)}</span>` : '')}
         </span>
         ${footNote ? `<span class="expedition-tactic-foot dossier-mono${blocked ? ' is-blocked' : ''}">${h(footNote)}</span>` : ''}`;
+      if (defeatsTarget && !blocked) tacticLethal = true;
       tactics.push(renderButton({
         action,
         attrs: `${baseAttrs} data-tactic="skill" data-lethal="${defeatsTarget ? 'true' : 'false'}"`,
@@ -276,17 +280,47 @@ export function expeditionActionPad(state, choices, action) {
   const victoryBonusNote = victoryBonus && (victoryBonus.xp > 0 || victoryBonus.coins > 0)
     ? `격퇴 보너스 +${victoryBonus.xp} XP · +${victoryBonus.coins}닢`
     : '';
+  // 어느 공격으로도 이번 라운드에 쓰러지는 적이면 결과가 같은 카드 세 장을 나란히 두지 않는다.
+  // 가장 강한 공격 하나를 앞에 두고, 나머지는 접어서 그대로 고를 수 있게 남긴다.
+  const allLethal = attackMeta.length > 1 && attackMeta.every(row => row.lethal);
+  let leadAttack = -1;
+  if (allLethal) {
+    attackMeta.forEach((row, i) => {
+      if (row.disabled) return;
+      if (leadAttack < 0 || row.damage > attackMeta[leadAttack].damage) leadAttack = i;
+    });
+  }
+  const foldAttacks = allLethal && leadAttack >= 0;
+  const shownAttacks = foldAttacks ? [attacks[leadAttack]] : attacks;
+  const otherAttacks = foldAttacks ? attacks.filter((_, i) => i !== leadAttack) : [];
+  // 기술·방어·철수는 쓸 이유가 생길 때 펼친다. 첫 전투, 또는 공격 한 번으로 끝나는 라운드에서는 접어 둔다.
+  // 체력이 절반 아래이거나 보스 강공 예고·위기 철수가 있으면 처음부터 펼친다.
+  const hp = playResource(state, 'hp');
+  const hurt = Number.isInteger(hp.maximum) && hp.maximum > 0 && hp.current * 2 < hp.maximum;
+  const firstFight = !(state.tower?.clearedFloors || []).some(floor => floor > 0 && isCombatFloor(floor));
+  const urgent = crisisRetreat || hurt || Boolean(target?.bossCounterReady) || (tacticLethal && !attackMeta.some(row => row.lethal));
+  const foldTactics = tactics.length > 0 && !urgent && (allLethal || firstFight);
+  const foldNote = allLethal ? '이번 공격으로 끝나는 라운드' : '첫 전투 · 필요할 때 펼치기';
   const attackSection = attacks.length
     ? `<div class="expedition-subhead dossier-mono"><span>DIRECT STRIKE // 직접 전투${victoryBonusNote ? ` · ${h(victoryBonusNote)}` : ''}</span>${counterTargetName && !roundMode ? `<span>반격 대상 · ${h(counterTargetName)}</span>` : ''}</div>
        ${target?.bossCounterReady && !roundMode ? '<div class="expedition-crisis-banner" role="status"><strong>보스 강공 예고</strong><span>다음 반격이 강해집니다. 방어·방호로 받아내거나 간파 기술로 준비를 읽을 수 있습니다.</span></div>' : ''}
        ${supportBanner}
-       <div class="expedition-attack-grid">${attacks.join('')}</div>`
+       <div class="expedition-attack-grid${foldAttacks ? ' is-single' : ''}">${shownAttacks.join('')}</div>
+       ${otherAttacks.length ? `<details class="expedition-fold" data-fold="attacks">
+         <summary class="dossier-mono"><span>다른 공격 ${otherAttacks.length}종</span><small>결과 같음 · 모두 격퇴</small></summary>
+         <div class="expedition-attack-grid">${otherAttacks.join('')}</div>
+       </details>` : ''}`
     : (supportBanner ? supportBanner : '');
-  const tacticSection = tactics.length
-    ? `<div class="expedition-subhead dossier-mono"><span>TACTICAL // 전술 · 철수</span><span>${tactics.length}건</span></div>
+  const tacticGrid = `<div class="expedition-tactic-grid${tactics.length === 1 ? ' is-single' : ''}">${tactics.join('')}</div>`;
+  const tacticSection = !tactics.length ? ''
+    : foldTactics
+    ? `<details class="expedition-fold" data-fold="tactics">
+         <summary class="dossier-mono"><span>TACTICAL // 전술 · 철수 ${tactics.length}건</span><small>${h(foldNote)}</small></summary>
+         ${tacticGrid}
+       </details>`
+    : `<div class="expedition-subhead dossier-mono"><span>TACTICAL // 전술 · 철수</span><span>${tactics.length}건</span></div>
        ${crisisBanner}
-       <div class="expedition-tactic-grid${tactics.length === 1 ? ' is-single' : ''}">${tactics.join('')}</div>`
-    : '';
+       ${tacticGrid}`;
   const utilSection = utilRoutes.length
     ? `${heroRoutes.length || attacks.length || tactics.length ? `<div class="expedition-subhead dossier-mono"><span>FIELD OPS // 현장 보조 행동</span><span>${utilRoutes.length}건</span></div>` : ''}
        <div class="expedition-util-grid">${utilRoutes.join('')}</div>`

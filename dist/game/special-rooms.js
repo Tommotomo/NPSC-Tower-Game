@@ -1,4 +1,5 @@
-// 50층 이후 본길 옆에 열리는 곁방. 방의 위치·종류·상자의 정체는 슬롯을 만들 때
+// 본길 옆에 열리는 곁방. 50층부터는 일곱 종류가 구역마다 2~3개, 11~48층에는 샘·야영지·수상한 방이
+// 구역마다 하나씩 열린다. 방의 위치·종류·상자의 정체는 슬롯을 만들 때
 // 한 번 굴려 tower.specialRooms에 저장한다. 같은 슬롯은 새로고침해도 같은 방을 만난다.
 // 곁방에 들어가 있는 동안은 tower.inRoom에 층 번호를 둔다. 층을 옮기면 지워진다.
 import {TOWER_FLOORS,TOWER_LOOT} from './tower-db-data.js';
@@ -15,15 +16,19 @@ import {chestManaStone} from './mana-stone-loot.js';
 import {isManaStoneId} from './mana-stones.js';
 import {
   BOXNOSE,CAMP_STORIES,CHEST_OUTCOME_LABEL,CHEST_SIGNS,CROP_GROW_MINUTES,CROP_SEASON_MINUTES,DOOR_SIGNS,MEMENTO,
-  MIMIC_HINGE,ROOM_CROPS,ROOM_DESCRIPTIONS,ROOM_TYPE_LABEL,ROOM_TYPES,SPRING_MEMORIES,TRAP_PART,ZONE_ROOM_NAMES,cropByZone,
+  LOW_ROOM_TYPES,MIMIC_HINGE,ROOM_CROPS,ROOM_DESCRIPTIONS,ROOM_TYPE_LABEL,ROOM_TYPES,SPRING_MEMORIES,TRAP_PART,ZONE_ROOM_NAMES,cropByZone,
 } from './special-room-data.js';
 
 export {specialRoomItems} from './special-room-data.js';
 
-export const SPECIAL_ROOM_START_FLOOR = 50;
+export const SPECIAL_ROOM_START_FLOOR = 11;
+export const FULL_ROOM_START_FLOOR = 50;
 const EXCLUDED_FLOORS = new Set([98,99,100]);
 const floorInfo = new Map(TOWER_FLOORS.map(f=>[f.floor,f]));
 const windows = [[50,60],...Array.from({length:14},(_,i)=>[61+i*10,70+i*10])];
+// 50층 아래 구간. 49층은 비워 50층 곁방과 이웃하지 않게 한다. 구역 보스 층(20·30·40)에는 두지 않는다.
+const LOW_WINDOWS = [[11,19],[21,29],[31,39],[41,48]];
+const MAX_ROOMS = 64;
 const materialsByZone = new Map();
 for (const item of TOWER_LOOT) {
   if (item.acquisitionType!=='지역 재료') continue;
@@ -75,8 +80,46 @@ function chestSigns(outcome,random) {
   return [shared[0],...shuffle([shared[1],own[0],decoy],random)];
 }
 
-// 구역마다 2~3개. 서로 이웃한 층에는 두지 않고, 종류는 섞은 주머니에서 골고루 꺼낸다.
+function rollChest(random,odds) {
+  const roll=random();
+  return {outcome:roll<odds[0] ? 'treasure' : roll<odds[0]+odds[1] ? 'trap' : 'mimic',signs:[],seen:0,known:false,status:'closed'};
+}
+
+// 11~48층의 맛보기 곁방. 50층 위 배치와 다른 난수 줄기를 써서, 이미 만든 슬롯의 50층 위 곁방은 그대로 둔다.
+export function createLowerSpecialRooms(slotId) {
+  const random=generator(hashSeed(String(slotId)+'/special-rooms-low'));
+  // 세 종류를 한 번씩 꺼낸 뒤, 넷째 방은 셋째와 다른 종류로 고른다.
+  const order=shuffle([...LOW_ROOM_TYPES],random);
+  const rest=LOW_ROOM_TYPES.filter(type=>type!==order.at(-1));
+  order.push(rest[Math.floor(random()*rest.length)]);
+  const rooms=[];
+  for (const [first,last] of LOW_WINDOWS) {
+    const floors=Array.from({length:last-first+1},(_,i)=>first+i).filter(f=>!floorInfo.get(f)?.isZoneBoss);
+    const floor=floors[Math.floor(random()*floors.length)];
+    const type=order[rooms.length];
+    const room={floor,type,zoneId:floorInfo.get(floor).zoneId};
+    // 첫 구역의 상자는 보물 쪽으로 기울인다. 미믹은 드물게만 섞인다.
+    if (type==='chest') {
+      room.chest=rollChest(random,[0.6,0.25]);
+      room.chest.signs=chestSigns(room.chest.outcome,random);
+    }
+    rooms.push(room);
+  }
+  return rooms;
+}
+
+// 50층 아래 곁방이 생기기 전의 슬롯에는 한 번만 덧붙인다. 50층 위 방은 건드리지 않는다.
+export function addLowerSpecialRooms(rooms,slotId) {
+  if (!Array.isArray(rooms) || rooms.some(r=>r?.floor<FULL_ROOM_START_FLOOR)) return rooms;
+  return [...createLowerSpecialRooms(slotId),...rooms];
+}
+
 export function createSpecialRooms(slotId) {
+  return [...createLowerSpecialRooms(slotId),...createUpperSpecialRooms(slotId)];
+}
+
+// 구역마다 2~3개. 서로 이웃한 층에는 두지 않고, 종류는 섞은 주머니에서 골고루 꺼낸다.
+function createUpperSpecialRooms(slotId) {
   const random=generator(hashSeed(String(slotId)+'/special-rooms'));
   const floors=[];
   for (const [first,last] of windows) {
@@ -114,10 +157,7 @@ export function createSpecialRooms(slotId) {
     const type=index>=0 ? bag.splice(index,1)[0]
       : shuffle(ROOM_TYPES.filter(t=>allowedType(t,floor) && t!==previous),random)[0];
     const room={floor,type,zoneId};
-    if (type==='chest') {
-      const roll=random();
-      room.chest={outcome:roll<0.5 ? 'treasure' : roll<0.8 ? 'trap' : 'mimic',signs:[],seen:0,known:false,status:'closed'};
-    }
+    if (type==='chest') room.chest=rollChest(random,[0.5,0.3]);
     rooms.push(room);
   }
   const chests=rooms.filter(r=>r.type==='chest');
@@ -135,11 +175,12 @@ const dayMap=v=>v===undefined || (v && typeof v==='object' && !Array.isArray(v) 
 
 export function validSpecialRooms(rooms) {
   if (rooms===undefined) return true;
-  if (!Array.isArray(rooms) || rooms.length>60) return false;
+  if (!Array.isArray(rooms) || rooms.length>MAX_ROOMS) return false;
   const floors=new Set();
   for (const r of rooms) {
     if (!r || !ROOM_TYPES.includes(r.type) || !Number.isInteger(r.floor) || r.floor<SPECIAL_ROOM_START_FLOOR || r.floor>200 ||
-        EXCLUDED_FLOORS.has(r.floor) || floors.has(r.floor) || r.zoneId!==floorInfo.get(r.floor)?.zoneId) return false;
+        EXCLUDED_FLOORS.has(r.floor) || floors.has(r.floor) || r.zoneId!==floorInfo.get(r.floor)?.zoneId ||
+        (r.floor<FULL_ROOM_START_FLOOR && !LOW_ROOM_TYPES.includes(r.type))) return false;
     floors.add(r.floor);
     if (r.type==='chest') {
       const c=r.chest;

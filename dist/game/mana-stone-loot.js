@@ -4,7 +4,7 @@
 import {TOWER_FLOORS} from './tower-db-data.js';
 import {placeById} from './data.js';
 import {adventureDay} from './world-clock.js';
-import {effectiveStat} from './stat-growth.js';
+import {statTier} from './stat-growth.js';
 import {
   MANA_STONE_KINDS,
   MANA_STONE_TIERS,
@@ -19,7 +19,7 @@ export const MANA_STONE_DROP_RATES = Object.freeze({
   floorBoss: 0.15, // 층 보스 공략
   zoneBoss: 0.6, // 구역 보스 공략
   monster: 0.08, // 층의 일반 몬스터 대응
-  luckStep: 0.04, // 행운 6 미만 −4%p, 15 이상 +4%p
+  luckStep: 0.04, // 행운 6 미만 −4%p, 15·30·50 이상에서 +4%p씩(최대 +12%p)
   upgrade: 0.1, // 한 등급 위의 돌이 나올 확률
   zoneBossUpgrade: 0.3,
 });
@@ -44,10 +44,8 @@ function roll(state, salt) {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
-function luckBand(state) {
-  const luck = effectiveStat(state, 'LUK');
-  if (!Number.isInteger(luck)) return 0;
-  return luck < 6 ? -1 : luck >= 15 ? 1 : 0;
+export function luckBand(state) {
+  return Math.min(3, statTier(state, 'LUK'));
 }
 
 export function pickManaStone(state, salt, floor, upgradeChance = MANA_STONE_DROP_RATES.upgrade) {

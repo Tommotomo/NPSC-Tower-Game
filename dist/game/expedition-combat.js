@@ -1,6 +1,6 @@
 import {TOWER_FLOORS} from './tower-db-data.js';
 import {JOB_CATALOG} from './job-catalog.js';
-import {effectiveStat,VITAL_GAIN_PER_MILESTONE} from './stat-growth.js';
+import {effectiveStat,trainingMpDiscount,VITAL_GAIN_PER_MILESTONE} from './stat-growth.js';
 import {changePlayResource,growPlayResources,playResource} from './play-resources.js';
 import {openingAttacks} from './expedition-ambushes.js';
 import {spendJobPreparation} from './job-preparation.js';
@@ -436,7 +436,7 @@ function tacticalSkillProfile(state,skillId=null,mode='standard') {
   const skillBase=Math.max(1,Math.round((Math.round(base*mult)+flat+stageBonus)*affinity.multiplier));
   const assistMult=effect==='rally'?2:1,assistDamage=support.assistDamage*assistMult;
   const subtotal=skillBase+assistDamage,guardBonus=isGuardCharged(state)?Math.max(3,Math.round(subtotal*0.3)):0;
-  const trainingDiscount=Number(Boolean(view?.training&&effectiveStat(state,view.training.stat)>=15));
+  const trainingDiscount=trainingMpDiscount(state,view?.training?.stat);
   const weaponDiscount=Number(view?.activeWeaponSlot==='side');
   const mpDiscount=support.skillMpDiscount||0;
   const stated=spec?.mpCost??COMBAT_SKILL_MP_COST;

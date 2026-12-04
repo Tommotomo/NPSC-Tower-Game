@@ -1365,6 +1365,64 @@ html[data-skin="field"] .status-notebook .sb-page {
 .sb-growth .sb-growth-cell:hover {
   border-color: var(--border-strong);
 }
+/* 다음 판정 구간(15·30·50·80)까지의 진행. 셀 아래쪽 테두리 위에 가늘게 얹는다. */
+.sb-growth .sb-growth-cell { position: relative; }
+.sb-stat-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(to right, var(--point) calc(var(--stat-progress, 0) * 100%), transparent 0);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.sb-stat-effects {
+  border: 1px solid var(--border-hair);
+  background: var(--bg-panel);
+}
+.sb-stat-effects > summary {
+  padding: 6px 8px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.sb-stat-effects > summary::-webkit-details-marker { display: none; }
+.sb-stat-effects > summary::before {
+  content: "+";
+  display: inline-block;
+  width: 1em;
+  color: var(--ink-muted);
+  font-family: var(--dossier-mono, var(--dossier-font));
+}
+.sb-stat-effects[open] > summary::before { content: "−"; }
+.sb-stat-effects ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0 8px 6px;
+  list-style: none;
+}
+.sb-stat-effect {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 6px;
+  row-gap: 1px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border-hair);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.sb-stat-effect b {
+  grid-row: span 2;
+  color: var(--ink-primary);
+  font-size: 11px;
+  font-weight: 800;
+}
+.sb-stat-effect-now { color: var(--ink-primary); }
+.sb-stat-effect-next { color: var(--ink-muted); }
 .sb-stat-mini-left {
   display: inline-flex;
   align-items: baseline;

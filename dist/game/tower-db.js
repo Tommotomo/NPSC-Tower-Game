@@ -13,7 +13,7 @@ import {validEnemyHealth} from './expedition-combat.js';
 import {validCompanionHealth} from './party-health.js';
 import {gatheringSites, monsterSites} from './region-encounters.js';
 import {createNpcPlacements,validNpcPlacements,createRegionalNpcStops,validRegionalNpcStops} from './tower-npc.js';
-import {createSpecialRooms,validRoomPresence,validSpecialRooms} from './special-rooms.js';
+import {addLowerSpecialRooms,createSpecialRooms,validRoomPresence,validSpecialRooms} from './special-rooms.js';
 import {validDistrictPresence} from './district-state.js';
 import {initialCats,restoreCats,validCats} from './cats.js';
 import {initialYard,restoreYard,validYard} from './yard.js';
@@ -207,6 +207,8 @@ export function restoreTower(state, slotId = state?.id, priorPlacements) {
   if (!Object.hasOwn(t,'regionalNpcStops')) t.regionalNpcStops = createRegionalNpcStops(slotId);
   // 곁방은 슬롯을 처음 연 순간 한 번 배치한다. 이미 지난 층의 곁방도 다시 찾아가면 열려 있다.
   if (!Object.hasOwn(t,'specialRooms')) t.specialRooms = createSpecialRooms(slotId);
+  // 50층 아래 곁방이 생기기 전의 슬롯은 11~48층 곁방만 덧붙이고 50층 위 배치는 그대로 둔다.
+  else t.specialRooms = addLowerSpecialRooms(t.specialRooms, slotId);
   // 고양이 둥지는 녹종의 숲을 마치면 열린다. 이미 지난 슬롯도 다음에 0층에 들르면 첫 고양이를 고른다.
   restoreCats(t, slotId);
   restoreYard(t);

@@ -14,7 +14,7 @@ import {floorSceneContext} from '../dist/game/floor-world.js';
 import {fieldView} from '../dist/game/field-kit.js';
 import {earnedXp} from '../dist/game/character-progression.js';
 import {isCombatFloor} from '../dist/game/expedition-combat.js';
-import {createSpecialRooms,inSpecialRoom,mimicMaxHp,roomCoins,validSpecialRooms} from '../dist/game/special-rooms.js';
+import {addLowerSpecialRooms,createLowerSpecialRooms,createSpecialRooms,inSpecialRoom,mimicMaxHp,roomCoins,validSpecialRooms} from '../dist/game/special-rooms.js';
 import {sceneStoryBody} from '../dist/ui/views.js';
 import {mapPlaces,renderMap} from '../dist/ui/map.js';
 import {BOXNOSE,MEMENTO,ROOM_TYPES,TRAP_PART,cropByZone} from '../dist/game/special-room-data.js';
@@ -65,9 +65,13 @@ const ids=state=>cityActions(state).map(row=>row.id);
 test('rooms are placed at random per slot from floor 50, two or three per zone, never on neighbouring floors',()=>{
   const seen=new Map();
   for (let n=0;n<120;n++) {
-    const rooms=createSpecialRooms('slot-'+n);
-    assert.deepEqual(rooms,createSpecialRooms('slot-'+n),'same slot, same rooms');
-    assert.ok(validSpecialRooms(rooms));
+    const all=createSpecialRooms('slot-'+n);
+    assert.deepEqual(all,createSpecialRooms('slot-'+n),'same slot, same rooms');
+    assert.ok(validSpecialRooms(all));
+    const rooms=all.filter(room=>room.floor>=50);
+    // 50층 아래 곁방과 50층 위 첫 곁방도 이웃하지 않는다.
+    const lower=all.filter(room=>room.floor<50);
+    if (lower.length) assert.ok(rooms[0].floor-lower.at(-1).floor>=2);
     for (let i=0;i<rooms.length;i++) {
       const room=rooms[i];
       assert.ok(room.floor>=50 && room.floor<=200 && ![98,99,100].includes(room.floor));
@@ -193,16 +197,17 @@ test('a woken mimic fights back, can be beaten for its hinge, and throws out a f
   const opened=act(state,'tower53-room-open');
   state=opened.state;
   assert.match(opened.receipt.text,/미믹의 선제 물기/);
-  assert.equal(state.tower.specialRooms[0].chest.hp,mimicMaxHp(53));
-  for (let i=0;i<5 && state.tower.specialRooms[0].chest.status==='awake';i++) {
+  assert.equal(state.tower.specialRooms.find(r=>r.floor>=50).chest.hp,mimicMaxHp(53));
+  for (let i=0;i<5 && state.tower.specialRooms.find(r=>r.floor>=50).chest.status==='awake';i++) {
     const strike=act(state,'tower53-room-strike-precision');
     assert.equal(strike.minutes,10);
     state=strike.state;
   }
-  assert.equal(state.tower.specialRooms[0].chest.status,'done');
+  assert.equal(state.tower.specialRooms.find(r=>r.floor>=50).chest.status,'done');
   assert.equal(state.items['item.room.mimic-hinge'],1);
 
-  let weak=layout(atFloor(53,{hp:12}),[{floor:53,type:'chest',chest:chest('mimic')}]);
+  // 체력 투자는 최대 HP를 늘리므로, 약한 등반자는 체력에 투자하지 않은 채로 둔다.
+  let weak=layout(atFloor(53,{hp:12,allocation:{STR:30}}),[{floor:53,type:'chest',chest:chest('mimic')}]);
   weak=act(weak,'tower53-room-enter').state;
   weak=act(weak,'tower53-room-open').state;
   for (let i=0;i<8 && inSpecialRoom(weak);i++) weak=act(weak,'tower53-room-strike-arcane').state;
@@ -276,9 +281,9 @@ test('the prep room choice changes the first rounds of this floor only',()=>{
   state=act(state,'tower60-room-leave').state;
   const after=buildCombatRound(state,{kind:'defend',acted:true});
   assert.equal(after.gauge.after-before.gauge.after,25);
-  state.tower.specialRooms[0].prep='scout';
+  state.tower.specialRooms.find(r=>r.floor>=50).prep='scout';
   assert.ok(buildCombatRound(state,{kind:'defend',acted:true}).futureIntent);
-  state.tower.specialRooms[0].prep='guard';
+  state.tower.specialRooms.find(r=>r.floor>=50).prep='guard';
   const guarded=buildCombatRound(state,{kind:'defend',acted:true});
   const plain=buildCombatRound({...state,tower:{...state.tower,specialRooms:[]}},{kind:'defend',acted:true});
   const taken=round=>round.strikes.reduce((n,row)=>n+row.damage,0);
@@ -328,7 +333,7 @@ test('turn rewind restores an opened chest, coins and the room presence',()=>{
   state=act(state,'tower55-room-enter').state;
   const snapshot=structuredClone({rooms:state.tower.specialRooms,coins:state.field.coins,inRoom:state.tower.inRoom,clock:state.clock});
   state=act(state,'tower55-room-open').state;
-  assert.equal(state.tower.specialRooms[0].chest.status,'done');
+  assert.equal(state.tower.specialRooms.find(r=>r.floor>=50).chest.status,'done');
   rewindToBeforeTurn(state,turnRewindTarget(state,state.turn));
   validateRecord(state);
   assert.deepEqual(state.tower.specialRooms,snapshot.rooms);
@@ -387,4 +392,43 @@ test('a room entered once can be reached from the map in one move, opening the d
   assert.equal(minutes,travelMinutes(from,'tower55',route)+10);
   assert.match(inside.log.at(-1).text,/곧장 들어갔다/u);
   assert.ok(ids(inside).includes('tower55-room-leave'));
+});
+
+test('11~48층에는 구역마다 샘·야영지·수상한 방 가운데 하나가 열리고 50층 위 배치는 바뀌지 않는다',()=>{
+  const counts=new Map();
+  for (let n=0;n<120;n++) {
+    const lower=createLowerSpecialRooms('slot-'+n);
+    assert.equal(lower.length,4);
+    const windows=[[11,19],[21,29],[31,39],[41,48]];
+    lower.forEach((room,i)=>{
+      const [first,last]=windows[i];
+      assert.ok(room.floor>=first && room.floor<=last,'floor '+room.floor);
+      assert.ok(['spring','camp','chest'].includes(room.type));
+      if (i) assert.notEqual(room.type,lower[i-1].type,'같은 종류가 이어지지 않는다');
+      counts.set(room.type,(counts.get(room.type) || 0)+1);
+    });
+    // 기존 슬롯에는 아래층 곁방만 덧붙고, 이미 있는 50층 위 방은 그대로다.
+    const upper=createSpecialRooms('slot-'+n).filter(room=>room.floor>=50);
+    const migrated=addLowerSpecialRooms(structuredClone(upper),'slot-'+n);
+    assert.deepEqual(migrated,createSpecialRooms('slot-'+n));
+    assert.deepEqual(addLowerSpecialRooms(migrated,'slot-'+n),migrated,'두 번 덧붙이지 않는다');
+  }
+  for (const type of ['spring','camp','chest']) assert.ok(counts.get(type)>=120,type+' '+counts.get(type));
+  // 아래층에는 전투 준비·거점·밭·수련장을 두지 않는다.
+  assert.equal(validSpecialRooms([{floor:15,type:'prep',zoneId:'Z02'}]),false);
+  assert.equal(validSpecialRooms([{floor:15,type:'spring',zoneId:'Z02'}]),true);
+});
+
+test('기존 슬롯을 열면 11~48층 곁방이 붙고 15층 샘에서 기억을 듣고 회복한다',()=>{
+  const state=createGame({name:'옛 등반자'});
+  state.tower.specialRooms=state.tower.specialRooms.filter(room=>room.floor>=50);
+  const restored=restoreRecord(structuredClone(state));
+  assert.deepEqual(restored.tower.specialRooms,createSpecialRooms(state.id));
+  let s=layout(atFloor(15),[{floor:15,type:'spring'}]);
+  s=act(s,'tower15-room-enter').state;
+  assert.ok(inSpecialRoom(s));
+  const drink=ids(s).find(id=>id.startsWith('tower15-room-'))&&cityActions(s).find(row=>/샘|물/.test(row.label) && row.id!=='tower15-room-leave');
+  assert.ok(drink,ids(s).join(', '));
+  const result=act(s,drink.id);
+  assert.match(result.receipt.text,/샘의 기억|방앗꾼/);
 });

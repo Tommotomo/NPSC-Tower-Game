@@ -98,7 +98,8 @@ test('level 73 investment retains its advantage without one-shotting the 40F bos
 test('level 73 solo builds can finish 40F with prepared skills and timely defense',()=>{
   for(const allocation of [{STR:72},{STR:24,VIT:24,WIS:24}]) {
     let state=atFloor(40,{allocation,job:true}),rounds=0;
-    assert.equal(playResource(state,'hp').current,80);
+    // 투자한 체력(VIT)은 1P마다 최대 HP를 3 늘린다.
+    assert.equal(playResource(state,'hp').current,80+3*(allocation.VIT||0));
     while(activeCombatTarget(state)&&playResource(state,'hp').current>0&&rounds<8) {
       const actions=combatActions(state,{completeFloor:40});
       const action=activeCombatTarget(state).bossCounterReady

@@ -30,12 +30,12 @@ function arms(weapon, sidearm) {
 
 function trainingBadge(discipline) {
   if (!discipline) return '';
-  return `${discipline.stat} 15+ · MP -1`;
+  return `${discipline.stat} 15+ · MP -1 · 30+ · MP -2`;
 }
 
 function trainingDetail(discipline) {
   if (!discipline) return '';
-  return '주 능력치 '+discipline.stat+' · 15 이상이면 기술 MP 비용 1 감소'+
+  return '주 능력치 '+discipline.stat+' · 15 이상이면 기술 MP 비용 1, 30 이상이면 2 감소'+
     (discipline.mentor ? ' · 수련 참고 '+discipline.mentor+(discipline.place ? ' ('+discipline.place+')' : '') : '')+
     (discipline.specialty ? ' · '+discipline.specialty : '');
 }

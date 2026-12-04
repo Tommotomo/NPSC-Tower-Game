@@ -1,6 +1,7 @@
 import {STAT_FIELDS} from './stat-fields.js';
 import {BASE_LEVEL_XP,MAX_LEVEL} from './level-xp.js';
 import {equipmentStatBonus} from './equipment-enhance.js';
+import {changePlayResource,growPlayResources,playResource} from './play-resources.js';
 export {initialStatGrowth} from './character-progression.js';
 
 const statNames = new Map(STAT_FIELDS.map(({key,label})=>[key,label]));
@@ -9,6 +10,40 @@ const whole = value=>Number.isSafeInteger(value) && value>=0;
 export const MAX_GROWTH_POINTS=MAX_LEVEL-1;
 export const VITAL_LEVEL_INTERVAL=5;
 export const VITAL_GAIN_PER_MILESTONE=5;
+
+// 판정 구간. 6 미만 −1, 6~14와 미기록 0, 15·30·50·80 이상에서 한 단계씩 오른다.
+// 15 구간까지는 예전 규칙과 같고, 그 위 구간은 능력치마다 정한 효과만 더 커진다.
+export const STAT_LOW_LIMIT=6;
+export const STAT_TIER_STEPS=Object.freeze([15,30,50,80]);
+export const MAX_STAT_TIER=STAT_TIER_STEPS.length;
+
+export function tierOfStat(value) {
+  if (!Number.isInteger(value)) return 0;
+  if (value<STAT_LOW_LIMIT) return -1;
+  return STAT_TIER_STEPS.filter(step=>value>=step).length;
+}
+
+export function nextStatStep(value) {
+  const score=Number.isInteger(value) ? value : 0;
+  if (score<STAT_LOW_LIMIT) return STAT_LOW_LIMIT;
+  return STAT_TIER_STEPS.find(step=>score<step) ?? null;
+}
+
+export function statTier(state,key) {
+  return tierOfStat(effectiveStat(state,key));
+}
+
+// 투자한 포인트만 자원 한도를 늘린다. 시트에 적은 기본값은 이미 HP·MP를 직접 정했기 때문이다.
+export const STAT_VITAL_GAIN=Object.freeze({
+  VIT:Object.freeze({resource:'hp',amount:3}),
+  WIS:Object.freeze({resource:'mp',amount:2}),
+});
+
+// 직업의 수련 능력치가 15 이상이면 전투·현장 기술 MP −1, 30 이상이면 −2.
+export function trainingMpDiscount(state,stat) {
+  if (!stat) return 0;
+  return Math.min(2,Math.max(0,statTier(state,stat)));
+}
 
 export function unpaidVitalMilestones(from,to,paid=[]) {
   const levels=[];
@@ -64,7 +99,17 @@ export function investStat(state,key,expectedRevision,amount=1) {
   const before=effectiveStat(state,key);
   next.career.statGrowth.allocated[key]+=spend;
   next.field.revision++;
-  const text=statNames.get(key)+' ('+key+') '+(before ?? '미기록')+' → '+effectiveStat(next,key)+' · 능력치 포인트 '+spend+'P 사용 · 잔여 '+(available-spend)+'P';
-  next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,text,statInvestment:key,...(spend>1 ? {statAmount:spend} : {})});
+  const vital=STAT_VITAL_GAIN[key];
+  let vitalGain=0;
+  if (vital) {
+    // 쓰러진 등반자는 최대치만 늘고 전투 불능은 그대로 남는다.
+    const downed=vital.resource==='hp' && playResource(next,'hp').current===0;
+    vitalGain=growPlayResources(next,vital.amount*spend,[vital.resource])[vital.resource] || 0;
+    if (downed && vitalGain) changePlayResource(next,'hp',-playResource(next,'hp').current);
+  }
+  const vitalText=vitalGain ? ' · '+vital.resource.toUpperCase()+' +'+vitalGain+(playResource(next,vital.resource).maximum===null ? ' (현재)' : ' (최대)') : '';
+  const text=statNames.get(key)+' ('+key+') '+(before ?? '미기록')+' → '+effectiveStat(next,key)+vitalText+' · 능력치 포인트 '+spend+'P 사용 · 잔여 '+(available-spend)+'P';
+  next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,text,statInvestment:key,
+    ...(spend>1 ? {statAmount:spend} : {}),...(vitalGain ? {vitalGrowth:{[vital.resource]:vitalGain}} : {})});
   return {ok:true,state:next,text,amount:spend};
 }
