@@ -229,15 +229,20 @@
 .cat-nest-cat:focus-visible { outline: 2px solid var(--point, #d63f24); outline-offset: 2px; }
 .cat-nest-name {
   position: absolute; left: 50%; top: 33px; transform: translateX(-50%);
-  font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: #3b2f22;
-  text-shadow: 0 1px 0 #f3e6cc, 0 -1px 0 #f3e6cc, 1px 0 0 #f3e6cc, -1px 0 0 #f3e6cc;
+  font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: #fff;
+  /* 2px 검은 테두리 */
+  text-shadow: -2px -1px 0 #1b1f22, -2px 0px 0 #1b1f22, -2px 1px 0 #1b1f22, -1px -2px 0 #1b1f22,
+    -1px -1px 0 #1b1f22, -1px 0px 0 #1b1f22, -1px 1px 0 #1b1f22, -1px 2px 0 #1b1f22,
+    0px -2px 0 #1b1f22, 0px -1px 0 #1b1f22, 0px 1px 0 #1b1f22, 0px 2px 0 #1b1f22,
+    1px -2px 0 #1b1f22, 1px -1px 0 #1b1f22, 1px 0px 0 #1b1f22, 1px 1px 0 #1b1f22,
+    1px 2px 0 #1b1f22, 2px -1px 0 #1b1f22, 2px 0px 0 #1b1f22, 2px 1px 0 #1b1f22;
   pointer-events: none;
 }
-.cat-nest-cat.is-selected::before {
-  content: ''; position: absolute; left: 50%; top: -22px; z-index: 1; transform: translateX(-50%);
-  border: 5px solid transparent; border-bottom: 0; border-top-color: var(--point, #d63f24);
-  animation: cat-hop 900ms ease-in-out infinite;
+.cat-nest-pick {
+  position: absolute; left: 50%; top: -24px; z-index: 1; width: 16px; height: 13px; margin-left: -8px;
+  color: var(--point, #d63f24); pointer-events: none; animation: cat-hop 900ms ease-in-out infinite;
 }
+.cat-nest-pick svg { display: block; }
 .cat-nest-cat.is-selected .cat-nest-name { color: var(--point, #d63f24); }
 .cat-nest-note {
   position: absolute; left: 12px; bottom: 8px; z-index: 400; padding: 2px 6px;
@@ -245,7 +250,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cat-sprite, .cat-strip-actor, .cat-strip-bubble, .cat-nest-cat::before { animation: none !important; }
+  .cat-sprite, .cat-strip-actor, .cat-strip-bubble, .cat-nest-pick { animation: none !important; }
   .cat-sprite::before { animation: none !important; }
 }
 .cat-btn.is-accent:disabled { border-color: var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-elevated, #eef1f4); }

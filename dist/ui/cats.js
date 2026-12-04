@@ -270,6 +270,8 @@ function nestRows(rows,nest) {
 }
 
 const ROOM_ART = {cat:'nest-room.png',dog:'dog-room.png'};
+// 고른 아이 머리 위 표시: 모서리를 둥글린 세모에 검은 테두리. 색은 테마의 포인트색을 따른다.
+const PICK_MARK = '<span class="cat-nest-pick" aria-hidden="true"><svg viewBox="0 0 16 13" width="16" height="13"><path d="M3 2.5h10a1.2 1.2 0 0 1 1 1.9l-5 6.6a1.2 1.2 0 0 1-2 0l-5-6.6a1.2 1.2 0 0 1 1-1.9z" fill="currentColor" stroke="#1b1f22" stroke-width="1.6" stroke-linejoin="round"/></svg></span>';
 function nestRoom(rows,nest,selected,species) {
   const list=nestRows(rows,nest);
   const word=SPECIES[species].label;
@@ -278,7 +280,7 @@ function nestRoom(rows,nest,selected,species) {
     const [x,y]=spots[index%spots.length];
     const mover=index<NEST_MOVERS;
     return `<button type="button" class="cat-nest-cat${row.id===selected ? ' is-selected' : ''}" data-act="cat-select" data-id="${h(row.id)}" data-nest-cat="${h(row.id)}" data-mover="${mover ? 1 : 0}" aria-pressed="${row.id===selected}" aria-label="${h(row.name)}" style="left:${x}px;top:${y}px;z-index:${y}">
-      ${catSprite(row.sheet,{size:32,pose:'sit',dir:0,className:'cat-nest-sprite'})}<span class="cat-nest-name" aria-hidden="true">${h(row.name)}</span>
+      ${row.id===selected ? PICK_MARK : ''}${catSprite(row.sheet,{size:32,pose:'sit',dir:0,className:'cat-nest-sprite'})}<span class="cat-nest-name" aria-hidden="true">${h(row.name)}</span>
     </button>`;
   }).join('');
   const note=list.length ? `총 ${list.length}마리`
