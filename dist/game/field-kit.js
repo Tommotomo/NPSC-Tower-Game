@@ -89,6 +89,8 @@ import {bossCraftItems,bossItemUse,useBossItem} from './boss-relics.js';
 import {BOND_STORIES} from './bond-stories.js';
 import {BOND_CHAPTERS} from './bond-chapters.js';
 import {bondQuestId} from './bond-progress.js';
+import {jobKeepsakeItems} from './job-quest-data.js';
+import {JOB_QUESTS,jobQuestById,jobQuestView,performJobQuestAction} from './job-quests.js';
 import {
   isValidStoredCategory,
   isValidSubcategory,
@@ -101,7 +103,7 @@ const prefix = 'item.field.';
 export const MAX_DAILY_SPECIALTY_BUY = 5;
 const dungeonItems = [...dungeonGoods,dungeonKnot];
 const dungeonItemIds = new Set(dungeonItems.map(item=>item.id));
-const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems,...catItems,...yardItems,...labItems,...MANA_STONES];
+const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems,...catItems,...yardItems,...labItems,...MANA_STONES,...jobKeepsakeItems];
 const towerItemsById = new Map(towerBagItems.map(item=>[item.id,item]));
 function decorateItem(item) {
   const meta = itemCategoryMeta(item);
@@ -221,6 +223,8 @@ for (const story of BOND_STORIES) {
     });
   }
 }
+// 직업 이야기는 진행 판정과 보기가 따로 있다(job-quests.js). 저장 상태 검사를 위해 같은 목록에 둔다.
+quests.push(...JOB_QUESTS);
 const questById = new Map(quests.map(q=>[q.id,q]));
 const whole = n => Number.isSafeInteger(n) && n>=0;
 const DYNAMIC_QUEST_PREFIX = 'rpq.';
@@ -648,6 +652,7 @@ function buyBlock(s,item,records,effectivePrice=item.price) {
 }
 
 function questView(s,q,records) {
+  if (q.job) return jobQuestView(s,jobQuestById.get(q.id));
   const current=s.field.quests[q.id];
   if (q.bond && !records.bondOffers.has(q.id)) return null;
   if (!current && !q.bond && (!at(s,q.place) || q.when && !q.when(s))) return null;
@@ -919,9 +924,10 @@ function computeFieldView(s) {
     const price = sellPricing.price;
     const isEquipped = equipment.some(slot => slot.item?.id === item.id);
     const reserveOne = isEquipped || (item.id === firstRainItemId && !s.tower?.firstRainZone);
-    const sellableQuantity = item.categoryId === 'quest' ? 0 : Math.max(0, item.quantity - (reserveOne ? 1 : 0));
+    const sellableQuantity = item.categoryId === 'quest' || item.bound ? 0 : Math.max(0, item.quantity - (reserveOne ? 1 : 0));
     const locationBlocked = !atMerchant ? placeById[shopPlace].name + ' 또는 마을 상점에서 되팔 수 있어.' : '';
     const blocked = pending || locationBlocked || (item.categoryId === 'quest' ? '맡은 의뢰품은 판매할 수 없어.'
+      : item.bound ? '스승에게 받은 기념품은 팔 수 없어.'
       : isEquipped && item.quantity === 1 ? '장착 중인 장비는 해제한 뒤 판매할 수 있어.'
       : item.id === firstRainItemId && item.quantity === 1 && !s.tower?.firstRainZone ? '첫비를 내릴 구역을 선택할 때까지 간직해 줘.'
       : !whole(s.field.coins + price) ? '보유금이 저장 한도에 도달했어.' : '');
@@ -1296,6 +1302,11 @@ export function performFieldAction(s,{type,id,expectedRevision,tradeDay,shopId,s
       message = text;
       extra = details;
     }
+  } else if (['accept','claim','job-step'].includes(type) && jobQuestById.has(id)) {
+    const result=performJobQuestAction(s,{type,id,role});
+    message=result.text;
+    extra=result.extra;
+    if (result.settled) questParticipants=[...travellingParty(s)];
   } else if (['accept','claim','cancel','bond-task','deliver-quest','work-quest'].includes(type)) {
     const quest=findQuestDefinition(s,id);
     if (type==='cancel') {

@@ -4,6 +4,7 @@ import {jobEmblemHTML, jobGlyph} from './job-marks.js';
 import {actionButton, escapeHTML as h, renderDisclosure} from './shared.js';
 import {combatLoadout,combatEngaged,learnedCombatSkills,usesLegacyCombatRules} from '../game/combat-rules.js';
 import {combatSkillProfile} from '../game/expedition-combat.js';
+import {jobStoryShelf, mentorSuggestedBranch} from '../game/job-quests.js';
 
 const milestones = [
   [15, '기본직'], [30, '전문직'], [50, '1차 각성'], [75, '2차 각성'],
@@ -58,7 +59,12 @@ function choiceList(state, view) {
       }).join('')}</div>`
     : '';
 
+  // 2편에서 고른 방식. 고르라는 뜻이 아니라 스승이 본 것을 적어 둔 것이다.
+  const seen = view.stage === 1 ? mentorSuggestedBranch(state) : null;
   const panels = view.options.map((option, idx) => {
+    const mentorNote = seen?.branchId === option.id
+      ? `<p class="cand-mentor-note"><span class="micro-pill is-sub dossier-mono">스승이 본 길</span> ${h(seen.mentor)}이(가) 그날 등반자가 「${h(seen.label)}」 쪽을 고르는 것을 보았다. 선택은 여전히 등반자의 몫이다.</p>`
+      : '';
     const branches = option.branches?.length
       ? `<div class="cand-branches"><span class="dossier-mono cand-sub-k">전문직 분기</span><ul class="sb-job-branches" aria-label="이후 전문직">${option.branches.map(branch =>
           `<li><strong>${jobEmblemHTML(branch.id, 16)}${h(branch.name)}</strong> · ${h(branch.action)} <small>${h(arms(branch.weapon, branch.sidearm))}</small></li>`
@@ -77,6 +83,7 @@ function choiceList(state, view) {
       ${option.training ? `<small class="cand-training-note">${h(trainingDetail(option.training))}</small>` : ''}
       ${option.skill ? `<div class="cand-skill-preview"><span class="micro-pill is-ok">${jobGlyph('ef-' + option.skill.effect, 13)}대표 기술 · ${h(option.skill.name)}</span><p>${h(option.skill.text)}</p></div>` : ''}
       ${titles ? `<small class="cand-titles dossier-mono">${h(titles)}</small>` : ''}
+      ${mentorNote}
       ${branches}
       ${button}
     </div>`;
@@ -104,6 +111,29 @@ function choiceList(state, view) {
     </div>
     ${bodyHTML}
   </section>`;
+}
+
+const storyStatus = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료', locked:'잠김'};
+
+// 지금 직업(과 갈래)의 스승 이야기 세 편. 진행은 현장 수첩 의뢰 탭에서 한다.
+function mentorStories(state) {
+  const shelf = jobStoryShelf(state);
+  if (!shelf?.rows.length) return '';
+  const done = shelf.rows.filter(row => row.status === 'claimed').length;
+  const open = shelf.rows.some(row => row.status === 'offered' || row.status === 'active' || row.status === 'ready');
+  const rows = shelf.rows.map(row => `<li class="job-story-row" data-status="${h(row.status)}">
+      <span class="job-story-part dossier-mono">${h(row.part)}편</span>
+      <span class="job-story-copy"><b>${h(row.title)}</b>${row.branchName ? ` <small>${h(row.branchName)}</small>` : ''}<small class="job-story-progress">${h(row.progress || row.place)}</small></span>
+      <span class="job-story-state dossier-mono">${h(storyStatus[row.status] || '')}</span>
+    </li>`).join('');
+  return renderDisclosure({
+    className: 'sb-detail job-story-box',
+    attrs: 'data-notebook-detail="job-stories"',
+    open,
+    summaryHTML: `<strong>스승의 이야기 · ${h(shelf.mentor)}</strong><span class="dossier-mono">${h(done)} / ${h(shelf.rows.length)}</span>`,
+    bodyHTML: `${shelf.note ? `<p class="job-story-note">${h(shelf.note)}</p>` : ''}<ol class="job-story-list">${rows}</ol>
+      <small class="job-story-help">수락과 진행은 현장 수첩 · 의뢰 탭의 「직업」에서 할 수 있어. 기술 단계는 그 장소에서 아래 기술을 쓰면 넘어간다.</small>`,
+  });
 }
 
 function skillList(state, view) {
@@ -300,6 +330,7 @@ export function renderJobNotebook(state, view) {
     ${weaponStanceGrid(state, view)}
     ${manaStrip}
     ${choiceList(state, view)}
+    ${mentorStories(state)}
     ${!usesLegacyCombatRules(state)?`<section class="advance-box" aria-label="전투 준비 기술"><strong>전투 준비 · ${combatLoadout(state).length}/3</strong><p>${combatLoadout(state).map(id=>learnedCombatSkills(state).find(row=>row.id===id)?.name).filter(Boolean).map(h).join(' · ')||'전투에 사용할 기술을 아래에서 골라 주세요.'}</p><small>${combatEngaged(state)?'교전 중에는 준비 구성이 고정됩니다.':'배운 기술을 최대 3개 준비할 수 있습니다. 준비 변경은 턴을 쓰지 않습니다.'}</small></section>`:''}
     ${skillList(state, view)}
     ${view.prepared ? `<div class="job-status-foot is-buff"><b>준비됨</b> · 다음 판정·현장 발견에 ${h(view.prepared.name)} (위력 ${h(view.prepared.power)}) 적용</div>` : ''}

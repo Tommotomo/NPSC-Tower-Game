@@ -165,7 +165,7 @@ export function applyQuestProgress(state, {declaration = '', gm = '', dialogue =
   function currentView() {
     const view = fieldView({...state, pendingReply: null});
     // Bond tasks have a specific field action and a persistent offer from the pair.
-    return {...view, quests:view.quests.filter(quest => !quest.bond)};
+    return {...view, quests:view.quests.filter(quest => !quest.bond && !quest.job)};
   }
 
   function recordStep(quest, stepIndex, label) {

@@ -463,6 +463,29 @@ html[data-skin="field"] .tower-app .field-kit .tower-btn:disabled,
   --kit-kind-bg: var(--kit-gold-soft);
   --kit-kind-bd: var(--kit-gold-bd);
 }
+.field-kit .kit-quest[data-quest-kind="job"] {
+  --kit-kind-color: var(--point-text, var(--console-accent-text));
+  --kit-kind-bg: var(--point-soft, var(--console-selected));
+  --kit-kind-bd: var(--point-border, var(--field-accent));
+}
+/* 직업 이야기 갈림 단계: 방식마다 한 줄씩 */
+.field-kit .kit-job-options { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.field-kit .kit-job-options .kit-job-option {
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 6px 10px;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+  line-height: 1.4;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+.field-kit .kit-job-options .kit-job-option small { color: inherit; opacity: .85; font-weight: 600; }
+.field-kit .kit-quest:has(.kit-job-options) .kit-settle { flex-wrap: wrap; }
+.field-kit .kit-quest:has(.kit-job-options) .kit-settle-actions { width: 100%; flex-direction: column; align-items: stretch; }
 .field-kit .kit-quest .kit-card-head {
   display: grid;
   grid-template-columns: 50px minmax(0, 1fr) auto;

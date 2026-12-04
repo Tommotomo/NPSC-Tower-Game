@@ -3,6 +3,7 @@ import {FIRST_VISIT_XP,RP_DISCOVERY_XP} from './rp-exploration.js';
 import {STAT_FIELDS} from './stat-fields.js';
 import {DISTRICT_FIRST_VISIT_XP,visitedDistricts} from './district-state.js';
 import {initialNpcGrowth} from './npc-progression.js';
+import {jobQuestBonusXp} from './job-quest-data.js';
 
 // Keep progression queries independent of scenes, equipment and the NPC roster.
 export const JOB_STAGE_LEVELS = [1,15,30,50,75,100,150,MAX_LEVEL];
@@ -30,7 +31,9 @@ export function earnedXp(state) {
     + 60 * events.size + FIRST_VISIT_XP * firstVisits.size + RP_DISCOVERY_XP * findings.size
     + 25 * worldStages.size + 100 * worldEnds.size
     // 마을 안 구역은 처음 들어설 때 한 번 원정 XP를 준다.
-    + DISTRICT_FIRST_VISIT_XP * visitedDistricts(state).size;
+    + DISTRICT_FIRST_VISIT_XP * visitedDistricts(state).size
+    // 직업 이야기는 의뢰 기본 100 XP 위에 편마다 몫을 더 준다(1편 200·2편 300·3편 500).
+    + jobQuestBonusXp(field.quests);
 }
 
 export function sheetLevel(sheet) {

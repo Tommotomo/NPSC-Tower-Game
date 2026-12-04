@@ -581,7 +581,7 @@ export function claimGuildDailySupply(state) {
 }
 
 export function giftBonusForItem(item) {
-  if (!item || item.categoryId === 'quest' || item.wearSlot) return 0;
+  if (!item || item.categoryId === 'quest' || item.wearSlot || item.bound) return 0;
   if (Number.isInteger(item.giftBonus) && item.giftBonus > 0) return item.giftBonus;
   if (item.categoryId === 'food' || item.categoryId === 'keepsake') return 2;
   return 0;

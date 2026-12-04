@@ -16,7 +16,7 @@ const tabs = [['quests','의뢰'], ['news','소식'], ['shop','상점'], ['bag',
 const statusNames = {offered:'수락 가능', active:'진행 중', ready:'완료 가능', claimed:'완료'};
 const commandNames = {accept:'의뢰 수락', claim:'완료 처리 · 보상 받기', cancel:'의뢰 중단', buy:'1개 구매', use:'사용',
   sell:'1개 되팔기', 'town-buy':'1개 구매', 'town-sell':'1개 되팔기', 'repair-gear':'수리하기', 'repair-all-gear':'손상 장비 일괄 수리',
-  'deliver-quest':'납품 · 보상 받기', 'work-quest':'현장 수행 · 보상 받기', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', 'claim-supply':'일일 보급 수령', gift:'선물하기', 'heal-companion':'동료 치료'};
+  'job-step':'진행하기', 'deliver-quest':'납품 · 보상 받기', 'work-quest':'현장 수행 · 보상 받기', craft:'제작', enhance:'강화', 'mine-ore':'광맥 채굴', 'claim-supply':'일일 보급 수령', gift:'선물하기', 'heal-companion':'동료 치료'};
 const shopLabels = {general:'잡화점', equipment:'장비점', special:'특화 · 선물', local:'특산품점', blacksmith:'대장간'};
 const kitArt = name => './assets/field-kit/' + name + '.png';
 const pixel = (src, cls, width=32, height=width) =>
@@ -101,9 +101,10 @@ function kitBar(state, model, tab, shop) {
   </header>`;
 }
 
-const questKinds = {daily:'일일',arrival:'즉석',rp:'RP 특별',bond:'인연',general:'일반'};
+const questKinds = {daily:'일일',arrival:'즉석',rp:'RP 특별',bond:'인연',job:'직업',general:'일반'};
 
 function questKind(quest) {
+  if (quest.job) return 'job';
   if (quest.bond || quest.followup) return 'bond';
   if (quest.boardKind === 'daily' || quest.boardKind === 'arrival') return quest.boardKind;
   return quest.dynamic ? 'rp' : 'general';
@@ -127,7 +128,14 @@ function questCard(quest, revision) {
     : status === 'active' ? quest.nextStep : status === 'claimed' ? quest.progress : quest.objective;
   const count = status === 'claimed' ? '' : '<span class="kit-quest-count" aria-label="목표 진행">'+
     gameNumber('quest:'+quest.id+':steps',quest.completedSteps)+' / '+h(quest.totalSteps)+'</span>';
-  const button = operation(quest, revision, quest.name + ' · ' + (quest.actionLabel || commandNames[quest.action] || ''));
+  // 직업 이야기의 갈림 단계는 방식마다 버튼을 하나씩 둔다. 누른 방식이 그대로 일지에 남는다.
+  const button = quest.options?.length && quest.action === 'job-step'
+    ? '<div class="kit-job-options" role="group" aria-label="'+h(quest.name)+' · 방식 고르기">'+quest.options.map(option =>
+      actionButton(option.label, 'field-action', '', 'tower-btn kit-action kit-job-option',
+        'data-command="job-step" data-id="'+h(quest.id)+'" data-revision="'+h(revision)+'" data-role="'+h(option.role)+'"'+
+        ' aria-label="'+h(quest.name+' · '+option.label)+'"'+(quest.blocked ? ' disabled' : ''),
+      ).replace('</button>', option.branch ? '<small>'+h(option.branch)+'</small></button>' : '</button>')).join('')+'</div>'
+    : operation(quest, revision, quest.name + ' · ' + (quest.actionLabel || commandNames[quest.action] || ''));
   const cancelButton = quest.canCancel
     ? actionButton(
       commandNames.cancel,
@@ -139,7 +147,8 @@ function questCard(quest, revision) {
     )
     : '';
   const actions = '<div class="kit-settle-actions">' + cancelButton + (button || (status === 'active' ? '<span class="kit-quest-ongoing">현장 진행 중</span>' : '')) + '</div>';
-  const hint = (quest.action && quest.blocked) || (!quest.action && quest.canCancel && quest.cancelBlocked) || '';
+  const hint = (quest.action && quest.blocked) || (!quest.action && quest.canCancel && quest.cancelBlocked) ||
+    (status === 'active' && !quest.action && quest.skillHint) || '';
   const checklist = status !== 'claimed' && quest.steps?.length
     ? '<ul class="kit-checklist">' + quest.steps.map(step =>
       '<li class="' + (step.done ? 'is-done' : '') + '"><span>' + (step.done ? '✓' : '·') + '</span>' + h(step.label) + '</li>'
@@ -150,13 +159,14 @@ function questCard(quest, revision) {
     : '';
   const money=quest.rewardAmount>0 ? renderMoney(quest.rewardAmount) : '';
   const item=quest.rewardItem ? '<strong>'+(money?'· ':'')+h(quest.rewardItem)+' ×1</strong>' : '';
-  const affinity=quest.affinityTarget ? '<strong>'+(money || item ? '· ' : '')+h(quest.affinityTarget)+' 호감도 +2</strong>' : '';
-  const rewardHTML=money+item+affinity+'<strong>'+(money || item || affinity ? '· ' : '')+'100 XP</strong>';
+  const affinity=quest.affinityTarget ? '<strong>'+(money || item ? '· ' : '')+h(quest.affinityTarget)+' 호감도 +'+h(quest.affinityPoints || 2)+'</strong>' : '';
+  const rewardHTML=money+item+affinity+'<strong>'+(money || item || affinity ? '· ' : '')+h(quest.rewardXp || 100)+' XP</strong>';
   const cardAttrs = ' data-quest-id="' + h(quest.id) + '"' + (quest.bond ? ' tabindex="-1"' : '');
-  const typeName = quest.followup ? '후속 인연 의뢰' : kind === 'rp' ? 'RP 의뢰' : questKinds[kind]+' 의뢰';
+  const typeName = quest.followup ? '후속 인연 의뢰' : kind === 'rp' ? 'RP 의뢰' : kind === 'job' ? '직업 이야기 '+quest.part+'편' : questKinds[kind]+' 의뢰';
   const badges = '<span class="kit-quest-type" data-kind="'+kind+'" aria-label="'+typeName+'">'+questKinds[kind]+'</span>'+
     (urgent ? '<span class="kit-quest-urgent">긴급</span>' : '');
-  const meta = h(quest.location) + (quest.reasonTag ? ' · '+h(quest.reasonTag) : '') + (quest.followup ? ' · 후속 의뢰' : '');
+  const meta = h(quest.location) + (quest.reasonTag ? ' · '+h(quest.reasonTag) : '') + (quest.followup ? ' · 후속 의뢰' : '') +
+    (quest.job ? ' · '+h(quest.branchName || quest.jobName)+' '+h(quest.part)+'편' : '');
   const sceneLink = sourceSceneLink('제안받은 장면',quest.createdTurn);
   return '<article class="kit-quest" data-status="' + h(status) + '" data-quest-kind="'+kind+'" data-urgent="'+urgent+'"' + (quest.boardKind ? ' data-board-kind="' + h(quest.boardKind) + '"' : '') + cardAttrs + '><header class="kit-card-head">' +
     '<span class="kit-ico">' + pixel(markerSrc, markerCls, 32, 32) + '</span>' +
@@ -176,11 +186,13 @@ function questList(model, place, category) {
   const visible = unclaimed.filter(q => matches(q,selected));
   const finished = model.quests.filter(q => q.status === 'claimed' && matches(q,selected));
   const filterKinds = [['all','전체'],['urgent','긴급'],['arrival','즉석'],['rp','RP 특별'],['daily','일일'],['bond','인연']];
+  if (selected === 'job' || model.quests.some(q => q.job)) filterKinds.push(['job','직업']);
   if (selected === 'general' || model.quests.some(q => questKind(q) === 'general')) filterKinds.push(['general','일반']);
   const filters = '<div class="kit-quest-filters" role="group" aria-label="의뢰 유형 필터">'+filterKinds.map(([kind,label]) =>
     '<button type="button" data-act="kit-category" data-id="'+kind+'" aria-pressed="'+(selected === kind)+'"><span>'+label+'</span><b>'+unclaimed.filter(q => matches(q,kind)).length+'</b></button>'
   ).join('')+'</div>';
-  const isLocal = q => q.origin === place || ((q.status === 'ready' || ['bond-task','deliver-quest','work-quest'].includes(q.action)) && q.returnTo === place);
+  // 직업 이야기는 스승이 부르는 것이라 어디서든 위에 둔다.
+  const isLocal = q => q.job || q.origin === place || ((q.status === 'ready' || ['bond-task','deliver-quest','work-quest'].includes(q.action)) && q.returnTo === place);
   const local = visible.filter(isLocal);
   const carried = visible.filter(q => !isLocal(q));
   const groups = rows => [['ready','완료 가능'],['active','진행 중'],['offered','수락 가능']].map(([status,label]) => {

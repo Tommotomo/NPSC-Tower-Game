@@ -2943,6 +2943,37 @@ html[data-skin="field"] .tower-app .sb-job-button.job-rest-btn:enabled:hover {
 .cand-detail-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .cand-detail-desc { font-size: 11.5px; color: var(--ink-secondary); line-height: 1.48; }
 .cand-training-note, .cand-titles { font-size: 10.5px; color: var(--ink-muted); line-height: 1.45; }
+.cand-mentor-note { font-size: 11px; color: var(--ink-secondary); line-height: 1.5; }
+/* 스승의 이야기 */
+.job-story-box {
+  padding: 6px 9px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hair);
+}
+.job-story-box > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+.job-story-box > summary .dossier-mono { font-size: 10px; color: var(--ink-muted); }
+.job-story-note { margin: 6px 0 0; font-size: 10.5px; color: var(--ink-muted); line-height: 1.45; }
+.job-story-list { list-style: none; margin: 6px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.job-story-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 5px 7px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hair);
+}
+.job-story-part { font-size: 10px; font-weight: 800; color: var(--sub); padding-top: 1px; }
+.job-story-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 11.5px; color: var(--ink-primary); line-height: 1.4; }
+.job-story-copy small { font-size: 10.5px; color: var(--ink-muted); }
+.job-story-copy b small { font-weight: 600; }
+.job-story-state { font-size: 10px; font-weight: 800; color: var(--ink-muted); white-space: nowrap; padding-top: 1px; }
+.job-story-row[data-status="active"] .job-story-state,
+.job-story-row[data-status="offered"] .job-story-state { color: var(--sub); }
+.job-story-row[data-status="ready"] .job-story-state { color: var(--point-text, var(--sub)); }
+.job-story-row[data-status="claimed"] { opacity: .78; }
+.job-story-row[data-status="locked"] { opacity: .6; }
+.job-story-help { display: block; font-size: 10px; color: var(--ink-muted); line-height: 1.45; }
 .cand-skill-preview { display: flex; flex-direction: column; gap: 3px; }
 .cand-skill-preview p { font-size: 11px; color: var(--ink-secondary); line-height: 1.45; }
 .cand-sub-k { display: block; font-size: 10px; font-weight: 800; color: var(--sub); margin-bottom: 3px; }
