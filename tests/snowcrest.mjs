@@ -6,6 +6,9 @@ import {placeById} from '../dist/game/data.js';
 import {worldTime} from '../dist/game/world-clock.js';
 import {bellSilence,coldExposure,localSceneRule} from '../dist/game/town-climate.js';
 import {castHometown,castPerson} from '../dist/game/cast-library.js';
+import {districtGoFor} from '../dist/game/districts.js';
+// 사건이 딸린 마을 구역까지 먼저 걸어간다(10분).
+const walk=(s,id)=>{const go=districtGoFor(s,id); if (go) advanceScene(s,{kind:'discover',discovery:go,expectedTurn:s.turn});};
 
 const step=(s,command,pending=false)=>advanceScene(s,{...command,expectedTurn:s.turn},pending);
 
@@ -34,7 +37,7 @@ test('눈마루 outdoor work without warm clothes builds cold fatigue', () => {
   travel(s,'snowcrest');
   s.tower.npcTrail={environmentFloor:null,fatigue:0,wet:0,wind:0,wear:{},lining:null,brace:null};
   assert.equal(coldExposure(s).warm,false);
-  step(s,{kind:'discover',discovery:'snow-name'});
+  (walk(s,'snow-name'),step(s,{kind:'discover',discovery:'snow-name'}));
   assert.equal(s.tower.npcTrail.fatigue,1);
   assert.match(s.log.at(-1).text,/한기 · 환경 피로 \+1/);
 });
@@ -45,7 +48,7 @@ test('눈마루 a wool shawl or fur cloak keeps the cold out', () => {
   s.tower.npcTrail={environmentFloor:null,fatigue:0,wet:0,wind:0,wear:{},lining:null,brace:null};
   s.items['item.town.trade-woolshawl']=1;
   assert.equal(coldExposure(s).warm,true);
-  step(s,{kind:'discover',discovery:'snow-name'});
+  (walk(s,'snow-name'),step(s,{kind:'discover',discovery:'snow-name'}));
   assert.equal(s.tower.npcTrail.fatigue,0);
   assert.doesNotMatch(s.log.at(-1).text,/한기/);
 });

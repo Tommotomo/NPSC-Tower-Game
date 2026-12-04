@@ -30,6 +30,7 @@ import { applyItemUpdates } from './item-updates.js';
 import {dossierSubjects,fieldPrompt,speakerDossier} from './scene-projection.js';
 import { fieldView } from './field-kit.js';
 import {floorSceneContext} from './floor-world.js';
+import {inDistrict} from './districts.js';
 import {environmentalCombatModifiers} from './expedition-combat.js';
 import {combatEngaged,usesLegacyCombatRules} from './combat-rules.js';
 import {learnedScheduleIntel} from './event-schedules.js';
@@ -427,7 +428,7 @@ export function buildTurnRequest(staged, playerEntryId, {proseOnly=false}={}) {
     roster:sceneRoster(state,current,roster,chosenOpening,dossier),
     casting,
     companion: speakerDossier(scenePerson(state),dossier),
-    location: { name: here.name, region:here.region || '선택 연습 · 연습층', description: here.description, adjacent: travelExits(state).map(id => placeById[id].name) },
+    location: { name: here.name, region:here.region || '선택 연습 · 연습층', description: here.description, ...(inDistrict(state) ? {district: inDistrict(state).name} : {}), adjacent: travelExits(state).map(id => placeById[id].name) },
     ...(!sheetInquiry ? {floor:floorSceneContext(state),...(survey ? {discoveryAtlas:activeTowerPromptContext(state)} : {})} : {}),
     ...(!sheetInquiry && catPromptContext(state) ? {cat:catPromptContext(state)} : {}),
     ...(mapInquiry ? {knownPlaces:state.discovered.map(id=>({name:placeById[id].name,visited:state.visited.includes(id)}))} : {}),

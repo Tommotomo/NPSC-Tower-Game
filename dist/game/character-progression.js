@@ -1,6 +1,7 @@
 import {flatCurve,growingCurve,MAX_LEVEL} from './level-xp.js';
 import {FIRST_VISIT_XP,RP_DISCOVERY_XP} from './rp-exploration.js';
 import {STAT_FIELDS} from './stat-fields.js';
+import {DISTRICT_FIRST_VISIT_XP,visitedDistricts} from './district-state.js';
 import {initialNpcGrowth} from './npc-progression.js';
 
 // Keep progression queries independent of scenes, equipment and the NPC roster.
@@ -27,7 +28,9 @@ export function earnedXp(state) {
       + Object.values(field.quests || {}).filter(q=>q === 'claimed').length)
     + 25 * ((tower.observedFloors?.length || 0) + (field.discoveries?.length || 0))
     + 60 * events.size + FIRST_VISIT_XP * firstVisits.size + RP_DISCOVERY_XP * findings.size
-    + 25 * worldStages.size + 100 * worldEnds.size;
+    + 25 * worldStages.size + 100 * worldEnds.size
+    // 마을 안 구역은 처음 들어설 때 한 번 원정 XP를 준다.
+    + DISTRICT_FIRST_VISIT_XP * visitedDistricts(state).size;
 }
 
 export function sheetLevel(sheet) {

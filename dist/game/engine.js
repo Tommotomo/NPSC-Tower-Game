@@ -17,6 +17,7 @@ import { refreshArrivalQuests } from './board-quests.js';
 import { canEnterFloor, initialTower, restoreTower, validTower } from './tower-db.js';
 import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} from './tower-npc.js';
 import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
+import {exitDistrict} from './district-state.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
 import {canaanBarred,canaanBarredMessage,hiddenPlace,startCanaanExecutive,visibleExits} from './canaan.js';
 import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
@@ -496,6 +497,8 @@ export function setLocation(state, placeId, {arriving=false,via=null}={}) {
     state.tower.highestFloor = Math.max(state.tower.highestFloor, floor);
   }
   enterFieldFloor(state,floor);
+  // 다른 장소로 옮기면 마을 안 구역에서 나온다. 지도에서 구역을 골랐으면 도착한 뒤 다시 들어간다.
+  if (state.place !== placeId) exitDistrict(state);
   state.tower.activeFloor = floor;
   if (state.career?.npcGrowth?.battle && state.career.npcGrowth.battle.floor!==floor) {
     const {battle,...ledger}=state.career.npcGrowth;

@@ -2,7 +2,7 @@ import {CAMPAIGN_OPENING, returningOpening, needsOpeningChoice, FIRST_ASCENT_TEX
 import { partyRoster, readPartyName, withTravelPartners } from './party.js';
 import {recoverSavedTravel} from './recover-travel.js';
 import { act, createGame, moveTo, setLocation } from './engine.js';
-import { matchCityAction, stageCityEncounter } from './city-exploration.js';
+import { cityActions, matchCityAction, stageCityEncounter } from './city-exploration.js';
 import {declaredDestination, possibleArrival} from './scene-travel.js';
 import { placeById } from './data.js';
 import { applyTurnReply, buildTurnRequest, commitLocalTurnUpdates, hasRecordedTurnAnswer } from './narration.js';
@@ -20,6 +20,7 @@ import {migrateRelationshipTrust} from './relationship-trust.js';
 import {restoreSchedules} from './event-schedules.js';
 import {restoreFloorRoutes} from './floor-routes.js';
 import {ROOM_TRIP_MINUTES,enterRoomOnArrival,roomTripTarget} from './special-rooms.js';
+import {DISTRICT_TRIP_MINUTES,districtMoveFromWords,districtTripTarget,enterDistrictOnArrival,inDistrict} from './districts.js';
 
 export { needsOpeningChoice };
 export {completedSceneTarget,buildCompletedSceneRequest,replaceCompletedScene} from './completed-scene.js';
@@ -261,6 +262,14 @@ function finishRest(state,command,declaration) {
 
 // Stage the destination, authored text and roll once. A waiting scene carries
 // only its new log entries, so a long save is never duplicated in storage.
+// 자유 입력으로 마을 안 구역에 걸어가겠다고 하면 구역 이동 행동을 고른 것과 같게 처리한다.
+function districtMoveOffer(state, declaration) {
+  if (state.pendingReply || (state.ui.stay && !state.ui.rpFocus)) return null;
+  const id = districtMoveFromWords(state, declaration);
+  const action = id && cityActions(state).find(row => row.id === id);
+  return action ? {id:action.id,label:action.label,...(action.blocked ? {blocked:action.blocked} : {})} : null;
+}
+
 export function advanceScene(state, command, useAI) {
   if (state.pendingReply) throw new Error('진행 중인 장면을 먼저 마쳐 줘.');
   if (command?.expectedTurn !== state.turn) throw new Error('장면이 바뀌었어. 현재 장면에서 다시 선택해 줘.');
@@ -284,7 +293,7 @@ export function advanceScene(state, command, useAI) {
   }
   const destination = command.kind === 'move' ? command.place : requested;
   const typedMove = Boolean(requested && requested !== state.place);
-  const offeredCandidate = declaration && !typedMove ? matchCityAction(state,declaration,{includeBlocked:true}) : null;
+  const offeredCandidate = declaration && !typedMove ? matchCityAction(state,declaration,{includeBlocked:true}) ?? districtMoveOffer(state,declaration) : null;
   const offered = offeredCandidate && (!state.ui.stay || state.ui.rpFocus || offeredCandidate.combatHit || offeredCandidate.combatTactic) ? offeredCandidate : null;
   if (offered?.blocked) throw Error(offered.blocked);
   const entersFromHall = destination === 'bellgate' && state.place === 'hall' && campaignEntry(state) === 'bellgate';
@@ -296,7 +305,18 @@ export function advanceScene(state, command, useAI) {
       && campaignStarted(state);
     const roomFloor = command.kind === 'move' && command.room === true ? placeById[destination]?.towerFloor : null;
     if (command.kind === 'move' && command.room === true && !roomTripTarget(state,roomFloor)) throw Error('한 번 들어가 본 곁방만 지도에서 바로 찾아갈 수 있어.');
+    const districtTrip = command.kind === 'move' && command.district !== undefined ? districtTripTarget(state,command.district) : null;
+    if (command.kind === 'move' && command.district !== undefined && districtTrip?.town !== destination) throw Error('가 본 마을의 구역만 지도에서 바로 찾아갈 수 있어.');
     moveTo(next,destination);
+    if (districtTrip) {
+      // 지도에서 다른 마을의 구역을 골랐으면 도착하자마자 그 구역으로 들어간다. 막혀 있으면 어귀에 선 채 사정을 남긴다.
+      const trip = enterDistrictOnArrival(next,districtTrip.id);
+      if (trip) {
+        next.log.push({id:crypto.randomUUID(),role:'system',place:next.place,turn:next.turn,text:trip.text,
+          ...(trip.entered ? {district:trip.district} : {})});
+        if (trip.entered) advanceWorldClock(next,DISTRICT_TRIP_MINUTES);
+      }
+    }
     if (Number.isInteger(roomFloor)) {
       // 지도에서 고른 곁방이면 도착하자마자 곁문을 연다. 들어가지 못하면 본길에 선 채로 사정을 남긴다.
       const trip = enterRoomOnArrival(next,roomFloor);
@@ -321,7 +341,7 @@ export function advanceScene(state, command, useAI) {
     if (offered) next.log[start].text = declaration;
   } else if (command.kind === 'act' || (command.kind === 'inspect' && sceneAction(state))) {
     const place = placeById[state.place];
-    act(next,command.kind === 'act' ? command.text : place.suggestion,place.id,{inspect:command.kind === 'inspect'});
+    act(next,command.kind === 'act' ? command.text : inDistrict(state)?.suggestion ?? place.suggestion,place.id,{inspect:command.kind === 'inspect'});
     next.log[start].sceneAction = command.kind;
     if (command.kind === 'act') next.log[start].travelChecked = true;
   } else {

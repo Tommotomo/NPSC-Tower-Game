@@ -42,6 +42,7 @@ import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-ed
 import { npcGrowthPanel } from './npc-growth.js';
 import {renderCombatActionParagraph, combatNarrationText, renderSystemReceipt} from './combat-log.js';
 import {specialRoomSign} from '../game/special-rooms.js';
+import {districtLeaveId,inDistrict,isDistrictMoveId} from '../game/districts.js';
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -405,11 +406,24 @@ function sceneDiscoveries(state, action) {
     if (state.ui.rpFocus) return {before:'',after:cart+door.html+tools};
     return {before:cart+door.html, after:tools};
   }
-  if (!nearby.length) return {before:'',after:''};
-  const options = nearby.map(({id,label}) => actionButton((id.includes('-monster-') ? '선택 조우 · ' : '')+label,action,'','tower-btn secondary',
-    `data-id="${h(id)}" data-turn="${state.turn}"${state.pendingReply ? ' disabled' : ''}`)).join('');
-  const city = renderDisclosure({className:'city-discoveries',summary:'동네 둘러보기',bodyHTML:'<div>'+options+'</div>'});
-  return isCampaignOpening(state) ? {before:'',after:city} : {before:city,after:''};
+  // 바깥 마을의 구역 안이면 곁방처럼 장면 위에 구역 표지를 세운다.
+  const district = inDistrict(state);
+  const leave = district && nearby.find(({id}) => id === districtLeaveId(state.place));
+  const districtSign = district ? '<aside class="side-door-stop district-stop is-inside" aria-label="마을 구역">'
+    +'<div><span class="side-door-kicker dossier-mono">'+h(placeById[state.place].name)+' 구역 · '+h(district.label)+'</span>'
+    +'<strong>'+h(district.name)+'</strong><p>'+h(district.description)+'</p></div>'
+    +(leave ? actionButton('어귀로 나오기 (10분)',action,'','tower-btn secondary',
+      'data-id="'+h(leave.id)+'" data-turn="'+h(state.turn)+'"'+(state.pendingReply ? ' disabled' : '')) : '')+'</aside>' : '';
+  const choices = nearby.filter(({id}) => id !== leave?.id);
+  if (!choices.length) return {before:districtSign,after:''};
+  const button = ({id,label,blocked}) => actionButton((id.includes('-monster-') ? '선택 조우 · ' : '')+label,action,'','tower-btn secondary',
+    `data-id="${h(id)}" data-turn="${state.turn}"${state.pendingReply || blocked ? ' disabled' : ''}${blocked ? ` title="${h(blocked)}"` : ''}`);
+  const moves = choices.filter(({id}) => isDistrictMoveId(id));
+  const others = choices.filter(({id}) => !isDistrictMoveId(id));
+  const body = (moves.length ? '<div class="district-moves" aria-label="마을 안 구역 이동"><span class="district-moves__label dossier-mono">구역 이동</span>'+moves.map(button).join('')+'</div>' : '')
+    +(others.length ? '<div>'+others.map(button).join('')+'</div>' : '');
+  const city = renderDisclosure({className:'city-discoveries',summary:district ? district.name+' 둘러보기' : '동네 둘러보기',bodyHTML:body});
+  return isCampaignOpening(state) ? {before:districtSign,after:city} : {before:districtSign+city,after:''};
 }
 
 export function cityDiscoveryControls(state, action = 'discover-city') {

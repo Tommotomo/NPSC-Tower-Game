@@ -15,6 +15,7 @@ import {fieldApproaches} from './field-approaches.js';
 import {investigationActions,investigationLead} from './dungeon-investigation.js';
 import {WORLD_MINUTES,worldTime} from './world-clock.js';
 import {specialRoomDoor,specialRoomScene} from './special-rooms.js';
+import {districtScene} from './districts.js';
 import {catOpeningWarning} from './cats.js';
 
 const outskirts = {
@@ -601,6 +602,13 @@ export function floorSceneContext(state) {
     return traveller ? {...expedition,roadsideTraveller:traveller} : expedition;
   }
   const local = progress(state);
+  // 바깥 마을의 구역 안이면 그 구역의 모습이 장면이 된다. 마을 밖에서 벌어지는 일은 곁들여 둔다.
+  const district = districtScene(state);
+  if (district) {
+    if (!local) return district;
+    const {situation,beat} = local.floor[local.stage];
+    return {...district,outskirts:{situation,beat}};
+  }
   if (local) {
     const {floor,stage} = local;
     const {situation,beat,evidence} = floor[stage];

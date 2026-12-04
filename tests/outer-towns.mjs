@@ -11,6 +11,9 @@ import {placeById} from '../dist/game/data.js';
 import {worldTime} from '../dist/game/world-clock.js';
 import {mapPlaces,outerPoints,renderMap} from '../dist/ui/map.js';
 import {statusData} from '../dist/ui/status-data.js';
+import {districtGoFor} from '../dist/game/districts.js';
+// 사건이 딸린 마을 구역까지 먼저 걸어간다(10분).
+const walk=(s,id)=>{const go=districtGoFor(s,id); if (go) advanceScene(s,{kind:'discover',discovery:go,expectedTurn:s.turn});};
 
 // Each outer-world town opened after 사과울 is checked with the same play path.
 const TOWNS = [
@@ -48,7 +51,7 @@ const TOWNS = [
 // END TOWNS
 
 const step=(s,command,pending=false)=>advanceScene(s,{...command,expectedTurn:s.turn},pending);
-const visit=(s,discovery)=>step(s,{kind:'discover',discovery});
+const visit=(s,discovery)=>(walk(s,discovery),step(s,{kind:'discover',discovery}));
 const options=s=>cityActions(s).map(option=>option.id);
 const restore=s=>restoreRecord(JSON.parse(JSON.stringify(s)));
 const field=(s,type,id)=>performFieldAction(s,{type,id,expectedRevision:s.field.revision});

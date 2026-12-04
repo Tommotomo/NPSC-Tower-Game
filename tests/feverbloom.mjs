@@ -7,9 +7,12 @@ import {performFieldAction} from '../dist/game/field-kit.js';
 import {placeById} from '../dist/game/data.js';
 import {coldExposure,localSceneRule} from '../dist/game/town-climate.js';
 import {castHometown,castPerson} from '../dist/game/cast-library.js';
+import {districtGoFor} from '../dist/game/districts.js';
+// 사건이 딸린 마을 구역까지 먼저 걸어간다(10분).
+const walk=(s,id)=>{const go=districtGoFor(s,id); if (go) advanceScene(s,{kind:'discover',discovery:go,expectedTurn:s.turn});};
 
 const step=(s,command,pending=false)=>advanceScene(s,{...command,expectedTurn:s.turn},pending);
-const visit=(s,id)=>step(s,{kind:'discover',discovery:id});
+const visit=(s,id)=>(walk(s,id),step(s,{kind:'discover',discovery:id}));
 const ids=s=>cityActions(s).map(action=>action.id);
 const field=(s,type,id)=>performFieldAction(s,{type,id,expectedRevision:s.field.revision});
 

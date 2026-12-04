@@ -12,9 +12,12 @@ import {canAppearHere} from '../dist/game/encounter-casting.js';
 import {TOWN_NAMES} from '../dist/game/cast-library.js';
 import {CANAAN_TOKEN,canaanOpen,canaanSceneRule,canaanSecretStage,canaanUnlocked} from '../dist/game/canaan.js';
 import {createPlayerProfile,validPlayerProfile} from '../dist/game/player-profile.js';
+import {districtGoFor} from '../dist/game/districts.js';
+// 사건이 딸린 마을 구역까지 먼저 걸어간다(10분).
+const walk=(s,id)=>{const go=districtGoFor(s,id); if (go) advanceScene(s,{kind:'discover',discovery:go,expectedTurn:s.turn});};
 
 const step=(s,command,pending=false)=>advanceScene(s,{...command,expectedTurn:s.turn},pending);
-const visit=(s,id)=>step(s,{kind:'discover',discovery:id});
+const visit=(s,id)=>(walk(s,id),step(s,{kind:'discover',discovery:id}));
 const ids=s=>cityActions(s).map(action=>action.id);
 const score=(s,name)=>characterAffinities(s).get(name)?.score ?? 0;
 

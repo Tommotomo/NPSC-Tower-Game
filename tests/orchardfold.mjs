@@ -14,12 +14,16 @@ import {mapPlaces} from '../dist/ui/map.js';
 import {statusData} from '../dist/ui/status-data.js';
 import {fieldKitPanel} from '../dist/ui/field-kit.js';
 import {sceneView} from '../dist/ui/views.js';
+import {districtGoFor} from '../dist/game/districts.js';
+// 사건이 딸린 마을 구역까지 먼저 걸어간다(10분).
+const walk=(s,id)=>{const go=districtGoFor(s,id); if (go) advanceScene(s,{kind:'discover',discovery:go,expectedTurn:s.turn});};
 
 const step=(s,command,pending=false)=>advanceScene(s,{...command,expectedTurn:s.turn},pending);
 const move=(s,place)=>step(s,{kind:'move',place});
-const visit=(s,discovery)=>step(s,{kind:'discover',discovery});
+const visit=(s,discovery)=>(walk(s,discovery),step(s,{kind:'discover',discovery}));
 const options=s=>cityActions(s).map(option=>option.id);
-const events=s=>s.log.filter(line=>line.cityEvent).map(line=>line.cityEvent);
+// 구역 이동 영수증은 사건이 아니다.
+const events=s=>s.log.filter(line=>line.cityEvent && !line.district).map(line=>line.cityEvent);
 const restore=s=>restoreRecord(JSON.parse(JSON.stringify(s)));
 const field=(s,type,id)=>performFieldAction(s,{type,id,expectedRevision:s.field.revision});
 function trade(s,type,shopId,id) {

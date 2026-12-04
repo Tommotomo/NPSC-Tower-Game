@@ -545,7 +545,9 @@ export function recordedTurnMinutes(from,lines) {
     const delay=lines.find(line=>Number.isSafeInteger(line?.pathDelayMinutes) && line.pathDelayMinutes>0 && line.pathDelayMinutes<=1440)?.pathDelayMinutes ?? 0;
     // 지도에서 곁방을 골라 곧장 들어가면 곁문을 여는 10분이 더 든다.
     const roomTrip=lines.some(line=>line.role==='system' && line.specialRoom?.trip===true) ? 10 : 0;
-    return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute)+delay+roomTrip;
+    // 지도에서 다른 마을의 구역을 골라 곧장 들어가면 구역까지 걷는 10분이 더 든다.
+    const districtTrip=lines.some(line=>line.role==='system' && line.district?.trip===true) ? 10 : 0;
+    return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute)+delay+roomTrip+districtTrip;
   }
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;

@@ -16,6 +16,7 @@ import {refreshArrivalQuests} from './board-quests.js';
 import {includeScenePeople,scenePerson,travellingParty} from './party.js';
 import {npcGrowthActions} from './npc-activities.js';
 import {inSpecialRoom,specialRoomActions} from './special-rooms.js';
+import {districtActions,districtEventBlock,exitDistrict} from './districts.js';
 import {catActions,noteCatEncounter} from './cats.js';
 import {awardNpcXp} from './npc-progression.js';
 import {npcGrowthProfile} from './npc-growth-data.js';
@@ -510,8 +511,10 @@ function options(state) {
     && (entry.needs ?? []).every(key => seen.has(key)) && !(entry.excludes ?? []).some(key => seen.has(key))
     // 조건부 사건(가나안 초대, 간부 회합 등)은 조건을 채우기 전에는 보이지 않는다.
     && (!entry.available || entry.available(state)))
-    // 밤에만 열리는 사건은 낮에는 막힌 채 보인다.
-    .map(([id,entry]) => entry.night && !night ? [id,{...entry,blocked:entry.nightBlocked || '밤(19:00~05:00)에만 할 수 있어.'}]
+    // 구역에 딸린 사건은 그 구역에 들어가 있어야 한다. 다른 곳에서는 막힌 채 보인다.
+    .map(([id,entry]) => districtEventBlock(state,id) ? [id,{...entry,blocked:districtEventBlock(state,id)}]
+      // 밤에만 열리는 사건은 낮에는 막힌 채 보인다.
+      : entry.night && !night ? [id,{...entry,blocked:entry.nightBlocked || '밤(19:00~05:00)에만 할 수 있어.'}]
       // 물건이 있어야 할 수 있는 사건(예: 약초 마스크를 쓰고 검역 관문 통과)은 없으면 막힌 채 보인다.
       : entry.requiresItem && !((state.items?.[entry.requiresItem] || 0) > 0) ? [id,{...entry,blocked:entry.requiresBlocked || '필요한 물건이 없어.'}]
       : [id,entry]);
@@ -525,6 +528,7 @@ function options(state) {
   for (const route of floorRouteActions(state)) available.push([route.id,route]);
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
   for (const room of specialRoomActions(state)) available.push([room.id,room]);
+  for (const move of districtActions(state)) available.push([move.id,move]);
   for (const cat of catActions(state)) available.push([cat.id,cat]);
   for (const activity of npcGrowthActions(state)) available.push([activity.id,activity]);
   for (const crossing of towerCastEncounters(state)) available.push([crossing.id,crossing]);
@@ -674,6 +678,7 @@ export function cityObjective(state) {
 
 function relocateOnRetreat(state, destination) {
   const floor = placeById[destination].towerFloor ?? null;
+  exitDistrict(state);
   enterFieldFloor(state, floor);
   state.tower.activeFloor = floor;
   state.place = destination;
@@ -780,6 +785,7 @@ function settleCityEncounter(state,id,encounter) {
       ...(settledResources.length ? {settledResources} : {}),
       ...(encounter.npcService ? {npcService:encounter.npcService} : {}),
       ...(encounter.specialRoom ? {specialRoom:encounter.specialRoom} : {}),
+      ...(encounter.district ? {district:encounter.district} : {}),
       ...(encounter.rewards ? {towerRewards:encounter.rewards.map(item=>({id:item.id,name:item.name,quantity:1}))} : {})},
   );
   if (encounter.sideFinding) {
