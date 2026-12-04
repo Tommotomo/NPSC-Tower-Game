@@ -47,6 +47,9 @@ const TOWNS = [
   {id:'feverbloom',name:'열꽃성',innPrice:1,specialties:['item.town.trade-redbloom','item.town.trade-wallglass'],
     chain:[['feverbloom','gate-interview'],['feverbloom','list-owner'],['feverbloom','inner-well']],
     loreQuestion:'여기선 빈집 문에 남은 물건 목록을 붙여 둔다면서요?',loreTitle:'문에 붙인 목록'},
+  {id:'windmane',name:'바람말',innPrice:5,specialties:['item.town.trade-marecheese','item.town.trade-manecord'],
+    chain:[['windmane','name-choosing'],['windmane','race-ride'],['windmane','stone-cairn']],
+    loreQuestion:'여기선 망아지가 돌아보는 이름이 제 이름이 된다면서요?',loreTitle:'말이 고르는 이름'},
 ];
 // END TOWNS
 

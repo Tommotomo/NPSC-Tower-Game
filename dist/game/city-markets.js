@@ -277,6 +277,24 @@ export const cityMarkets = {
       description:'관문 마스크가 떨어졌고, 붉은 덩굴 거리의 목록 몇 장이 비에 바랬다. 검역 수사와 유품 정리인이 함께 부탁한다.',
       objective:'열꽃성에서 약초 마스크와 유품 목록 용지를 각각 사용한 뒤 관문 장부 탁자에 알린다.'},
   },
+  windmane: {
+    merchant:'젖과 치즈 천막',
+    items:[
+      {key:'horseshoe',name:'편자',price:3,category:'도구',subcategory:'현장 도구',
+        description:'편자 천막에서 남은 쇠로 두드린 여벌 편자. 길에서 편자를 잃은 말을 만나면 박아 줄 수 있다.',
+        finding:'절뚝이던 말의 발굽을 붙잡고 여벌 편자를 대자 대장장이가 망치 세 번으로 박는다. 말이 발을 딛어 보더니 콧김을 길게 뿜는다.'},
+      {key:'salt-lick',name:'말 소금 덩이',price:2,category:'도구',subcategory:'현장 도구',
+        description:'말들이 핥는 굳힌 소금 덩이. 풀밭에 흩어진 말 떼를 부를 때 바위에 올려 둔다.',
+        finding:'소금 덩이를 바위에 올려 두자 풀밭 저편에 흩어져 있던 말들이 하나둘 고개를 들고 다가온다. 목에 방울 단 말이 맨 먼저 와서 핥는다.'},
+    ],
+    visit:{id:'chosen-name',name:'말이 고른 이름',coins:8,
+      description:'바람말에 처음 온 손님은 망아지 이름 부르는 자리에 앉아 본다. 말을 고르는 노인은 경주로에서 발목 삔 아이 대신 달려 줄 사람도 찾는다.',
+      objective:'바람말 말 시장에서 말이 이름을 고르는 자리를 지켜보고, 경주 아이 대신 경주로를 달린 뒤 젖과 치즈 천막에 알린다.',
+      steps:[['말이 이름을 고르는 자리 지켜보기','name-choosing'],['경주 아이 대신 경주로 달리기','race-ride']]},
+    supply:{id:'herd-salt',name:'흩어진 말 떼 모으기',coins:9,
+      description:'옮길 날이 가까운데 말 몇 마리가 풀밭 멀리 흩어졌고, 먼 길을 온 말 한 마리는 편자를 잃었다. 편자 대장장이가 둘 다 맡아 달라고 한다.',
+      objective:'바람말에서 편자와 말 소금 덩이를 각각 사용한 뒤 젖과 치즈 천막에 알린다.'},
+  },
   promisehold: {
     merchant:'가나안 배급소 창구',
     items:[
@@ -436,6 +454,13 @@ const tradeRedBloom = localItem('trade-redbloom','말린 붉은 덩굴꽃',7,'�
   '열꽃성 성벽 덩굴꽃을 말렸다. 반딧늪 해독사는 양에 따라 약으로도 독으로도 부른다.',{originPlace:'feverbloom'});
 const tradeWallGlass = localItem('trade-wallglass','성벽 유리 조각',8,'기념품','선물·기념품',
   '덩굴 속에서 찾은 옛 창유리. 고물상이 유품이 아니라는 확인을 받은 것만 판다.',{originPlace:'feverbloom'});
+const tradeMareCheese = localItem('trade-marecheese','말젖 치즈',6,'식료품','보존식·간식',
+  '바람말 천막에서 말젖을 굳혀 말린 단단한 치즈. 사과울 장터에서는 사과즙과 바꾼다.',{originPlace:'windmane'});
+const tradeManeCord = localItem('trade-manecord','갈기 매듭 끈',7,'기념품','선물·기념품',
+  '말갈기를 꼬아 만든 질긴 끈. 해가림 대상들이 낙타 짐을 묶는 데 쓴다.',{originPlace:'windmane'});
+// 바람말 말 대여소의 초원말. 바깥 마을 사이 두 시간 넘는 길을 절반으로 줄이고, 바람말에 들르면 돌려준다(windmane.js).
+const hiredHorse = localItem('hired-horse','빌린 초원말',6,'도구','현장 도구',
+  '바람말 말 대여소에서 빌린 초원말. 바깥 마을 사이 두 시간 넘는 길을 절반 시간에 간다. 바람말에 들르면 돌려준다.');
 const tradeUndersnowHerb = localItem('trade-undersnowherb','눈 아래 독초 묶음',8,'기념품','선물·기념품',
   '약속굴 얼음창 아래에서 자란 독초를 말려 묶은 것. 미리암의 온실에서 나오며, 벌레 먹은 잎까지 함께 묶여 있다.',{originPlace:'promisehold'});
 const tradeSilverChip = localItem('trade-silverchip','은광 부스러기',6,'기념품','선물·기념품',
@@ -832,6 +857,29 @@ const townStores = {
       catalogOffer('item.gift.porcelain-cup'),
     ]),
   ],
+  windmane:[
+    general('젖과 치즈 천막',
+      [health,mana,pureWater,barleyRation,warmStew,bandage,hempCord],
+      [potion('mare-milk','말젖 한 사발',4,'hp',6),smokedJerky,sugarDrop]),
+    equipment('마구점',[
+      weapon('창',7),
+      armor('felt-coat','펠트 외투',6,'양털을 두드려 만든 두꺼운 외투. 초원 바람을 막고 비에도 무거워지지 않는다.'),
+      armor('riding-boots','말 탄 장화',7,'등자에 걸기 좋게 굽을 낮춘 가죽 장화. 오래 걸어도 발목이 덜 붓는다.'),
+      charm('mane-knot','갈기 매듭',5,'망아지 첫 갈기로 꼰 작은 매듭. 바람말 사람들은 길 떠나는 손님 손목에 묶어 준다.'),
+      charm('horse-bell','말 방울',4,'말 목에 다는 놋쇠 방울. 신기루 들말 떼 사이에서도 제 말을 알아보게 해 준다.'),
+    ]),
+    special('말 대여소',[
+      hiredHorse,
+      catalogOffer('item.gift.wildflower'),
+      catalogOffer('item.gift.guardian-charm'),
+      catalogOffer('item.gift.star-lantern'),
+      catalogOffer('item.elixir.vitality'),
+    ],[
+      catalogOffer('item.manual.DEX'),
+      catalogOffer('item.manual.VIT'),
+      catalogOffer('item.gift.camellia-letter'),
+    ]),
+  ],
   promisehold:[
     general('가나안 배급소',
       [health,mana,warmStew,barleyRation,bandage,pureWater,hempCord],
@@ -925,11 +973,12 @@ export const townLocalExtras = {
   glowmarsh: {merchant: cityMarkets.glowmarsh.merchant, offers: [tradeGlowMoss, tradeLotusRoot]},
   feverbloom: {merchant: cityMarkets.feverbloom.merchant, offers: [tradeRedBloom, tradeWallGlass]},
   promisehold: {merchant: cityMarkets.promisehold.merchant, offers: [tradeUndersnowHerb, tradeSilverChip]},
+  windmane: {merchant: cityMarkets.windmane.merchant, offers: [tradeMareCheese, tradeManeCord]},
   tower0: {merchant: '문턱도시 원정 보급대', offers: [tradeMap, tradeChalk, barleyRation, herbBundle]},
 };
 
 // 사과울은 종문성 바깥 들녘에 있어 탑 안 도시들보다 한 칸 앞에 둔다.
-const ROUTE_ORDER = ['feverbloom', 'glowmarsh', 'snowcrest', 'promisehold', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
+const ROUTE_ORDER = ['windmane', 'feverbloom', 'glowmarsh', 'snowcrest', 'promisehold', 'glimmercove', 'scalemere', 'cloudanchor', 'sumbi', 'charwood', 'sunveil', 'fourways', 'orchardfold', 'bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'];
 
 export function townSpecialtySellPrice(itemId, place) {
   const spec = specialtyOrigins.get(itemId);

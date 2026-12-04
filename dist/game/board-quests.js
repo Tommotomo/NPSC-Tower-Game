@@ -21,7 +21,7 @@ const TOWN_PLACES = ['bellgate', 'redforge', 'sailport', 'floodgarden', 'tower0'
 // 바깥 마을도 게시판 의뢰를 내지만, 기존 도시의 배달 행선지 추첨에는 넣지 않는다.
 // 이미 받은 일일 의뢰의 내용이 마을 추가로 바뀌지 않게 하기 위해서다.
 const BARTER_TOWNS = new Set(['glimmercove']);
-const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove', 'snowcrest', 'glowmarsh', 'feverbloom', 'promisehold'];
+const BOARD_TOWNS = [...TOWN_PLACES, 'orchardfold', 'fourways', 'sunveil', 'charwood', 'sumbi', 'cloudanchor', 'scalemere', 'glimmercove', 'snowcrest', 'glowmarsh', 'feverbloom', 'promisehold', 'windmane'];
 
 const whole = n => Number.isSafeInteger(n) && n >= 0;
 const cleanText = (v, max) => typeof v === 'string'
@@ -101,6 +101,7 @@ const ISSUERS = {
   snowcrest: ['종지기 수사', '순례자 회랑의 원장 수녀', '눈길 내는 수련자', '얼음 납골당지기'],
   glowmarsh: ['늪의 해독사', '반딧불 길잡이 아이', '갈대 엮는 장인', '늪배 사공'],
   feverbloom: ['검역 수사', '회복자 촌장', '유품 정리인', '고물상'],
+  windmane: ['말을 고르는 노인', '경주에 나가는 아이', '편자 대장장이', '별로 길을 읽는 길잡이'],
   promisehold: ['갱도 문지기', '이삿짐 목수', '명부지기', '공동 부엌의 국 끓이는 아이'],
   tower0: ['문턱도시 원정 서기', '마른 우물 보급관', '등반 길드 안내원', '층계 점검관'],
   forestEntrance: ['경계 문틀 파수꾼', '숲 초입 정찰병'],
@@ -271,6 +272,14 @@ const DAILY_SUPPLY_POOLS = {
     {reqItemId: 'item.town.barley-ration', reqItemName: '보리 휴대식', reqQty: 1, coins: 8, rewardItemId: 'item.town.chamomile-tea',
       name: '회복자 밭 씨보리', desc: '빈 밭에 뿌릴 씨보리가 모자란다. 보리 휴대식이라도 하나 보태 달라.'},
   ],
+  windmane: [
+    {reqItemId: 'item.town.trade-cider', reqItemName: '사과울 첫물 사과즙', reqQty: 1, coins: 9, rewardItemId: 'item.town.trade-marecheese',
+      name: '치즈와 바꿀 사과즙', desc: '봄 목초지에서는 사과울 사과즙과 치즈를 바꾼다. 사과즙 한 병을 가져오면 말젖 치즈를 내준다.'},
+    {reqItemId: 'item.town.trade-dates', reqItemName: '그늘 대추야자', reqQty: 1, coins: 10, rewardItemId: 'item.town.trade-manecord',
+      name: '겨울 양식 대추야자', desc: '겨울을 날 대추야자를 미리 말려 둔다. 해가림 대추야자 한 꾸러미를 보태 달라.'},
+    {reqItemId: 'item.town.hemp-cord', reqItemName: '질긴 삼줄', reqQty: 1, coins: 8, rewardItemId: 'item.town.warm-stew',
+      name: '천막 기둥 줄', desc: '옮기는 날 천막 기둥을 묶을 줄이 모자란다. 질긴 삼줄 한 타래를 가져다 달라.'},
+  ],
   promisehold: [
     {reqItemId: 'item.town.trade-charcoal', reqItemName: '숯메 참숯 자루', reqQty: 1, coins: 12, rewardItemId: 'item.town.trade-silverchip',
       name: '공동 부엌 숯', desc: '공동 부엌 화덕 숯이 떨어졌다. 숯메 참숯 한 자루를 새길로 날라 오면 은광 부스러기를 내준다.'},
@@ -413,6 +422,14 @@ const TOWN_WORK_POOLS = {
       desc: '회복자 마을 빈 밭에 새 고랑을 내 달라. 덩굴 뿌리가 깊다.'},
     {name: '관문 장부 수 맞추기', stat: 'WIS', coins: 9, rewardItemId: 'item.town.chamomile-tea',
       desc: '오늘 들어간 사람과 나온 사람의 수가 하나 다르다. 검역 수사와 장부를 다시 맞춰 달라.'},
+  ],
+  windmane: [
+    {name: '천막 걷기 거들기', stat: 'STR', coins: 10, rewardItemId: 'item.town.trade-marecheese',
+      desc: '열흘째 되는 날이다. 천막 기둥을 뽑고 펠트를 말아 수레에 싣는 일을 거들어 달라.'},
+    {name: '망아지 다리 살피기', stat: 'DEX', coins: 9, rewardItemId: 'item.town.chamomile-tea',
+      desc: '말을 고르는 노인 곁에서 새 망아지들의 다리를 하나씩 붙잡아 달라. 놀라지 않게 천천히.'},
+    {name: '별 길잡이와 다음 자리 읽기', stat: 'WIS', coins: 10, rewardItemId: 'item.town.trade-manecord',
+      desc: '오늘 밤 별 길잡이가 다음 목초지로 가는 별을 센다. 등불을 들고 곁에서 별 이름을 받아 적어 달라.'},
   ],
   promisehold: [
     {name: '이주 가족 짐 옮기기', stat: 'STR', coins: 10, rewardItemId: 'item.town.warm-stew',

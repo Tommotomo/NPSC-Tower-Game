@@ -875,6 +875,8 @@ const EXACT_QUEST_ICONS = new Map([
   ['gate-supplies', farmImg('088_GreenHerb.png')],
   ['door-rule', farmImg('087_Wood.png')],
   ['ration-run', farmImg('131_CookingPot.png')],
+  ['chosen-name', farmImg('012_Bell.png')],
+  ['herd-salt', farmImg('102_Stone.png')],
 ]);
 
 const QUEST_SEMANTIC_RULES = [

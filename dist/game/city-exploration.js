@@ -25,6 +25,7 @@ import {advanceWorldClock,isNightHour,travelMinutes,WORLD_MINUTES,worldTime} fro
 import {applyColdExposure} from './town-climate.js';
 import {characterAffinities} from './affinity.js';
 import {CANAAN_TOKEN,canaanInvitationReady,canaanPost,canaanUnlocked,openCanaanWay} from './canaan.js';
+import {leftCampActions} from './windmane.js';
 
 // The receipts in the saved log are the source of truth. Pending discoveries
 // live only in the staged scene until that scene is finished.
@@ -492,6 +493,27 @@ const encounters = {
     dialogue:[{speaker:'편도아',text:'손님이라도 괜찮아. 차를 두 번 마실 수 있잖아.'}],
     receipt:'약속굴 온실에서 미리암과 편도아가 손님과 주인으로 차를 마시게 두었다. 편도아는 다음에도 오고 싶다고 했다.',
   },
+  'name-choosing':{
+    invitation:'말 시장 울타리 안에서 갓 난 망아지가 어미 곁에 서 있다. 말을 고르는 노인이 아이들을 둘러앉히고 손님에게도 자리를 내준다. “이름은 사람이 짓는 게 아니야. 불러 보고, 돌아보는 걸로 하지. 손님도 하나 불러 보게.”',
+    place:'windmane', label:'말 시장에서 망아지가 이름을 고르는 자리를 지켜본다', people:['말을 고르는 노인','경주에 나가는 아이'],
+    prose:'아이들이 차례로 이름을 부른다. 바람, 별, 은빛, 꼬마. 망아지는 귀만 한 번씩 움직일 뿐 돌아보지 않는다. 노인이 턱짓으로 손님 차례를 알린다.\n\n탑에서 들은 말 하나를 소리 내어 부르자 망아지가 어미 젖에서 입을 떼고 고개를 돌린다. 아이들이 와 하고 일어선다. 노인은 그 말을 두 번 되뇌고는 울타리 기둥에 칼끝으로 새긴다. 이 아이는 이제 그 이름으로 불린다고, 손님이 다시 오면 제일 먼저 알아볼 거라고 한다.',
+    dialogue:[{speaker:'말을 고르는 노인',text:'말이 돌아본 이름이야. 이제 손님이 이 아이 첫 이야기에 들어간 거지.'},{speaker:'경주에 나가는 아이',text:'탑 말로 지은 이름이래! 경주 나가면 그 이야기 걸어야지.'}],
+    receipt:'바람말 말 시장에서 갓 난 망아지가 등반자가 부른 이름에 돌아보았다. 말을 고르는 노인이 그 이름을 울타리 기둥에 새겼다.',
+  },
+  'race-ride':{
+    invitation:'해가 기울자 경주로 출발선에 아이들이 말을 세운다. 한 아이가 발목을 감싸 쥐고 말 곁에서 울상이다. 노인이 손님을 본다. “이 아이 대신 한 바퀴 돌겠나? 지면 이야기 하나를 내놓는 거야. 동화는 안 받아.”',
+    place:'windmane', label:'발목 삔 아이 대신 경주로를 한 바퀴 달린다', needs:['name-choosing'], people:['경주에 나가는 아이','말을 고르는 노인'],
+    prose:'안장 없이 갈기를 쥐고 출발선에 선다. 노인이 손을 내리자 말들이 한꺼번에 풀을 박차고 나간다. 둥근 경주로는 생각보다 길고, 바람이 정면에서 분다. 말이 제 길을 알아서 안쪽으로 붙는다.\n\n결승 기둥은 아이들 말 둘이 먼저 지나간다. 셋째로 들어오자 울상이던 아이가 절뚝이며 달려와 고삐를 받는다. 아이는 진 사람이 이야기를 해야 한다며 손님 앞에 쪼그려 앉는다. 탑 이야기 하나를 들려주자, 이긴 아이가 그 이야기를 다음 경주에 걸겠다고 한다.',
+    dialogue:[{speaker:'경주에 나가는 아이',text:'졌으니까 이야기! 탑 이야기면 다음 판에 걸어도 되죠?'},{speaker:'말을 고르는 노인',text:'좋은 이야기는 경주로를 몇 바퀴씩 돌지. 그 이야기도 오래 돌겠어.'}],
+    receipt:'바람말 경주로에서 발목 삔 아이 대신 한 바퀴를 달려 셋째로 들어왔다. 진 값으로 탑 이야기 하나를 내놓았고, 그 이야기가 다음 경주의 내기로 걸렸다.',
+  },
+  'stone-cairn':{
+    invitation:'떠난 자리 한가운데 돌무더기 곁에 별로 길을 읽는 길잡이가 누워 하늘을 보고 있다. 경주 이야기를 들었다며 손짓한다. “이야기를 건 손님이면 돌 하나쯤 올려도 되지. 다음 자리는 같이 읽고.”',
+    place:'windmane', label:'떠난 자리 돌무더기에 돌을 올리고 별 길잡이와 다음 자리를 읽는다', needs:['race-ride'], people:['별로 길을 읽는 길잡이'],
+    prose:'돌무더기는 사람 키만큼 높다. 맨 위 돌은 지금 마을이 다음에 갈 쪽을 가리킨다. 길잡이가 건네는 납작한 돌을 그 위에 올리고 방향을 맞춘다. 길잡이는 돌이 방향을 알려 주고 별이 거리를 알려 준다며, 북쪽 낮은 별 셋을 손가락으로 잇는다.\n\n별을 다 세고 나서 길잡이는 한참 말이 없다가 묻는다. 탑에 오르는 사람 가운데 별을 보며 걷는 여자를 본 적 있느냐고. 집안 일을 잇지 않고, 별에서 길 말고 다른 것을 읽겠다며 순례를 떠난 딸이 있다고 한다.',
+    dialogue:[{speaker:'별로 길을 읽는 길잡이',text:'돌은 방향을 알려 주고, 별은 거리를 알려 주지. 그런데 그 아이는 별에서 다른 걸 읽겠다더군.'}],
+    receipt:'바람말 떠난 자리 돌무더기에 돌 하나를 올리고 별 길잡이와 다음 목초지로 가는 별을 읽었다. 길잡이는 별을 보며 순례를 떠난 딸의 소식을 물었다.',
+  },
 };
 
 function discoveredEvents(state) {
@@ -529,6 +551,7 @@ function options(state) {
   for (const npc of towerNpcEncounters(state)) available.push([npc.id,npc]);
   for (const room of specialRoomActions(state)) available.push([room.id,room]);
   for (const move of districtActions(state)) available.push([move.id,move]);
+  for (const left of leftCampActions(state)) available.push([left.id,left]);
   for (const cat of catActions(state)) available.push([cat.id,cat]);
   for (const activity of npcGrowthActions(state)) available.push([activity.id,activity]);
   for (const crossing of towerCastEncounters(state)) available.push([crossing.id,crossing]);
@@ -671,6 +694,7 @@ export function cityObjective(state) {
     case 'snowcrest': return discoveredEvents(state).has('saint-record') ? '성녀의 기록을 읽은 얼음 납골당' : '성당 앞마당과 흰 종의 집';
     case 'glowmarsh': return discoveredEvents(state).has('fever-trial') ? '열꽃병 장부를 펼친 해독사의 섬' : '밤의 반딧불 길과 말뚝 장터';
     case 'feverbloom': return discoveredEvents(state).has('inner-well') ? '두 증거를 본 안뜰 우물' : discoveredEvents(state).has('quarantine-gate') ? '붉은 덩굴 거리의 문 목록' : '검역 관문';
+    case 'windmane': return discoveredEvents(state).has('stone-cairn') ? '돌을 올린 떠난 자리 돌무더기' : '말 시장과 경주로';
     case 'promisehold': return discoveredEvents(state).has('ledger-copy') ? '명부실 안쪽 궤짝과 얼음 끝방' : '갱도 문과 집회 동굴';
     default: return '';
   }

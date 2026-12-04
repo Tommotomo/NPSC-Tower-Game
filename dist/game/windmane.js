@@ -66,3 +66,23 @@ export function returnHiredHorse(state) {
   state.items[HIRED_HORSE] = 0;
   return '빌린 초원말을 바람말 말 대여소에 돌려주었다';
 }
+
+// 바람말이 옮겨 간 뒤 옛 자리 곁 마을(사과울·해가림)에서 떠난 자리 돌무더기를 읽는다.
+// 바람말을 이미 알아 둔 사람에게만 보이고, 마을이 옮길 때마다 다시 읽을 수 있다. 반복 행동이라 XP는 없다.
+const LEFT_CAMP_IDS = Object.freeze({orchardfold:'left-camp-orchard', sunveil:'left-camp-sunveil'});
+export function leftCampActions(state) {
+  const side = CAMP_SIDES.find(s => s.place === state.place);
+  const here = campSide(state);
+  if (!side || side.place === here.place) return [];
+  if (!state.discovered?.includes(CAMP_PLACE) && !state.visited?.includes(CAMP_PLACE)) return [];
+  const days = daysUntilCampMoves(state);
+  const direction = here.place === 'sunveil' ? '남쪽' : '북쪽';
+  return [{
+    id:LEFT_CAMP_IDS[side.place], people:[], fieldUtility:true, scheduleWaitMinutes:15,
+    label:side.town+' 곁 '+side.pasture+'의 떠난 자리 돌무더기를 읽는다 (15분)',
+    aliases:['떠난 자리를 살핀다','돌무더기를 살핀다','바람말이 간 쪽을 찾는다'],
+    invitation:side.town+' 바깥 풀밭에 둥근 천막 자국들이 남았고, 한가운데 돌무더기가 서 있다.',
+    prose:'둥근 천막 자국마다 풀이 눌린 채 노랗게 바랬다. 한가운데 돌무더기 맨 위의 새 돌이 '+direction+'을 가리킨다. 돌 밑에 말갈기 끈 한 가닥이 끼워져 있다.',
+    receipt:side.town+' 곁 떠난 자리 돌무더기 맨 위 돌이 '+direction+'을 가리킨다. 바람말은 지금 '+here.town+' 쪽 '+here.pasture+'에 있다. 다음에 옮기기까지 '+days+'일.',
+  }];
+}

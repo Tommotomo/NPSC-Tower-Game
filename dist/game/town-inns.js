@@ -136,6 +136,14 @@ export const TOWN_INNS = Object.freeze({
     flavor: '여관이 없다. 회복자 마을이 비어 있는 집 한 칸을 빌려준다. 값은 등잔 기름 한 닢이고, 대신 문 목록 하나를 확인해 달라는 부탁을 받는다.',
     prose: '회복자 마을의 빈집 한 칸에 등잔 기름값 한 닢을 놓고, 문에 붙은 목록을 한 번 소리 내어 읽은 뒤 누웠다. 성벽 너머의 고요를 들으며 잠든 뒤, 다음 날 {wake}에 밭 고랑을 파는 호미 소리에 일어났다.',
   }),
+  windmane: Object.freeze({
+    id: 'inn.windmane',
+    place: 'windmane',
+    name: '손님 천막',
+    price: 5,
+    flavor: '큰 천막 곁에 손님을 재우려고 따로 친 천막. 양털 깔개를 두껍게 깔았고, 잘 때 탑 쪽으로 발을 두지 않도록 베개 자리가 정해져 있다.',
+    prose: '손님 천막에 동화 다섯 닢을 내고 양털 깔개에 누웠다. 베개는 탑 반대쪽에 놓여 있었다. 천막 너머 말들이 풀을 씹는 소리를 듣다 잠든 뒤, 다음 날 {wake}에 경주로 쪽 아이들 고함에 일어났다.',
+  }),
   promisehold: Object.freeze({
     id: 'inn.promisehold',
     place: 'promisehold',

@@ -4,7 +4,7 @@ import {mapDistricts} from '../game/districts.js';
 import {PLACES, placeById} from '../game/data.js';
 import {canEnterFloor, floorByNumber, isFloorRecorded} from '../game/tower-db.js';
 import {travelExits,visitedTravelRoute} from '../game/travel-exits.js';
-import {hiddenPlace,visibleExits} from '../game/canaan.js';
+import {hiddenPlace,visibleExits} from '../game/place-access.js';
 
 const signposts = new Set(['hall','bellgate','tower0','forestEntrance']);
 const rpFocusPlaces = new Set(['bellgate','redforge','sailport','floodgarden','orchardfold','tower0','forestEntrance']);
@@ -13,8 +13,10 @@ export function mapPlaces(state, current = state?.place || 'bellgate') {
   const known = new Set([current,...visibleExits(state,current),...(state?.discovered || []),...(state?.visited || [])]);
   for (const id of [...known]) if (id !== current && hiddenPlace(state,id) && !state?.visited?.includes(id)) known.delete(id);
   const fastSet = state?.ui?.rpFocus === true ? rpFocusPlaces : null;
+  // 지도에 그리는 길은 지금 보이는 길이다. 옮겨 다니는 바람말은 붙어 있는 쪽 길만 그린다.
+  const live = place => state ? {...place,exits:visibleExits(state,place.id)} : place;
   return PLACES.filter(place=>known.has(place.id) || signposts.has(place.id) || fastSet?.has(place.id)).map(place=>
-    known.has(place.id) || fastSet?.has(place.id) ? chartedPlace(state,place) : {...place,signposted:true});
+    known.has(place.id) || fastSet?.has(place.id) ? live(chartedPlace(state,place)) : {...live(place),signposted:true});
 }
 
 export function chartedPlace(state, place) {
@@ -45,6 +47,7 @@ export const outerPoints = Object.freeze({
   glimmercove: [610, 700],
   snowcrest: [500, 740],
   glowmarsh: [380, 700],
+  windmane: [620, 385],
   feverbloom: [450, 830],
   promisehold: [560, 780],
 });

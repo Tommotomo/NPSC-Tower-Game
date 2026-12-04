@@ -1,9 +1,12 @@
 // 구역 위치와 방문 기록만 다루는 가벼운 모듈. 저장 검증(tower-db)과 XP 계산(character-progression)이
 // 쓰므로 다른 게임 모듈을 불러오지 않는다. 행동과 장면은 districts.js에 있다.
 import {DISTRICTS} from './district-data.js';
+import {HIDDEN_DISTRICTS} from './hidden-districts.js';
 
 export const DISTRICT_FIRST_VISIT_XP = 10;
-const known = new Set(DISTRICTS.map(d => d.id));
+// 설계 모형에서 만든 구역과 숨은 장소의 구역을 함께 쓴다.
+export const ALL_DISTRICTS = Object.freeze([...DISTRICTS, ...HIDDEN_DISTRICTS]);
+const known = new Set(ALL_DISTRICTS.map(d => d.id));
 
 export function validDistrictPresence(tower) {
   return tower.district === undefined || known.has(tower.district);

@@ -112,7 +112,7 @@ export const PLACES = [
   }),
   // 탑 바깥 먼 땅의 마을은 목록 끝에 둔다. 기존 장소와 탑 층의 순서를 바꾸지 않기 위해서다.
   {
-    id:'orchardfold', name:'사과울', region:'종문성 들녘 · 과수원 마을', exits:['bellgate','fourways'],
+    id:'orchardfold', name:'사과울', region:'종문성 들녘 · 과수원 마을', exits:['bellgate','fourways','windmane'],
     label:'ORCHARDFOLD',
     description:'낮은 돌담 너머로 사과나무가 줄지어 섰다. 밭 가장자리 허수아비들이 저마다 다른 외투를 입었고, 그중 몇 벌은 소매 끝이 탑 쪽으로 묶여 있다.',
   },
@@ -122,7 +122,7 @@ export const PLACES = [
     description:'돌길 네 갈래가 만나는 자리에 늙은 느릅나무가 서 있다. 가지마다 색이 다른 천 조각과 끈에 묶인 편지 꾸러미가 매달려 바람에 돈다.',
   },
   {
-    id:'sunveil', name:'해가림', region:'볕모래 사막 · 앉은탑 그늘', exits:['fourways','cloudanchor','glimmercove'],
+    id:'sunveil', name:'해가림', region:'볕모래 사막 · 앉은탑 그늘', exits:['fourways','cloudanchor','glimmercove','windmane'],
     label:'SUNVEIL',
     description:'모래 언덕 위로 계단 진 돌산이 앉아 있다. 그 그림자가 닿는 곳에만 천막이 줄지어 섰고, 해가 기울자 천막들이 한 칸씩 그림자를 따라 자리를 옮긴다.',
   },
@@ -170,6 +170,12 @@ export const PLACES = [
     id:'promisehold', name:'약속굴', region:'흰등성이 설산 · 납골당 뒤 옛 은광', exits:['snowcrest','charwood'],
     label:'PROMISEHOLD',
     description:'얼음 납골당 뒤 나무문을 지나면 옛 은광이 넓게 열린다. 접지 않은 이삿짐 상자가 벽을 따라 쌓였고, 갱도 천장 얼음창으로 푸른 빛이 내려온다.',
+  },
+  {
+    // 열흘마다 봄 목초지(사과울 곁)와 가을 목초지(해가림 곁)를 오간다. 지금 이어진 길은 windmane.js가 날짜로 고른다.
+    id:'windmane', name:'바람말', region:'갈기 초원 · 움직이는 천막 마을', exits:['orchardfold','sunveil'],
+    label:'WINDMANE',
+    description:'바람에 눕는 풀밭 위로 둥근 천막 수십 채가 둥글게 섰다. 천막 사이로 말들이 풀을 뜯고, 해가 기울면 경주로에서 아이들 고함이 난다.',
   },
 ];
 

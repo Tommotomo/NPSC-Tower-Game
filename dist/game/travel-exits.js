@@ -1,6 +1,6 @@
 import {placeById} from './data.js';
 import {canEnterFloor} from './tower-db.js';
-import {visibleExits} from './canaan.js';
+import {visibleExits} from './place-access.js';
 
 function returnGate(line) {
   return line.role==='system' && (line.relicGateName || line.npcService?.kind==='route-home');

@@ -176,3 +176,30 @@ test('typing a walk to a named district moves there; questions and other towns d
   step(s,{kind:'act',text:'닻섬 마을에는 안 간다.'});
   assert.equal(inDistrict(s).name,'돌톱니 유적');
 });
+
+test('약속굴 keeps its five inner rooms in the game only; the gate events stay at the mine door and the ice room waits for the ledger chest', () => {
+  const s=createGame({name:'간부손',affiliation:'canaan:greenhouse'});
+  const road=[];
+  // 간부는 처음부터 약속굴로 가는 길을 안다. 숯메 새길로 들어간다.
+  for (const place of ['orchardfold','fourways','charwood','promisehold']) { step(s,{kind:'move',place}); road.push(place); }
+  assert.equal(s.place,'promisehold');
+  assert.deepEqual(districtsOf('promisehold').map(d=>d.name),['집회 동굴','눈 아래 온실','새길 작업장','이삿짐 창고와 명부실','얼음 끝방']);
+  const actions=cityActions(s);
+  assert.equal(actions.find(a=>a.id==='measure-door').blocked,undefined,'measuring happens at the mine door');
+  assert.match(actions.find(a=>a.id==='executive-council').blocked,/집회 동굴/);
+  assert.match(actions.find(a=>a.id===districtGoId('promisehold.iceroom')).blocked,/잠겨/);
+  go(s,'promisehold.assembly');
+  assert.equal(cityActions(s).find(a=>a.id==='executive-council').blocked,undefined);
+  // 숨은 장소는 설계 모형의 world_* 표와 도시록에 싣지 않는다.
+  const model=readFileSync(new URL('../model/25_promisehold.sql',import.meta.url),'utf8');
+  assert.ok(!/world_district/.test(model));
+});
+
+test('바람말 districts come from the design model once the camp exists as a place', () => {
+  assert.deepEqual(districtsOf('windmane').map(d=>d.name),['큰 천막','말 시장과 경주로','편자 천막','떠난 자리']);
+  const s=createGame({name:'초원손'});
+  travel(s,'windmane');
+  assert.match(cityActions(s).find(a=>a.id==='name-choosing').blocked,/말 시장과 경주로/);
+  go(s,'windmane.racecourse');
+  assert.equal(cityActions(s).find(a=>a.id==='name-choosing').blocked,undefined);
+});

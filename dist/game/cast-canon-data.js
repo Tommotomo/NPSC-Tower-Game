@@ -497,6 +497,7 @@ export const castCanon = [
       "sailport",
       "fourways",
       "cloudanchor",
+      "windmane",
       "tower",
       "tower-upper"
     ],
@@ -669,6 +670,7 @@ export const castCanon = [
       "orchardfold",
       "fourways",
       "sumbi",
+      "windmane",
       "practice",
       "tower",
       "tower-upper"
@@ -728,7 +730,10 @@ export const castCanon = [
       "note": "별을 보다가 짧은 징조를 읽으면 길에서 무엇을 보았는지 동행에게 묻는다. 두 사람의 단서가 맞물려야 어느 길의 일인지 드러난다."
     },
     "group": "항로와 공방",
-    "hometown": null,
+    "hometown": {
+      "place": "windmane",
+      "note": "바람말 별 길잡이 집안에서 자랐다. 돌은 방향을, 별은 거리를 알려 준다는 집안의 말을 들으며 별을 읽었고, 별에서 길 말고 다른 것을 읽기 시작하며 순례를 떠났다."
+    },
     "haunts": [
       "bellgate",
       "sailport",
@@ -738,6 +743,7 @@ export const castCanon = [
       "sumbi",
       "scalemere",
       "snowcrest",
+      "windmane",
       "practice",
       "tower",
       "tower-upper"
@@ -799,6 +805,7 @@ export const castCanon = [
       "redforge",
       "charwood",
       "cloudanchor",
+      "windmane",
       "practice",
       "tower",
       "tower-upper"
@@ -1772,7 +1779,8 @@ export const castCanon = [
     "haunts": [
       "redforge",
       "fourways",
-      "charwood"
+      "charwood",
+      "windmane"
     ],
     "summary": "왕실을 떠나 하층에서 예인조를 이끈다. 몸을 극한으로 강화해 무거운 짐의 견인줄을 쥔다.",
     "details": [

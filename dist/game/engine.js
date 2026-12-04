@@ -19,7 +19,9 @@ import {floorNpcScene, floorNpc, resolvePriorityNpc, validStagedNpcPlacements} f
 import {enterFieldFloor,restoreFieldConditions} from './tower-npc-services.js';
 import {exitDistrict} from './district-state.js';
 import {travelExits,visitedTravelRoute} from './travel-exits.js';
-import {canaanBarred,canaanBarredMessage,hiddenPlace,startCanaanExecutive,visibleExits} from './canaan.js';
+import {startCanaanExecutive} from './canaan.js';
+import {blockedMoveMessage,visibleExits} from './place-access.js';
+import {horseSavedMinutes,returnHiredHorse} from './windmane.js';
 import {departurePeople,localPeopleAtDeparture} from './travel-presence.js';
 import {createPlayerProfile, editedPlayerProfile, restorePlayerProfile, validPlayerProfile} from './player-profile.js';
 import {advanceWorldClock,initialWorldClock,pathDelayMinutes,recordedTurnMinutes,restoreWorldClock,sameClockBasis,travelMinutes,validWorldClock,validNpcActivityClock,WORLD_MINUTES,worldTime} from './world-clock.js';
@@ -530,7 +532,9 @@ export function moveTo(state, placeId) {
   const visitedRoute=!via && !exits.includes(placeId) && hasPlace(placeId) ? visitedTravelRoute(state,placeId) : [];
   const rpFast = isRpFocusMode(state) && hasPlace(placeId) && placeId !== state.place
     && (placeById[placeId].towerFloor == null || canEnterFloor(state, placeById[placeId].towerFloor).ok);
-  if (hiddenPlace(state,placeId)) throw new Error(canaanBarred(state) ? canaanBarredMessage() : '지도에서 발견한 곳을 골라 줘.');
+  // 숨은 장소(약속굴)와 옮겨 간 천막 마을(바람말)은 길 목록보다 먼저 사정을 알려 준다.
+  const blocked = hasPlace(placeId) && placeId !== state.place ? blockedMoveMessage(state,state.place,placeId) : null;
+  if (blocked) throw new Error(blocked);
   if (!hasPlace(placeId) || (!via && !exits.includes(placeId) && !visitedRoute.length && !rpFast)) {
     throw new Error(state.place === placeId ? '이미 이곳에 있어.' : place.name+'에서 바로 갈 수 있는 곳은 '+exits.map(id=>placeById[id].name).join(', ')+'이야.');
   }
@@ -544,15 +548,20 @@ export function moveTo(state, placeId) {
     state.tower.activeFloor=floor;
   }
   const pathDelay = directFast ? 0 : pathDelayMinutes(place.id,placeId,visitedRoute,worldTime(state).hour);
+  // 바람말에서 빌린 말은 바깥 마을 사이 긴 길을 절반으로 줄인다. 줄어든 시간은 이동 기록에 남긴다.
+  const horseSaved = directFast ? 0 : horseSavedMinutes(state,place.id,placeId,visitedRoute);
   setLocation(state,placeId,{arriving:true,via});
+  const horseReturned = returnHiredHorse(state);
   state.turn += 1;
-  advanceWorldClock(state,travelMinutes(place.id,placeId,visitedRoute)+pathDelay);
+  advanceWorldClock(state,travelMinutes(place.id,placeId,visitedRoute)+pathDelay-horseSaved);
   state.field.revision += 1;
   const route = visitedRoute.length ? visitedRoute.map(id=>placeById[id].name) :
     [place.name,via && placeById[via].name,placeById[placeId].name].filter(Boolean);
   const ascent = placeById[placeId].towerFloor > 0 &&
     (place.ascentTo === placeId || (place.id === 'tower0' && placeId === 'tower1'));
-  addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : '') + (pathDelay ? ` · 안개 낀 낮길 +${pathDelay}분` : ''), {departurePeople,npcParticipants:[...travellingParty(state)],...(pathDelay ? {pathDelayMinutes:pathDelay} : {}),...(directFast
+  addLine(state, 'system', route.join(' → ') + (directFast ? ' · 빠른 이동' : '') + (pathDelay ? ` · 안개 낀 낮길 +${pathDelay}분` : '')
+    + (horseSaved ? ` · 말을 타고 -${horseSaved}분` : '') + (horseReturned ? ' · '+horseReturned : ''),
+    {departurePeople,npcParticipants:[...travellingParty(state)],...(pathDelay ? {pathDelayMinutes:pathDelay} : {}),...(horseSaved ? {horseSavedMinutes:horseSaved} : {}),...(directFast
     ? {rpFastTravel:true} : visitedRoute.length
     ? {travelRoute:visitedRoute} : ascent ? {ascentParty:[...state.partyMembers]} : {})});
   finishArrival(state,firstVisits,arrival);

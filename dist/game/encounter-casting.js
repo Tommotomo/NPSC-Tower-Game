@@ -9,7 +9,7 @@ import {activeTowerCastCrossing, isTowerPlace, TOWER_OBSERVABLE, towerCastPoolFo
 // Town haunts live in each person's cast record (Tower Atlas cast.json `haunts`);
 // outer towns list only people whose trade, duty or search brings them there:
 // see the reasons beside localObservable below. Practice-floor rooms stay here.
-const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest','glowmarsh','feverbloom'];
+const TOWN_IDS = ['bellgate','redforge','sailport','floodgarden','orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest','glowmarsh','feverbloom','windmane'];
 const routes = {
   ...Object.fromEntries(TOWN_IDS.map(id => [id, castCanon.filter(person => person.haunts?.includes(id)).map(person => person.name)])),
   // 약속굴은 열린 등반자만 들어오는 숨은 장소다. 출몰 인물은 Atlas 명부에 싣지 않고 여기에만 둔다.
@@ -133,6 +133,13 @@ const localObservable = {
     채이레:'고물상 좌판 앞에서 덩굴 속에서 나온 쇠붙이를 손대지 않은 채 하나씩 유품과 고물로 가른다.',
     남궁헌:'검역 관문 탁자에서 봉쇄 당시의 약속 문서를 펴고, 꽃이 지면 문을 연다는 줄을 오래 들여다본다.',
     카인:'성벽 바깥 덩굴을 걷어 돌의 결을 살피다가, 검역 수사가 다가오자 지도를 접는다.',
+  },
+  windmane:{
+    하늘:'떠난 자리 돌무더기 곁에 누워 별을 센다. 별 길잡이 노인이 곁에 앉자 하늘은 일어나지 않고 손가락으로 북쪽 별 하나를 가리킨다.',
+    단우주:'큰 천막 앞에서 머릿속 지도를 그리다 멈춘다. 지난번에 본 자리에 천막이 없다. 처음으로 기억 속 지도가 틀렸다며 웃는다.',
+    위재이:'경주로 울타리에 걸터앉아 내기판을 본다. 동화 대신 이야기를 걸라는 말에 수첩을 뒤적이며 운송 이야기 하나를 고른다.',
+    강서하:'편자 천막 곁에서 짐을 가득 실은 말 수레를 맨손으로 끌어 다음 목초지 쪽으로 돌려세운다. 말보다 먼저 숨을 고른다.',
+    남라온:'경주로 끝에서 태엽새를 띄워 초원 매와 나란히 날려 본다. 매가 한 번 돌아보자 라온이 박수를 친다.',
   },
   promisehold:{
     모세:'집회 동굴 바위 계단에 앉아 이삿짐 상자를 고르는 가족과 눈높이를 맞추고 이야기한다. 종이 내려오자 가장 먼저 손을 무릎에 내려놓는다.',

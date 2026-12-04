@@ -490,7 +490,7 @@ export function resolveNarratedClockAdvance(clock, text, {turnBaseMinutes = 0} =
 }
 
 // 도시 사이 한 구간은 기본 30분이다. 탑 바깥 들녘처럼 걸어서 오래 걸리는 구간만 따로 적는다.
-const LONG_LEGS = new Map([['promisehold|snowcrest', 30], ['charwood|promisehold', 180], ['feverbloom|fourways', 240], ['feverbloom|snowcrest', 240], ['feverbloom|glowmarsh', 180], ['glowmarsh|scalemere', 240], ['charwood|snowcrest', 300], ['glimmercove|sumbi', 180], ['glimmercove|sunveil', 300], ['charwood|scalemere', 300], ['scalemere|sumbi', 360], ['cloudanchor|sailport', 120], ['cloudanchor|sunveil', 180], ['fourways|sumbi', 300], ['charwood|fourways', 240], ['fourways|sunveil', 360], ['fourways|orchardfold', 120], ['bellgate|orchardfold', 90]]);
+const LONG_LEGS = new Map([['orchardfold|windmane', 120], ['sunveil|windmane', 180], ['promisehold|snowcrest', 30], ['charwood|promisehold', 180], ['feverbloom|fourways', 240], ['feverbloom|snowcrest', 240], ['feverbloom|glowmarsh', 180], ['glowmarsh|scalemere', 240], ['charwood|snowcrest', 300], ['glimmercove|sumbi', 180], ['glimmercove|sunveil', 300], ['charwood|scalemere', 300], ['scalemere|sumbi', 360], ['cloudanchor|sailport', 120], ['cloudanchor|sunveil', 180], ['fourways|sumbi', 300], ['charwood|fourways', 240], ['fourways|sunveil', 360], ['fourways|orchardfold', 120], ['bellgate|orchardfold', 90]]);
 function legMinutes(a,b) {
   return LONG_LEGS.get([a,b].sort().join('|')) ?? WORLD_MINUTES.travel;
 }
@@ -547,7 +547,9 @@ export function recordedTurnMinutes(from,lines) {
     const roomTrip=lines.some(line=>line.role==='system' && line.specialRoom?.trip===true) ? 10 : 0;
     // 지도에서 다른 마을의 구역을 골라 곧장 들어가면 구역까지 걷는 10분이 더 든다.
     const districtTrip=lines.some(line=>line.role==='system' && line.district?.trip===true) ? 10 : 0;
-    return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute)+delay+roomTrip+districtTrip;
+    // 바람말에서 빌린 말로 줄인 시간. 이동할 때 이동 기록에 남긴 값을 그대로 쓴다.
+    const horse=lines.find(line=>Number.isSafeInteger(line?.horseSavedMinutes) && line.horseSavedMinutes>0 && line.horseSavedMinutes<=1440)?.horseSavedMinutes ?? 0;
+    return travelMinutes(from,to,lines.find(line=>line.travelRoute)?.travelRoute)+delay+roomTrip+districtTrip-horse;
   }
   if (lines.some(line=>line.jobRest)) return WORLD_MINUTES.rest;
   if (lines.some(line=>line.jobSkill)) return WORLD_MINUTES.skill;

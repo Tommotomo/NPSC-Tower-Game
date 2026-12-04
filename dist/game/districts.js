@@ -1,12 +1,12 @@
 // 바깥 마을 안의 구역. 곁방처럼 마을 안에서 들고 나는 실제 장소다.
 // 구역에 들어가 있는 동안은 tower.district에 구역 ID를 둔다. 다른 장소로 옮기면 지워진다.
 // 구역 자료는 설계 모형(model/*.sql)에서 model/sync_districts.py로 만든 district-data.js를 쓴다.
-import {DISTRICTS} from './district-data.js';
 import {placeById} from './data.js';
 import {combatEngaged} from './combat-rules.js';
-import {DISTRICT_FIRST_VISIT_XP,exitDistrict,visitedDistricts} from './district-state.js';
+import {ALL_DISTRICTS,DISTRICT_FIRST_VISIT_XP,exitDistrict,visitedDistricts} from './district-state.js';
 
-export {DISTRICTS};
+// 마을 구역 전체. 설계 모형의 구역(district-data.js)과 숨은 장소의 구역(hidden-districts.js)을 합친 목록이다.
+export const DISTRICTS = ALL_DISTRICTS;
 export {DISTRICT_FIRST_VISIT_XP,exitDistrict,validDistrictPresence,visitedDistricts} from './district-state.js';
 export const DISTRICT_TRIP_MINUTES = 10;
 
@@ -44,6 +44,10 @@ export const EVENT_DISTRICTS = Object.freeze({
   'firefly-walk':'glowmarsh.fireflypath', 'drifted-keepsake':'glowmarsh.stiltmarket', 'fever-trial':'glowmarsh.antidote',
   'list-owner':'feverbloom.vinestreet', 'keepsake-leave':'feverbloom.vinestreet', 'keepsake-take':'feverbloom.vinestreet',
   'inner-well':'feverbloom.innercourt', 'survivor-welcome':'feverbloom.survivors',
+  // 약속굴. 갱도 문(어귀)에서 하는 나무자 재기와 국 솥 사건은 어디서나 한다.
+  'executive-council':'promisehold.assembly', 'ledger-copy':'promisehold.ledgerroom', 'spoken-ledger':'promisehold.ledgerroom',
+  'ice-room':'promisehold.iceroom', 'teacup-tell':'promisehold.greenhouse', 'teacup-silent':'promisehold.greenhouse',
+  'name-choosing':'windmane.racecourse', 'race-ride':'windmane.racecourse', 'stone-cairn':'windmane.leftground',
 });
 
 // 들어가려면 먼저 끝내야 하는 마을 사건. 열꽃성 성 안 구역은 검역 관문을 지나야 들어간다.
@@ -52,6 +56,7 @@ const DISTRICT_NEEDS = Object.freeze({
   'feverbloom.survivors':{events:['quarantine-gate'],reason:'검역 관문을 먼저 지나야 성 안으로 들어갈 수 있어.'},
   'feverbloom.wellsquare':{events:['quarantine-gate'],reason:'검역 관문을 먼저 지나야 성 안으로 들어갈 수 있어.'},
   'feverbloom.innercourt':{events:['list-owner'],reason:'안뜰은 봉쇄 구역이야. 문 목록의 주인을 찾은 뒤에 검역 수사가 데려가 준다.'},
+  'promisehold.iceroom':{events:['spoken-ledger'],reason:'얼음 끝방은 늘 잠겨 있어. 명부실 안쪽 궤짝을 연 뒤에야 문이 조금 열린다.'},
 });
 
 const seenEvents = state => new Set((state.log || []).filter(line => line.role === 'system' && line.cityEvent).map(line => line.cityEvent));

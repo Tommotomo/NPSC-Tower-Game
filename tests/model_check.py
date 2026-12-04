@@ -444,6 +444,16 @@ assert sorted(r[0] for r in db.execute("SELECT destination FROM training_exit WH
 assert value("SELECT count(*) FROM field_shop_stock WHERE place_id='promisehold'") == 2
 assert value("SELECT count(*) FROM field_quest_definition WHERE place_id='promisehold'") == 2
 assert value("SELECT count(*) FROM training_discovery") == discoveries
+# 바람말은 사과울·해가림 두 곳과 길을 잇고, 지금 이어진 쪽은 게임이 날짜로 고른다.
+for script, town, neighbours in [('26_windmane.sql', 'windmane', ['orchardfold', 'sunveil'])]:
+    visits = list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal'))
+    db.executescript((MODEL/script).read_text(encoding='utf-8'))
+    assert list(db.execute('SELECT * FROM training_visit ORDER BY save_id,ordinal')) == visits
+    assert value("SELECT label FROM training_place WHERE id=?",(town,)) == value("SELECT name FROM world_town WHERE id=?",(town,))
+    assert sorted(r[0] for r in db.execute("SELECT destination FROM training_exit WHERE origin=?",(town,))) == sorted(neighbours)
+    assert value("SELECT count(*) FROM world_district WHERE town_id=?",(town,)) == 4
+    assert value("SELECT count(*) FROM field_shop_stock WHERE place_id=?",(town,)) == 2
+    assert value("SELECT count(*) FROM field_quest_definition WHERE place_id=?",(town,)) == 2
 assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
 assert value('PRAGMA integrity_check')=='ok'
 print('Passed: legacy data, characters, map, turns, rewards, field stock and quests, city routes and receipts, slot profile JSON round-trip, stats, optional resources, campaign and training starts, independent encounters and companions, revisits, revision guards, cascade, 200-floor tower DB, outer-world regions, and the 사과울 route.')
