@@ -83,6 +83,7 @@ import {npcServiceItems,npcItemUse,useNpcItem,reservedNpcItem} from './tower-npc
 import {specialRoomItems} from './special-room-data.js';
 import {catItems} from './cat-data.js';
 import {yardItems} from './yard-data.js';
+import {labItems} from './lab-data.js';
 import {bossCraftItems,bossItemUse,useBossItem} from './boss-relics.js';
 import {BOND_STORIES} from './bond-stories.js';
 import {BOND_CHAPTERS} from './bond-chapters.js';
@@ -99,7 +100,7 @@ const prefix = 'item.field.';
 export const MAX_DAILY_SPECIALTY_BUY = 5;
 const dungeonItems = [...dungeonGoods,dungeonKnot];
 const dungeonItemIds = new Set(dungeonItems.map(item=>item.id));
-const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems,...catItems,...yardItems];
+const towerBagItems = [...expeditionItems, magoBell,...workshopItems,...floorCraftItems,...JOB_WEAPONS,...npcServiceItems,...bossCraftItems,...townShopItems,...dungeonOreItems,...craftedSupplyItems,...dungeonItems,...specialRoomItems,...catItems,...yardItems,...labItems];
 const towerItemsById = new Map(towerBagItems.map(item=>[item.id,item]));
 function decorateItem(item) {
   const meta = itemCategoryMeta(item);
@@ -229,7 +230,7 @@ const cleanText = (value, max) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, max)
   : '';
 const normKey = value => cleanText(value, 80).replace(/\s+/gu, '').toLowerCase();
-const reservedRewardKeys = new Set([...workshopItems,...floorCraftItems,...bossCraftItems,...dungeonItems,...specialRoomItems,...yardItems].flatMap(item=>[normKey(item.id),normKey(item.name)]));
+const reservedRewardKeys = new Set([...workshopItems,...floorCraftItems,...bossCraftItems,...dungeonItems,...specialRoomItems,...yardItems,...labItems].flatMap(item=>[normKey(item.id),normKey(item.name)]));
 
 export function dynamicItemIcon(category, subcategory = '', item = null) {
   if (category && typeof category === 'object') return resolveItemIcon(category);

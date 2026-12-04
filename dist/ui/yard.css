@@ -105,10 +105,46 @@
 .yard-log ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .yard-log li { font-size: 10.5px; line-height: 1.5; color: var(--ink-secondary, #3f4750); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .yard-lab { padding: 12px 0; }
-.yard-lab .cat-empty { margin: 0; padding: 10px 12px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); border-left: 3px solid var(--sub, #3d6d84); background: var(--bg-elevated, #eef1f4); }
+.yard-lab > .cat-empty { margin: 0; padding: 10px 12px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); border-left: 3px solid var(--sub, #3d6d84); background: var(--bg-elevated, #eef1f4); }
+.yard-lab-body { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+.yard-lab-body .yard-detail .cat-empty { margin: 0; }
+.yard-lab-body .yard-detail > .cat-btn { width: 100%; }
+.yard-lab-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.yard-lab-zone h4 { margin: 0 0 4px; font-size: var(--ui-type-meta, 11px); font-weight: 800; letter-spacing: .06em; color: var(--ink-muted, #69737e); }
+.yard-lab-zone ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.yard-lab-row {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff);
+}
+.yard-lab-row[data-done="true"] { border-left: 3px solid var(--point, #d63f24); }
+.yard-lab-kind {
+  justify-self: start; padding: 1px 6px; border: 1px solid var(--sub-border, #3d6d84); color: var(--sub, #3d6d84);
+  font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+.yard-lab-row[data-kind="artifact"] .yard-lab-kind { border-color: var(--kit-gold-bd, #c9a043); color: var(--kit-gold, #b48a2c); }
+.yard-lab-row[data-kind="tool"] .yard-lab-kind { border-color: var(--kit-ready-bd, #7db460); color: var(--kit-ready, #5f9a44); }
+.yard-lab-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.yard-lab-main b { font-size: 12px; line-height: 1.35; }
+.yard-lab-main b small { margin-left: 4px; font-weight: 600; color: var(--ink-muted, #69737e); }
+.yard-lab-main > small { font-size: 10.5px; line-height: 1.4; color: var(--ink-secondary, #3f4750); }
+.yard-lab-needs { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 10.5px; line-height: 1.4; }
+.yard-lab-needs span[data-ok="true"] { color: var(--kit-ready, #5f9a44); }
+.yard-lab-needs span[data-ok="false"] { color: var(--ink-muted, #69737e); }
+.yard-lab-make { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.yard-lab-make .yard-lab-needs { justify-content: flex-end; max-width: 240px; }
+.yard-lab-row .cat-btn { white-space: nowrap; }
+.yard-lab-state { font-size: 11px; font-weight: 800; color: var(--point-text, var(--point, #d63f24)); }
+.yard-lab-bubble {
+  position: absolute; left: 640px; top: 128px; z-index: 300; padding: 1px 7px; border: 1px solid #2e3846;
+  font: 700 10px/16px var(--field-type, inherit); color: #0f1519; background: #c8f3ff; white-space: nowrap;
+  animation: cat-hop 1100ms ease-in-out infinite;
+}
+.yard-lab-bubble[data-done="true"] { background: #ffe08a; color: #3a2a10; border-color: #8a5c1c; }
 
 @media (max-width: 760px) {
-  .yard-garden-body { grid-template-columns: minmax(0, 1fr); }
+  .yard-garden-body, .yard-lab-body { grid-template-columns: minmax(0, 1fr); }
+  .yard-lab-row { grid-template-columns: 52px minmax(0, 1fr); }
+  .yard-lab-row > :last-child { grid-column: 1 / -1; }
   .yard-duties ul, .yard-seed-list, .cat-action-list { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -127,5 +163,5 @@
 @keyframes yard-doze { 0%, 55% { opacity: 0; transform: translate(0, 4px); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -6px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .yard-bed-flag, .cat-nest-cat::after { animation: none !important; opacity: 1; }
+  .yard-bed-flag, .yard-lab-bubble, .cat-nest-cat::after { animation: none !important; opacity: 1; }
 }

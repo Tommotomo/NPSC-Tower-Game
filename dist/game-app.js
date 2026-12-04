@@ -61,7 +61,8 @@ import {focusControl} from './ui/select-field.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
 import {catNavBadge, catNavVisible, startCatNest} from './ui/cats.js';
 import {backyardWindowView, yardNavBadge} from './ui/yard.js';
-import {claimFetch, harvestAll, harvestPlot, plantSeed, waterAll, waterPlot} from './game/yard.js';
+import {cancelResearch, claimFetch, labBlock, harvestAll, harvestPlot, plantSeed, startResearch, waterAll, waterPlot} from './game/yard.js';
+import {performCraft} from './game/field-crafting.js';
 import {feedNestCat, nestPlay} from './game/cats.js';
 import {renameCat} from './game/cats.js';
 
@@ -2503,6 +2504,9 @@ document.addEventListener('click',async event => {
     'yard-water-all':next=>waterAll(next),
     'yard-harvest-all':next=>harvestAll(next),
     'yard-fetch':next=>claimFetch(next),
+    'yard-research':next=>startResearch(next,id),
+    'yard-research-cancel':next=>cancelResearch(next),
+    'yard-craft':next=>{const block=labBlock(next);if (block) throw new Error(block);return performCraft(next,id,1).text;},
     'cat-feed-nest':next=>{const result=feedNestCat(next,id);if (!result.ok) throw new Error(result.reason);return result.note;},
     'cat-nest-play':next=>{const result=nestPlay(next);if (!result.ok) throw new Error(result.reason);return result.note;},
   }[action];
@@ -2510,7 +2514,7 @@ document.addEventListener('click',async event => {
     let line = '';
     const ok = await update(next => { line = yardChange(next) || ''; });
     if (ok && line) showToast(action.startsWith('cat-') ? '고양이 방' : '뒤뜰', line);
-    sfx.play(action.startsWith('cat-') ? 'meow' : 'click');
+    sfx.play(action.startsWith('cat-') ? 'meow' : action === 'yard-craft' ? 'buy' : action === 'yard-research' ? 'questAccept' : 'click');
     return;
   }
   if (action === 'cat-rename') {

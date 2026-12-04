@@ -3,8 +3,10 @@ import {escapeHTML as h} from './shared.js';
 import {catSprite,catWindowView} from './cats.js';
 import {catDuties,catNestState,CAT_FAMILIES,DUTY_TEXT,josa,nestPlayState} from '../game/cats.js';
 import {
-  fetchState,gardenPlots,gardenReadyCount,labOpen,seedBag,tendingRemotely,yardBlock,yardLog,yardOpen,
+  fetchState,gardenPlots,gardenReadyCount,labBench,labBlock,labDoneCount,labOpen,labProjects,seedBag,tendingRemotely,yardBlock,yardLog,yardOpen,
 } from '../game/yard.js';
+import {craftRecipesView} from '../game/field-crafting.js';
+import {LAB_PROJECTS} from '../game/lab-data.js';
 import {GARDEN_CROPS,YARD_LAB_FLOOR} from '../game/yard-data.js';
 
 const ART = './assets/yard/';
@@ -31,17 +33,17 @@ function cropSprite(crop,stage,className='') {
 
 // 상단 메뉴 배지: 거둘 칸이 있으면 그 수.
 export function yardNavBadge(state) {
-  const ready=yardOpen(state) ? gardenReadyCount(state) : 0;
-  return ready ? `<span class="top-cat-badge dossier-mono" aria-label="거둘 칸 ${ready}개">${ready}</span>` : '';
+  const ready=yardOpen(state) ? gardenReadyCount(state)+(labOpen(state) && labBench(state)?.done ? 1 : 0) : 0;
+  return ready ? `<span class="top-cat-badge dossier-mono" aria-label="뒤뜰에서 마무리할 일 ${ready}개">${ready}</span>` : '';
 }
 
 function tabs(state,tab) {
-  const ready=gardenReadyCount(state), lab=labOpen(state);
+  const ready=gardenReadyCount(state), lab=labOpen(state), labDone=lab && labBench(state)?.done;
   const item=(id,label,extra='')=>`<button type="button" class="yard-tab" role="tab" data-act="yard-tab" data-id="${id}" aria-selected="${tab===id}"${extra}>${label}</button>`;
   return `<div class="yard-tabs" role="tablist" aria-label="뒤뜰">
     ${item('cats','고양이 방')}
     ${item('garden','텃밭'+(ready ? ` <b class="yard-tab-badge">${ready}</b>` : ''))}
-    ${item('lab',lab ? '연구실' : '연구실 · 잠김',lab ? '' : ` title="${YARD_LAB_FLOOR}층을 공략하면 열린다"`)}
+    ${item('lab',lab ? '연구실'+(labDone ? ' <b class="yard-tab-badge">완료</b>' : '') : '연구실 · 잠김',lab ? '' : ` title="${YARD_LAB_FLOOR}층을 공략하면 열린다"`)}
   </div>`;
 }
 
@@ -163,10 +165,89 @@ function gardenView(state,selected) {
   </div>`;
 }
 
+const STAT_ORDER = ['STR','DEX','INT','VIT','WIS','LUK'];
+function statLine(stats) {
+  return STAT_ORDER.filter(key=>stats[key]).map(key=>key+' +'+stats[key]).join(' · ');
+}
+function resultLine(item) {
+  return item.baseStats ? statLine(item.baseStats) : item.description.split('. ').slice(1).join('. ').replace(/ 연구실에서.*$/u,'') || item.description;
+}
+
+function benchPanel(state,block) {
+  const bench=labBench(state);
+  const off=block ? ` disabled title="${h(block)}"` : '';
+  const done=labDoneCount(state);
+  const body=bench
+    ? `<div class="yard-detail-head"><div>
+        <b>${h(bench.project.result.name)}</b><small>${h(bench.project.zoneName+' · '+({tool:'도구',gear:'장비',artifact:'아티팩트'})[bench.project.kind])}</small>
+        <span class="yard-progress" aria-hidden="true"><i style="width:${Math.round(bench.progress*100)}%"></i></span>
+        <p>${bench.done ? '연구가 끝났다. 아래 목록에서 바로 만들 수 있다.' : '끝나기까지 '+span(bench.left)+' · 창을 닫아도 계속된다.'}</p>
+      </div></div>
+      ${bench.done ? '' : `<button type="button" class="cat-btn" data-act="yard-research-cancel"${off}><span>연구 취소</span><small>연구비를 돌려받는다</small></button>`}`
+    : '<p class="cat-empty">연구대가 비어 있다. 본보기를 갖춘 과제를 골라 연구를 시작한다.</p>';
+  return `<section class="yard-detail" aria-label="연구대">
+    <h3 class="cat-section-title dossier-mono">연구대 · 완료 ${done}/${LAB_PROJECTS.length}</h3>${body}
+  </section>`;
+}
+
+function projectRow(state,row,recipes,block) {
+  const {project}=row;
+  const off=block ? ` disabled title="${h(block)}"` : '';
+  const needs=row.needs.map(need=>`<span data-ok="${need.ok}">${need.ok ? '✓' : '✗'} ${h(need.name)}</span>`).join('');
+  let action;
+  if (row.done) {
+    const recipe=recipes.get('craft.'+project.id);
+    const parts=recipe ? recipe.ingredients.map(ing=>`<span data-ok="${ing.ok}">${h(ing.label)} ${ing.owned}/${ing.qty}</span>`).join('')+(recipe.coins ? `<span data-ok="${(state.field?.coins ?? 0)>=recipe.coins}">동화 ${recipe.coins}닢</span>` : '') : '';
+    const lock=block || recipe?.blocked || '';
+    action=`<div class="yard-lab-make"><span class="yard-lab-needs">${parts}</span>
+      <button type="button" class="cat-btn is-primary" data-act="yard-craft" data-id="${h('craft.'+project.id)}"${lock ? ` disabled title="${h(lock)}"` : ''}><span>만들기</span></button></div>`;
+  } else if (row.active) {
+    action='<span class="yard-lab-state">연구 중</span>';
+  } else {
+    action=`<button type="button" class="cat-btn" data-act="yard-research" data-id="${h(project.id)}"${off || (row.blocked ? ` disabled title="${h(row.blocked)}"` : '')}>
+      <span>연구 · ${h(span(row.minutes))} · ${project.coins}닢</span></button>`;
+  }
+  const owned=state.items?.[project.result.id] || 0;
+  return `<li class="yard-lab-row" data-kind="${h(project.kind)}" data-done="${row.done}">
+    <span class="yard-lab-kind dossier-mono">${h(row.kind)}</span>
+    <div class="yard-lab-main">
+      <b>${h(project.result.name)}${owned ? ` <small>보유 ${owned}</small>` : ''}</b>
+      <small>${h(resultLine(project.result))}</small>
+      ${row.done ? '' : `<span class="yard-lab-needs">${needs}</span>`}
+    </div>
+    ${action}
+  </li>`;
+}
+
 function labView(state) {
-  return `<div class="yard-lab"><p class="cat-empty">${labOpen(state)
-    ? '연구실 정리를 마치는 중이다. 탑의 전리품으로 아티팩트·도구·장비를 만드는 연구는 다음 단계에서 열린다.'
-    : '물레방앗골(11~'+YARD_LAB_FLOOR+'층)을 공략하면 연구실이 열린다. 탑의 전리품을 연구해 아티팩트·도구·장비를 만든다.'}</p></div>`;
+  if (!labOpen(state)) {
+    return `<div class="yard-lab"><p class="cat-empty">물레방앗골(11~${YARD_LAB_FLOOR}층)을 공략하면 연구실이 열린다. 탑의 전리품을 연구해 아티팩트·도구·장비를 만든다.</p></div>`;
+  }
+  const block=labBlock(state);
+  const rows=labProjects(state);
+  const recipes=new Map(craftRecipesView(state).map(recipe=>[recipe.id,recipe]));
+  const bench=labBench(state);
+  const curious=catDuties(state).curious;
+  const zones=[...new Set(rows.map(row=>row.project.zoneId))];
+  const groups=zones.map(zoneId=>{
+    const list=rows.filter(row=>row.project.zoneId===zoneId);
+    return `<section class="yard-lab-zone"><h4 class="dossier-mono">${h(list[0].project.zoneName)}</h4><ul>${list.map(row=>projectRow(state,row,recipes,block)).join('')}</ul></section>`;
+  }).join('');
+  const where=block ? `<p class="yard-notice" data-kind="blocked">${h(block)}</p>`
+    : '<p class="yard-notice">본보기 전리품은 갖고만 있으면 된다. 연구비와 시간만 든다. 연구를 마치면 여기와 제작 탭에서 만든다.</p>';
+  return `<div class="yard-garden yard-lab">
+    <section class="cat-nest yard-field" aria-label="연구실">
+      <div class="cat-nest-scroll"><div class="cat-nest-stage" style="background-image:url('${ART}lab.png')">
+        ${bench ? `<span class="yard-lab-bubble" data-done="${bench.done}">${h(bench.project.result.name)} · ${bench.done ? '완료' : Math.round(bench.progress*100)+'%'}</span>` : ''}
+        ${curious ? `<span class="yard-duty-cat" style="left:612px;top:140px;z-index:200" title="${h(curious.name+' · '+DUTY_TEXT.curious)}">${catSprite(curious.sheet,{size:32,pose:'sit',dir:7})}<span class="cat-nest-name">${h(curious.name)}</span></span>` : ''}
+      </div></div>
+    </section>
+    ${where}
+    <div class="yard-lab-body">
+      ${benchPanel(state,block)}
+      <div class="yard-lab-list">${groups}</div>
+    </div>
+  </div>`;
 }
 
 export function backyardWindowView(state,{tab='cats',selected=null,list='owned',plot=0}={}) {

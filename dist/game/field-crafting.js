@@ -11,6 +11,7 @@ import {
   MAX_ELIXIR_PER_RESOURCE,
   MAX_MANUAL_PER_STAT,
 } from './specialty-catalog.js';
+import {LAB_CRAFT_RECIPES,labItems,labResearched} from './lab-data.js';
 
 export const craftedSupplyItems = [
   {
@@ -86,7 +87,7 @@ export const craftedSupplyItems = [
   },
 ];
 
-const craftedById = new Map(craftedSupplyItems.map(item => [item.id, item]));
+const craftedById = new Map([...craftedSupplyItems,...labItems].map(item => [item.id, item]));
 
 export const CRAFT_RECIPES = [
   {
@@ -193,19 +194,26 @@ function consumeIngredient(state, spec) {
   return false;
 }
 
+// 연구실에서 연 제작법은 연구가 끝난 뒤에만 보인다.
+function openRecipes(state) {
+  return [...CRAFT_RECIPES,...LAB_CRAFT_RECIPES.filter(recipe => labResearched(state, recipe.research))];
+}
+
 export function craftRecipesView(state) {
   const pending = state.pendingReply ? '진행 중인 장면을 먼저 마쳐 줘.' : '';
   const perks = partyAffinityPerks(state);
-  return CRAFT_RECIPES.map(recipe => {
+  const coins = state.field?.coins ?? 0;
+  return openRecipes(state).map(recipe => {
     const result = craftedById.get(recipe.resultId);
     const ingredients = recipe.ingredients.map(spec => {
       const owned = countIngredient(state, spec);
       return {...spec, owned, ok: owned >= spec.qty};
     });
     const missing = ingredients.find(ing => !ing.ok);
-    const blocked = pending || (missing ? `${missing.label} ×${missing.qty} 필요` : '');
-    const maxCraftable = blocked ? 0 : Math.min(20, ...ingredients.map(ing => Math.floor(ing.owned / ing.qty)));
-    const bonusEligible = isCraftBonusItem(result);
+    const price = recipe.coins || 0;
+    const blocked = pending || (missing ? `${missing.label} ×${missing.qty} 필요` : price > coins ? `제작비 동화 ${price}닢 필요` : '');
+    const maxCraftable = blocked ? 0 : Math.min(20, ...ingredients.map(ing => Math.floor(ing.owned / ing.qty)), ...(price ? [Math.floor(coins / price)] : []));
+    const bonusEligible = !recipe.research && isCraftBonusItem(result);
     const bonusActive = bonusEligible && perks.craftBonusRemaining > 0;
     return {
       id: recipe.id,
@@ -219,6 +227,8 @@ export function craftRecipesView(state) {
       craftBonusRemaining: perks.craftBonusRemaining,
       craftBy: perks.craftBy,
       ingredients,
+      coins: price,
+      research: recipe.research || null,
       craftable: !blocked,
       blocked,
     };
@@ -226,7 +236,7 @@ export function craftRecipesView(state) {
 }
 
 export function performCraft(state, recipeId, requestedQty = 1) {
-  const recipe = CRAFT_RECIPES.find(r => r.id === recipeId);
+  const recipe = openRecipes(state).find(r => r.id === recipeId);
   if (!recipe) throw Error('알 수 없는 제작 레시피야.');
   const view = craftRecipesView(state).find(r => r.id === recipeId);
   if (!view || view.blocked) throw Error(view?.blocked || '재료가 부족해 제작할 수 없어.');
@@ -239,6 +249,7 @@ export function performCraft(state, recipeId, requestedQty = 1) {
       if (!consumeIngredient(state, spec)) throw Error('재료가 부족해 제작할 수 없어.');
     }
   }
+  if (view.coins) state.field.coins -= view.coins * count;
   const result = view.result;
   const bonusCount = view.bonusActive ? Math.min(count, view.craftBonusRemaining) : 0;
   const totalQty = count + bonusCount;
@@ -253,7 +264,7 @@ export function performCraft(state, recipeId, requestedQty = 1) {
     };
   }
   return {
-    text: `현장 제작 완료 · ${result.name} ×${totalQty} 획득.`,
+    text: `현장 제작 완료 · ${result.name} ×${totalQty} 획득${view.coins ? ` · 제작비 동화 ${view.coins * count}닢` : ''}.`,
     crafted: {recipeId, itemId: result.id, name: result.name, quantity: totalQty},
   };
 }

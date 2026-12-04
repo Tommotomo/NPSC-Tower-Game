@@ -5,12 +5,14 @@
 //   seen     한 번이라도 심어 본 씨앗 id
 //   fetchDay 물어오기 고양이가 마지막으로 씨앗을 물어 온 게임 날짜
 //   log      뒤뜰 일지(최근 20줄)
+//   lab      연구실 {task:null|{id,at,ready}, done:[연구 id]}
 // 창의 버튼은 턴과 게임 시간을 쓰지 않는다. 탑 밖(0층과 도시)에서만 돌본다.
 import {GARDEN_CROPS,gardenCropBySeed,SEASON_MINUTES,WATER_MINUTES,YARD_LAB_FLOOR,YARD_MAX_PLOTS,YARD_PLOTS,zoneSeed} from './yard-data.js';
 import {TOWER_FLOORS} from './tower-db-data.js';
 import {elapsedWorldDays} from './world-clock.js';
 import {combatEngaged} from './combat-rules.js';
 import {catDuties,josa,nestOpen} from './cats.js';
+import {LAB_KIND_LABEL,LAB_PROJECTS,labProjectById,labResearched} from './lab-data.js';
 
 export {GARDEN_CROPS,gardenCropBySeed,YARD_PLOTS} from './yard-data.js';
 
@@ -35,11 +37,12 @@ function hashSeed(text) {
 // ------------------------------------------------------------------ 저장 상태
 
 export function initialYard() {
-  return {v:1,plots:Array.from({length:YARD_PLOTS},()=>({seed:null})),seen:[],fetchDay:-1,log:[]};
+  return {v:1,plots:Array.from({length:YARD_PLOTS},()=>({seed:null})),seen:[],fetchDay:-1,log:[],lab:{task:null,done:[]}};
 }
 
 export function restoreYard(tower) {
   if (tower && typeof tower==='object' && !Object.hasOwn(tower,'yard')) tower.yard=initialYard();
+  if (plain(tower?.yard) && !Object.hasOwn(tower.yard,'lab')) tower.yard.lab={task:null,done:[]};
 }
 
 function validPlot(plot) {
@@ -50,13 +53,22 @@ function validPlot(plot) {
     Number.isSafeInteger(plot.wet) && plot.wet>=-1 && Object.keys(plot).length===4;
 }
 
+function validLab(lab) {
+  if (!plain(lab) || !Array.isArray(lab.done) || new Set(lab.done).size!==lab.done.length || !lab.done.every(id=>labProjectById.has(id))) return false;
+  if (lab.task===null) return Object.keys(lab).length===2;
+  const t=lab.task;
+  return plain(t) && labProjectById.has(t.id) && !lab.done.includes(t.id) && whole(t.at) && whole(t.ready) && t.ready>t.at &&
+    Object.keys(t).length===3 && Object.keys(lab).length===2;
+}
+
 export function validYard(y) {
   if (y===undefined) return true;
   if (!plain(y) || y.v!==1) return false;
   if (!Array.isArray(y.plots) || y.plots.length<YARD_PLOTS || y.plots.length>YARD_MAX_PLOTS || !y.plots.every(validPlot)) return false;
   if (!Array.isArray(y.seen) || new Set(y.seen).size!==y.seen.length || !y.seen.every(id=>gardenCropBySeed.has(id))) return false;
   if (!(Number.isSafeInteger(y.fetchDay) && y.fetchDay>=-1)) return false;
-  return Array.isArray(y.log) && y.log.length<=LOG_LIMIT && y.log.every(line=>typeof line==='string' && line.length<=240);
+  if (!(Array.isArray(y.log) && y.log.length<=LOG_LIMIT && y.log.every(line=>typeof line==='string' && line.length<=240))) return false;
+  return y.lab===undefined || validLab(y.lab);
 }
 
 // ------------------------------------------------------------------ 조회
@@ -258,4 +270,83 @@ export function yardSeedHarvest(state,encounter) {
   if (!Number.isSafeInteger((state.items[seed.id] || 0)+1)) return encounter;
   const line=seed.name+' 1개도 함께 주웠다';
   return {...encounter,rewards:[...encounter.rewards,{id:seed.id,name:seed.name}],receipt:encounter.receipt+' · '+line,prose:encounter.prose+' '+line+'.'};
+}
+
+// ------------------------------------------------------------------ 연구실
+
+const lab = state=>yard(state)?.lab || null;
+const CURIOUS_MINUTES = 6*60;
+const MIN_RESEARCH = 6*60;
+const owned = (state,ids)=>ids.some(id=>(state.items?.[id] || 0)>0);
+
+// 연구 시간. 호기심냥 고양이가 책상에 있으면 6시간 줄어든다.
+export function researchMinutes(state,project) {
+  const curious=catDuties(state).curious;
+  return Math.max(MIN_RESEARCH,project.minutes-(curious ? CURIOUS_MINUTES : 0));
+}
+
+export function labBlock(state) {
+  if (!labOpen(state)) return '물레방앗골(11~'+YARD_LAB_FLOOR+'층)을 공략하면 연구실이 열린다.';
+  return yardBlock(state);
+}
+
+// 연구대 위 과제. 시간이 다 되면 done으로 옮긴다.
+function settle(state) {
+  const l=lab(state);
+  if (l?.task && nowMinutes(state)>=l.task.ready) {
+    note(state,'연구 완료 · '+labProjectById.get(l.task.id).result.name);
+    l.done.push(l.task.id);
+    l.task=null;
+  }
+}
+
+export function labBench(state) {
+  const t=lab(state)?.task;
+  if (!t) return null;
+  const project=labProjectById.get(t.id), now=nowMinutes(state);
+  return {project,done:now>=t.ready,left:Math.max(0,t.ready-now),progress:Math.max(0,Math.min(1,(now-t.at)/(t.ready-t.at)))};
+}
+
+// 창이 읽는 연구 목록. 아직 오르지 않은 구역은 숨긴다.
+export function labProjects(state) {
+  const top=state.tower?.highestFloor ?? 0, l=lab(state), coins=state.field?.coins ?? 0;
+  const busy=l?.task && nowMinutes(state)<l.task.ready;
+  return LAB_PROJECTS.filter(project=>project.startFloor<=Math.max(1,top)).map(project=>{
+    const needs=project.needs.map(need=>({name:need.name,ok:owned(state,need.ids)}));
+    const done=labResearched(state,project.id);
+    const active=l?.task?.id===project.id && !done;
+    const missing=needs.find(need=>!need.ok);
+    const blocked=done || active ? '' : missing ? missing.name+' 본보기가 필요해.' : busy ? '연구대가 비어야 해.' : coins<project.coins ? '연구비 동화 '+project.coins+'닢이 필요해.' : '';
+    return {project,kind:LAB_KIND_LABEL[project.kind],needs,done,active,blocked,minutes:researchMinutes(state,project)};
+  });
+}
+
+export function labDoneCount(state) {
+  return LAB_PROJECTS.filter(project=>labResearched(state,project.id)).length;
+}
+
+export function startResearch(state,id) {
+  const reason=labBlock(state);
+  if (reason) throw new Error(reason);
+  settle(state);
+  const view=labProjects(state).find(row=>row.project.id===id);
+  if (!view) throw new Error('아직 연구할 수 없는 과제야.');
+  if (view.done) throw new Error('이미 연구를 마쳤어.');
+  if (view.blocked) throw new Error(view.blocked);
+  const now=nowMinutes(state);
+  state.field.coins-=view.project.coins;
+  lab(state).task={id,at:now,ready:now+view.minutes};
+  return note(state,where(state)+'연구 시작 · '+view.project.result.name+' ('+view.kind+') · 연구비 '+view.project.coins+'닢');
+}
+
+export function cancelResearch(state) {
+  const reason=labBlock(state);
+  if (reason) throw new Error(reason);
+  settle(state);
+  const t=lab(state).task;
+  if (!t) throw new Error('진행 중인 연구가 없어.');
+  const project=labProjectById.get(t.id);
+  state.field.coins+=project.coins;
+  lab(state).task=null;
+  return note(state,where(state)+'연구 취소 · '+project.result.name+' · 연구비 '+project.coins+'닢을 돌려받았다');
 }

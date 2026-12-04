@@ -6,6 +6,7 @@ import {applyEnhanceCoinDiscount, partyAffinityPerks} from './affinity-perks.js'
 import {masterworkGearById, permanentStatBonus} from './specialty-catalog.js';
 import {weaponStockById} from './weapon-stock-catalog.js';
 import {gearBaseStats} from './gear-base-stats.js';
+import {labGearById} from './lab-data.js';
 
 const validStatKeys = new Set(STAT_FIELDS.map(f => f.key));
 const statLabel = new Map(STAT_FIELDS.map(f => [f.key, f.label]));
@@ -122,7 +123,7 @@ export function equipmentStatBonus(state, key) {
     const mult = wearStatMultiplier(wearMap?.[itemId]);
     if (mult <= 0) continue;
     let itemTotal = 0;
-    const innate = (masterworkGearById.get(itemId) || weaponStockById.get(itemId))?.baseStats?.[key] ?? gearBaseStats(itemId)?.[key];
+    const innate = (masterworkGearById.get(itemId) || weaponStockById.get(itemId) || labGearById.get(itemId))?.baseStats?.[key] ?? gearBaseStats(itemId)?.[key];
     if (Number.isInteger(innate) && innate > 0) itemTotal += innate;
     const bonus = enhancements?.[itemId]?.stats?.[key];
     if (Number.isInteger(bonus) && bonus > 0) itemTotal += bonus;
