@@ -114,7 +114,7 @@ export const ROOM_CROPS = Object.freeze(CROPS.map(([zoneId,name,resource])=>{
   return Object.freeze({
     zoneId, name, resource, amount, ripeAmount:ripe,
     seed:Object.freeze({id:'item.room.seed.'+key,name:name+' 씨앗',category:'재료',subcategory:'식재료·곡물',
-      description:'곁방의 밭이나 거점 화분에 심는 씨앗. 게임 시간 하루가 지나면 '+name+'을 거둘 수 있다.'}),
+      description:'곁방의 밭이나 거점 화분, 뒤뜰 텃밭에 심는 씨앗. 게임 시간 하루가 지나면 '+name+'을 거둘 수 있다.'}),
     crop:Object.freeze({id:'item.room.crop.'+key,name,category:'식품',subcategory:'보존식·간식',tags:['food'],
       effect:Object.freeze({resource,amount}),
       description:'곁방의 밭에서 거둔 작물. 먹으면 '+word+'을 '+amount+' 회복한다.'}),

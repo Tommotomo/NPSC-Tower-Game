@@ -59,7 +59,10 @@ import {patchNode} from './ui/hud-patch.js';
 import {actionButton as btn, drawerCloseButton, icon, escapeHTML as h, renderTabs, setActiveTab, tabsKeydown, themeLabel} from './ui/shared.js';
 import {focusControl} from './ui/select-field.js';
 import {captureWindowView, createPlayWindows, restoreWindowView} from './ui/play-windows.js';
-import {catNavBadge, catNavVisible, catWindowView, startCatNest} from './ui/cats.js';
+import {catNavBadge, catNavVisible, startCatNest} from './ui/cats.js';
+import {backyardWindowView, yardNavBadge} from './ui/yard.js';
+import {claimFetch, harvestAll, harvestPlot, plantSeed, waterAll, waterPlot} from './game/yard.js';
+import {feedNestCat, nestPlay} from './game/cats.js';
 import {renameCat} from './game/cats.js';
 
 const $ = id => document.getElementById(id);
@@ -82,7 +85,7 @@ const infoPanels = {
   character:['등반자 정보','room','OPERATOR FILE'],
   field:['의뢰 · 보급','stack','SUPPLY'],
   atlas:['자료 · 발견 도감','book','ATLAS'],
-  cat:['고양이','star','CAT'],
+  cat:['뒤뜰','star','YARD'],
 };
 const panels = {...infoPanels,map:['탐색 지도','git-branch','PATHWAY'],settings:['게임 설정',GAME_SETTINGS_ICON,'SYSTEM']};
 const playWindows = createPlayWindows(windowLayer,{
@@ -131,7 +134,7 @@ let shownSlot = null, draftTimer = null, draftDirty = false;
 const answerCache = createAnswerCache();
 const characterStart = createCharacterStart(tabStorage);
 const fieldTabs = new Set(['quests','news','shop','bag','craft']);
-let catSelected = null, catTab = 'owned';
+let catSelected = null, catTab = 'owned', yardTab = 'cats', yardPlot = 0;
 startCatNest();
 let fieldTab = 'quests', fieldFeedback = '', fieldCategories = {quests:'all', shop:'all', bag:'all', craft:'all'}, fieldBagItem = null, fieldShopItem = null;
 let fieldSearch = {shop:'', bag:''}, fieldUsableOnly = false, fieldSort = {shop:'default', bag:'default'}, mapSearch = '', mapSearchOpen = false;
@@ -725,7 +728,7 @@ function header() {
     navButtons = `
       <nav class="globalnav dossier-top-nav" aria-label="플레이 도구">${catNavVisible(state) ? `
         <button type="button" class="topbutton top-drawer-btn top-cat-btn" data-act="open-panel" data-id="cat" aria-haspopup="dialog" aria-controls="window-cat">
-          <span class="dossier-mono top-btn-code">CAT</span><span>고양이</span>${catNavBadge(state)}
+          <span class="dossier-mono top-btn-code">YARD</span><span>뒤뜰</span>${yardNavBadge(state) || catNavBadge(state)}
         </button>` : ''}
         <button type="button" class="topbutton top-drawer-btn" data-act="open-panel" data-id="journal" aria-haspopup="dialog" aria-controls="window-journal">
           <span class="dossier-mono top-btn-code">LOG</span><span>일지</span>
@@ -1087,7 +1090,7 @@ function renderInfoWindow(id,host,selectedCompanion) {
       break;
     }
     case 'atlas': body = atlasWindowView(state); break;
-    case 'cat': body = catWindowView(state,{selected:catSelected,tab:catTab}); break;
+    case 'cat': body = backyardWindowView(state,{tab:yardTab,selected:catSelected,list:catTab,plot:yardPlot}); break;
     default: return;
   }
   const previous = toolRender.get(host);
@@ -2079,7 +2082,10 @@ document.addEventListener('click',async event => {
       }
       if (button.dataset.fieldTab === 'bag') fieldBagItem = bagItem;
     }
-    return openPanel(id,button);
+    const opened = openPanel(id,button);
+    // 뒤뜰 창을 고양이 방으로 열면 고양이가 반긴다.
+    if (id === 'cat' && yardTab === 'cats') setTimeout(()=>sfx.play('meow'),120);
+    return opened;
   }
   if (action === 'model-settings') {sfx.play('click'); return openModelSettings(button);}
   if (action === 'open-model-onboarding') {
@@ -2479,12 +2485,32 @@ document.addEventListener('click',async event => {
   }
   if (fieldHost && action === 'kit-shop-item') return selectFieldShopItem(id,fieldHost);
   if (action === 'field-action') return transactField(button);
-  if (action === 'cat-select' || action === 'cat-tab') {
+  if (action === 'cat-select' || action === 'cat-tab' || action === 'yard-tab' || action === 'yard-plot') {
     if (action === 'cat-select') catSelected = id;
-    else catTab = id === 'all' ? 'all' : 'owned';
-    sfx.play('click');
+    else if (action === 'cat-tab') catTab = id === 'all' ? 'all' : 'owned';
+    else if (action === 'yard-tab') yardTab = ['cats','garden','lab'].includes(id) ? id : 'cats';
+    else yardPlot = Number(id) || 0;
+    const knownCat = action === 'cat-select' && !button.classList.contains('is-unknown');
+    sfx.play(knownCat || (action === 'yard-tab' && id === 'cats') ? 'meow' : 'click');
     const host = playWindows.get('cat');
     if (host) renderInfoWindow('cat',host);
+    return;
+  }
+  const yardChange = {
+    'yard-plant':next=>plantSeed(next,Number(id),button.dataset.seed),
+    'yard-water':next=>waterPlot(next,Number(id)),
+    'yard-harvest':next=>harvestPlot(next,Number(id)),
+    'yard-water-all':next=>waterAll(next),
+    'yard-harvest-all':next=>harvestAll(next),
+    'yard-fetch':next=>claimFetch(next),
+    'cat-feed-nest':next=>{const result=feedNestCat(next,id);if (!result.ok) throw new Error(result.reason);return result.note;},
+    'cat-nest-play':next=>{const result=nestPlay(next);if (!result.ok) throw new Error(result.reason);return result.note;},
+  }[action];
+  if (yardChange) {
+    let line = '';
+    const ok = await update(next => { line = yardChange(next) || ''; });
+    if (ok && line) showToast(action.startsWith('cat-') ? '고양이 방' : '뒤뜰', line);
+    sfx.play(action.startsWith('cat-') ? 'meow' : 'click');
     return;
   }
   if (action === 'cat-rename') {
@@ -2497,7 +2523,11 @@ document.addEventListener('click',async event => {
     sfx.play('click');
     return;
   }
-  if (action === 'discover-city') return chooseScene('discover',id,Number(button.dataset.turn));
+  if (action === 'discover-city') {
+    // 고양이를 데려가거나 둥지에 맡기거나 처음 데려올 때 운다.
+    if (/-cat-(?:take-|leave$|adopt-|feed)/u.test(id || '')) sfx.play('meow');
+    return chooseScene('discover',id,Number(button.dataset.turn));
+  }
   if (action === 'move') {
     const turn=Number(button.dataset.turn), slot=state?.id, from=state?.place;
     if (!canMove(id) || state.turn!==turn) return;

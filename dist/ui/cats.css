@@ -100,12 +100,12 @@
 }
 
 /* ---------------------------------------------------------------- 고양이 창 */
-.cat-window { display: flex; flex-wrap: wrap; gap: var(--ui-space-5, 20px); padding: var(--ui-space-4, 16px); }
+.cat-window { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px; }
 .cat-window.is-locked { display: block; }
-.cat-hero { flex: 1 1 260px; max-width: 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.cat-side { flex: 999 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.cat-hero { flex: 1 1 240px; max-width: 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.cat-side { flex: 999 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .cat-hero-stage {
-  position: relative; height: 140px;
+  position: relative; height: 124px;
   display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px;
   background:
     repeating-linear-gradient(90deg, var(--hatch-color, rgba(0, 0, 0, .04)) 0 16px, transparent 16px 32px) bottom / 100% 14px no-repeat,
@@ -119,52 +119,63 @@
 .cat-hero-badge[data-kind="active"] { background: var(--point, #d63f24); }
 .cat-hero-badge[data-kind="nest"] { background: var(--sub, #3d6d84); color: var(--sub-ink, #fff); }
 .cat-hero-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-.cat-hero-title strong { font-size: 22px; font-weight: 900; }
+.cat-hero-title strong { font-size: 18px; font-weight: 900; }
 .cat-hero-title span { font-size: var(--ui-type-label, 12px); color: var(--ink-muted, #69737e); }
 .cat-rename { display: flex; gap: 6px; }
 .cat-rename input {
-  flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; box-sizing: border-box;
+  flex: 1; min-width: 0; min-height: 32px; padding: 0 10px; box-sizing: border-box; border-radius: 0;
   border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: var(--bg-input, #fff); color: inherit; font: inherit;
 }
 .cat-btn {
-  min-height: 40px; padding: 6px 12px;
-  border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); border-radius: 4px;
-  background: var(--bg-panel, #fff); color: var(--ink-primary, #161a1e);
-  font: inherit; font-size: var(--ui-type-label, 12px); font-weight: 700; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; padding: 5px 11px; box-sizing: border-box;
+  border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); border-radius: 0;
+  background: var(--bg-elevated, #eef1f4); color: var(--ink-primary, #161a1e);
+  font: 700 11.5px/1.25 var(--field-type, inherit); text-align: left; cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease;
 }
-.cat-btn:hover:not(:disabled) { border-color: var(--point, #d63f24); color: var(--point, #d63f24); }
-.cat-btn:disabled { cursor: default; opacity: .62; }
-.cat-btn small { display: block; margin-top: 2px; font-weight: 400; color: var(--ink-muted, #69737e); }
+.cat-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-btn:hover:not(:disabled) { border-color: var(--point-border, var(--point, #d63f24)); background: var(--point-soft, rgba(214, 63, 36, .1)); }
+.cat-btn:disabled { cursor: not-allowed; border-color: var(--border-hair, rgba(24, 30, 36, .16)); color: var(--ink-muted, #69737e); }
+.cat-btn small {
+  flex: 0 1 auto; margin-left: auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10.5px; font-weight: 500; color: var(--ink-muted, #69737e);
+}
 .cat-bond-head, .cat-talent-head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--ui-type-label, 12px); }
 .cat-bond .cat-pips { margin-top: 6px; }
 .cat-bond .cat-pips i { height: 8px; }
 .cat-bond-marks { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--ui-type-meta, 11px); color: var(--ink-muted, #69737e); }
-.cat-talent { padding: 12px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff); }
-.cat-talent p { margin: 8px 0 0; font-size: var(--ui-type-body, 13px); line-height: 1.6; color: var(--ink-secondary, #3f4750); }
+.cat-talent { padding: 10px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff); }
+.cat-talent p { margin: 6px 0 0; font-size: var(--ui-type-label, 12px); line-height: 1.55; color: var(--ink-secondary, #3f4750); }
 .cat-family { padding: 1px 6px; border: 1px solid var(--sub-border, #3d6d84); color: var(--sub, #3d6d84); font-weight: 700; }
 .cat-food { margin: 0; font-size: var(--ui-type-label, 12px); line-height: 1.5; color: var(--ink-secondary, #3f4750); }
 .cat-food span { color: var(--ink-muted, #69737e); }
-.cat-section-title { margin: 0 0 8px; font-size: var(--ui-type-meta, 11px); font-weight: 800; letter-spacing: .08em; color: var(--ink-muted, #69737e); }
-.cat-action-list { display: flex; flex-direction: column; gap: 6px; }
-.cat-tabs { display: flex; border-bottom: 1px solid var(--border-hair, rgba(24, 30, 36, .12)); }
-.cat-tab {
-  min-height: 40px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none;
-  color: var(--ink-muted, #69737e); font: inherit; font-size: var(--ui-type-label, 12px); font-weight: 700; cursor: pointer;
+.cat-section-title { margin: 0 0 6px; font-size: var(--ui-type-meta, 11px); font-weight: 800; letter-spacing: .08em; color: var(--ink-muted, #69737e); }
+.cat-action-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cat-tabs {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .12)); background: var(--bg-input, #f6f7f8);
 }
-.cat-tab[aria-pressed="true"] { color: var(--ink-primary, #161a1e); border-bottom-color: var(--point, #d63f24); }
-.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 12px; }
-.cat-grid[data-tab="all"] { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.cat-tab {
+  min-height: 32px; padding: 4px; border: 0; border-radius: 0; background: none;
+  color: var(--ink-secondary, #3f4750); font: 700 var(--ui-type-label, 12px)/1.25 var(--field-type, inherit); cursor: pointer;
+}
+.cat-tab + .cat-tab { border-left: 1px solid var(--border-hair, rgba(24, 30, 36, .12)); }
+.cat-tab:hover { color: var(--ink-primary, #161a1e); background: var(--bg-elevated, #eef1f4); }
+.cat-tab[aria-pressed="true"] { background: var(--point-soft, rgba(214, 63, 36, .1)); color: var(--point-text, var(--point, #d63f24)); box-shadow: inset 0 -2px 0 var(--point, #d63f24); }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 8px; }
+.cat-grid[data-tab="all"] { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 4px; }
 .cat-card {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px;
-  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-panel, #fff); color: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px;
+  border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); border-radius: 0; background: var(--bg-panel, #fff); color: inherit;
   font: inherit; text-align: center; cursor: pointer;
 }
-.cat-card.is-selected { border: 2px solid var(--point, #d63f24); padding: 9px 5px; }
-.cat-card b { font-size: var(--ui-type-section, 14px); }
+.cat-card:hover { border-color: var(--border-strong, rgba(24, 30, 36, .26)); }
+.cat-card.is-selected { border-color: var(--point, #d63f24); background: var(--point-soft, rgba(214, 63, 36, .1)); box-shadow: inset 0 0 0 1px var(--point, #d63f24); }
+.cat-card b { font-size: var(--ui-type-label, 12px); }
 .cat-card small { font-size: var(--ui-type-meta, 11px); line-height: 1.3; color: var(--ink-muted, #69737e); }
 .cat-card .cat-card-family { color: var(--sub, #3d6d84); font-weight: 700; }
 .cat-card small[data-active="true"] { color: var(--point, #d63f24); }
-.cat-empty, .cat-note { margin: 12px 0 0; font-size: var(--ui-type-label, 12px); line-height: 1.6; color: var(--ink-muted, #69737e); }
+.cat-empty, .cat-note { margin: 8px 0 0; font-size: var(--ui-type-label, 12px); line-height: 1.6; color: var(--ink-muted, #69737e); }
 
 /* ---------------------------------------------------------------- 0층 둥지 방 */
 .cat-nest { flex: 1 1 100%; min-width: 0; }

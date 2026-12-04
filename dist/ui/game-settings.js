@@ -17,6 +17,7 @@ const sfxPreviews = [
   ['dice', '다이스'],
   ['questClaim', '보상'],
   ['use', '물약'],
+  ['meow', '고양이'],
 ];
 const combatSfxPreviews = [
   ['combatEncounter', '보스 조우', 'data-boss="true"'],

@@ -3,6 +3,7 @@ import {forestScenes, forestSideScenes} from './forest-encounters.js';
 import {gatheringSites, monsterSites} from './region-encounters.js';
 import {recordNpcFloorPassage} from './tower-npc-services.js';
 import {catFloorClear} from './cats.js';
+import {yardSeedOnClear} from './yard.js';
 import {spendJobPreparation} from './job-preparation.js';
 import {luckyHarvest} from './expedition-stats.js';
 import {changePlayResource,playResource} from './play-resources.js';
@@ -348,7 +349,7 @@ export function recordExpeditionEncounter(state, encounter) {
     if (earnedCoins>0 && Number.isSafeInteger((state.field?.coins ?? 0)+earnedCoins)) {
       state.field.coins=(state.field.coins ?? 0)+earnedCoins;
     }
-    if (encounter.completeFloor > 0) catNotes=[recordNpcFloorPassage(state,encounter.completeFloor),catFloorClear(state,encounter.completeFloor)].filter(Boolean).join(' · ');
+    if (encounter.completeFloor > 0) catNotes=[recordNpcFloorPassage(state,encounter.completeFloor),catFloorClear(state,encounter.completeFloor),yardSeedOnClear(state,encounter.completeFloor)].filter(Boolean).join(' · ');
     if (encounter.completeFloor === 100) state.tower.gate100Opened = true;
     recordFloorRoute(state,encounter);
   }

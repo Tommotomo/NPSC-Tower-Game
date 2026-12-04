@@ -5,6 +5,7 @@
 //   uses    오늘 쓴 재주 횟수 {day,counts:{고양이 id:횟수}}
 //   watched 아직 데려오지 않은 고양이를 지켜본 횟수 {고양이 id:{count,allyDay}}
 //   signs   구역 고양이의 흔적이 있는 층 {고양이 id:층}
+//   playDay 둥지 애교냥과 마지막으로 논 게임 날짜(없으면 아직 안 놀았다)
 import {CATS,catById,STARTER_CATS,CAT_FAMILIES,DRIED_ANCHOVY,BOND_STAGES,BOND_MAX} from './cat-data.js';
 import {TOWER_FLOORS,TOWER_LOOT} from './tower-db-data.js';
 import {CHEST_OUTCOME_LABEL,CHEST_SIGNS,ROOM_TYPE_LABEL} from './special-room-data.js';
@@ -91,6 +92,7 @@ export function validCats(c) {
       !Object.entries(c.uses.counts).every(([id,n])=>ids.has(id) && whole(n) && n<=10)) return false;
   if (!plain(c.watched) || !Object.entries(c.watched).every(([id,w])=>catById.has(id) && !ids.has(id) && plain(w) &&
       whole(w.count) && w.count<WATCH_GOAL && (w.allyDay===undefined || whole(w.allyDay)))) return false;
+  if (c.playDay!==undefined && !whole(c.playDay)) return false;
   if (!plain(c.signs)) return false;
   for (const entry of CATS.filter(e=>e.home.kind==='zone')) {
     const floor=c.signs[entry.id];
@@ -465,6 +467,74 @@ export function catActions(state) {
   const cat=activeCat(state);
   if (cat) out.push(feedAction(state,cat),...talentActions(state,cat));
   return out;
+}
+
+// ------------------------------------------------------------------ 뒤뜰 일과 둥지 돌보기
+// 함께 나가지 않은 고양이는 계열마다 정이 가장 높은 한 마리가 뒤뜰 일을 맡는다.
+export const DUTY_TEXT = Object.freeze({
+  fetch:'하루 한 번, 텃밭에 심어 본 씨앗 하나를 물어 온다',
+  hunter:'해충을 쫓는다 · 거둘 때 칸마다 1/4 확률로 작물 1개 더',
+  lap:'작물 곁에서 볕을 쬔다 · 제철 기간 6시간 늘어남',
+  lead:'밭을 순찰한다 · 물을 줄 때 성장이 3시간 더 앞당겨짐',
+  curious:'연구실 책상에 올라앉는다 · 연구실이 열리면 연구가 6시간 빨라진다',
+  charm:'0층에서 하루 한 번 동행 고양이와 놀아 준다 · 동행 고양이 정 +1',
+});
+
+export function catDuties(state) {
+  const c=cats(state);
+  const out={};
+  for (const family of Object.keys(CAT_FAMILIES)) out[family]=null;
+  if (!c) return out;
+  for (const entry of CATS) {
+    const rec=own(state,entry.id);
+    if (!rec || c.active?.id===entry.id) continue;
+    const bond=catBond(state,entry.id), best=out[entry.family];
+    if (!best || bond>best.bond) out[entry.family]={id:entry.id,name:catDisplayName(state,entry.id),sheet:entry.sheet,bond,family:entry.family};
+  }
+  return out;
+}
+
+// 0층 둥지에서는 둥지 고양이에게도 먹이를 준다. 창 버튼이라 턴을 쓰지 않는다.
+export function nestFeedState(state,id) {
+  const rec=own(state,id), entry=catById.get(id);
+  if (!rec) return {ok:false,reason:'데려온 고양이에게만 먹이를 줄 수 있어.'};
+  if (state.pendingReply) return {ok:false,reason:'진행 중인 장면을 먼저 마쳐 줘.'};
+  if (state.place!=='tower0') return {ok:false,reason:'둥지 고양이는 0층에 있을 때 먹이를 줄 수 있어.'};
+  if (rec.fedDay===today(state)) return {ok:false,reason:'오늘은 이미 먹었어. 내일 다시 줄 수 있어.'};
+  const food=owns(state,entry.food.id) ? entry.food : owns(state,DRIED_ANCHOVY.id) ? DRIED_ANCHOVY : null;
+  if (!food) return {ok:false,reason:'마른 멸치나 좋아하는 먹이('+entry.food.name+')가 필요해.'};
+  return {ok:true,food};
+}
+export function feedNestCat(state,id) {
+  const check=nestFeedState(state,id);
+  if (!check.ok) return check;
+  state.items[check.food.id]--;
+  const rec=own(state,id);
+  rec.fedDay=today(state);
+  const name=catDisplayName(state,id);
+  if (catBond(state,id)>=BOND_MAX) return {ok:true,note:josa(name,'이','가')+' '+josa(check.food.name,'을','를')+' 먹었다 · 정은 이미 단짝이다'};
+  rec.points++;
+  return {ok:true,note:josa(name,'이','가')+' '+josa(check.food.name,'을','를')+' 먹었다 · 정 +1 ('+catBond(state,id)+'/'+BOND_MAX+')'};
+}
+
+export function nestPlayState(state) {
+  const c=cats(state), duty=catDuties(state).charm;
+  if (!duty) return {ok:false,hidden:true,reason:'둥지에 애교냥 고양이가 있으면 동행 고양이와 놀아 준다.'};
+  if (!c?.active) return {ok:false,duty,reason:'함께 다니는 고양이가 있어야 해.'};
+  if (state.pendingReply) return {ok:false,duty,reason:'진행 중인 장면을 먼저 마쳐 줘.'};
+  if (state.place!=='tower0') return {ok:false,duty,reason:'0층 둥지에 있을 때만 놀 수 있어.'};
+  if (c.playDay===today(state)) return {ok:false,duty,reason:'오늘은 이미 실컷 놀았어.'};
+  return {ok:true,duty};
+}
+export function nestPlay(state) {
+  const check=nestPlayState(state);
+  if (!check.ok) return check;
+  const c=cats(state), rec=own(state,c.active.id), name=catDisplayName(state,c.active.id);
+  c.playDay=today(state);
+  const lead=josa(check.duty.name,'이','가')+' '+josa(name,'과','와')+' 둥지를 뛰어다니며 놀았다';
+  if (catBond(state,c.active.id)>=BOND_MAX) return {ok:true,note:lead+' · 정은 이미 단짝이다'};
+  rec.points++;
+  return {ok:true,note:lead+' · '+name+' 정 +1 ('+catBond(state,c.active.id)+'/'+BOND_MAX+')'};
 }
 
 // ------------------------------------------------------------------ 다른 시스템의 재주 고리

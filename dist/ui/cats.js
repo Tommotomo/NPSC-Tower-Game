@@ -2,7 +2,7 @@
 import {escapeHTML as h, actionButton} from './shared.js';
 import {cityActions} from '../game/city-exploration.js';
 import {
-  activeCat,BOND_STAGES,catNestState,catRoster,catSceneMood,DRIED_ANCHOVY,talentLeft,talentLimit,
+  activeCat,BOND_STAGES,catNestState,catRoster,catSceneMood,DRIED_ANCHOVY,josa,nestFeedState,talentLeft,talentLimit,
 } from '../game/cats.js';
 
 const SHEET_PATH = './assets/cats/';
@@ -87,11 +87,22 @@ function heroSection(state,row,nest) {
       <p>${h(known ? row.talent : row.where)}</p>
     </div>
     ${known ? `<p class="cat-food">좋아하는 먹이 · <b>${h(row.food.name)}</b>${row.fedToday ? ' · 오늘은 먹었다' : ''}<br><span>가방 · ${h(DRIED_ANCHOVY.name)} ×${nest.anchovies}</span></p>` : ''}
+    ${nestFeedButton(state,row,nest)}
   </section>`;
 }
 
-function actionsSection(state) {
-  const options=state.pendingReply ? [] : cityActions(state).filter(option=>option.id.includes('-cat-'));
+// 0층 둥지에서는 둥지 고양이에게도 먹이를 준다. 동행 고양이의 먹이는 원정 행동에 있다.
+function nestFeedButton(state,row,nest) {
+  if (!row.owned || row.active || !nest.atNest || state.place!=='tower0') return '';
+  const check=nestFeedState(state,row.id);
+  return `<button type="button" class="cat-btn cat-feed-nest" data-act="cat-feed-nest" data-id="${h(row.id)}"${check.ok ? '' : ` disabled title="${h(check.reason)}"`}>
+    <span>먹이 주기 · 정 +1</span><small>${h(check.ok ? check.food.name : check.reason)}</small></button>`;
+}
+
+function actionsSection(state,selected) {
+  const options=state.pendingReply ? [] : cityActions(state).filter(option=>option.id.includes('-cat-') &&
+    // 데려가기는 지금 고른 고양이 것만 보인다.
+    !(/-cat-take-/u.test(option.id) && !option.id.endsWith('-cat-take-'+selected)));
   if (!options.length) return '';
   return `<section class="cat-actions" aria-label="지금 할 수 있는 일">
     <h3 class="cat-section-title dossier-mono">지금 할 수 있는 일</h3>
@@ -234,16 +245,16 @@ export function startCatNest(doc=globalThis.document) {
   nestTimer=setInterval(()=>nestTick(doc),200);
 }
 
-export function catWindowView(state,{selected=null,tab='owned'}={}) {
+export function catWindowView(state,{selected=null,tab='owned',extra=''}={}) {
   const nest=catNestState(state);
   if (!nest.open) {
-    return `<div class="cat-window is-locked"><p class="cat-empty">녹종의 숲(1~10층) 원정을 마치면 0층 길드 옆에 고양이 둥지가 열린다. 숲에서 따라온 고양이 셋 가운데 하나를 데려갈 수 있다.</p></div>`;
+    return `<div class="cat-window is-locked"><p class="cat-empty">녹종의 숲(1~10층) 원정을 마치면 0층 길드 뒤편에 뒤뜰이 열린다. 고양이 방에서 숲에서 따라온 고양이 셋 가운데 하나를 데려갈 수 있다.</p></div>`;
   }
   const rows=catRoster(state);
   const pick=rows.find(row=>row.id===selected) || rows.find(row=>row.active) || rows.find(row=>row.owned) || rows[0];
   return `<div class="cat-window">
     ${nestRoom(rows,nest,pick.id)}
     ${heroSection(state,pick,nest)}
-    <div class="cat-side">${actionsSection(state)}${listSection(rows,pick.id,tab)}</div>
+    <div class="cat-side">${actionsSection(state,pick.id)}${extra}${listSection(rows,pick.id,tab)}</div>
   </div>`;
 }

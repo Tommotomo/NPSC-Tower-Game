@@ -31,6 +31,7 @@ export const SFX_CATALOG = [
   {id: 'combatSkill', label: '전투 기술 · 각성기'},
   {id: 'levelUp', label: '레벨업'},
   {id: 'jobAdvance', label: '전직 · 각성 상승'},
+  {id: 'meow', label: '고양이 울음'},
 ];
 
 const SFX_SET = new Set(SFX_CATALOG.map(item => item.id));
@@ -411,10 +412,102 @@ function coinClink(ctx, dest, start, baseFreq = 2900, gain = 0.14) {
   tone(ctx, dest, {type: 'triangle', start, duration: 0.12, freq: f * 2.13, gain: gain * 0.35, attack: 0.002});
 }
 
+// 고양이 울음. 톱니파 성대음을 두 포먼트(입 모양)로 걸러 ‘이→아→우’ 모음 이동을 만든다.
+// 곡선은 [길이 비율, 값] 점들이다. 열 가지 울음 가운데 하나를 고른다.
+export const MEOW_VARIANTS = [
+  {name: '냐옹', dur: 0.52, pitch: [[0, 560], [0.3, 760], [1, 470]], f1: [[0, 420], [0.35, 980], [1, 420]], f2: [[0, 2300], [0.4, 1600], [1, 850]]},
+  {name: '냥', dur: 0.22, pitch: [[0, 700], [0.4, 860], [1, 640]], f1: [[0, 500], [0.5, 950], [1, 600]], f2: [[0, 2400], [1, 1500]]},
+  {name: '아기 냐', dur: 0.34, pitch: [[0, 900], [0.35, 1180], [1, 880]], f1: [[0, 550], [0.4, 1100], [1, 700]], f2: [[0, 2700], [1, 1800]], gain: 0.26},
+  {name: '냐아아옹', dur: 0.95, pitch: [[0, 520], [0.18, 700], [0.55, 640], [1, 400]], f1: [[0, 400], [0.25, 950], [0.7, 850], [1, 380]], f2: [[0, 2200], [0.3, 1700], [0.7, 1400], [1, 800]], vibrato: 0.035},
+  {name: '냥?', dur: 0.38, pitch: [[0, 560], [0.5, 600], [1, 860]], f1: [[0, 450], [0.5, 900], [1, 700]], f2: [[0, 2100], [0.5, 1500], [1, 2000]]},
+  {name: '브르릇', dur: 0.36, pitch: [[0, 420], [0.6, 620], [1, 560]], f1: [[0, 380], [1, 700]], f2: [[0, 1500], [1, 1900]], trill: 26, breath: 0.015, gain: 0.24},
+  {name: '므엉', dur: 0.6, pitch: [[0, 300], [0.3, 380], [1, 240]], f1: [[0, 380], [0.4, 720], [1, 350]], f2: [[0, 1500], [0.4, 1100], [1, 700]], gain: 0.36},
+  {name: '냥냥', dur: 0.2, pitch: [[0, 680], [0.4, 820], [1, 620]], f1: [[0, 480], [0.5, 900], [1, 560]], f2: [[0, 2300], [1, 1400]], repeat: 0.27},
+  {name: '골골 냐', dur: 0.42, pitch: [[0, 600], [0.3, 780], [1, 520]], f1: [[0, 450], [0.4, 950], [1, 480]], f2: [[0, 2200], [0.4, 1600], [1, 900]], purr: 0.6},
+  {name: '하품 냐아', dur: 0.75, pitch: [[0, 820], [0.25, 700], [1, 330]], f1: [[0, 650], [0.3, 1100], [1, 420]], f2: [[0, 1900], [0.5, 1300], [1, 700]], breath: 0.035, gain: 0.24},
+];
+
+function curve(param, t0, dur, points, scale = 1) {
+  param.setValueAtTime(Math.max(20, points[0][1] * scale), t0);
+  for (const [at, value] of points.slice(1)) param.linearRampToValueAtTime(Math.max(20, value * scale), t0 + at * dur);
+}
+
+function meowVoice(ctx, dest, fx, noiseBuffer, v, start, scale) {
+  const t0 = ctx.currentTime + start;
+  const dur = v.dur * jitter(1, 0.08);
+  const tEnd = t0 + dur;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  curve(osc.frequency, t0, dur, v.pitch, scale);
+  // 떨림: 짧은 간격으로 음높이를 조금씩 흔든다.
+  if (v.vibrato || v.trill) {
+    const rate = v.trill || 6, depth = v.trill ? 0.07 : v.vibrato;
+    const steps = Math.floor(dur * rate * 2);
+    for (let k = 1; k < steps; k++) {
+      const at = t0 + (k / (rate * 2));
+      if (at >= tEnd) break;
+      const base = v.pitch.reduce((acc, [p, f]) => (p * dur <= at - t0 ? f : acc), v.pitch[0][1]);
+      osc.frequency.linearRampToValueAtTime(Math.max(20, base * scale * (1 + (k % 2 ? depth : -depth))), at);
+    }
+  }
+  const amp = ctx.createGain();
+  const gain = (v.gain ?? 0.3) * jitter(1, 0.1);
+  amp.gain.setValueAtTime(0.0001, t0);
+  amp.gain.linearRampToValueAtTime(gain, t0 + Math.min(0.05, dur * 0.2));
+  if (v.purr) {
+    // 골골: 앞부분에 빠른 음량 떨림을 깐다.
+    for (let k = 0; k < 8; k++) {
+      const at = t0 + 0.05 + k * 0.035;
+      amp.gain.linearRampToValueAtTime(gain * (k % 2 ? 1 : 1 - v.purr), at);
+    }
+  }
+  amp.gain.linearRampToValueAtTime(gain * 0.85, t0 + dur * 0.7);
+  amp.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+  const mix = ctx.createGain();
+  mix.gain.value = 1;
+  for (const [points, q, level] of [[v.f1, 5, 1], [v.f2, 7, 0.55]]) {
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    curve(band.frequency, t0, dur, points, Math.sqrt(scale));
+    band.Q.setValueAtTime(q, t0);
+    const lvl = ctx.createGain();
+    lvl.gain.value = level;
+    osc.connect(band);
+    band.connect(lvl);
+    lvl.connect(mix);
+  }
+  const soften = ctx.createBiquadFilter();
+  soften.type = 'lowpass';
+  soften.frequency.setValueAtTime(4200, t0);
+  soften.Q.setValueAtTime(0.7, t0);
+  mix.connect(soften);
+  soften.connect(amp);
+  routeWithReverb(ctx, amp, dest, fx, {room: 0.12});
+  osc.start(t0);
+  osc.stop(tEnd + 0.03);
+  if (v.breath) {
+    noiseBurst(ctx, dest, noiseBuffer, {start, duration: dur, gain: v.breath, attack: 0.04, freq: 3200, q: 0.9, room: 0.05, fx});
+  }
+}
+
+function meow(ctx, dest, fx, noiseBuffer, {variant} = {}) {
+  const index = Number.isInteger(variant) && variant >= 0 && variant < MEOW_VARIANTS.length
+    ? variant : Math.floor(Math.random() * MEOW_VARIANTS.length);
+  const v = MEOW_VARIANTS[index];
+  const scale = jitter(1, 0.07);
+  meowVoice(ctx, dest, fx, noiseBuffer, v, 0, scale);
+  if (v.repeat) meowVoice(ctx, dest, fx, noiseBuffer, v, v.repeat, scale * 1.06);
+  return index;
+}
+
 function synthesize(ctx, dest, fx, id, options = {}) {
   const noiseBuffer = fx.pinkNoise;
   const whiteNoise = fx.whiteNoise;
   switch (id) {
+    case 'meow': {
+      meow(ctx, dest, fx, noiseBuffer, options);
+      return;
+    }
     case 'click': {
       // Short, dry tactical switch tick.
       noiseBurst(ctx, dest, noiseBuffer, {duration: 0.014, gain: 0.22, attack: 0.001, freq: jitter(2500, 0.08), q: 2.2});

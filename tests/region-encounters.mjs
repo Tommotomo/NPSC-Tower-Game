@@ -7,6 +7,7 @@ import {expeditionScene, gatheringEncounters, seasonalFloorForZone, sideExpediti
 import {gatheringSites, monsterSites} from '../dist/game/region-encounters.js';
 import {advanceScene, finishScene} from '../dist/game/reply-turn.js';
 import {TOWER_LOOT, TOWER_MONSTERS, TOWER_ZONES, floorByNumber, lootInZone, searchTowerAtlas} from '../dist/game/tower-db.js';
+import {zoneSeed} from '../dist/game/yard-data.js';
 
 function depart() {
   const state = createGame({name:'가람'});
@@ -64,7 +65,9 @@ test('walk the 19 regions, handle all 57 optional species, and gather all 38 mat
       stageCityEncounter(state,harvest);
       const receipt = state.log.at(-1);
       assert.ok(receipt.text.includes(material.source));
-      assert.deepEqual(receipt.towerRewards,[{id:material.id,name:material.name,quantity:1}]);
+      assert.deepEqual(receipt.towerRewards[0],{id:material.id,name:material.name,quantity:1});
+      // 채집지마다 1/3 확률로 그 구역 텃밭 씨앗이 함께 나온다.
+      assert.ok(receipt.towerRewards.slice(1).every(item=>item.id===zoneSeed(material.zoneId).id && item.quantity===1));
       assert.equal(state.items[material.id],count+1);
       assert.throws(()=>stageCityEncounter(state,harvest));
       assert.equal(state.items[material.id],count+1);
