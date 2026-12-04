@@ -11,13 +11,18 @@ import {LAB_PROJECTS} from '../game/lab-data.js';
 import {GARDEN_CROPS,YARD_LAB_FLOOR} from '../game/yard-data.js';
 
 const ART = './assets/yard/';
-// 텃밭 그림(264×168)의 밭 자리. 2배로 그린다. 앞의 네 칸부터 쓴다.
-const BEDS = [[6,94],[58,94],[6,124],[58,124],[110,94],[110,124],[162,94],[162,124]];
+// 텃밭 그림(276×168, Little Dreamyland 타일로 만든 뒤뜰)의 밭 자리. 2배로 그리고 창 안에 통째로 보인다.
+// 흙밭에 밭 8칸(4×2)이 들어간다. 지금은 앞의 네 칸(왼쪽 두 줄)을 쓰고, 늘어나면 오른쪽 칸이 열린다.
+// 밭 한 칸은 고랑 흙 세 칸(48×16)이고, 작물 셋이 그 위에 선다.
+const BEDS = [[31,96],[85,96],[31,136],[85,136],[139,96],[193,96],[139,136],[193,136]];
 // 뒤뜰 일을 맡은 고양이가 앉는 자리(2배 좌표).
 const DUTY_SPOTS = {
-  fetch:[372,132,1],lead:[180,116,0],hunter:[416,236,7],lap:[244,262,0],curious:[476,100,0],charm:[68,116,7],
+  fetch:[10,212,6],lead:[512,212,2],hunter:[10,278,6],lap:[512,278,2],curious:[150,124,0],charm:[300,124,0],
 };
-const CROP_ROWS = GARDEN_CROPS.length;
+// 작물 그림: Fantasy Crops 시트(224×128). 16px 칸, 한 줄에 작물 둘(각 7칸: 자라는 5단계 · 시듦 · 거둔 모습).
+// 우리 작물(GARDEN_CROPS 순서) → 시트의 작물 번호(0~15, 줄마다 왼쪽·오른쪽).
+const CROP_ART = [9,8,0,11,2,7,14,6,13,5,15,12,3,8,4,1,10,11,12,1,14,7];
+const STAGE_FRAME = [0,1,3,4];
 
 function span(minutes) {
   const m=Math.max(0,Math.round(minutes));
@@ -27,9 +32,13 @@ function span(minutes) {
   return Math.max(1,mi)+'분';
 }
 
+// stage 0~3은 자라는 단계, 'item'은 거둔 모습(씨앗 주머니에 쓴다).
 function cropSprite(crop,stage,className='') {
   const size=className.includes('is-big') ? 64 : 32;
-  return `<span class="yard-crop${className ? ' '+className : ''}" aria-hidden="true" style="width:${size}px;height:${size}px;background-image:url('${ART}crops.png');background-size:${size*4}px ${CROP_ROWS*size}px;background-position:${-stage*size}px ${-crop.row*size}px"></span>`;
+  const art=CROP_ART[crop.row] ?? 0;
+  const frame=stage==='item' ? 6 : STAGE_FRAME[Math.max(0,Math.min(3,stage))];
+  const col=(art%2)*7+frame, row=Math.floor(art/2);
+  return `<span class="yard-crop${className ? ' '+className : ''}" aria-hidden="true" style="width:${size}px;height:${size}px;background-image:url('${ART}crops.png');background-size:${size*14}px ${size*8}px;background-position:${-col*size}px ${-row*size}px"></span>`;
 }
 
 // 상단 메뉴 배지: 거둘 칸이 있으면 그 수.
@@ -77,7 +86,7 @@ function dutySection(state) {
 // ---------------------------------------------------------------- 텃밭
 function bedMarkup(plot,selected) {
   const [x,y]=BEDS[plot.index];
-  const crops=plot.empty ? '' : [0,1,2].map(n=>`<span class="yard-bed-plant" style="left:${4+n*24}px">${cropSprite(plot.crop,plot.stage)}</span>`).join('');
+  const crops=plot.empty ? '' : [0,1,2].map(n=>`<span class="yard-bed-plant" style="left:${n*32}px">${cropSprite(plot.crop,plot.stage)}</span>`).join('');
   const label=plot.empty ? '빈 칸' : plot.crop.name+(plot.ready ? ' · 다 자람' : ' · '+Math.round(plot.progress*100)+'%');
   const flag=plot.empty ? '' : plot.ready
     ? `<span class="yard-bed-flag" data-kind="${plot.inSeason ? 'season' : 'ready'}">${plot.inSeason ? '제철' : '수확'}</span>`
@@ -145,7 +154,7 @@ function seedSection(state,plot,block) {
   const canPlant=plot?.empty && !block;
   const hint=plot?.empty ? (plot.index+1)+'번 칸에 심는다' : '빈 칸을 고르면 심을 수 있다';
   const list=bag.length ? `<div class="yard-seeds">${bag.map(({crop,count})=>`<button type="button" class="yard-seed" data-act="yard-plant" data-id="${plot?.index ?? 0}" data-seed="${h(crop.seedId)}"${canPlant ? '' : ` disabled title="${h(block || hint)}"`}>
-      ${cropSprite(crop,3,'is-small')}<span><b>${h(crop.name)} ×${count}</b><small>${h(span(crop.grow)+' · '+crop.use)}</small></span></button>`).join('')}</div>`
+      ${cropSprite(crop,'item','is-small')}<span><b>${h(crop.name)} ×${count}</b><small>${h(span(crop.grow)+' · '+crop.use)}</small></span></button>`).join('')}</div>`
     : '<p class="yard-empty">씨앗이 없다 · 탑의 층 첫 공략과 채집에서 줍는다.</p>';
   return `<section class="yard-block" aria-label="씨앗 주머니">
     <h3 class="yard-head">씨앗 주머니 ${chip(bag.length+'종')}<span class="yard-head-note">· ${h(hint)}</span></h3>${list}
@@ -170,7 +179,7 @@ function gardenView(state,selected) {
     </div>
     <div class="yard-pane">
       ${block ? `<p class="yard-notice" data-kind="blocked">${h(block)}</p>` : ''}
-      <section class="cat-nest yard-field" aria-label="텃밭">
+      <section class="cat-nest yard-field yard-garden-scene" aria-label="텃밭">
         <div class="cat-nest-scroll"><div class="cat-nest-stage" style="background-image:url('${ART}garden.png')">
           ${plots.map(plot=>bedMarkup(plot,pick)).join('')}
           ${dutyCats(state)}

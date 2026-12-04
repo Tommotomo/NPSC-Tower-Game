@@ -253,15 +253,16 @@ function rosterSection(rows,selected,tab,species) {
 }
 
 // ---------------------------------------------------------------- 0층 둥지 방
-// 방 그림은 264×168 픽셀아트를 2배(528×336)로 깐다. 동물 그림도 2배라 픽셀 밀도가 같다.
-const NEST_W = 528, NEST_MOVERS = 6;
-// 앞의 여섯 자리는 돌아다니는 고양이의 출발점, 나머지는 가구 위 자리다(바구니·캣타워·방석·상자…).
-const NEST_SPOTS = [[200,190],[300,230],[140,250],[360,180],[260,262],[80,262],
-  [56,196],[456,196],[124,168],[340,136],[472,100],[230,220],[400,250],[30,150],[170,150],[310,160],[100,220],[380,262]];
-// 강아지 방: 개집 문 앞·바구니·방석·러그·상자 앞.
-const DOG_SPOTS = [[200,190],[300,230],[140,250],[360,180],[260,262],[80,262],
-  [446,192],[124,200],[124,168],[230,214],[300,250],[330,160],[180,200],[380,250],[100,262],[260,180],[30,180],[410,262]];
-const NEST_AREA = {x0:16,x1:420,y0:132,y1:262};
+// 방 그림은 276×168 픽셀아트를 2배(552×336)로 깔아 창 폭을 꽉 채운다. 동물 그림도 2배라 픽셀 밀도가 같다.
+const NEST_W = 552, NEST_MOVERS = 6;
+// 앞의 여섯 자리는 돌아다니는 아이들의 출발점이라 큰방(걷는 구역) 안에 둔다. 나머지는 러그·소파·침대 위와 쪽방이다.
+// 방 그림(276×168, 2배로 보임) 위 자리. 값은 32px 칸의 왼쪽 위이고, 발끝은 그림 좌표로 ((x+16)/2, (y+34)/2)다.
+// 고양이 방: 서재 러그·책상 옆·문 앞, 칸막이 너머 쉼터 러그·낮은 소파·침대 위.
+const NEST_SPOTS = [[192,200],[238,216],[118,152],[256,116],[298,240],[170,260],[432,192],[466,200],[506,52],[374,64],[46,212],[406,240],[234,256],[118,104],[384,160],[106,216],[462,252],[298,140]];
+// 강아지 방: 쪽방 러그·침대 옆, 큰방 러그·책장 앞·문 앞·구석.
+const DOG_SPOTS = [[302,220],[372,216],[260,112],[328,112],[402,120],[436,196],[96,196],[62,108],[126,140],[462,88],[492,160],[256,260],[320,264],[398,260],[62,260],[504,116],[208,180],[28,240]];
+// 혼자 거니는 아이들은 칸막이를 넘지 않게 큰방 바닥에서만 걷는다.
+const NEST_AREAS = {cat:{x0:106,x1:312,y0:84,y1:260},dog:{x0:234,x1:508,y0:92,y1:260}};
 
 // 함께 나간 고양이는 둥지에 없다. 등반자가 둥지에 있으면 같이 있다.
 function nestRows(rows,nest) {
@@ -280,7 +281,7 @@ function nestRoom(rows,nest,selected,species) {
       ${catSprite(row.sheet,{size:32,pose:'sit',dir:0,className:'cat-nest-sprite'})}<span class="cat-nest-name" aria-hidden="true">${h(row.name)}</span>
     </button>`;
   }).join('');
-  const note=list.length ? `눌러서 고르기 · 방에 ${list.length}마리`
+  const note=list.length ? `총 ${list.length}마리`
     : rows.some(row=>row.owned) ? `둥지 ${word}는 모두 함께 나가 있다` : `아직 ${SPECIES[species].room}이 비어 있다`;
   return `<section class="cat-nest" data-species="${species}" aria-label="0층 ${h(SPECIES[species].room)}">
     <div class="cat-nest-scroll"><div class="cat-nest-stage" style="background-image:url('${ROOM_PATH}${ROOM_ART[species]}')">
@@ -327,7 +328,8 @@ function nestTick(doc) {
     const id=el.dataset.nestCat;
     let m=nestMotion.get(id);
     if (!m) {
-      const x=parseFloat(el.style.left) || NEST_AREA.x0, y=parseFloat(el.style.top) || NEST_AREA.y0;
+      const area=NEST_AREAS[el.closest('[data-species]')?.dataset.species] || NEST_AREAS.cat;
+      const x=parseFloat(el.style.left) || area.x0, y=parseFloat(el.style.top) || area.y0;
       m={fromX:x,fromY:y,x,y,start:now,dur:0,dir:0,pose:'sit',until:now+400+Math.random()*3000};
       nestMotion.set(id,m);
     }
@@ -352,8 +354,9 @@ function nestTick(doc) {
       m.until=now+2500+Math.random()*5000;
       nestPose(el,'sit',m.dir);
     } else if (Math.random()<.6) {
-      const x=NEST_AREA.x0+Math.random()*(NEST_AREA.x1-NEST_AREA.x0);
-      const y=NEST_AREA.y0+Math.random()*(NEST_AREA.y1-NEST_AREA.y0);
+      const area=NEST_AREAS[el.closest('[data-species]')?.dataset.species] || NEST_AREAS.cat;
+      const x=area.x0+Math.random()*(area.x1-area.x0);
+      const y=area.y0+Math.random()*(area.y1-area.y0);
       const dur=Math.hypot(x-m.x,y-m.y)/48*1000;
       Object.assign(m,{fromX:m.x,fromY:m.y,x,y,start:now,dur,dir:nestDir(x-m.x,y-m.y),pose:'walk',until:now+dur});
       nestPose(el,'walk',m.dir);

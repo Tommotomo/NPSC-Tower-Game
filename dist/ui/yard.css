@@ -3,13 +3,13 @@
 /* 텃밭 */
 .yard-field .cat-nest-stage { background-color: #94bf5c; }
 .yard-bed {
-  position: absolute; width: 88px; height: 40px; padding: 0; border: 0; cursor: pointer;
-  background-position: 0 0; background-size: 88px 80px; background-repeat: no-repeat; image-rendering: pixelated;
+  position: absolute; width: 96px; height: 32px; padding: 0; border: 0; cursor: pointer;
+  background-color: transparent; background-position: 0 0; background-size: 96px 64px; background-repeat: no-repeat; image-rendering: pixelated;
 }
-.yard-bed[data-wet="true"] { background-position: 0 -40px; }
+.yard-bed[data-wet="true"] { background-position: 0 -32px; }
 .yard-bed:hover { filter: brightness(1.08); }
 .yard-bed.is-selected, .yard-bed:focus-visible { outline: 2px solid var(--point, #d63f24); outline-offset: 2px; }
-.yard-bed-plant { position: absolute; top: -6px; width: 32px; height: 32px; pointer-events: none; }
+.yard-bed-plant { position: absolute; top: -8px; width: 32px; height: 32px; pointer-events: none; }
 .yard-crop { display: inline-block; flex: none; vertical-align: middle; background-repeat: no-repeat; image-rendering: pixelated; }
 .yard-crop.is-big { background-color: #85583a; box-shadow: inset 0 -10px 0 #6f4730; }
 .yard-bed-no {
@@ -119,7 +119,13 @@ html[data-theme="day"] .yard-window {
 .yard-pane .cat-nest-scroll { width: 100%; height: 264px; display: flex; justify-content: center; overflow: hidden; }
 .yard-pane .cat-nest-stage { flex: none; margin-top: -64px; }
 .yard-pane .yard-lab-scene .cat-nest-scroll { height: 210px; }
+/* 텃밭은 잘라 내지 않고 통째로 보인다. 그림보다 창이 넓으면 양옆은 풀빛으로 채운다. */
+.yard-pane .yard-garden-scene .cat-nest-scroll { height: 368px; background: #b0c25a; }
+.yard-pane .yard-garden-scene .cat-nest-stage { width: 552px; height: 368px; margin-top: 0; background-size: 552px 368px; background-color: #b0c25a; }
 .yard-pane .yard-lab-scene .cat-nest-stage { margin-top: -56px; }
+/* 고양이·강아지 방: 위에서 내려다본 방 그림(552×336)이 창 폭을 꽉 채운다. 남는 바탕은 방 테두리 나무색. */
+.yard-pane .cat-nest[data-species] .cat-nest-scroll { height: 336px; background: #9e7565; }
+.yard-pane .cat-nest[data-species] .cat-nest-stage { width: 552px; margin-top: 0; background-size: 552px 336px; background-color: #9e7565; }
 
 .yard-label { font: 700 10px/1 var(--dossier-font, inherit); letter-spacing: .06em; color: var(--ink-muted, #69737e); }
 .yard-head { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 800; flex-wrap: wrap; }

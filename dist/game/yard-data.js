@@ -43,7 +43,7 @@ export const yardItems = Object.freeze(YARD_ZONE_CROPS.flatMap(crop=>[crop.seed,
 
 const lootById = new Map(TOWER_LOOT.map(item=>[item.id,item]));
 
-// 작물 그림의 모양. 그림 시트(assets/yard/crops.png)는 GARDEN_CROPS 순서대로 한 줄씩이다.
+// 작물 그림의 모양. 그림은 assets/yard/crops.png(Fantasy Crops 시트)이고, 어느 칸을 쓸지는 ui/yard.js의 CROP_ART가 정한다.
 const SHAPES = {
   Z01:'herb',Z02:'cress',Z03:'root',Z04:'mushroom',Z05:'root',Z06:'herb',Z07:'grass',Z08:'root',
   Z09:'cactus',Z10:'grain',Z11:'seaweed',Z12:'flower',Z13:'bush',Z14:'moss',Z15:'root',Z16:'fruit',

@@ -322,6 +322,8 @@ node scripts/compare-prompts.mjs --tokenizer ./node_modules/.cache/prompt-tokeni
 - `dist/game-app.js`와 `dist/ui`는 등반 장면과 일지·동반자·등반자·탐색 지도 패널을 표시한다. 지도에서 살펴보는 지점과 현재 위치를 따로 보관한다.
 - `dist/ui/scene`에서 씬뷰어의 아이콘·디자인 토큰·시스템 CSS를 재사용한다. 아이템명·설명과 지도·장소 캡션은 `dist/assets/fonts`의 갈무리11을 사용한다. 배포 라이선스는 같은 폴더의 `Galmuri-OFL.txt`에 있다.
 - 고양이 그림은 `dist/assets/cats`의 Tiny Cat 시트(64×512px, 16px 프레임, 8방향)를 쓴다. `dist/game/cat-data.js`에 18마리 명부와 프레임 지도가, `cats.js`에 둥지·정·재주 규칙이, `dist/ui/cats.js`·`cats.css`에 장면 띠와 고양이 창이 있다.
+- 뒤뜰 텃밭 배경은 Little Dreamyland(Starmixu & Utaskuas, 비상업 이용·출처 표기 조건) 타일로, 작물은 apsyll의 Fantasy Crops 시트로 만들었다. Assets from Little Dreamyland by Starmixu & Utaskuas.
+- 고양이 방·강아지 방 그림은 Otterisk의 Hana Caraka - Fantasy Interior [sample] 소품으로 꾸민 완성 그림만 넣었다(원본 시트는 재배포하지 않는다).
 - 가방·장비·상점·수첩의 픽셀아트는 원본 비율을 유지하고 가로와 세로를 각각 16px의 배수로 표시한다. 작은 아이콘은 16×16px, 아이템 슬롯은 32×32px로 지정하고 `image-rendering: pixelated`를 적용한다.
 - `model`에는 에셋 DB 스키마·시드, 연습층 SQL, 브라우저 세이브와 DB 필드의 대응표가 있다.
 
