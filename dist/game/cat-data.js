@@ -39,7 +39,7 @@ export const CATS = Object.freeze([
   cat('cheese','치즈','귤빛 줄무늬','cat/StripedVanilla','fetch','부산스럽다','채집할 때 1/6 확률로 재료 1개를 더 찾는다. 행운 보정과 따로 굴린다.',null,food(town('honey-fruit'),'꿀 절임 건과'),{kind:'starter',place:'tower0',label:'녹종의 숲 · 첫 고양이'}),
   cat('mackerel','고등어','회색 줄무늬','cat/StripedGrey','hunter','예민하다','기습 직전에 웅크려 알린다. 그 관찰에서는 선제공격을 받지 않는다.',1,food(town('smoked-jerky'),'훈제 어포'),{kind:'starter',place:'tower0',label:'녹종의 숲 · 첫 고양이'}),
   cat('calico','삼색이','삼색','cat/Calico1','lap','느긋하다','원정 야영식을 먹을 때 HP +2.',null,food(town('barley-ration'),'겨울보리 건빵'),{kind:'starter',place:'tower0',label:'녹종의 숲 · 첫 고양이'}),
-  cat('coal','연탄','검정','cat/SolidMidnight','charm','사람을 좋아한다','안전한 곳에서 「같이 논다」(15분). 동행 동료 한 명과 현장 사건 2점.',1,food(town('warm-stew'),'보온 국병'),{kind:'town',place:'tower0',label:'0층 마른 우물 광장'}),
+  cat('coal','연탄','검은 턱시도','cat/TuxedoMidnight','charm','사람을 좋아한다','안전한 곳에서 「같이 논다」(15분). 동행 동료 한 명과 현장 사건 2점.',1,food(town('warm-stew'),'보온 국병'),{kind:'town',place:'tower0',label:'0층 마른 우물 광장'}),
   cat('bell','방울','흰','cat/SolidWhite','lap','얌전하다','곁방의 쉼터·샘에서 쉴 때 MP를 최대치의 10%만큼 더 회복한다.',null,food(town('chamomile-tea'),'캐모마일 찻잎'),{kind:'town',place:'bellgate',label:'종문성 맷돌골'}),
   cat('rust','녹','밤색','cat/SolidRed','lead','고집이 세다','층을 공략할 때 쌓이는 환경 피로 −1.',3,food(town('barley-ration'),'겨울보리 건빵'),{kind:'town',place:'redforge',label:'노을쇠 대장간 골목'}),
   cat('gull','갈매','회색','cat/SolidGrey','fetch','넉살 좋다','층을 공략하면 그 구역 지역 재료 1개를 물어 온다.',1,food('item.floor-river-fish','여울 물고기'),{kind:'town',place:'sailport',label:'돛나루 잔교'}),
@@ -51,7 +51,7 @@ export const CATS = Object.freeze([
   cat('frost','서리넋','그림자','cat/SolidVoid','curious','수수께끼 같다','곁문이 있는 층에 도착하면 방 종류를 미리 알려 준다.',null,food('loot.Z08.1','빙심 지방'),{kind:'zone',zone:'Z08',label:'장례빙하 · 71~80층'}),
   cat('pumpkin','호박','살구빛 줄무늬','cat/StripedFawn','curious','겁 없다','수상한 방에서 상자의 겉을 1분 만에 한 번 더 살핀다.',1,food(town('honey-fruit'),'꿀 절임 건과'),{kind:'zone',zone:'Z09',label:'해시계 사막 · 81~90층'}),
   cat('tangerine','귤','벵골 무늬','cat/Bengal','hunter','장난꾸러기','미믹이 깨어날 때 먼저 덮쳐 선제 물기를 막는다.',null,food(town('barley-ration'),'겨울보리 건빵'),{kind:'zone',zone:'Z10',label:'백야의 성채 · 91~100층'}),
-  cat('sumi','먹선','흑백 턱시도','cat/TuxedoMidnight','fetch','깔끔하다','안전한 곳에서 「먹선이 물어 온 것 보기」. 지나온 구역의 지역 재료 1개.',1,food('item.room.crop.z14','먹이끼'),{kind:'zone',zone:'Z14',label:'빗글씨 서고 · 131~140층'}),
+  cat('sumi','먹선','흑백 두 빛깔','cat/BicolorMidnight','fetch','깔끔하다','안전한 곳에서 「먹선이 물어 온 것 보기」. 지나온 구역의 지역 재료 1개.',1,food('item.room.crop.z14','먹이끼'),{kind:'zone',zone:'Z14',label:'빗글씨 서고 · 131~140층'}),
   cat('cotton','솜사탕','랙돌','cat/RagdollFawn','charm','애교가 많다','「달래기」(15분). 호감도가 0 미만인 동행 동료와 현장 사건 2점.',1,food('loot.Z17.1','설탕날개'),{kind:'zone',zone:'Z17',label:'긴 식탁의 영지 · 161~170층'}),
   cat('oldstar','옛별','은빛 포인트','cat/PointedSilver','curious','옛날 이야기를 좋아한다','수상한 방의 상자 정밀 조사를 15분에 끝낸다.',1,food(town('pure-water'),'정제수'),{kind:'zone',zone:'Z18',label:'별닻 천문대 · 171~180층'}),
 ]);
