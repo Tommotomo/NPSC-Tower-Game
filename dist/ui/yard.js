@@ -35,7 +35,8 @@ function cropSprite(crop,stage,className='') {
 // 상단 메뉴 배지: 거둘 칸이 있으면 그 수.
 export function yardNavBadge(state) {
   const ready=yardOpen(state) ? gardenReadyCount(state)+(labOpen(state) && labBench(state)?.done ? 1 : 0) : 0;
-  return ready ? `<span class="top-cat-badge dossier-mono" aria-label="뒤뜰에서 마무리할 일 ${ready}개">${ready}</span>` : '';
+  // 의뢰·보급 버튼과 같은 네모 두 자리 배지.
+  return ready ? `<span class="top-sup-badge dossier-mono" data-game-number="yard:count" data-game-value="${ready}" data-game-pad="2" aria-label="뒤뜰에서 마무리할 일 ${ready}개">${String(ready).padStart(2,'0')}</span>` : '';
 }
 
 const chip = (text,tone='')=>`<span class="yard-chip"${tone ? ` data-tone="${tone}"` : ''}>${h(text)}</span>`;

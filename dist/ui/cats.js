@@ -68,7 +68,7 @@ export function catNavBadge(state) {
   const cat=activeCat(state);
   if (!cat || talentLimit(state,cat.id)===null) return '';
   const left=talentLeft(state,cat.id);
-  return left>0 ? `<span class="top-cat-badge dossier-mono" aria-label="오늘 남은 재주 ${left}회">${left}</span>` : '';
+  return left>0 ? `<span class="top-sup-badge dossier-mono" data-game-number="yard:talent" data-game-value="${left}" data-game-pad="2" aria-label="오늘 남은 재주 ${left}회">${String(left).padStart(2,'0')}</span>` : '';
 }
 
 export function catNavVisible(state) {
