@@ -138,7 +138,7 @@ function statusStrip(state,species,options) {
 function callButton(state,row) {
   if (row.active) {
     const check=sendHomeState(state);
-    return `<button type="button" class="cat-btn cat-call" data-act="cat-home" data-id="${h(row.id)}"${check.ok ? ` title="화면의 ${h(row.speciesLabel)}를 우클릭해도 돌아간다"` : ` disabled title="${h(check.reason)}"`}><span>${h(SPECIES[row.species].room)}으로 돌려보내기</span></button>`;
+    return `<button type="button" class="cat-btn cat-call" data-act="cat-home" data-id="${h(row.id)}"${check.ok ? ` title="화면의 ${h(row.speciesLabel)}를 눌러 메뉴에서도 보낼 수 있다"` : ` disabled title="${h(check.reason)}"`}><span>${h(SPECIES[row.species].room)}으로 돌려보내기</span></button>`;
   }
   const check=callState(state,row.id);
   return `<button type="button" class="cat-btn cat-call is-primary" data-act="cat-call" data-id="${h(row.id)}"${check.ok ? ' title="함께 다닌다 · 턴을 쓰지 않음"' : ` disabled title="${h(check.reason)}"`}><span>화면에 부르기</span>${check.ok ? '' : `<small>${h(check.reason)}</small>`}</button>`;
@@ -616,10 +616,11 @@ function bindPageCatDrag(el,doc) {
   };
   sprite.addEventListener('pointerup',end);
   sprite.addEventListener('pointercancel',end);
-  // 우클릭: 방으로 돌려보낸다. 상태 변경은 앱이 맡는다.
+  // 우클릭도 왼쪽 클릭과 같은 메뉴를 연다(방으로 보내기는 메뉴 안에 있다).
   sprite.addEventListener('contextmenu',event=>{
     event.preventDefault();
-    doc.dispatchEvent(new CustomEvent('page-cat-home'));
+    if (pageCat.menu) closePageMenu();
+    else openPageMenu(doc);
   });
 }
 
