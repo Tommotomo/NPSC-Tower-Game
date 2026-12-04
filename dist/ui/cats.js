@@ -99,15 +99,87 @@ function nestFeedButton(state,row,nest) {
     <span>먹이 주기 · 정 +1</span><small>${h(check.ok ? check.food.name : check.reason)}</small></button>`;
 }
 
+// 고양이 방의 행동을 성격별로 묶는다. 돌보기 → 재주 → 데려오기 → 둥지 관리 순서.
+const ACTION_GROUPS = [
+  {key:'care',title:'함께 다니기 · 돌보기',hint:'고른 고양이와 동행 고양이'},
+  {key:'talent',title:'재주',hint:'동행 고양이가 지금 쓸 수 있는 재주'},
+  {key:'recruit',title:'데려오기',hint:'여기서 만난 고양이 · 셋 중 한 가지 방법'},
+  {key:'nest',title:'둥지 관리',hint:''},
+];
+function actionVerb(option) {
+  return option.catAction || option.id.split('-cat-')[1] || '';
+}
+function actionGroup(verb) {
+  if (/^(?:adopt|treat|watch|ally)-/u.test(verb)) return 'recruit';
+  if (/^(?:feed|leave|take-)/u.test(verb)) return 'care';
+  if (verb==='buy') return 'nest';
+  return 'talent';
+}
+// 원래 문장에서 괄호 안의 시간·조건만 떼어 작은 글씨로 쓴다.
+function splitLabel(label) {
+  const match=/^(.*?)\s*\(([^()]*)\)\s*$/u.exec(label);
+  return match ? [match[1],match[2]] : [label,''];
+}
+function actButton(state,option,{label,meta,tone=''}={}) {
+  const [text,inner]=splitLabel(option.label);
+  const small=option.blocked || meta || inner;
+  return `<button type="button" class="cat-btn${tone ? ' is-'+tone : ''}${option.blocked ? ' is-blocked' : ''}" data-act="discover-city" data-id="${h(option.id)}" data-turn="${h(state.turn)}"${option.blocked ? ` disabled title="${h(option.blocked)}"` : ` title="${h(option.label)}"`}>
+    <span>${h(label || text)}</span>${small ? `<small>${h(small)}</small>` : ''}</button>`;
+}
+
+function recruitRows(state,options) {
+  const rows=catRoster(state);
+  const byCat=new Map();
+  for (const option of options) {
+    const id=actionVerb(option).replace(/^(?:adopt|treat|watch|ally)-/u,'');
+    if (!byCat.has(id)) byCat.set(id,[]);
+    byCat.get(id).push(option);
+  }
+  return [...byCat].map(([id,list])=>{
+    const row=rows.find(entry=>entry.id===id);
+    if (!row) return '';
+    const buttons=list.map(option=>{
+      const verb=actionVerb(option);
+      if (verb.startsWith('adopt-')) return actButton(state,option,{label:'데려간다',meta:'첫 고양이',tone:'accent'});
+      if (verb.startsWith('treat-')) return actButton(state,option,{label:'먹이 내밀기',meta:option.blocked ? '' : '바로 따라옴'});
+      if (verb.startsWith('watch-')) return actButton(state,option,{label:'지켜보기 '+row.watched+'/3',meta:'15분'});
+      return actButton(state,option,{label:(option.people?.[0] || '동료')+'에게 맡기기',meta:option.blocked ? '' : '지켜보기 +1'});
+    }).join('');
+    return `<li class="cat-recruit">
+      ${catSprite(row.sheet,{size:32,pose:'stand',dir:0,className:'is-silhouette-soft'})}
+      <div class="cat-recruit-name"><b>${h(row.baseName)}</b><small>${h(row.familyLabel+' · 좋아하는 먹이 '+row.food.name)}</small></div>
+      <div class="cat-recruit-actions">${buttons}</div>
+    </li>`;
+  }).join('');
+}
+
 function actionsSection(state,selected) {
   const options=state.pendingReply ? [] : cityActions(state).filter(option=>option.id.includes('-cat-') &&
     // 데려가기는 지금 고른 고양이 것만 보인다.
     !(/-cat-take-/u.test(option.id) && !option.id.endsWith('-cat-take-'+selected)));
   if (!options.length) return '';
+  const groups=ACTION_GROUPS.map(group=>{
+    const list=options.filter(option=>actionGroup(actionVerb(option))===group.key)
+      // 할 수 있는 일을 먼저 보인다.
+      .sort((x,y)=>Number(Boolean(x.blocked))-Number(Boolean(y.blocked)));
+    if (!list.length) return '';
+    const body=group.key==='recruit'
+      ? `<ul class="cat-recruit-list">${recruitRows(state,options.filter(option=>actionGroup(actionVerb(option))==='recruit'))}</ul>`
+      : `<div class="cat-action-list">${list.map(option=>{
+        const verb=actionVerb(option);
+        if (verb==='feed' || verb.startsWith('take-')) return actButton(state,option,{tone:'accent'});
+        if (verb==='buy') return actButton(state,option,{label:'마른 멸치 사기'});
+        return actButton(state,option);
+      }).join('')}</div>`;
+    const ready=list.filter(option=>!option.blocked).length;
+    return `<section class="cat-act-group" data-group="${group.key}">
+      <h4><i aria-hidden="true"></i>${h(group.title)}<span class="dossier-mono">${ready}/${list.length}</span>${group.hint ? `<small>${h(group.hint)}</small>` : ''}</h4>
+      ${body}
+    </section>`;
+  }).join('');
   return `<section class="cat-actions" aria-label="지금 할 수 있는 일">
     <h3 class="cat-section-title dossier-mono">지금 할 수 있는 일</h3>
-    <div class="cat-action-list">${options.map(option=>`<button type="button" class="cat-btn${option.blocked ? ' is-blocked' : ''}" data-act="discover-city" data-id="${h(option.id)}" data-turn="${h(state.turn)}"${option.blocked ? ` disabled title="${h(option.blocked)}"` : ''}>
-      <span>${h(option.label)}</span>${option.blocked ? `<small>${h(option.blocked)}</small>` : ''}</button>`).join('')}</div>
+    ${groups}
   </section>`;
 }
 

@@ -179,7 +179,7 @@ function benchPanel(state,block) {
   const done=labDoneCount(state);
   const body=bench
     ? `<div class="yard-detail-head"><div>
-        <b>${h(bench.project.result.name)}</b><small>${h(bench.project.zoneName+' · '+({tool:'도구',gear:'장비',artifact:'아티팩트'})[bench.project.kind])}</small>
+        <b>${h(bench.project.result.name)}</b><small>${h(bench.project.zoneName+' · '+({tool:'도구',gear:'장비',artifact:'아티팩트',dish:'조리'})[bench.project.kind])}</small>
         <span class="yard-progress" aria-hidden="true"><i style="width:${Math.round(bench.progress*100)}%"></i></span>
         <p>${bench.done ? '연구가 끝났다. 아래 목록에서 바로 만들 수 있다.' : '끝나기까지 '+span(bench.left)+' · 창을 닫아도 계속된다.'}</p>
       </div></div>

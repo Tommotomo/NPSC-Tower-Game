@@ -197,8 +197,8 @@ test('the lab researches tower loot into tools, armour and artifacts, then craft
   const {craftRecipesView,performCraft}=await import('../dist/game/field-crafting.js');
   const {equipmentStatBonus}=await import('../dist/game/equipment-enhance.js');
   const {startResearch,cancelResearch,labProjects,labBench,researchMinutes}=await import('../dist/game/yard.js');
-  assert.equal(LAB_PROJECTS.length,15);
-  assert.equal(new Set(labItems.map(item=>item.id)).size,15);
+  assert.equal(LAB_PROJECTS.length,20);
+  assert.equal(new Set(labItems.map(item=>item.id)).size,20);
   const state=at('tower0',{cleared:20});
   state.field.coins=500;
   assert.equal(labProjects(state).filter(row=>row.project.zoneId==='Z04').length,0,'zones not yet reached stay hidden');
@@ -250,6 +250,32 @@ test('the lab opens after floor 20 and only outside the tower',async()=>{
   assert.deepEqual(loaded.tower.yard.lab,{task:null,done:[]});
   const {backyardWindowView}=await import('../dist/ui/yard.js');
   const view=backyardWindowView(loaded,{tab:'lab'});
-  assert.match(view,/연구대 · 완료 0\/15/u);
+  assert.match(view,/연구대 · 완료 0\/20/u);
   assert.match(view,/data-act="yard-research" data-id="lab.horn-bell"/u);
+});
+
+test('cooking turns garden crops into field dishes, a cat treat and a companion lunchbox',async()=>{
+  const {startResearch}=await import('../dist/game/yard.js');
+  const {performCraft,useUtilityItem,utilityItemUse,giftBonusForItem}=await import('../dist/game/field-crafting.js');
+  const {labItemById,CAT_TREAT_ID}=await import('../dist/game/lab-data.js');
+  const state=at('tower0',{cleared:40});
+  state.field.coins=200;
+  state.items['item.yard.ripe.z01']=4;
+  assert.match(startResearch(state,'lab.dish.season-pickle'),/제철 모둠 절임 \(조리\)/u);
+  later(state,12*60);
+  assert.match(performCraft(state,'craft.lab.dish.season-pickle',1).text,/제철 모둠 절임 ×1/u);
+  assert.equal(state.items['item.yard.ripe.z01'],1);
+  const feast=labItemById.get('item.lab.dish.season-pickle');
+  state.tower.npcTrail={environmentFloor:null,fatigue:2,wet:1,wind:1,wear:{},lining:null,brace:null};
+  assert.equal(utilityItemUse(state,feast).blocked,'');
+  const used=useUtilityItem(state,feast);
+  assert.match(used.text,/젖음 해소 · 바람 피로 해소 · 환경 피로 해소/u);
+  assert.equal(state.tower.npcTrail.fatigue+state.tower.npcTrail.wet+state.tower.npcTrail.wind,0);
+  assert.equal(giftBonusForItem(labItemById.get('item.lab.dish.lunchbox')),7);
+  own(state,'cheese','calico');
+  state.tower.cats.active={id:'cheese',since:state.clock.elapsedMinutes};
+  state.items[CAT_TREAT_ID]=1;
+  assert.match(feedNestCat(state,'calico').note,/등불버섯 고양이 과자를 먹었다 · 정 \+2/u);
+  assert.equal(state.items[CAT_TREAT_ID],0);
+  roundTrip(state);
 });

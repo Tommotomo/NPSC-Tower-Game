@@ -14,6 +14,7 @@ import {travellingParty} from './party.js';
 import {combatEngaged} from './combat-rules.js';
 import {changePlayResource,playResource} from './play-resources.js';
 import {characterAffinities} from './affinity.js';
+import {CAT_TREAT_ID} from './lab-data.js';
 
 export {CATS,catById,CAT_FAMILIES,DRIED_ANCHOVY,BOND_STAGES} from './cat-data.js';
 
@@ -108,6 +109,18 @@ const nowMinutes = state=>state?.clock?.elapsedMinutes ?? 0;
 const today = state=>elapsedWorldDays(nowMinutes(state));
 const own = (state,id)=>cats(state)?.owned.find(rec=>rec.id===id) || null;
 const owns = (state,id)=>(state.items?.[id] || 0)>0;
+// 고양이 과자(연구실 조리)는 어느 고양이든 먹고 정이 2 오른다. 좋아하는 먹이·마른 멸치보다 먼저 쓴다.
+const TREAT = {id:CAT_TREAT_ID,name:'등불버섯 고양이 과자'};
+function pickFood(state,entry) {
+  return owns(state,TREAT.id) ? TREAT : owns(state,entry.food.id) ? entry.food : owns(state,DRIED_ANCHOVY.id) ? DRIED_ANCHOVY : null;
+}
+function addBond(state,id,food) {
+  const rec=own(state,id), gain=food?.id===TREAT.id ? 2 : 1;
+  const before=catBond(state,id);
+  if (before>=BOND_MAX) return '정은 이미 단짝이다';
+  rec.points+=Math.min(gain,BOND_MAX-before);
+  return '정 +'+Math.min(gain,BOND_MAX-before)+' ('+catBond(state,id)+'/'+BOND_MAX+')';
+}
 
 export const catDisplayName = (state,id)=>own(state,id)?.nickname || catById.get(id)?.name || '';
 export const nestOpen = state=>Boolean(state?.tower?.clearedFloors?.includes(NEST_FLOOR));
@@ -371,10 +384,10 @@ function nestActions(state) {
 
 function feedAction(state,cat) {
   const rec=own(state,cat.id);
-  const food=owns(state,cat.food.id) ? cat.food : owns(state,DRIED_ANCHOVY.id) ? DRIED_ANCHOVY : null;
+  const food=pickFood(state,cat);
   const fed=rec.fedDay===today(state);
   return act(state,'feed',{
-    label:cat.name+'에게 '+(food ? josa(food.name,'을','를') : '먹이를')+' 준다 (5분 · 정 +1)',
+    label:cat.name+'에게 '+(food ? josa(food.name,'을','를') : '먹이를')+' 준다 (5분 · 정 +'+(food?.id===TREAT.id ? 2 : 1)+')',
     aliases:[cat.name+'에게 먹이를 준다'],
     receipt:josa(cat.name,'이','가')+' '+(food ? josa(food.name,'을','를') : '먹이를')+' 받아 먹었다.',
     prose:josa(cat.name,'이','가')+' 먹이를 받아 물고 신이 나 웅크렸다가 폴짝 뛴다.',
@@ -382,11 +395,8 @@ function feedAction(state,cat) {
       : food ? {} : {blocked:'마른 멸치나 좋아하는 먹이('+cat.food.name+')가 필요해. 0층 고양이 둥지에서 마른 멸치를 판다.'}),
     apply:s=>{
       s.items[food.id]--;
-      const r=own(s,cat.id);
-      r.fedDay=today(s);
-      if (catBond(s,cat.id)>=BOND_MAX) return '정은 이미 단짝이다';
-      r.points++;
-      return '정 +1 ('+catBond(s,cat.id)+'/'+BOND_MAX+')';
+      own(s,cat.id).fedDay=today(s);
+      return addBond(s,cat.id,food);
     }});
 }
 
@@ -501,7 +511,7 @@ export function nestFeedState(state,id) {
   if (state.pendingReply) return {ok:false,reason:'진행 중인 장면을 먼저 마쳐 줘.'};
   if (state.place!=='tower0') return {ok:false,reason:'둥지 고양이는 0층에 있을 때 먹이를 줄 수 있어.'};
   if (rec.fedDay===today(state)) return {ok:false,reason:'오늘은 이미 먹었어. 내일 다시 줄 수 있어.'};
-  const food=owns(state,entry.food.id) ? entry.food : owns(state,DRIED_ANCHOVY.id) ? DRIED_ANCHOVY : null;
+  const food=pickFood(state,entry);
   if (!food) return {ok:false,reason:'마른 멸치나 좋아하는 먹이('+entry.food.name+')가 필요해.'};
   return {ok:true,food};
 }
@@ -512,9 +522,7 @@ export function feedNestCat(state,id) {
   const rec=own(state,id);
   rec.fedDay=today(state);
   const name=catDisplayName(state,id);
-  if (catBond(state,id)>=BOND_MAX) return {ok:true,note:josa(name,'이','가')+' '+josa(check.food.name,'을','를')+' 먹었다 · 정은 이미 단짝이다'};
-  rec.points++;
-  return {ok:true,note:josa(name,'이','가')+' '+josa(check.food.name,'을','를')+' 먹었다 · 정 +1 ('+catBond(state,id)+'/'+BOND_MAX+')'};
+  return {ok:true,note:josa(name,'이','가')+' '+josa(check.food.name,'을','를')+' 먹었다 · '+addBond(state,id,check.food)};
 }
 
 export function nestPlayState(state) {

@@ -122,6 +122,7 @@
   font-size: 10px; font-weight: 800; white-space: nowrap;
 }
 .yard-lab-row[data-kind="artifact"] .yard-lab-kind { border-color: var(--kit-gold-bd, #c9a043); color: var(--kit-gold, #b48a2c); }
+.yard-lab-row[data-kind="dish"] .yard-lab-kind { border-color: var(--kit-rp-bd, #a983d1); color: var(--kit-rp, #8a62c9); }
 .yard-lab-row[data-kind="tool"] .yard-lab-kind { border-color: var(--kit-ready-bd, #7db460); color: var(--kit-ready, #5f9a44); }
 .yard-lab-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .yard-lab-main b { font-size: 12px; line-height: 1.35; }

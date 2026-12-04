@@ -2,6 +2,7 @@
 //   도구     텃밭 작물로 만드는 소모품. 어디서나 쓰는 회복·피로 해소·집중 효과(기존 utility).
 //   장비     층 완료 보상 둘을 본보기로 연구하고, 그 구역 지역 재료로 만드는 방어구.
 //   아티팩트 구역 보스 보상을 연구하고, 그 구역 지역 재료 둘로 만드는 장신구 칸 장비. 보스 보상은 남는다.
+//   조리     텃밭 작물로 만드는 특식·고양이 간식·동료 도시락.
 // 연구는 본보기를 갖고만 있으면 되고 쓰지 않는다. 연구비와 시간만 든다.
 // 1차는 녹종의 숲~잿눈 대장간(1~50층) 다섯 구역이다.
 import {TOWER_FLOORS,TOWER_LOOT,TOWER_ZONES} from './tower-db-data.js';
@@ -87,6 +88,43 @@ for (const [zoneId,tool,gear,artifact] of ZONES) {
       recipe:{ingredients:materials.map(item=>({ids:[item.id],label:item.name,qty:1})),coins:artifact.coins}},
   );
 }
+
+// ------------------------------------------------------------------ 조리
+// 텃밭 작물로 만드는 특식·고양이 간식·동료 도시락. 연구는 주재료 작물을 본보기로 한다.
+export const CAT_TREAT_ID = 'item.lab.dish.cat-biscuit';
+const allCrops=[...YARD_ZONE_CROPS,...[...cropByZone.values()]];
+const ripeIds=allCrops.map(crop=>crop.ripeCrop.id);
+const anyCropIds=[...allCrops.map(crop=>crop.crop.id),...ripeIds];
+const zoneStart=zoneId=>zoneById.get(zoneId).startFloor;
+const DISHES = [
+  {key:'forest-soup',name:'안개 순무 수프',start:zoneStart('Z03'),need:cropOf('Z03'),
+    item:{category:'식료품',subcategory:'보존식·간식',utility:'broth',giftBonus:3,tasteTag:'hearty',
+      description:'안개 약초와 붉은 순무를 정제수에 끓인 수프. HP 10 회복, 환경 피로와 젖음을 해소한다.'},
+    ingredients:[{...cropOf('Z01'),qty:1},{...cropOf('Z03'),qty:1},{ids:['item.town.pure-water'],label:'정제수',qty:1}]},
+  {key:'cress-tea',name:'물냉이 꿀차',start:zoneStart('Z02'),need:cropOf('Z02'),
+    item:{category:'식료품',subcategory:'차·음료',utility:'honey-tea',giftBonus:4,tasteTag:'tea',
+      description:'물냉이를 꿀 절임 건과와 우린 차. MP 8 회복, 다음 판정 집중(+1), 바람 피로를 해소한다.'},
+    ingredients:[{...cropOf('Z02'),qty:2},{ids:['item.town.honey-fruit'],label:'꿀 절임 건과',qty:1}]},
+  {key:'season-pickle',name:'제철 모둠 절임',start:1,need:{ids:ripeIds,name:'제철 작물'},
+    item:{category:'식료품',subcategory:'보존식·간식',utility:'feast',giftBonus:4,tasteTag:'hearty',
+      description:'제철에 거둔 작물만 모아 절인 원정 특식. HP 12 · MP 6 회복, 환경 피로·젖음·바람 피로를 모두 해소한다.'},
+    ingredients:[{ids:ripeIds,label:'아무 제철 작물',qty:3}]},
+  {key:'cat-biscuit',name:'등불버섯 고양이 과자',start:zoneStart('Z04'),need:cropOf('Z04'),
+    item:{category:'식료품',subcategory:'보존식·간식',
+      description:'등불버섯과 안개 약초를 말려 구운 고양이 과자. 어느 고양이든 좋아하고, 먹이로 주면 정이 2 오른다(먹이는 하루 한 번).'},
+    ingredients:[{...cropOf('Z04'),qty:1},{...cropOf('Z01'),qty:1}]},
+  {key:'lunchbox',name:'동료 도시락',start:1,need:{ids:anyCropIds,name:'텃밭 작물'},
+    item:{category:'식료품',subcategory:'빵·조리식',giftBonus:7,tasteTag:'hearty',effect:Object.freeze({resource:'hp',amount:8}),
+      description:'텃밭 작물과 건빵을 정갈하게 담은 도시락. HP 8 회복. 동료에게 선물하면 든든한 끼니로 반긴다.'},
+    ingredients:[{ids:anyCropIds,label:'아무 텃밭 작물',qty:3},{ids:['item.town.barley-ration'],label:'겨울보리 건빵',qty:1}]},
+];
+for (const dish of DISHES) {
+  const item={id:'item.lab.dish.'+dish.key,name:dish.name,price:6,...dish.item};
+  labItems.push(item);
+  LAB_PROJECTS.push({id:'lab.dish.'+dish.key,kind:'dish',zoneId:'cook',zoneName:'조리',startFloor:dish.start,result:item,
+    needs:[{ids:dish.need.ids,name:dish.need.name}],coins:10,minutes:12*HOUR,
+    recipe:{ingredients:dish.ingredients.map(({ids,label,qty})=>({ids,label,qty})),coins:0}});
+}
 Object.freeze(LAB_PROJECTS);
 
 export const labProjectById = new Map(LAB_PROJECTS.map(project=>[project.id,project]));
@@ -99,7 +137,7 @@ export const LAB_CRAFT_RECIPES = Object.freeze(LAB_PROJECTS.map(project=>Object.
   ingredients:project.recipe.ingredients.map(spec=>({ids:spec.ids,label:spec.label,qty:spec.qty})),
 })));
 
-export const LAB_KIND_LABEL = Object.freeze({tool:'도구',gear:'장비',artifact:'아티팩트'});
+export const LAB_KIND_LABEL = Object.freeze({tool:'도구',gear:'장비',artifact:'아티팩트',dish:'조리'});
 
 // 연구가 끝났는지. 연구대 위에서 시간이 다 된 과제도 끝난 것으로 본다.
 export function labResearched(state,id) {

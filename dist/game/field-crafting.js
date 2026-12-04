@@ -326,6 +326,16 @@ export function utilityItemUse(state, item) {
   if (kind === 'emergency') {
     return {label: '응급 처치 · HP+피로 회복', blocked: canHealHp || hasFatigue ? '' : '체력이 가득 찼고 피로도 없어.'};
   }
+  // 뒤뜰 연구실 조리 특식
+  if (kind === 'broth') {
+    return {label: '수프 · HP+피로·젖음 해소', blocked: canHealHp || hasFatigue || hasWet ? '' : '체력이 가득 찼고 피로도 젖음도 없어.'};
+  }
+  if (kind === 'honey-tea') {
+    return {label: '꿀차 · MP+집중+바람 해소', blocked: canHealMp || canFocus || hasWind ? '' : '마나가 가득 찼고 집중도 준비됐고 바람 피로도 없어.'};
+  }
+  if (kind === 'feast') {
+    return {label: '특식 · HP/MP+모든 피로 해소', blocked: canHealHp || canHealMp || hasFatigue || hasWet || hasWind ? '' : '회복할 것도 해소할 피로도 없어.'};
+  }
   return null;
 }
 
@@ -355,18 +365,24 @@ export function useUtilityItem(state, item) {
       notes.push(kind === 'wind-fatigue' ? '환경 피로 해소' : '피로 -1');
     }
   }
-  if (kind === 'fatigue' || kind === 'super-meal' || kind === 'emergency') {
+  if (kind === 'broth' || kind === 'feast') {
+    if (trail && trail.wet > 0) { trail.wet = 0; notes.push('젖음 해소'); }
+  }
+  if (kind === 'honey-tea' || kind === 'feast') {
+    if (trail && trail.wind > 0) { trail.wind = 0; notes.push('바람 피로 해소'); }
+  }
+  if (kind === 'fatigue' || kind === 'super-meal' || kind === 'emergency' || kind === 'broth' || kind === 'feast') {
     if (trail && trail.fatigue > 0) { trail.fatigue = 0; notes.push('환경 피로 해소'); }
   }
   if (kind === 'snack' || kind === 'meal') {
     if (trail && trail.fatigue > 0) { trail.fatigue = Math.max(0, trail.fatigue - 1); notes.push('피로 -1'); }
   }
-  if (kind === 'focus' || kind === 'torch' || kind === 'tea-set') {
+  if (kind === 'focus' || kind === 'torch' || kind === 'tea-set' || kind === 'honey-tea') {
     if (!state.field.focused) { state.field.focused = true; notes.push('집중(+1) 부여'); }
   }
 
-  const hpAmt = kind === 'super-meal' ? 8 : kind === 'emergency' ? 10 : kind === 'meal' ? 6 : kind === 'snack' ? 5 : (kind === 'fatigue' || kind === 'wind-fatigue') ? 4 : 0;
-  const mpAmt = kind === 'tea-set' ? 6 : kind === 'super-meal' ? 5 : kind === 'meal' ? 4 : 0;
+  const hpAmt = kind === 'feast' ? 12 : kind === 'broth' ? 10 : kind === 'super-meal' ? 8 : kind === 'emergency' ? 10 : kind === 'meal' ? 6 : kind === 'snack' ? 5 : (kind === 'fatigue' || kind === 'wind-fatigue') ? 4 : 0;
+  const mpAmt = kind === 'honey-tea' ? 8 : kind === 'feast' ? 6 : kind === 'tea-set' ? 6 : kind === 'super-meal' ? 5 : kind === 'meal' ? 4 : 0;
   if (hpAmt > 0) {
     const gained = changePlayResource(state, 'hp', hpAmt);
     if (gained > 0) notes.push(`HP +${gained}`);

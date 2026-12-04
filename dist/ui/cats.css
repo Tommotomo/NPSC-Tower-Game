@@ -151,6 +151,32 @@
 .cat-food span { color: var(--ink-muted, #69737e); }
 .cat-section-title { margin: 0 0 6px; font-size: var(--ui-type-meta, 11px); font-weight: 800; letter-spacing: .08em; color: var(--ink-muted, #69737e); }
 .cat-action-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* 행동 묶음: 돌보기(포인트) · 재주(보조색) · 데려오기(금색) · 둥지 관리(흐림) */
+.cat-actions { display: flex; flex-direction: column; gap: 8px; }
+.cat-actions > .cat-section-title { margin: 0; }
+.cat-act-group { --group: var(--point, #d63f24); padding: 8px 10px 10px; border: 1px solid var(--border-hair, rgba(24, 30, 36, .16)); border-left: 3px solid var(--group); background: var(--bg-panel, #fff); }
+.cat-act-group[data-group="talent"] { --group: var(--sub, #3d6d84); }
+.cat-act-group[data-group="recruit"] { --group: var(--kit-gold, #c9a043); }
+.cat-act-group[data-group="nest"] { --group: var(--border-strong, rgba(24, 30, 36, .3)); }
+.cat-act-group h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 6px; font-size: 12px; font-weight: 800; color: var(--ink-primary, #161a1e); }
+.cat-act-group h4 i { align-self: center; width: 7px; height: 7px; background: var(--group); }
+.cat-act-group h4 span { font-size: 10px; color: var(--ink-muted, #69737e); }
+.cat-act-group h4 small { flex-basis: 100%; font-size: 10.5px; font-weight: 500; color: var(--ink-muted, #69737e); }
+.cat-btn.is-accent { border-color: var(--point-border, var(--point, #d63f24)); background: var(--point-soft, rgba(214, 63, 36, .1)); }
+.cat-btn.is-accent > span { color: var(--point-text, var(--point, #d63f24)); }
+.cat-btn.is-blocked { opacity: .7; }
+.cat-recruit-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.cat-recruit {
+  display: grid; grid-template-columns: 32px minmax(90px, 140px) minmax(0, 1fr); align-items: center; gap: 8px;
+  padding: 4px 0; border-top: 1px solid var(--border-hair, rgba(24, 30, 36, .12));
+}
+.cat-recruit:first-child { border-top: 0; padding-top: 0; }
+.cat-recruit-name { display: flex; flex-direction: column; min-width: 0; }
+.cat-recruit-name b { font-size: 12px; }
+.cat-recruit-name small { font-size: 10px; line-height: 1.35; color: var(--ink-muted, #69737e); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-recruit-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.cat-recruit-actions .cat-btn { padding: 4px 8px; flex-direction: column; align-items: flex-start; gap: 0; }
+.cat-recruit-actions .cat-btn small { margin-left: 0; max-width: 100%; }
 .cat-tabs {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid var(--border-hair, rgba(24, 30, 36, .12)); background: var(--bg-input, #f6f7f8);
@@ -211,3 +237,5 @@
   .cat-sprite, .cat-strip-actor, .cat-strip-bubble, .cat-nest-cat::before { animation: none !important; }
   .cat-strip-sprite.is-sit { background-position-x: calc(var(--cat-size) * -3); }
 }
+.cat-btn.is-accent:disabled { border-color: var(--border-hair, rgba(24, 30, 36, .16)); background: var(--bg-elevated, #eef1f4); }
+.cat-btn.is-accent:disabled > span { color: var(--ink-muted, #69737e); }
