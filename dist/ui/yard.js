@@ -10,11 +10,11 @@ import {LAB_PROJECTS} from '../game/lab-data.js';
 import {GARDEN_CROPS,YARD_LAB_FLOOR} from '../game/yard-data.js';
 
 const ART = './assets/yard/';
-// 텃밭 그림(552×160)의 밭 자리. 2배로 그린다. 앞의 네 칸부터 쓴다.
-const BEDS = [[104,86],[186,86],[104,122],[186,122],[268,86],[268,122],[350,86],[350,122]];
+// 텃밭 그림(264×168)의 밭 자리. 2배로 그린다. 앞의 네 칸부터 쓴다.
+const BEDS = [[6,94],[58,94],[6,124],[58,124],[110,94],[110,124],[162,94],[162,124]];
 // 뒤뜰 일을 맡은 고양이가 앉는 자리(2배 좌표).
 const DUTY_SPOTS = {
-  fetch:[1004,214,7],lead:[470,118,0],hunter:[846,256,1],lap:[920,262,0],curious:[1050,58,0],charm:[78,112,7],
+  fetch:[372,132,1],lead:[180,116,0],hunter:[416,236,7],lap:[244,280,0],curious:[476,58,0],charm:[68,116,7],
 };
 const CROP_ROWS = GARDEN_CROPS.length;
 
@@ -70,7 +70,7 @@ function dutySection(state) {
 // ---------------------------------------------------------------- 텃밭
 function bedMarkup(plot,selected) {
   const [x,y]=BEDS[plot.index];
-  const crops=plot.empty ? '' : [0,1,2].map(n=>`<span class="yard-bed-plant" style="left:${8+n*38}px">${cropSprite(plot.crop,plot.stage)}</span>`).join('');
+  const crops=plot.empty ? '' : [0,1,2].map(n=>`<span class="yard-bed-plant" style="left:${4+n*24}px">${cropSprite(plot.crop,plot.stage)}</span>`).join('');
   const label=plot.empty ? '빈 칸' : plot.crop.name+(plot.ready ? ' · 다 자람' : ' · '+Math.round(plot.progress*100)+'%');
   const flag=plot.empty ? '' : plot.ready
     ? `<span class="yard-bed-flag" data-kind="${plot.inSeason ? 'season' : 'ready'}">${plot.inSeason ? '제철' : '수확'}</span>`
@@ -204,8 +204,8 @@ function projectRow(state,row,recipes,block) {
   } else if (row.active) {
     action='<span class="yard-lab-state">연구 중</span>';
   } else {
-    action=`<button type="button" class="cat-btn" data-act="yard-research" data-id="${h(project.id)}"${off || (row.blocked ? ` disabled title="${h(row.blocked)}"` : '')}>
-      <span>연구 · ${h(span(row.minutes))} · ${project.coins}닢</span></button>`;
+    action=`<button type="button" class="cat-btn yard-lab-go" data-act="yard-research" data-id="${h(project.id)}"${off || (row.blocked ? ` disabled title="${h(row.blocked)}"` : '')}>
+      <span>연구</span><small>${h(span(row.minutes))} · ${project.coins}닢</small></button>`;
   }
   const owned=state.items?.[project.result.id] || 0;
   return `<li class="yard-lab-row" data-kind="${h(project.kind)}" data-done="${row.done}">
@@ -229,9 +229,16 @@ function labView(state) {
   const bench=labBench(state);
   const curious=catDuties(state).curious;
   const zones=[...new Set(rows.map(row=>row.project.zoneId))];
+  // 구역마다 접는다. 연구 중이거나, 본보기를 갖췄거나, 만들 수 있는 것이 있는 구역만 펼친다.
   const groups=zones.map(zoneId=>{
     const list=rows.filter(row=>row.project.zoneId===zoneId);
-    return `<section class="yard-lab-zone"><h4 class="dossier-mono">${h(list[0].project.zoneName)}</h4><ul>${list.map(row=>projectRow(state,row,recipes,block)).join('')}</ul></section>`;
+    const done=list.filter(row=>row.done).length;
+    const ready=list.filter(row=>!row.done && !row.active && row.needs.every(need=>need.ok)).length;
+    const open=list.some(row=>row.active || row.done) || ready>0;
+    return `<details class="yard-lab-zone"${open ? ' open' : ''}>
+      <summary><b>${h(list[0].project.zoneName)}</b><span class="dossier-mono">완료 ${done}/${list.length}${ready ? ' · 연구 가능 '+ready : ''}</span></summary>
+      <ul>${list.map(row=>projectRow(state,row,recipes,block)).join('')}</ul>
+    </details>`;
   }).join('');
   const where=block ? `<p class="yard-notice" data-kind="blocked">${h(block)}</p>`
     : '<p class="yard-notice">본보기 전리품은 갖고만 있으면 된다. 연구비와 시간만 든다. 연구를 마치면 여기와 제작 탭에서 만든다.</p>';
@@ -239,7 +246,7 @@ function labView(state) {
     <section class="cat-nest yard-field" aria-label="연구실">
       <div class="cat-nest-scroll"><div class="cat-nest-stage" style="background-image:url('${ART}lab.png')">
         ${bench ? `<span class="yard-lab-bubble" data-done="${bench.done}">${h(bench.project.result.name)} · ${bench.done ? '완료' : Math.round(bench.progress*100)+'%'}</span>` : ''}
-        ${curious ? `<span class="yard-duty-cat" style="left:612px;top:140px;z-index:200" title="${h(curious.name+' · '+DUTY_TEXT.curious)}">${catSprite(curious.sheet,{size:32,pose:'sit',dir:7})}<span class="cat-nest-name">${h(curious.name)}</span></span>` : ''}
+        ${curious ? `<span class="yard-duty-cat" style="left:276px;top:148px;z-index:200" title="${h(curious.name+' · '+DUTY_TEXT.curious)}">${catSprite(curious.sheet,{size:32,pose:'sit',dir:7})}<span class="cat-nest-name">${h(curious.name)}</span></span>` : ''}
       </div></div>
     </section>
     ${where}

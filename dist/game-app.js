@@ -2513,6 +2513,8 @@ document.addEventListener('click',async event => {
   if (yardChange) {
     let line = '';
     const ok = await update(next => { line = yardChange(next) || ''; });
+    // 저장만으로는 창이 다시 그려지지 않는다. 바뀐 뒤뜰을 바로 보인다.
+    if (ok) show();
     if (ok && line) showToast(action.startsWith('cat-') ? '고양이 방' : '뒤뜰', line);
     sfx.play(action.startsWith('cat-') ? 'meow' : action === 'yard-craft' ? 'buy' : action === 'yard-research' ? 'questAccept' : 'click');
     return;
@@ -2520,11 +2522,15 @@ document.addEventListener('click',async event => {
   if (action === 'cat-rename') {
     const input = button.closest('form')?.querySelector('input[name="cat-name"]');
     const name = input?.value ?? '';
-    update(next => {
+    const ok = await update(next => {
       const result = renameCat(next,id,name);
       if (!result.ok) throw new Error(result.reason);
     });
-    sfx.play('click');
+    if (ok) {
+      show();
+      showToast('고양이 방','새 이름 · '+name.trim());
+    }
+    sfx.play(ok ? 'meow' : 'click');
     return;
   }
   if (action === 'discover-city') {

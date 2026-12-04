@@ -44,13 +44,13 @@
 .yard-garden { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .yard-field .cat-nest-stage { background-color: #94bf5c; }
 .yard-bed {
-  position: absolute; width: 128px; height: 48px; padding: 0; border: 0; cursor: pointer;
-  background-position: 0 0; background-size: 128px 96px; background-repeat: no-repeat; image-rendering: pixelated;
+  position: absolute; width: 88px; height: 40px; padding: 0; border: 0; cursor: pointer;
+  background-position: 0 0; background-size: 88px 80px; background-repeat: no-repeat; image-rendering: pixelated;
 }
-.yard-bed[data-wet="true"] { background-position: 0 -48px; }
+.yard-bed[data-wet="true"] { background-position: 0 -40px; }
 .yard-bed:hover { filter: brightness(1.08); }
 .yard-bed.is-selected, .yard-bed:focus-visible { outline: 2px solid var(--point, #d63f24); outline-offset: 2px; }
-.yard-bed-plant { position: absolute; top: -4px; width: 32px; height: 32px; pointer-events: none; }
+.yard-bed-plant { position: absolute; top: -6px; width: 32px; height: 32px; pointer-events: none; }
 .yard-crop { display: inline-block; flex: none; vertical-align: middle; background-repeat: no-repeat; image-rendering: pixelated; }
 .yard-crop.is-big { background-color: #85583a; box-shadow: inset 0 -10px 0 #6f4730; }
 .yard-bed-no {
@@ -110,7 +110,17 @@
 .yard-lab-body .yard-detail .cat-empty { margin: 0; }
 .yard-lab-body .yard-detail > .cat-btn { width: 100%; }
 .yard-lab-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.yard-lab-zone h4 { margin: 0 0 4px; font-size: var(--ui-type-meta, 11px); font-weight: 800; letter-spacing: .06em; color: var(--ink-muted, #69737e); }
+.yard-lab-zone > summary {
+  display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; cursor: pointer; list-style: none;
+  font-size: 12px; color: var(--ink-primary, #161a1e);
+}
+.yard-lab-zone > summary::-webkit-details-marker { display: none; }
+.yard-lab-zone > summary::before { content: '▸'; font-size: 10px; color: var(--ink-muted, #69737e); }
+.yard-lab-zone[open] > summary::before { content: '▾'; }
+.yard-lab-zone > summary span { font-size: 10px; color: var(--ink-muted, #69737e); }
+.yard-lab-zone > ul { margin-top: 4px; }
+.yard-lab-go { flex-direction: column; align-items: stretch; gap: 1px; min-width: 96px; }
+.yard-lab-go small { margin-left: 0; max-width: none; }
 .yard-lab-zone ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .yard-lab-row {
   display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px;
@@ -136,7 +146,7 @@
 .yard-lab-row .cat-btn { white-space: nowrap; }
 .yard-lab-state { font-size: 11px; font-weight: 800; color: var(--point-text, var(--point, #d63f24)); }
 .yard-lab-bubble {
-  position: absolute; left: 640px; top: 128px; z-index: 300; padding: 1px 7px; border: 1px solid #2e3846;
+  position: absolute; left: 318px; top: 138px; z-index: 300; padding: 1px 7px; border: 1px solid #2e3846;
   font: 700 10px/16px var(--field-type, inherit); color: #0f1519; background: #c8f3ff; white-space: nowrap;
   animation: cat-hop 1100ms ease-in-out infinite;
 }
@@ -165,4 +175,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   .yard-bed-flag, .yard-lab-bubble, .cat-nest-cat::after { animation: none !important; opacity: 1; }
+}
+
+/* 뒤뜰 창은 기본 580px이다. 창 너비에 맞춰 한 열로 접는다(창을 넓히면 두 열로 돌아간다). */
+.yard-window { container-type: inline-size; }
+@container (max-width: 760px) {
+  .yard-window .cat-hero { flex-basis: 100%; max-width: none; display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; align-items: start; }
+  .yard-window .cat-hero > .cat-hero-stage { grid-row: span 3; height: 132px; }
+  .yard-window .cat-hero > :not(.cat-hero-stage) { grid-column: 2; }
+  .yard-window .cat-hero > .cat-talent, .yard-window .cat-hero > .cat-food, .yard-window .cat-hero > .cat-feed-nest { grid-column: 1 / -1; }
+  .yard-window .cat-side { flex-basis: 100%; }
+  .yard-window .cat-recruit { grid-template-columns: 32px minmax(0, 1fr); }
+  .yard-window .cat-recruit-actions { grid-column: 1 / -1; }
+  .yard-window .yard-duties ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .yard-window .yard-garden-body, .yard-window .yard-lab-body { grid-template-columns: minmax(0, 1fr); }
+  .yard-window .yard-lab-row { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 8px; }
+  .yard-window .yard-lab-make { flex-direction: column; align-items: flex-end; gap: 4px; }
+  .yard-window .yard-lab-make .yard-lab-needs { max-width: 180px; }
+}
+@container (max-width: 460px) {
+  .yard-window .cat-action-list, .yard-window .yard-seed-list, .yard-window .yard-duties ul { grid-template-columns: minmax(0, 1fr); }
+  .yard-window .cat-recruit-actions { grid-template-columns: minmax(0, 1fr); }
 }

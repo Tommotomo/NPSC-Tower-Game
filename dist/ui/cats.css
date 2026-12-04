@@ -205,10 +205,10 @@
 
 /* ---------------------------------------------------------------- 0층 둥지 방 */
 .cat-nest { flex: 1 1 100%; min-width: 0; }
-.cat-nest-scroll { width: max-content; max-width: 100%; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: #c99460; }
+.cat-nest-scroll { width: max-content; max-width: 100%; margin-inline: auto; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border-strong, rgba(24, 30, 36, .26)); background: #c99460; }
 .cat-nest-stage {
-  position: relative; width: 1104px; height: 320px;
-  background-color: #c99460; background-repeat: no-repeat; background-position: left top; background-size: 1104px 320px;
+  position: relative; width: 528px; height: 336px;
+  background-color: #c99460; background-repeat: no-repeat; background-position: left top; background-size: 528px 336px;
   image-rendering: pixelated;
 }
 .cat-nest-cat {

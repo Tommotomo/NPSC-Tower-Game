@@ -203,11 +203,12 @@ function listSection(rows,selected,tab) {
 }
 
 // ---------------------------------------------------------------- 0층 둥지 방
-// 방 그림은 552×160 픽셀아트를 2배(1104×320)로 깐다. 고양이도 2배(32px)라 픽셀 밀도가 같다.
-const NEST_W = 1104, NEST_MOVERS = 6;
-const NEST_SPOTS = [[150,196],[330,160],[520,210],[760,168],[860,236],[880,150],[250,238],[620,244],[960,224],
-  [450,170],[60,232],[690,206],[400,250],[984,170],[560,150],[300,212],[812,206],[1010,250]];
-const NEST_AREA = {x0:40,x1:1040,y0:140,y1:250};
+// 방 그림은 264×168 픽셀아트를 2배(528×336)로 깐다. 고양이도 2배(32px)라 픽셀 밀도가 같다.
+const NEST_W = 528, NEST_MOVERS = 6;
+// 앞의 여섯 자리는 돌아다니는 고양이의 출발점, 나머지는 가구 위 자리다(바구니·캣타워·방석·상자…).
+const NEST_SPOTS = [[200,190],[300,230],[140,250],[360,180],[260,280],[80,280],
+  [56,196],[454,36],[124,168],[340,136],[472,100],[230,220],[400,250],[30,150],[170,150],[310,160],[100,220],[380,290]];
+const NEST_AREA = {x0:16,x1:420,y0:132,y1:290};
 
 // 함께 나간 고양이는 둥지에 없다. 등반자가 둥지에 있으면 같이 있다.
 function nestRows(rows,nest) {
@@ -234,7 +235,8 @@ function nestRoom(rows,nest,selected) {
 
 // 둥지 고양이의 걸음은 화면 밖 상태로 기억한다. 창이 다시 그려져도 가던 길을 이어 간다.
 const nestMotion = new Map();
-let nestScroll = null, nestTimer = null;
+const nestScroll = new Map();
+let nestTimer = null;
 
 function nestDir(dx,dy) {
   const octant=Math.round(Math.atan2(dy,dx)/(Math.PI/4));
@@ -258,14 +260,16 @@ function nestMove(el,x,y,ms) {
 }
 
 function nestTick(doc) {
-  const stage=doc.querySelector('.cat-nest-stage');
-  if (!stage) return;
-  const scroller=stage.parentElement;
-  if (!scroller.dataset.bound) {
+  // 고양이 방·텃밭·연구실 그림은 창보다 넓다. 처음에는 가운데를 보이고, 넘겨 본 자리는 그림마다 기억한다.
+  for (const scroller of doc.querySelectorAll('.cat-nest-scroll')) {
+    if (scroller.dataset.bound) continue;
     scroller.dataset.bound='1';
-    scroller.scrollLeft=nestScroll ?? Math.max(0,(NEST_W-scroller.clientWidth)/2);
-    scroller.addEventListener('scroll',()=>{ nestScroll=scroller.scrollLeft; },{passive:true});
+    const key=scroller.closest('section')?.getAttribute('aria-label') || 'nest';
+    scroller.scrollLeft=nestScroll.get(key) ?? Math.max(0,(NEST_W-scroller.clientWidth)/2);
+    scroller.addEventListener('scroll',()=>{ nestScroll.set(key,scroller.scrollLeft); },{passive:true});
   }
+  const stage=doc.querySelector('.cat-nest-stage:has([data-nest-cat])') || doc.querySelector('.cat-nest-stage');
+  if (!stage) return;
   const now=performance.now();
   const still=doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   for (const el of stage.querySelectorAll('[data-nest-cat]')) {
