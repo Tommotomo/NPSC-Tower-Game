@@ -12,6 +12,9 @@ const farmImg = file => p('farming', file);
 const potionImg = n => p('potions', `item_${String(n).padStart(2, '0')}.png`);
 const eggImg = n => p('eggs', `${String(n).padStart(2, '0')}.png`);
 const skillImg = (sub, file) => p(`skills/${sub}`, file);
+// 뒤뜰 묶음: 32×32 원본 크기 그림. 16px 아이콘을 2배로 보여 주는 32px 칸에 1배로 들어간다.
+// 번호는 '<시트>-<행>-<열>', 그림 설명은 model/icon-catalog/backyard/labels.json.
+const yardImg = id => p('backyard', `${id}.png`);
 
 /**
  * Folder-by-folder routing specification.
@@ -41,6 +44,12 @@ export const ICON_DB_FOLDERS = Object.freeze({
     packId: 'items',
     count: 677,
     when: '전투 장비(무기·방패·투구·갑옷·망토·장화·장갑·허리띠·장신구), 원정·탐사 도구(로프·분필·열쇠·등잔·렌즈·나침패·톱니·못·송곳·조각칼·부싯돌·방울·뿔·망원경·지팡이), 문서·탁본·서판·인장, 마수 부산물(깃털·뿔·뼈·비늘·이빨·발톱·눈알·날개·가죽·조개), 조리식·보존식·간식',
+  }),
+  backyard: Object.freeze({
+    path: `${ICON_DB_ROOT}/backyard`,
+    packId: 'backyard',
+    count: 557,
+    when: '뒤뜰 연구·요리(물약·가루·결정·약초·절구, 빵·고기·치즈, 접시 요리·수프·케이크, 맥주잔·술병·술통) 및 퀘스트 썸네일(룬 두루마리·마법서·수정구·성물·토템·깃발·방패). 32×32 그림이라 32px 칸에만 쓴다',
   }),
   'skills/spells': Object.freeze({
     path: `${ICON_DB_ROOT}/skills/spells`,
@@ -881,26 +890,35 @@ const EXACT_QUEST_ICONS = new Map([
 
 const QUEST_SEMANTIC_RULES = [
   [/광맥|채굴|원석|광석|암벽/u, [itemImg(24), farmImg('094_CopperOre.png'), farmImg('095_SilverOre.png'), farmImg('097_MystrileOre.png')]],
-  [/이능\s*협력|이능\s*맞춤|마력|주문|결계/u, [skillImg('buffs', 'magic_amplification.png'), skillImg('buffs', 'element_boost.png'), itemImg(420)]],
-  [/순찰|등불|가로등|부표|심지|등잔/u, [itemImg(451), farmImg('077_Candle.png'), itemImg(454)]],
-  [/장부|송장|게시판|기록\s*해독|서고|일지|증언|명부|서명/u, [farmImg('192_Book.png'), itemImg(377), itemImg(376)]],
+  [/이능\s*협력|이능\s*맞춤|마력|주문|결계/u, [skillImg('buffs', 'magic_amplification.png'), skillImg('buffs', 'element_boost.png'), itemImg(420), yardImg('2-02-08'), yardImg('2-06-11'), yardImg('3-07-03')]],
+  [/순찰|등불|가로등|부표|심지|등잔/u, [itemImg(451), farmImg('077_Candle.png'), itemImg(454), yardImg('3-08-14')]],
+  [/장부|송장|게시판|기록\s*해독|서고|일지|증언|명부|서명/u, [farmImg('192_Book.png'), itemImg(377), itemImg(376), yardImg('2-06-01'), yardImg('2-07-01')]],
   [/출항표|승선권|당번판|티켓|통행패|수령\s*표|이름패/u, [farmImg('193_Ticket.png'), itemImg(113), itemImg(114)]],
   [/도면|안내판|우회로|지도|측량|경로\s*정찰|경계\s*표식|좌표/u, [itemImg(382), itemImg(432), itemImg(433)]],
   [/화덕|화로|굴뚝|불씨|송풍구|불자리/u, [farmImg('132_Oven.png'), skillImg('spells', 'fire_spell.png'), farmImg('099_Coal.png')]],
   [/바퀴|도르래|톱니|기어|물레/u, [itemImg(447), itemImg(448)]],
   [/볼트|보수|선반|도구|검수|정비|수리|다리\s*보강|부품/u, [itemImg(443), farmImg('030_Hammer.png'), itemImg(446)]],
   [/밧줄|장력|매듭|삼줄|묶음|손수건/u, [itemImg(401), itemImg(374)]],
-  [/약초\s*바구니|바구니|씨앗|모종|찻잔|잎표|꽃/u, [farmImg('119_basket.png'), farmImg('028_JasmineSeeds.png'), farmImg('088_GreenHerb.png')]],
+  [/약초\s*바구니|바구니|씨앗|모종|찻잔|잎표|꽃/u, [farmImg('119_basket.png'), farmImg('028_JasmineSeeds.png'), farmImg('088_GreenHerb.png'), yardImg('4-05-01'), yardImg('1-03-13')]],
   [/수위|수로|물밑|물속|나룻배|강풍|비\s*대비|안개\s*대비/u, [skillImg('spells', 'water_spell.png'), itemImg(573), skillImg('buffs', 'swiftness.png')]],
   [/밀자루|자재\s*운반|운반|하역|꾸러미|상자|소포/u, [farmImg('189_Backpack.png'), farmImg('059_Parcel.png'), itemImg(394)]],
-  [/국숫집|배식|숟가락|밥상|그릇|식당|요리|빵/u, [itemImg(654), farmImg('131_CookingPot.png'), farmImg('177_Bread.png')]],
+  [/국숫집|배식|숟가락|밥상|그릇|식당|요리|빵/u, [itemImg(654), farmImg('131_CookingPot.png'), farmImg('177_Bread.png'), yardImg('5-03-01'), yardImg('1-06-11'), yardImg('4-02-08')]],
   [/견본돌|짝돌|돌담|석재|받침돌/u, [farmImg('103_StoneBlock.png'), farmImg('102_Stone.png')]],
   [/문고리|간판|그림|견본|표식|분필|쪽지/u, [itemImg(435), itemImg(406), itemImg(566)]],
-  [/유실|수색|분실|주머니|찾기|회수/u, [itemImg(388), skillImg('buffs', 'lucky_boost.png'), itemImg(433)]],
-  [/서신|편지|전언|소식/u, [farmImg('194_Mail.png'), itemImg(669)]],
-  [/토벌|처치|격퇴|전투|호위|경비|마물|괴물|위협/u, [itemImg(4), itemImg(126), skillImg('buffs', 'attack_boost.png')]],
-  [/치료|구호|약품|포션|간호|회복/u, [skillImg('spells', 'healing_spell.png'), potionImg(19), itemImg(374)]],
+  [/유실|수색|분실|주머니|찾기|회수/u, [itemImg(388), skillImg('buffs', 'lucky_boost.png'), itemImg(433), yardImg('3-06-10')]],
+  [/서신|편지|전언|소식/u, [farmImg('194_Mail.png'), itemImg(669), yardImg('2-06-06')]],
+  [/토벌|처치|격퇴|전투|호위|경비|마물|괴물|위협/u, [itemImg(4), itemImg(126), skillImg('buffs', 'attack_boost.png'), yardImg('3-01-01'), yardImg('3-01-05')]],
+  [/치료|구호|약품|포션|간호|회복/u, [skillImg('spells', 'healing_spell.png'), potionImg(19), itemImg(374), yardImg('1-01-06'), yardImg('1-02-04')]],
   [/방울|메아리|울림|풍경\s*종/u, [itemImg(357), farmImg('012_Bell.png'), itemImg(358)]],
+  [/술집|주점|선술|축배|맥주|술통|양조/u, [yardImg('4-01-01'), yardImg('4-01-08'), yardImg('4-05-11')]],
+  [/예배|성당|사제|성물|기도|축성|성수|성소/u, [yardImg('3-03-03'), yardImg('3-03-07'), yardImg('3-03-11')]],
+  [/룬|봉인|각인|비문/u, [yardImg('2-01-10'), yardImg('2-03-13'), yardImg('3-07-07')]],
+  [/연구|실험|연금|시약/u, [yardImg('1-06-10'), yardImg('1-03-04'), yardImg('1-01-08')]],
+  [/사냥|가죽|짐승|발톱|송곳니/u, [yardImg('2-05-06'), yardImg('2-05-03'), yardImg('3-05-11')]],
+  [/깃발|기치|군기|문장기/u, [yardImg('3-01-08'), yardImg('3-01-09'), yardImg('3-02-07')]],
+  [/토템|주술|제물|부족민/u, [yardImg('3-04-01'), yardImg('3-05-01'), yardImg('3-04-03')]],
+  [/과수|과일|수확/u, [yardImg('1-08-12'), yardImg('1-08-13'), yardImg('2-04-12')]],
+  [/도박|주사위|카드\s*판|노름/u, [yardImg('4-07-13'), yardImg('4-08-13'), yardImg('4-07-12')]],
 ];
 
 const QUEST_STAT_ICONS = {

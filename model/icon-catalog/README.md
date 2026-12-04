@@ -1,5 +1,7 @@
 # items 아이콘 카탈로그
 
+> 뒤뜰 연구·요리용 32×32 묶음은 [`backyard/README.md`](backyard/README.md)에 따로 정리했습니다.
+
 `dist/assets/icon-db/items/item1.png` ~ `item677.png`(16×16)를 한 장씩 직접 보고 **실제로 무엇이 그려져 있는지** 기록한 DB입니다.
 기존 `model/02_asset_seed.sql`의 라벨은 "무기 001", "형태 확인용 미분류"처럼 번호 위주라서 그림을 찾을 수 없었기 때문에 새로 만들었습니다.
 

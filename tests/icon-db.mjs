@@ -183,7 +183,7 @@ test('all 352 static game items, all subcategories, and all 134 job skills resol
   assert.deepEqual([...skillSubfolders].sort(), ['buffs', 'debuffs', 'spells']);
 });
 
-test('all quests across training, towns, tower, bonds, arrivals and RP resolve to diverse 16x16 icon-db PNGs', () => {
+test('all quests across training, towns, tower, bonds, arrivals and RP resolve to diverse icon-db PNGs (16x16, or 32x32 backyard art)', () => {
   const sampleQuests = [
     ...['tracing', 'courier', 'echo', 'rivets', 'hatch'].map(id => ({id, name: id})),
     ...Object.values(cityMarkets).flatMap(m => [
@@ -222,13 +222,38 @@ test('all quests across training, towns, tower, bonds, arrivals and RP resolve t
   const uniqueIcons = new Set();
   for (const q of sampleQuests) {
     const icon = resolveQuestIcon(q);
-    assert.match(icon, /^\.\/assets\/icon-db\/(?:items|farming|potions|eggs|skills\/(?:buffs|debuffs|spells))\/[\w.-]+\.png$/u, `unexpected quest icon path for ${q.id}: ${icon}`);
+    assert.match(icon, /^\.\/assets\/icon-db\/(?:items|farming|potions|eggs|backyard|skills\/(?:buffs|debuffs|spells))\/[\w.-]+\.png$/u, `unexpected quest icon path for ${q.id}: ${icon}`);
     const file = diskPath(icon);
     assert.ok(fs.existsSync(file), `missing quest icon on disk for ${q.id}: ${icon}`);
     const png = fs.readFileSync(file);
-    assert.equal(png.readUInt32BE(16), 16, `quest icon width should be 16px: ${icon}`);
-    assert.equal(png.readUInt32BE(20), 16, `quest icon height should be 16px: ${icon}`);
+    // 퀘스트 칸은 32px: 16px 그림은 2배, 뒤뜰 32px 그림은 1배로 들어간다.
+    const size = icon.includes('/backyard/') ? 32 : 16;
+    assert.equal(png.readUInt32BE(16), size, `quest icon width should be ${size}px: ${icon}`);
+    assert.equal(png.readUInt32BE(20), size, `quest icon height should be ${size}px: ${icon}`);
     uniqueIcons.add(icon);
   }
   assert.ok(uniqueIcons.size >= 30, `expected >= 30 distinct quest icons across catalog, got ${uniqueIcons.size}`);
+});
+
+test('backyard pack is 32x32 art and fills quest themes the 16-pixel packs could not show', () => {
+  const dir = diskPath(ICON_DB_FOLDERS.backyard.path);
+  for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.png'))) {
+    const png = fs.readFileSync(path.join(dir, file));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [32, 32], file);
+  }
+  const cases = [
+    ['선술집 맥주 나르기', 'backyard'],
+    ['성당 기도 돕기', 'backyard'],
+    ['룬 비문 해독', 'backyard'],
+    ['짐승 사냥', 'backyard'],
+    // 뜻이 둘인 말은 뒤뜰 그림으로 끌려가지 않는다
+    ['상인 조합에 사과 전하기', 'items'],
+    ['일손 부족한 농가', 'items'],
+    ['열쇠 꺼내기', 'items'],
+  ];
+  for (const [name, folder] of cases) {
+    const src = resolveQuestIcon({id: 'yard-case:' + name, name});
+    assert.ok(src.includes(`/icon-db/${folder}/`), `${name} → ${src}`);
+    assert.ok(fs.existsSync(diskPath(src)), src);
+  }
 });
