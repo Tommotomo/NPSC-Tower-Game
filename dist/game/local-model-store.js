@@ -1,6 +1,6 @@
 import {characterCount, GUIDE_ALLOWANCE, INSTRUCTION_LIMIT, INSTRUCTION_LIMIT_TEXT, SCENE_LIMIT, SYSTEM_LIMIT, systemWithInstructions} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
-import {applyResponseSchema,decodeResponseText,sceneResponseSchema} from './scene-schema.js';
+import {applyPlainFormat,applyResponseSchema,decodeResponseText,rememberSchemaTooComplex,sceneResponseSchema,structuredOutputMode} from './scene-schema.js';
 import {classifyProviderBadRequest,providerErrorMessage} from './provider-errors.js';
 
 const STORAGE_KEY = 'npsc:tower:local-model-settings';
@@ -262,32 +262,45 @@ export function createLocalModelClient({
     const observer=observeGeneration(onTelemetry,key);
     try {
       const headers = {...apiHeaders(provider, key), 'Content-Type': 'application/json', Accept: 'application/json'};
-      let url, body;
-      if (provider === 'gemini') {
-        const id = model.replace(/^models\//, '');
-        url = PROVIDERS.gemini.catalog + '/' + encodeURIComponent(id) + ':generateContent';
-        body = {
-          systemInstruction: {parts: [{text: finalSystem}]},
-          contents: [{role: 'user', parts: [{text: prompt}]}],
-          generationConfig: {maxOutputTokens: maxOutput},
-        };
-      } else if (provider === 'anthropic') {
-        url = PROVIDERS.anthropic.generate;
-        body = {model, system: finalSystem, messages: [{role: 'user', content: prompt}], max_tokens: maxOutput};
-      } else {
-        url = PROVIDERS[provider].generate;
-        body = {
-          model,
-          messages: [{role: 'system', content: finalSystem}, {role: 'user', content: prompt}],
-          [provider === 'openrouter' ? 'max_tokens' : 'max_completion_tokens']: maxOutput,
-        };
-      }
       const responseSchema=guide ? null : sceneResponseSchema(prompt);
-      if (responseSchema) applyResponseSchema(body,provider,responseSchema);
-      onStage?.('requesting');
-      const sent=fetchProvider(url,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal},send,observer);
-      observer?.sent(provider,model,body);
-      const response=await sent;
+      let mode=responseSchema ? structuredOutputMode(provider,model) : 'none';
+      let response;
+      for (;;) {
+        let url, body;
+        if (provider === 'gemini') {
+          const id = model.replace(/^models\//, '');
+          url = PROVIDERS.gemini.catalog + '/' + encodeURIComponent(id) + ':generateContent';
+          body = {
+            systemInstruction: {parts: [{text: finalSystem}]},
+            contents: [{role: 'user', parts: [{text: prompt}]}],
+            generationConfig: {maxOutputTokens: maxOutput},
+          };
+        } else if (provider === 'anthropic') {
+          url = PROVIDERS.anthropic.generate;
+          body = {model, system: finalSystem, messages: [{role: 'user', content: prompt}], max_tokens: maxOutput};
+        } else {
+          url = PROVIDERS[provider].generate;
+          body = {
+            model,
+            messages: [{role: 'system', content: finalSystem}, {role: 'user', content: prompt}],
+            [provider === 'openrouter' ? 'max_tokens' : 'max_completion_tokens']: maxOutput,
+          };
+        }
+        if (mode==='schema') applyResponseSchema(body,provider,responseSchema);
+        else if (mode==='plain') applyPlainFormat(body,provider,responseSchema);
+        onStage?.('requesting');
+        try {
+          const sent=fetchProvider(url,{method:'POST',headers,body:JSON.stringify(body),signal:controller.signal},send,observer);
+          observer?.sent(provider,model,body);
+          response=await sent;
+          break;
+        } catch (error) {
+          // A schema the provider cannot compile is rejected before generation and is not billed.
+          if (mode!=='schema' || error?.code!=='schema_too_complex') throw error;
+          rememberSchemaTooComplex(provider,model);
+          mode='plain';
+        }
+      }
       onStage?.('receiving');
       const payload = await response.json().catch(() => null);
       controller.signal.throwIfAborted();
@@ -301,7 +314,7 @@ export function createLocalModelClient({
         const message = guide ? '모델이 캐릭터 가이드를 완성하지 못했어. 같은 답변으로 다시 시도해 줘.' : '모델이 완성된 장면을 보내지 못했어. 같은 장면을 다시 받을 수 있어.';
         throw Object.assign(new Error(message), {code:'incomplete_scene'});
       }
-      return {text:decodeResponseText(text,provider,responseSchema),provider,model,...(observer ? {telemetry:observer.latest} : {})};
+      return {text:decodeResponseText(text,provider,responseSchema,mode),provider,model,...(observer ? {telemetry:observer.latest} : {})};
     } catch (error) {
       if (controller.signal.aborted) {
         const timeout=controller.signal.reason==='timeout';

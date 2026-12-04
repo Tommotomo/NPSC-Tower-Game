@@ -1,6 +1,6 @@
 import {characterCount, GUIDE_ALLOWANCE, SCENE_LIMIT, SYSTEM_LIMIT} from './model-limits.js';
 import {observeGeneration} from './provider-telemetry.js';
-import {applyResponseSchema,decodeResponseText,sceneResponseSchema} from './scene-schema.js';
+import {applyPlainFormat,applyResponseSchema,decodeResponseText,rememberSchemaTooComplex,sceneResponseSchema,structuredOutputMode} from './scene-schema.js';
 import {classifyProviderBadRequest} from './provider-errors.js';
 
 // HTTP adapters for the four API providers supported by the game's model settings.
@@ -243,18 +243,29 @@ async function readScene(provider, response, signal, observer) {
 
 export async function generateModelScene({provider, key, model, system, prompt, signal,onTelemetry,kind='scene'}, fetcher = fetch) {
   const headers = {...apiHeaders(provider, key), 'Content-Type':'application/json', Accept:'text/event-stream'};
-  const {url, body} = sceneRequest(provider, model, system, prompt);
   const responseSchema=kind==='scene' ? sceneResponseSchema(prompt) : null;
-  if (responseSchema) applyResponseSchema(body,provider,responseSchema);
+  let mode=responseSchema ? structuredOutputMode(provider,model) : 'none';
   const observer=observeGeneration(onTelemetry,key);
-  if (observer && provider==='openai') body.stream_options={include_usage:true};
   try {
     return await withDeadline(signal, 180_000, async current => {
-      const sent=request(url,{method:'POST',headers,body:JSON.stringify(body),signal:current},fetcher,observer);
-      observer?.sent(provider,model,body);
-      const response=await sent;
-      const text=await readScene(provider,response,current,observer);
-      return {text:decodeResponseText(text,provider,responseSchema),provider,model,...(observer ? {telemetry:observer.latest} : {})};
+      for (;;) {
+        const {url, body} = sceneRequest(provider, model, system, prompt);
+        if (mode==='schema') applyResponseSchema(body,provider,responseSchema);
+        else if (mode==='plain') applyPlainFormat(body,provider,responseSchema);
+        if (observer && provider==='openai') body.stream_options={include_usage:true};
+        try {
+          const sent=request(url,{method:'POST',headers,body:JSON.stringify(body),signal:current},fetcher,observer);
+          observer?.sent(provider,model,body);
+          const response=await sent;
+          const text=await readScene(provider,response,current,observer);
+          return {text:decodeResponseText(text,provider,responseSchema,mode),provider,model,...(observer ? {telemetry:observer.latest} : {})};
+        } catch (error) {
+          // A schema the provider cannot compile is rejected before generation and is not billed.
+          if (mode!=='schema' || error?.code!=='schema_too_complex') throw error;
+          rememberSchemaTooComplex(provider,model);
+          mode='plain';
+        }
+      }
     });
   } catch (error) {
     if (observer?.latest) error.telemetry=observer.latest;

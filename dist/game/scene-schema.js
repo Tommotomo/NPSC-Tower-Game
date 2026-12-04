@@ -1,4 +1,6 @@
 // One wire contract for the hosted and browser-direct provider adapters.
+import {readSceneObject} from './scene-response.js';
+
 const text = {type:'string'};
 const integer = {type:'integer'};
 const nullable = schema => ({anyOf:[schema,{type:'null'}]});
@@ -82,6 +84,104 @@ export function applyResponseSchema(body, provider, schema) {
   return body;
 }
 
+// Some models reject even the union-free grammar as too complex to compile
+// (HTTP 400 schema_too_complex, which is not billed). The adapters then resend
+// the same scene once without a provider schema. The canonical shape is written
+// into the system prompt instead, and the reply passes the same local checks.
+const plainModes = new Map();
+const plainModeLifetime = 6 * 60 * 60 * 1000;
+const modeKey = (provider,model) => provider+'\n'+model;
+
+export function structuredOutputMode(provider,model,now=Date.now()) {
+  const until=plainModes.get(modeKey(provider,model));
+  if (until>now) return 'plain';
+  if (until!==undefined) plainModes.delete(modeKey(provider,model));
+  return 'schema';
+}
+
+export function rememberSchemaTooComplex(provider,model,now=Date.now()) {
+  const key=modeKey(provider,model);
+  plainModes.delete(key);
+  plainModes.set(key,now+plainModeLifetime);
+  while (plainModes.size>64) plainModes.delete(plainModes.keys().next().value);
+}
+
+export function resetStructuredOutputModes() {
+  plainModes.clear();
+}
+
+function signature(schema) {
+  const inner=withoutNull(schema);
+  if (inner) return signature(inner)+'|null';
+  if (schema.anyOf) return schema.anyOf.map(signature).join('|');
+  if (schema.enum) return schema.enum.map(value=>JSON.stringify(value)).join('|');
+  if (schema.type==='array') return (schema.items.anyOf || schema.items.enum ? '('+signature(schema.items)+')' : signature(schema.items))+'[]';
+  if (schema.type==='object') return '{'+Object.entries(schema.properties).map(([key,value])=>key+':'+signature(value)).join(',')+'}';
+  return schema.type;
+}
+
+export function plainFormatInstructions(schema) {
+  return '\n\n[스키마 없는 전송 형식] 이 요청에는 제공사 JSON Schema가 붙지 않는다. 앞에서 말한 "제공된 JSON Schema"는 아래 형식을 뜻한다. '
+    +'코드 블록이나 설명 없이 이 형식의 JSON 객체 하나만 출력한다. 모든 키를 쓰고, 값이 없으면 null, 변경이 없으면 []로 쓴다. '
+    +'정수는 따옴표 없이 쓰고, A|B는 둘 중 하나, T[]는 T의 배열이다. 서술·근거·장부에 관한 앞의 규칙은 그대로 따른다.\n'
+    +signature(schema);
+}
+
+export function applyPlainFormat(body, provider, schema) {
+  const extra=plainFormatInstructions(schema);
+  if (provider==='gemini') body.systemInstruction.parts[0].text+=extra;
+  else if (provider==='anthropic') body.system=(body.system || '')+extra;
+  else body.messages[0].content+=extra;
+  return body;
+}
+
+// Without a provider grammar a model may leave out empty keys. Fill only values
+// that carry no information (null, [], false, the fixed version) and keep every
+// required string, number and enum strict.
+function emptyValue(schema) {
+  if (withoutNull(schema)) return null;
+  if (schema.type==='array') return [];
+  if (schema.type==='boolean') return false;
+  if (schema.enum?.length===1) return schema.enum[0];
+  return undefined;
+}
+
+function completeEmpty(value,schema) {
+  const inner=withoutNull(schema);
+  if (inner) return value===null ? null : completeEmpty(value,inner);
+  if (isSceneRow(schema)) {
+    return value && typeof value==='object' && !Array.isArray(value) && value.speaker==='' &&
+      typeof value.text==='string' && Object.keys(value).length===2 ? {gm:value.text} : value;
+  }
+  if (schema.type==='array') return Array.isArray(value) ? value.map(entry=>completeEmpty(entry,schema.items)) : value;
+  if (schema.type!=='object' || !value || typeof value!=='object' || Array.isArray(value)) return value;
+  const result=Object.fromEntries(Object.entries(value).map(([key,entry])=>
+    [key,Object.hasOwn(schema.properties,key) ? completeEmpty(entry,schema.properties[key]) : entry]));
+  for (const key of schema.required) {
+    if (Object.hasOwn(result,key)) continue;
+    const empty=emptyValue(schema.properties[key]);
+    if (empty!==undefined) result[key]=empty;
+  }
+  return result;
+}
+
+function invalidPlain() {
+  throw Object.assign(Error('AI 장면 응답 형식 오류 · 스키마 없이 받은 장면의 형식이 맞지 않아.'),{code:'incomplete_scene',status:502});
+}
+
+function decodePlain(raw,schema) {
+  let reply;
+  try { reply=completeEmpty(readSceneObject(raw),schema); } catch { invalidPlain(); }
+  const scene=Object.hasOwn(schema.properties,'version');
+  // RP focus forbids choices; a stray list is dropped rather than shown.
+  if (scene && !Object.hasOwn(schema.properties,'choices')) delete reply.choices;
+  if (!conforms(reply,schema)) invalidPlain();
+  if (scene) {
+    try { validateStructuredScene(reply); } catch { invalidPlain(); }
+  }
+  return JSON.stringify(reply);
+}
+
 function invalidWire() {
   throw Object.assign(Error('AI 장면 응답 형식 오류 · Claude 전송 형식이 맞지 않아.'),{code:'incomplete_scene',status:502});
 }
@@ -107,8 +207,10 @@ function decodeAnthropic(value,schema) {
   return value;
 }
 
-export function decodeResponseText(raw,provider,schema) {
-  if (provider!=='anthropic' || !schema) return raw;
+export function decodeResponseText(raw,provider,schema,mode='schema') {
+  if (!schema) return raw;
+  if (mode==='plain') return decodePlain(raw,schema);
+  if (provider!=='anthropic') return raw;
   let wire;
   try { wire=JSON.parse(raw); } catch { invalidWire(); }
   if (!conforms(wire,anthropicSchema(schema))) invalidWire();

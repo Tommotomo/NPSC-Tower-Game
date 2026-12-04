@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classifyProviderBadRequest,providerErrorMessage} from '../dist/game/provider-errors.js';
+import {resetStructuredOutputModes} from '../dist/game/scene-schema.js';
 import {createLocalModelClient} from '../dist/game/local-model-store.js';
 import {generateModelScene} from '../server/providers.js';
 import {handleModelRequest} from '../server/model-routes.js';
@@ -52,8 +53,13 @@ test('400 classification exposes only authored messages and never treats unknown
   for (const code of ['invalid_key','quota','invalid_model','provider_timeout','provider_unavailable']) assert.ok(providerErrorMessage(code));
 });
 
-test('browser and hosted generation preserve safe HTTP400 reasons without retries or provider payloads',async()=>{
+// A schema the provider cannot compile is resent once without a schema (unbilled 400).
+// The model is then remembered, so the next transport sends only the schema-free request.
+const expectedCalls=code=>code==='schema_too_complex' ? 3 : 2;
+
+test('browser and hosted generation preserve safe HTTP400 reasons without paid retries or provider payloads',async()=>{
   for (const [code,data] of fixtures) {
+    resetStructuredOutputModes();
     let calls=0;
     const fetcher=async()=>{calls++;return Response.json(data,{status:400});};
     const client=local(fetcher);
@@ -70,7 +76,7 @@ test('browser and hosted generation preserve safe HTTP400 reasons without retrie
         return true;
       });
     }
-    assert.equal(calls,2);
+    assert.equal(calls,expectedCalls(code));
   }
 });
 
@@ -95,7 +101,10 @@ test('server JSON and NDJSON terminal errors retain each safe diagnostic code an
   const env={DB,TOWER_AUTH_SECRET:AUTH_SECRET,TOWER_KEY_ENCRYPTION:Buffer.alloc(32,27).toString('base64')};
   let payload,calls=0;
   t.mock.method(globalThis,'fetch',async()=>{calls++;return Response.json(payload,{status:400});});
+  let expected=0;
   for (const [index,[code,data]] of fixtures.entries()) {
+    resetStructuredOutputModes();
+    expected+=expectedCalls(code);
     const user='provider-errors-'+index;
     await saveSettings(env,user,input);
     payload=data;
@@ -115,5 +124,5 @@ test('server JSON and NDJSON terminal errors retain each safe diagnostic code an
       assert.equal(Object.hasOwn(terminal,'private'),false);
     }
   }
-  assert.equal(calls,fixtures.length*2);
+  assert.equal(calls,expected);
 });
