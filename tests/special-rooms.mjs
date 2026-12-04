@@ -15,6 +15,7 @@ import {earnedXp} from '../dist/game/character-progression.js';
 import {isCombatFloor} from '../dist/game/expedition-combat.js';
 import {createSpecialRooms,inSpecialRoom,mimicMaxHp,roomCoins,validSpecialRooms} from '../dist/game/special-rooms.js';
 import {sceneStoryBody} from '../dist/ui/views.js';
+import {mapPlaces,renderMap} from '../dist/ui/map.js';
 import {BOXNOSE,MEMENTO,ROOM_TYPES,TRAP_PART,cropByZone} from '../dist/game/special-room-data.js';
 
 function atFloor(floor,{level=60,hp=200,allocation={STR:20,VIT:10},stats={}}={}) {
@@ -347,4 +348,15 @@ test('the side door stands above the scene as its own sign, and the room name re
   assert.match(html,/data-id="tower55-room-sip"/u);
   state=layout(atFloor(56),[{floor:57,type:'spring'}]);
   assert.equal(sign(sceneStoryBody(state,null)),'');
+});
+
+test('the map grows a side branch only on visited floors, and names the room once it was entered',()=>{
+  const state=layout(atFloor(57),[{floor:52,type:'garden'},{floor:55,type:'chest',chest:chest('mimic')},{floor:62,type:'spring'}]);
+  state.tower.specialRooms.find(room=>room.floor===55).found=true;
+  const draw=view=>renderMap({places:mapPlaces(state,state.place),current:state.place,visited:state.visited,selected:state.place,view,zoom:1,state});
+  const branches=[...draw('map').matchAll(/<span class="floor-map__side-room ([^"]*)"[^>]*>(?:<i[^>]*><\/i>)?([^<]*)<\/span>/gu)].map(m=>[m[1],m[2]]);
+  assert.deepEqual(branches.sort(),[['is-right','곁문'],['is-right is-known','수상한 방']].sort(),'52층은 곁문, 55층은 수상한 방, 아직 가지 않은 62층은 숨김');
+  assert.doesNotMatch(draw('map'),/미믹|보물|함정/u,'상자의 정체는 지도에 적지 않는다');
+  assert.match(draw('map'),/floor-map__key-door/u);
+  assert.match(draw('list'),/곁방 수상한 방/u);
 });

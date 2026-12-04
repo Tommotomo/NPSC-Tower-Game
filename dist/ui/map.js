@@ -1,4 +1,5 @@
 import { actionButton, escapeHTML as escape, icon, renderButton, renderTabs } from './shared.js';
+import {mapSideRooms} from '../game/special-rooms.js';
 import {PLACES, placeById} from '../game/data.js';
 import {canEnterFloor, floorByNumber, isFloorRecorded} from '../game/tower-db.js';
 import {travelExits,visitedTravelRoute} from '../game/travel-exits.js';
@@ -124,7 +125,15 @@ function pinState({id,signposted}, current, visited, regional) {
   return { key: 'visible', label: regional ? '발견한 곳' : '시야 안' };
 }
 
-function mapPins(places, current, visited, selected, target, readonly, points, top, height = artSize.height - top) {
+// 곁방은 본길에서 바깥쪽으로 뻗은 작은 칸으로 그린다. 안쪽은 같은 줄의 본길이 지나가므로 비워 둔다.
+function sideRoomBranch(room, place, x) {
+  if (!room) return '';
+  const side = x < artSize.width / 2 ? 'is-left' : 'is-right';
+  return `<span class="floor-map__side-room ${side}${room.known ? ' is-known' : ''}"${room.type ? ` data-room="${escape(room.type)}"` : ''} aria-hidden="true">` +
+    `<i class="floor-map__side-door"></i>${escape(room.label)}</span>`;
+}
+
+function mapPins(places, current, visited, selected, target, readonly, points, top, height = artSize.height - top, sideRooms = new Map()) {
   return places.filter(place => points[place.id]).map(place => {
     const [x, y] = points[place.id];
     const regional = points !== trainingPoints;
@@ -132,7 +141,8 @@ function mapPins(places, current, visited, selected, target, readonly, points, t
     const chosen = place.id === selected;
     const isTarget = Boolean(target && place.id === target && place.id !== current);
     const region = place.region?.split(' · ')[0] || '연습층';
-    const title = [place.name, regional ? region : '', label, isTarget ? '목표 지점' : '', chosen ? (readonly ? '열람 중' : '선택됨') : ''].filter(Boolean).join(' · ');
+    const room = sideRooms.get(place.towerFloor);
+    const title = [place.name, regional ? region : '', label, room ? '곁방 · '+room.title : '', isTarget ? '목표 지점' : '', chosen ? (readonly ? '열람 중' : '선택됨') : ''].filter(Boolean).join(' · ');
     const position = `left:${(x / artSize.width * 100).toFixed(3)}%;top:${((y-top) / height * 100).toFixed(3)}%`;
     return renderButton({
       action: 'pick',
@@ -140,7 +150,7 @@ function mapPins(places, current, visited, selected, target, readonly, points, t
       attrs: `data-id="${escape(place.id)}" aria-pressed="${chosen}" aria-label="${escape(title)}" title="${escape(title)}" data-state="${key}" style="${position}"`,
       contentHTML: `${key === 'here' ? '<span class="beacon-diamond" aria-hidden="true"></span>' : ''}` +
         `${isTarget ? '<span class="floor-map__target-bang dossier-mono" aria-hidden="true">!</span>' : ''}` +
-        `<span class="floor-map__node-plate"><i class="floor-map__node-notch" aria-hidden="true"></i><span class="floor-map__caption">${escape(place.name)}</span></span>`,
+        `<span class="floor-map__node-plate"><i class="floor-map__node-notch" aria-hidden="true"></i><span class="floor-map__caption">${escape(place.name)}</span>${sideRoomBranch(room, place, x)}</span>`,
     });
   }).join('');
 }
@@ -247,7 +257,7 @@ export function findMapMatch(places, query) {
   }) || null;
 }
 
-function mapList(places, current, visited, selected, target, readonly, regional, search = '') {
+function mapList(places, current, visited, selected, target, readonly, regional, search = '', sideRooms = new Map()) {
   const raw = String(search ?? '').trim();
   const floorMatch = /^(\d{1,3})\s*층?$/u.exec(raw);
   const needle = raw.normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g, '');
@@ -264,7 +274,8 @@ function mapList(places, current, visited, selected, target, readonly, regional,
     const chosen = place.id === selected;
     const isCur = place.id === current;
     const isTarget = Boolean(target && place.id === target && !isCur);
-    const floorTag = place.region || '연습층';
+    const room = sideRooms.get(place.towerFloor);
+    const floorTag = (place.region || '연습층') + (room ? ' · 곁방 '+room.label : '');
     const stateCode = isCur ? 'HERE' : visited.includes(place.id) ? 'VISITED' : place.signposted ? '이정표' : 'NEW';
     return renderButton({
       action: 'pick',
@@ -294,6 +305,7 @@ export function renderMap({ places, current, visited, selected, target = null, v
   const regional = places.some(place => place.region);
   const expedition = places.some(place => Number.isInteger(place.towerFloor));
   const {points, top} = expedition ? expeditionLayout(places) : {points:regional ? towerPoints : trainingPoints,top:0};
+  const sideRooms = expedition && state ? mapSideRooms(state) : new Map();
   // 먼 땅의 마을을 발견하면 지도 아래쪽을 그만큼 늘린다.
   const bottom = Math.max(artSize.height, ...places.filter(place=>points[place.id]).map(place=>points[place.id][1] + 50));
   const height = bottom - top;
@@ -354,15 +366,16 @@ export function renderMap({ places, current, visited, selected, target = null, v
     '<div class="floor-map__world" style="--map-zoom:' + scale + ';--map-y-zoom:' + (scale * height / artSize.height) + '"><div class="floor-map__art">' +
     '<svg class="floor-map__routes" viewBox="0 '+top+' '+artSize.width+' '+height+'" preserveAspectRatio="none" aria-hidden="true">' +
     floorGuides(places, points) + routes(places, current, visited, selected, points, state && mapTravelPlan(state,places,selected).path) + '</svg>' +
-    mapPins(places, current, visited, selected, target, readonly, points, top, height) +
+    mapPins(places, current, visited, selected, target, readonly, points, top, height, sideRooms) +
     '</div></div></div><div class="floor-map__bottom"><div class="floor-map__key dossier-mono" aria-label="지도 기호">' +
     '<span><i class="diamond key-dot is-here"></i>현재</span><span><i class="diamond key-dot is-target"></i>목표</span>' +
-    '<span><i class="diamond key-dot is-visited"></i>방문</span></div>' + mapControls(scale) + '</div>';
+    '<span><i class="diamond key-dot is-visited"></i>방문</span>' +
+    (sideRooms.size ? '<span><i class="floor-map__key-door" aria-hidden="true"></i>곁방</span>' : '') + '</div>' + mapControls(scale) + '</div>';
 
   return '<section class="floor-map' + (regional ? ' floor-map--tower' : '') + '" aria-label="' + mapName + '">' +
     '<header class="floor-map__head hatch-strip"><strong class="dossier-stamp is-sub" data-map-zone><span class="sr-only">현재 구역 </span>'+escape(currentZone)+'</strong><div class="floor-map__head-controls">' + tabs + hereBtn + '</div></header>' +
     navBar + directions + section('map', inList ? '' : graphic, !inList) +
-    section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional, search) : '', inList) +
+    section('list', inList ? mapList(places, current, visited, selected, target, readonly, regional, search, sideRooms) : '', inList) +
     '</section>';
 }
 

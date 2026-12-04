@@ -372,3 +372,22 @@ html :is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"])::
 html :is(.floor-map,.preview-map,.pathway-panel,#map-dialog[data-panel="map"]) *::-webkit-scrollbar {
   display:none !important; width:0; height:0;
 }
+
+/* 곁방 곁가지 칸: 본길 칸에서 바깥쪽으로 뻗는다. 점선은 아직 열어 보지 않은 곁문, 실선은 들어가 본 곁방.
+   지도 양옆 여백(world padding-inline) 안에 들어가므로 좁은 화면에서도 끌어서 볼 수 있다. */
+.floor-map__side-room {
+  position:absolute; top:50%; transform:translateY(-50%); z-index:2;
+  display:inline-flex; align-items:center; gap:4px; height:19px; padding:0 6px;
+  border:1.3px dashed #ef9f27; background:#1c1810; color:#fac775;
+  font-size:10.5px; font-weight:700; line-height:1; white-space:nowrap; pointer-events:none;
+}
+.floor-map__side-room.is-known { border-style:solid; }
+.floor-map__side-room.is-left { right:calc(100% + 12px); }
+.floor-map__side-room.is-right { left:calc(100% + 12px); }
+.floor-map__side-room::before { content:""; position:absolute; top:50%; width:12px; border-top:1.3px dashed #ef9f27; }
+.floor-map__side-room.is-left::before { left:calc(100% + 1px); }
+.floor-map__side-room.is-right::before { right:calc(100% + 1px); }
+.floor-map__side-door,.floor-map__key-door {
+  display:inline-block; flex:none; width:7px; height:10px; border:1.3px solid currentColor; border-bottom:0; border-radius:3px 3px 0 0;
+}
+.floor-map__key-door { color:#fac775; }

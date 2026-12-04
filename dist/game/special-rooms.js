@@ -681,6 +681,22 @@ export function specialRoomScene(state) {
     specialRoom:{type:ROOM_TYPE_LABEL[room.type],name,detail:roomDetail(state,room)}};
 }
 
+// 지도에 붙이는 곁가지 칸. 가 본 층의 곁문만 드러나고, 들어가 본 방만 종류를 밝힌다.
+// 수상한 방은 들어가 봐도 보물·함정·미믹을 지도에 적지 않는다.
+const MAP_SHORT_LABEL = Object.freeze({prep:'준비실',outpost:'거점',chest:'수상한 방',garden:'밭',spring:'샘',echo:'잔향',camp:'야영지'});
+export function mapSideRooms(state) {
+  const rooms=new Map();
+  if (!Array.isArray(state?.tower?.specialRooms)) return rooms;
+  const visited=new Set(state.visited || []);
+  for (const room of state.tower.specialRooms) {
+    if (!visited.has('tower'+room.floor)) continue;
+    rooms.set(room.floor,room.found
+      ? {known:true,type:room.type,label:MAP_SHORT_LABEL[room.type],title:specialRoomName(room)+' ('+ROOM_TYPE_LABEL[room.type]+')'}
+      : {known:false,type:null,label:'곁문',title:'아직 열어 보지 않은 곁문'});
+  }
+  return rooms;
+}
+
 // 화면에 띄우는 곁문 표지. 본길에서는 곁문을, 곁방 안에서는 방 이름과 나가는 길을 보여 준다.
 export function specialRoomSign(state) {
   const inside=inSpecialRoom(state);
