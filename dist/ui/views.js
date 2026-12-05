@@ -1,5 +1,5 @@
 import { icon, escapeHTML, actionButton, actionLink, renderButton, renderDisclosure, themeLabel } from './shared.js';
-import { placeById } from '../game/data.js';
+import { placeById, placeArtSize } from '../game/data.js';
 import {travelExits} from '../game/travel-exits.js';
 import { sceneAction } from '../game/reply-turn.js';
 import { getComposerChoices } from '../game/choices.js';
@@ -43,7 +43,10 @@ import { editableLogParagraphs, isEditableLogEntry, logEditForm } from './log-ed
 import { npcGrowthPanel } from './npc-growth.js';
 import {renderCombatActionParagraph, combatNarrationText, renderSystemReceipt} from './combat-log.js';
 import {specialRoomSign} from '../game/special-rooms.js';
-import {districtLeaveId,inDistrict,isDistrictMoveId} from '../game/districts.js';
+import {districtLeaveId,inDistrict,isDistrictMoveId,sceneArtFor} from '../game/districts.js';
+
+// 장소 그림의 원본 크기(띠 1376×459 / 장면 1536×1024)를 그대로 알려 준다. 칸 크기는 CSS가 정한다.
+const artDims = src => { const size = placeArtSize(src); return size ? ` width="${size.width}" height="${size.height}"` : ''; };
 
 const h = value => escapeHTML(String(value ?? ''));
 export { actionButton };
@@ -76,7 +79,7 @@ export function createView({form = {}, modelStatus = null} = {}) {
   </aside>`;
   return `<div class="vx-create dossier-panel">
     <section class="vx-entry-art campaign-entry-art" aria-label="프롤로그 배경">
-      <img src="${h(start.art)}" alt="붉은 지붕과 밀밭 너머, 탑문 아치에 커다란 종이 걸려 있다." fetchpriority="high">
+      <img src="${h(start.art)}"${artDims(start.art)} alt="붉은 지붕과 밀밭 너머, 탑문 아치에 커다란 종이 걸려 있다." fetchpriority="high">
       <div class="scene-reticle-frame" aria-hidden="true"></div>
       <div class="vx-entry-caption">
         <span>탑 바깥</span>
@@ -502,13 +505,14 @@ function sceneLinkedActions(state) {
 
 export function sceneArtwork(state,{controls=true}={}) {
   const here = chartedPlace(state,placeById[state.place]);
+  const sceneArt = sceneArtFor(state, here);
   const heading = controls ? 'h1' : 'h2';
   const floorBadge = here.region || '연습층';
   const clockText = formatWorldClock(state);
   const weekday = worldWeekday(state);
   const weather = worldWeather(state);
   return `<header class="vx-scene-art vx-scene-art-${h(here.id)} is-compact-banner scene-integrated-banner" data-scene-art="${h(here.id)}"${here.zoneId ? ' data-zone="'+h(here.zoneId)+'"' : ''}>
-    ${here.art ? `<img src="${h(here.art)}" alt="${h(here.name)} 전경" fetchpriority="high">` : ''}
+    ${sceneArt ? `<img src="${h(sceneArt)}"${artDims(sceneArt)} alt="${h(here.name)} 전경" fetchpriority="high">` : ''}
     <div class="scene-banner-scrim" aria-hidden="true"></div>
     <div class="scene-banner-inner">
       <div class="scene-banner-top">
@@ -658,7 +662,7 @@ export function characterView({state, editDraft = null, editOrigin = null, busy 
   </div>`).join('');
   return `<section class="vx-sheet vx-character climber-sheet">
     <header class="climber-id">
-      ${here.art ? `<img class="climber-landscape" src="${h(here.art)}" alt="" decoding="async">` : ''}
+      ${here.art ? `<img class="climber-landscape" src="${h(here.art)}"${artDims(here.art)} alt="" decoding="async">` : ''}
       <div class="vx-person-avatar climber-avatar">${operatorPortrait(player)}</div>
       <div class="climber-identity">
         <p class="climber-career"><span aria-label="레벨 ${h(career.level)}">LV. ${h(career.level)}</span>${h(occupation)}</p>

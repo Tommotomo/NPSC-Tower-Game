@@ -144,6 +144,11 @@ export function districtMoveFromWords(state, words) {
   return MOVE_VERB.test(after) ? districtGoId(named[0].id) : null;
 }
 
+// 지금 장면에 걸 그림. 구역 전용 그림(district.art)이 생기기 전까지는 그 마을의 대표 그림을 쓴다.
+export function sceneArtFor(state, place = placeById[state?.place]) {
+  return inDistrict(state)?.art || place?.art;
+}
+
 // 장면 문맥. 구역 안이면 그 구역의 모습과 하루, 마주칠 만한 사람과 작은 사건 씨앗을 준다.
 export function districtScene(state) {
   const district = inDistrict(state);

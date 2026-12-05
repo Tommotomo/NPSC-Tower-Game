@@ -137,7 +137,6 @@ html[data-skin="field"] {
     border: 1px solid #827b78; border-radius: 1px 1px 0 0; background: #121113; overflow: hidden; color: #fff9f4;
   }
   & :is(.play-stage,.preview-scene) .vx-scene-art>img { position: absolute; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); object-fit: cover; object-position: 50% 52%; z-index: -2; }
-  & :is(.play-stage,.preview-scene) .vx-scene-art-bellgate>img { object-position: 80% 52%; }
   & :is(.play-stage,.preview-scene) .vx-scene-art::after { pointer-events: none; z-index: -1; inset: 5px; background: linear-gradient(0deg,#121114ec,transparent 54%),linear-gradient(76deg,#12111460,transparent 60%); }
   & :is(.play-stage,.preview-scene) .vx-scene-art::before {
     content: ''; position: absolute; inset: 10px; z-index: 1; pointer-events: none; opacity: .9;

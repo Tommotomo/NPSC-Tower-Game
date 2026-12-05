@@ -34,6 +34,23 @@ export const READY_TOWER_HEADERS = new Set([
   'boss-z16', 'boss-z17', 'boss-z18', 'boss-z19', 'boss-z20',
 ]);
 
+// 장소 그림은 두 세대가 함께 쓰인다. 자르지 않고 원본 비율 그대로 두며, 화면은 object-fit으로 칸에 맞춘다.
+// - 띠 그림 1376×459 (3:1): 던전·보스 헤더(headers/zone-*, boss-*, tower99)와 통로 입구(gate)
+// - 장면 그림 1536×1024 (3:2): 마을·거점 고화질판(종문성·중앙 홀·준비실·노을쇠·돛나루·물버들뜰·문턱도시·숲 던전 입구, 바깥 마을 13곳)
+export const SCENE_ART_SIZE = Object.freeze({width:1536, height:1024});
+export const BANNER_ART_SIZE = Object.freeze({width:1376, height:459});
+const SCENE_ART_FILES = new Set([
+  'bellgate','hall','prep','redforge','sailport','floodgarden','headers/tower0','headers/forest-entrance',
+  'orchardfold','fourways','sunveil','charwood','sumbi','cloudanchor','scalemere','glimmercove','snowcrest',
+  'glowmarsh','feverbloom','promisehold','windmane',
+]);
+
+export function placeArtSize(src) {
+  const key = String(src || '').replace(/^\.\/assets\//u, '').replace(/\.webp$/u, '');
+  if (!key) return null;
+  return SCENE_ART_FILES.has(key) ? SCENE_ART_SIZE : BANNER_ART_SIZE;
+}
+
 export function towerFloorArt(entry) {
   if (!entry) return undefined;
   const zoneSlug = String(entry.zoneId || '').toLowerCase();
@@ -114,67 +131,80 @@ export const PLACES = [
   {
     id:'orchardfold', name:'사과울', region:'종문성 들녘 · 과수원 마을', exits:['bellgate','fourways','windmane'],
     label:'ORCHARDFOLD',
+    art:'./assets/orchardfold.webp',
     description:'낮은 돌담 너머로 사과나무가 줄지어 섰다. 밭 가장자리 허수아비들이 저마다 다른 외투를 입었고, 그중 몇 벌은 소매 끝이 탑 쪽으로 묶여 있다.',
   },
   {
     id:'fourways', name:'네갈래', region:'종문성 들녘 · 대상로 갈림목', exits:['orchardfold','sunveil','charwood','sumbi','feverbloom'],
     label:'FOURWAYS',
+    art:'./assets/fourways.webp',
     description:'돌길 네 갈래가 만나는 자리에 늙은 느릅나무가 서 있다. 가지마다 색이 다른 천 조각과 끈에 묶인 편지 꾸러미가 매달려 바람에 돈다.',
   },
   {
     id:'sunveil', name:'해가림', region:'볕모래 사막 · 앉은탑 그늘', exits:['fourways','cloudanchor','glimmercove','windmane'],
     label:'SUNVEIL',
+    art:'./assets/sunveil.webp',
     description:'모래 언덕 위로 계단 진 돌산이 앉아 있다. 그 그림자가 닿는 곳에만 천막이 줄지어 섰고, 해가 기울자 천막들이 한 칸씩 그림자를 따라 자리를 옮긴다.',
   },
   {
     id:'charwood', name:'숯메', region:'산군숲 · 숯가마 마을', exits:['fourways','scalemere','snowcrest','promisehold'],
     label:'CHARWOOD',
+    art:'./assets/charwood.webp',
     description:'숲 가장자리 비탈에 흙가마 여럿이 엎드려 연기를 뿜는다. 마을 뒤 나무마다 색 끈이 매여 있고, 그 너머 깊은 숲에서는 바람이 없는데도 잎이 한 방향으로 눕는다.',
   },
   {
     id:'sumbi', name:'숨비곶', region:'숨비 바다 · 잠긴 유적 위', exits:['fourways','scalemere','glimmercove'],
     label:'SUMBI CAPE',
+    art:'./assets/sumbi.webp',
     description:'곶 끝에서 바다 쪽으로 기둥집이 줄지어 섰다. 물 아래로 푸른 돌지붕들이 비친다. 물 위로 떠오르는 사람마다 짧고 높은 휘파람을 길게 내쉰다.',
   },
   {
     id:'cloudanchor', name:'구름닻', region:'뜬섬 군도 · 닻섬', exits:['sailport','sunveil'],
     label:'CLOUD ANCHOR',
+    art:'./assets/cloudanchor.webp',
     description:'발밑 판자 틈으로 아득한 구름 바다가 지나간다. 섬 가장자리마다 굵은 사슬이 아래로 늘어졌고, 지붕과 물통, 아이의 허리까지 모든 것이 가는 끈으로 무언가에 묶여 있다.',
   },
   {
     id:'scalemere', name:'비늘못', region:'청린국 · 용못 아래 고을', exits:['charwood','sumbi','glowmarsh'],
     label:'SCALEMERE',
+    art:'./assets/scalemere.webp',
     description:'안개 낀 차밭 계단 위로 기와지붕들이 층층이 앉았다. 처마마다 푸른 비늘 한 장씩이 매달려 있고, 산마루 너머 큰 못에서 피어오른 구름이 고을 위에 낮게 머문다.',
   },
   {
     id:'glimmercove', name:'윤슬개', region:'잔잔만 · 작은 어촌', exits:['sumbi','sunveil'],
     label:'GLIMMER COVE',
+    art:'./assets/glimmercove.webp',
     description:'모래 비탈 아래로 집 열한 채가 흩어져 있다. 선착장은 하나뿐이고 간판 단 집은 없다. 물결마다 볕이 잘게 부서져 눈이 부시다.',
   },
   {
     id:'snowcrest', name:'눈마루', region:'흰등성이 설산 · 대성당 고을', exits:['charwood','feverbloom','promisehold'],
     label:'SNOWCREST',
+    art:'./assets/snowcrest.webp',
     description:'눈 덮인 산마루에 흰 대성당과 종탑이 선다. 푸른 그림자 속 계단마다 새벽에 치운 눈이 양쪽으로 쌓였고, 어디선가 삽 소리만 들린다.',
   },
   {
     id:'glowmarsh', name:'반딧늪', region:'물안개 저지대 · 약초꾼 마을', exits:['scalemere','feverbloom'],
     label:'GLOWMARSH',
+    art:'./assets/glowmarsh.webp',
     description:'갈대 위에 엮은 집들이 물안개 속에 떠 있다. 다리는 발밑에서 출렁이고, 어디선가 풀 달이는 쓴 냄새가 난다.',
   },
   {
     id:'feverbloom', name:'열꽃성', region:'닫힌 동쪽 대로 · 닫힌 교역 도시', exits:['fourways','snowcrest','glowmarsh'],
     label:'FEVERBLOOM',
+    art:'./assets/feverbloom.webp',
     description:'붉은 꽃덩굴이 높은 성벽을 뒤덮었다. 굳게 닫힌 성문 앞에 수도회의 흰 천막과 소독 연기가 오르고, 성 안쪽에서는 아무 소리도 나지 않는다.',
   },
   {
     id:'promisehold', name:'약속굴', region:'흰등성이 설산 · 납골당 뒤 옛 은광', exits:['snowcrest','charwood'],
     label:'PROMISEHOLD',
+    art:'./assets/promisehold.webp',
     description:'얼음 납골당 뒤 나무문을 지나면 옛 은광이 넓게 열린다. 접지 않은 이삿짐 상자가 벽을 따라 쌓였고, 갱도 천장 얼음창으로 푸른 빛이 내려온다.',
   },
   {
     // 열흘마다 봄 목초지(사과울 곁)와 가을 목초지(해가림 곁)를 오간다. 지금 이어진 길은 windmane.js가 날짜로 고른다.
     id:'windmane', name:'바람말', region:'갈기 초원 · 움직이는 천막 마을', exits:['orchardfold','sunveil'],
     label:'WINDMANE',
+    art:'./assets/windmane.webp',
     description:'바람에 눕는 풀밭 위로 둥근 천막 수십 채가 둥글게 섰다. 천막 사이로 말들이 풀을 뜯고, 해가 기울면 경주로에서 아이들 고함이 난다.',
   },
 ];

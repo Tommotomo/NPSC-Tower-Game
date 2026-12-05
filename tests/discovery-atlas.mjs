@@ -89,3 +89,16 @@ test('the map sends the visited destination and keeps an unvisited destination o
   move(s,revisited.next);
   assert.equal(s.place,'prep');assert.equal(s.turn,4);
 });
+
+test('town districts show the town picture until a district gets its own art', async () => {
+  const {DISTRICTS, sceneArtFor} = await import('../dist/game/districts.js');
+  const {placeById, placeArtSize} = await import('../dist/game/data.js');
+  for (const district of DISTRICTS) {
+    const town = placeById[district.town];
+    const state = {place: district.town, tower: {district: district.id}};
+    assert.equal(sceneArtFor(state), district.art || town.art, district.id);
+    assert.ok(sceneArtFor(state), `${district.id} has no picture`);
+  }
+  assert.deepEqual(placeArtSize('./assets/charwood.webp'), {width: 1536, height: 1024});
+  assert.deepEqual(placeArtSize('./assets/headers/boss-z01.webp'), {width: 1376, height: 459});
+});
