@@ -92,7 +92,9 @@ export function departurePeople(state) {
   }
   for (let i=start;i<log.length;i++) {
     const line=log[i];
-    if (line.role==='player' && line.partyStart?.firstMeeting) present.push(line.partyStart.firstMeeting);
+    if (line.role==='player' && line.partyStart?.firstMeeting) {
+      present.push(...withTravelPartners([line.partyStart.firstMeeting],state.player.name));
+    }
     if (line.role!=='system') continue;
     if (line.cityEvent) present.push(...(line.people || []));
     if (!line.person) continue;
@@ -104,6 +106,6 @@ export function departurePeople(state) {
       present.push(line.person);
     }
   }
-  for (const name of withTravelPartners(present,state.player.name)) absent.delete(name);
+  for (const name of present) absent.delete(name);
   return [...absent];
 }

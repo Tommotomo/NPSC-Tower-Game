@@ -39,31 +39,33 @@ test('four companions fill the party, while guests can still speak and help',()=
   assert.deepEqual(restoreRecord(structuredClone(state)),state);
 });
 
-test('linked travellers need two free seats together and the player already occupies their own seat',()=>{
+test('a single traveller uses one seat; inviting both together requires enough space',()=>{
   const state=start(travellers.slice(0,3));
-  assert.deepEqual(partyAdmission(state.partyMembers,pair[0],state.player.name).group,pair);
+  assert.deepEqual(partyAdmission(state.partyMembers,pair[0],state.player.name).group,[pair[0]]);
+  assert.deepEqual(partyAdmission(state.partyMembers,pair[0],state.player.name,{together:true}).group,pair);
   const snapshot=structuredClone(state);
-  assert.throws(()=>changeParty(state,'join',pair[0]),/2자리가 필요하고 현재 빈자리는 1개/);
+  assert.throws(()=>changeParty(state,'join-pair',pair[0]),/2자리가 필요하고 현재 빈자리는 1개/);
   assert.deepEqual(state,snapshot);
   assert.ok(changeParty(state,'meet',pair[0]));
   assert.deepEqual(state.scenePeople,pair);
-  assert.ok(changeParty(state,'leave','다온'));
   assert.ok(changeParty(state,'join',pair[0]));
+  assert.deepEqual(state.partyMembers,[...travellers.slice(0,3),pair[0]]);
+  assert.deepEqual(state.scenePeople,[pair[1]]);
+  assert.ok(changeParty(state,'leave',pair[0]));
+  assert.ok(changeParty(state,'leave','다온'));
+  assert.ok(changeParty(state,'join-pair',pair[0]));
   assert.deepEqual(state.partyMembers,[...travellers.slice(0,2),...pair]);
   assert.equal(changeParty(state,'join',pair[1]),false);
   assert.ok(changeParty(state,'leave',pair[1]));
-  assert.deepEqual(state.partyMembers,travellers.slice(0,2));
+  assert.deepEqual(state.partyMembers,[...travellers.slice(0,2),pair[0]]);
   const partnerIsPlayer=start(travellers.slice(0,3),pair[1]);
   assert.ok(changeParty(partnerIsPlayer,'join',pair[0]));
   assert.deepEqual(partnerIsPlayer.partyMembers,[...travellers.slice(0,3),pair[0]]);
   validateRecord(partnerIsPlayer);
   updatePlayerProfile(partnerIsPlayer,{name:'은결'});
-  assert.deepEqual(partnerIsPlayer.partyMembers,travellers.slice(0,3));
-  assert.deepEqual(partnerIsPlayer.scenePeople,pair);
+  assert.deepEqual(partnerIsPlayer.partyMembers,[...travellers.slice(0,3),pair[0]]);
+  assert.deepEqual(partnerIsPlayer.scenePeople,[]);
   validateRecord(partnerIsPlayer);
-  const opening=createGame({name:'단비'},{firstMeeting:pair[0],travelTogether:true});
-  assert.deepEqual(opening.partyMembers,pair);
-  validateRecord(opening);
 });
 
 test('one pair gets one deferral even when the narrator reports both joining separately',()=>{
@@ -77,6 +79,36 @@ test('one pair gets one deferral even when the narrator reports both joining sep
   assert.deepEqual(state.scenePeople,pair);
   assert.equal(state.log.filter(line=>line.replyTo===id && line.partyFullFor).length,1);
   assert.equal(state.log.find(line=>line.replyTo===id && line.role==='gm').text,'채이레·위새봄 동행은 자리가 날 때까지 보류됐다.');
+});
+
+test('RP with one free seat admits only the person the player asked to join',()=>{
+  for (const rpFocus of [false,true]) {
+    for (const words of ['채이레 대신 위새봄과만 같이 간다.','두 사람 중 위새봄과만 같이 간다.']) {
+      const state=start(travellers.slice(0,3));
+      state.ui.rpFocus=rpFocus;
+      changeParty(state,'meet',pair[0]);
+      const id=stage(state,words);
+      const sentences=['채이레가 일행에 합류했다.','위새봄이 일행에 합류했다.'];
+      const partyEvents=pair.map((person,i)=>({action:'join',person,evidence:sentences[i]}));
+      finishScene(state,id,{text:JSON.stringify({gm:sentences.join(' '),dialogue:[],partyEvents})});
+      assert.deepEqual(state.partyMembers,[...travellers.slice(0,3),pair[1]]);
+      assert.deepEqual(state.scenePeople,[pair[0]]);
+      assert.equal(state.log.filter(line=>line.replyTo===id && line.partyFullFor).length,0);
+    }
+  }
+});
+
+test('RP confirms both joins when the player has chosen both and there are two free seats',()=>{
+  for (const words of ['채이레와 위새봄, 같이 가자.','둘 다 같이 가자.']) {
+    const state=start(travellers.slice(0,2));
+    changeParty(state,'meet',pair[0]);
+    const id=stage(state,words);
+    const gm='채이레와 위새봄이 함께 일행에 합류했다.';
+    finishScene(state,id,{text:JSON.stringify({gm,dialogue:[]})});
+    assert.deepEqual(state.partyMembers,[...travellers.slice(0,2),...pair]);
+    assert.deepEqual(state.scenePeople,[]);
+    assert.deepEqual(state.log.filter(line=>line.replyTo===id && line.partyAction==='join').map(line=>line.person),pair);
+  }
 });
 
 for (const source of ['ai','local']) test(source+' narration retains a waiting guest and explains a full party',()=>{

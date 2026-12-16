@@ -3,7 +3,7 @@ import {castPerson} from './cast-library.js';
 import {castCanon} from './cast-canon-data.js';
 import {PLACES} from './data.js';
 import {canAppearHere} from './encounter-casting.js';
-import {applyScenePartyAction,partyRoster,speakerAliases,validPartyName,withTravelPartners} from './party.js';
+import {applyScenePartyAction,partyRoster,speakerAliases,travelPartner,validPartyName,withTravelPartners} from './party.js';
 
 const spoken = /“[^”]*(?:”|$)|‘[^’]*(?:’|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|"[^"]*(?:"|$)|'[^']*(?:'|$)/gu;
 const maskSpeech = text => text.replace(spoken,quote=>' '.repeat(quote.length));
@@ -259,6 +259,10 @@ const followAlong = /뒤(?:를)?따라|뒤따라|뒤따르|뒤따랐|줄곧함�
 const strongReturn = /다가(?:왔|온|오|선|섰)|나타(?:났|난|나)|들어(?:왔|온|서)|모습을드러|얼굴을내밀|말을(?:걸|건|건넸|건네)|인사(?:를)?(?:건넸|건넨|건네|했|한)|불러세|따라(?:왔|온|붙)|쫓아(?:왔|온)|합류|마주(?:쳤|친|치)|맞닥[뜨트]|재회|앞을가로막|길을막|어깨를(?:두드|짚|붙잡)|손을(?:내밀|붙잡|잡)/u;
 const staysBehind = /배웅|(?:출발지|원래자리|그자리|제자리|뒤쪽|뒤편|그곳|자기자리)(?:에|에서|엔)?(?:그대로)?(?:남|머물)|남아서|남아있|남겨두/u;
 
+export function hasTravellingPartner(state,name) {
+  return state.partyMembers.includes(travelPartner(name,state.player.name));
+}
+
 export function checkVisitorArrivals(state,gm,absent) {
   const meetings = new Map();
   const mentioned = absent.filter(name=>aliases(name).some(alias=>gm.includes(alias)));
@@ -272,17 +276,18 @@ export function checkVisitorArrivals(state,gm,absent) {
       !staysBehind.test(compact(narrator)) && confirmsPresenceInSentence(name,narrator,actors));
     if (!first) continue;
     onstage.push(name);
-    if (rpFocus || (!followAlong.test(compact(first.narrator)) && confirmsActor('meet',name,first.narrator,actors,newMeeting))) {
+    if (rpFocus && !hasTravellingPartner(state,name) ||
+        (!followAlong.test(compact(first.narrator)) && confirmsActor('meet',name,first.narrator,actors,newMeeting))) {
       meetings.set(name,first.raw);
     }
   }
   const arrived=withTravelPartners([...meetings.keys()],state.player.name);
-  const stray=onstage.filter(name=>!arrived.includes(name));
+  const stray=onstage.filter(name=>!arrived.includes(name) && (!rpFocus || hasTravellingPartner(state,name)));
   // Only a clear return ("다가왔다", "나타났다", "말을 걸었다") contradicts the earlier parting.
   // A passing description keeps the answer; the person simply stays off the scene list.
   const strong=stray.filter(name=>lines.some(({narrator})=>positive(narrator) && identifiesPerson(narrator,name) &&
     happensHere(state,narrator) && confirmsActor('meet',name,narrator,actors,strongReturn)));
-  return {unexpected: rpFocus ? undefined : strong[0],mentioned: rpFocus ? [] : stray.filter(name=>!strong.includes(name)),meetings};
+  return {unexpected:strong[0],mentioned:stray.filter(name=>!strong.includes(name)),meetings};
 }
 
 function evidenceFor(state,action,person,lines,excerpt,gm,others,{acceptDismiss=false}={}) {
@@ -373,8 +378,11 @@ function consented(state,player,action,person,present) {
   if (!words || uncertain.test(declaration) || noPlayerConsent.test(words)) return false;
   const targetMention = named(words,person);
   const others = present.filter(name=>name!==person && named(words,name));
-  const group = /(?:두\s*사람|둘(?:이|과|다)|두\s*분)/u.test(words) && present.length===2 ||
-    /(?:모두|전부|다\s*같이|일행\s*모두)/u.test(words) && present.length>0;
+  const partner=action==='join' && travelPartner(person,state.player.name);
+  const pairedGuests=partner && state.scenePeople.length===2 && state.scenePeople.includes(person) && state.scenePeople.includes(partner);
+  const group = (!partner || !others.length) && (
+    /(?:두\s*사람|둘\s*(?:이|과|다)|두\s*분)/u.test(words) && (present.length===2 || pairedGuests) ||
+    /(?:모두|전부|다\s*같이|일행\s*모두)/u.test(words) && present.length>0);
   if (targetMention && !addresses(words,person,others,action)) return false;
   const subject = /^(?:\*|\s)*([가-힣]{2,8}?)(?:이|가|은|는)\s/u.exec(words)?.[1];
   if (subject && !['나','저','내','제','우리','저희','지금','오늘','이제','여기','이번','이번에','이번에는','앞으로','다음','다음에',state.player.name].includes(subject)) return false;
@@ -531,13 +539,15 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
       .map(action=>({action,person}))),
   ];
   const confirmedKeys=new Set();
+  const joins=new Map();
   const actors=[...present,...candidates,...residents,...events.map(ev=>ev.person),state.player.name];
   for (const action of actions) {
     for (const proposal of events.filter(ev=>ev.action===action)) {
       const person=proposal.person;
       const key=action+'\n'+person;
       if (person===state.player.name || nameless.test(person) || confirmedKeys.has(key)) continue;
-      if (action==='meet' && (present.has(person) || departedByProse.has(person) || (!rpFocus && absent.includes(person) && !meetings.has(person))) || action!=='meet' && !present.has(person)) continue;
+      const stillAbsent=absent.includes(person) && !meetings.has(person) && (!rpFocus || hasTravellingPartner(state,person));
+      if (action==='meet' && (present.has(person) || departedByProse.has(person) || stillAbsent) || action!=='meet' && !present.has(person)) continue;
       const leaveConsented = action==='leave' && consented(state,player,'leave',person,[...present]);
       const proof=evidenceFor(state,action,person,lines,proposal.evidence,gm,actors,{acceptDismiss:leaveConsented})
         || (rpFocus && action==='meet'
@@ -557,10 +567,16 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
         // This never enrolls anyone or ends an independent travelling relationship.
         const finished = action==='end-cooperation' && partyRoster(state).helpers.includes(person);
         const visitorLeft = action==='dismiss' && state.scenePeople.includes(person) && !oocMarker.test(player.text);
-        if (rpFocus) {
+        const linkedTrip = (action==='join' || action==='leave') && travelPartner(person,state.player.name);
+        if (rpFocus && !linkedTrip) {
           const playerWords = ownWords(player.text,person);
           if (oocMarker.test(player.text) || ((action==='join' || action==='cooperate') && noPlayerConsent.test(playerWords))) continue;
         } else if (!finished && !visitorLeft && !consented(state,player,action,person,[...present])) continue;
+      }
+      if (action==='join') {
+        confirmedKeys.add(key);
+        if (!state.partyMembers.includes(person)) joins.set(person,proof.raw);
+        continue;
       }
       const start=state.log.length;
       if (!applyScenePartyAction(state,action,person,{source,evidence:proof.raw,replyTo:player.id})) continue;
@@ -579,6 +595,17 @@ export function applyPartyEvents(state,{player,gm,partyEvents,casting={},afterma
         present.clear();
         for (const name of partyRoster(state).present) present.add(name);
       }
+    }
+    if (action!=='join') continue;
+    for (const [person,evidence] of joins) {
+      const partner=travelPartner(person,state.player.name);
+      const partnerEvidence=joins.get(partner);
+      if (partnerEvidence) joins.delete(partner);
+      const command=partnerEvidence ? 'join-pair' : 'join';
+      const meta={source,evidence,replyTo:player.id,...(partnerEvidence ? {relatedEvidence:[partnerEvidence]} : {})};
+      if (!applyScenePartyAction(state,command,person,meta)) continue;
+      accepted.push({action,person,evidence});
+      if (partnerEvidence) accepted.push({action,person:partner,evidence:partnerEvidence});
     }
   }
   // A newcomer does not take over the conversation unless the player turned to them.

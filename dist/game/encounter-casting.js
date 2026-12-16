@@ -199,7 +199,8 @@ function candidate(name,state) {
   if (!person) return {name,role:'현장에서 만날 인물',cue:''};
   const speech=characterSpeechSamples(person);
   const progression = castProgression(person,state);
-  const partner=travelPartner(name,state.player.name);
+  const linked=travelPartner(name,state.player.name);
+  const partner=state.partyMembers.includes(linked) ? null : linked;
   const baseCue = isTowerPlace(state.place)
     ? (TOWER_OBSERVABLE[name] || observable[name] || '')
     : (localObservable[state.place]?.[name] || observable[name] || TOWER_OBSERVABLE[name] || '');
@@ -241,10 +242,15 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
   const appeal=crowdAppeal.test(original) && !reportedAppeal.test(original);
   const narrative=original.replace(/“[^”]*”|「[^」]*」|"[^"]*"|‘[^’]*’|'[^']*'/gu,' ').trim();
   const text=appeal ? (narrative || original).replace(/[?？]/gu,'') : narrative;
+  const roster=partyRoster(state);
+  const availableForChance = name => {
+    const partner=travelPartner(name,state.player.name);
+    return name!==state.player.name && !roster.present.includes(name) && !roster.present.includes(partner) &&
+      !leftBehind.includes(name) && !leftBehind.includes(partner);
+  };
   if (state?.ui?.rpFocus === true) {
     if (!player || !['act','move'].includes(player.sceneAction) ||
         aftermath.some(line=>line.topic==='player.sheet' || line.topic==='cast.record' || line.topic==='floor.report')) return noCasting();
-    const roster=partyRoster(state);
     const mentioned=mentionedPeople(original,state.player.name,{includeCompanion:true});
     const incoming=[...text.matchAll(approachesPlayer)];
     const direct=soughtNames(text,state,roster,mentioned,incoming);
@@ -253,7 +259,8 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
     if (chosen.length) {
       return {mode:'free',candidates:chosen.slice(0,4).map(name=>candidate(name,state)),allowLocal:true};
     }
-    const localPool=(pool || []).filter(name=>name!==state.player.name && !roster.present.includes(name));
+    const localPool=(pool || []).filter(name=>travelPartner(name,state.player.name)
+      ? availableForChance(name) : name!==state.player.name && !roster.present.includes(name));
     const seed=state.id+'|'+state.place+'|'+player.turn;
     const known=new Set(roster.known);
     const ranked=localPool
@@ -271,7 +278,6 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
   if (!pool || !player || !text || !['act','move'].includes(player.sceneAction) ||
       state.ui?.stay || privateMoment.test(privacyText) || questions.test(text) || thirdPartyAction.test(text) ||
       aftermath.some(line=>line.topic==='player.sheet' || line.topic==='cast.record' || line.topic==='floor.report')) return noCasting();
-  const roster=partyRoster(state);
   const mentioned=mentionedPeople(text,state.player.name,{includeCompanion:true});
   const namedSubject=mentioned.some(({name})=>text.includes(name+'이 ') || text.includes(name+'가 ') || text.includes(name+'은 ') || text.includes(name+'는 '));
   if (namedSubject && seek.test(text) && !/(?:나|저)(?:에게|한테|와|를)|(?:내|제)\s*(?:게|쪽|앞)/u.test(text)) return noCasting();
@@ -297,8 +303,7 @@ export function encounterCasting(state,{player,aftermath=[]}={},leftBehind=[]) {
       player.sceneAction!=='move' && !publicWalk.test(text) || (!towerFloorChance && stableRank(seed)%3!==0))) return noCasting();
 
   const known=new Set(roster.known);
-  const eligible=pool.filter(name=>name!==state.player.name && !roster.present.includes(name) &&
-      !leftBehind.includes(name) && !leftBehind.includes(travelPartner(name,state.player.name)))
+  const eligible=pool.filter(availableForChance)
     .sort((left,right)=>Number(known.has(left))-Number(known.has(right)) ||
       stableRank(seed+'|'+left)-stableRank(seed+'|'+right));
   if (floorCrossing && eligible.includes(floorCrossing.name)) {

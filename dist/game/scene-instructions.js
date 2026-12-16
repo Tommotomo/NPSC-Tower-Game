@@ -18,6 +18,7 @@ function partyRules(scene,rules) {
   }
   const present=Boolean(roster.present?.length || scene.companion || scene.fellowTraveller || scene.fieldKit?.shop?.merchant || turn.sceneNotes?.some(line=>line.speaker));
   const casts=casting.mode==='chance' || casting.mode==='sought' || casting.mode==='free';
+  const pairedEncounter=casting.candidates?.some(person=>person.accompaniedBy);
   if (rpFocus) {
     rules.push('롤플레잉 집중 모드다. 원작 인물이나 새 조연이 장면 흐름에 맞게 자유롭게 등장하고, 동행·협력·이별·독자 행동을 지문과 대사로 자연스럽게 펼칠 수 있다.');
   } else if (casts) {
@@ -26,6 +27,10 @@ function partyRules(scene,rules) {
   } else if (turn.action==='act' || turn.action==='move') rules.push('이번에는 새 만남을 만들지 않는다.');
   if (!present && !casts && !rpFocus) return;
   rules.push('roster.present는 현장 인물, travellers는 이동 동행, helpers는 현지 협력자다. known과 단순 언급은 출석이 아니다.');
+  if (pairedEncounter) rules.push('casting.candidates의 accompaniedBy는 함께 조우하는 인물이다. 후보가 등장하면 두 사람을 한 장면에 배치한다.');
+  if (pairedEncounter || ['위새봄','채이레'].some(name=>roster.present?.includes(name) || roster.leftBehind?.includes(name))) {
+    rules.push('위새봄과 채이레의 이동은 roster.travellers에 이름이 있는 사람만 이어간다. 이번에 동행을 제안하면 PC가 고른 인물의 답을 각각 보여 주고, 실제로 합류한 사람마다 join을 하나씩 기록한다.');
+  }
   if (turn.addressedTo) rules.push('thisTurn.addressedTo가 직접 답한다. 다른 인물이 대답을 가로채지 않는다.');
   if (scene.voiceGuide?.length) rules.push('화자별 voiceGuide.direction과 speech에서 종결어미·호칭·어휘·문장 호흡을 살린다. 반말·해라체·사투리·건조한 하십시오체인 인물을 평이한 존댓말로 뭉개지 않는다. 샘플을 이전 대사로 여기거나 그대로 베끼지 않는다.');
   if (/고향|출신|태어난|태어났|자란\s*곳|어디\s*사람/u.test(turn.declaration || '')) rules.push('인물 자료의 hometown은 그 인물이 나고 자란 마을이다. 고향을 물으면 hometown.place와 note를 따른다. hometown이 없는 원작 인물은 자기 자료 안의 사연으로 답하고, 실재하는 마을 이름을 고향으로 지어내지 않는다.');

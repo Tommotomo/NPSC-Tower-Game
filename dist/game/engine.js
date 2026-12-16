@@ -1,6 +1,6 @@
 import { PRESETS, PLACES, COMPANION, PRACTICE, placeById } from './data.js';
-import { firstOpening } from './campaign-opening.js';
-import {changeParty,includeScenePeople,readPartyName,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners,travellingParty} from './party.js';
+import { firstOpening, openingTravellers, readOpeningChoice } from './campaign-opening.js';
+import {changeParty,includeScenePeople,restorePartyRoster,validPartyName,validPartyRoster,withTravelPartners,travellingParty} from './party.js';
 import { thresholdModifiers } from './threshold.js';
 import {syncCharacterLevel,initialCareer,spendJobPreparation,upgradeLevelCurve,validCareer,validStagedGrowth} from './job-system.js';
 import {restoreCompletedSceneState} from './completed-scene.js';
@@ -102,11 +102,11 @@ function newSlot(profile, place, discovered, explorePick=place) {
   return state;
 }
 
-export function createGame(profile = {}, {firstMeeting=null,travelTogether=false} = {}) {
+export function createGame(profile = {}, {firstMeeting=null,travelTogether=false,travelWith} = {}) {
   const place='bellgate';
   const state=newSlot(profile,place,[place,...placeById[place].exits]);
-  const name = firstMeeting == null || firstMeeting === '' ? null : readPartyName(firstMeeting,state.player.name);
-  if (travelTogether && !name) throw Error('동행을 시작할 인물을 선택해 줘.');
+  const choice=readOpeningChoice({firstMeeting:firstMeeting === '' ? null : firstMeeting,travelTogether,travelWith},state.player.name);
+  const name=choice.firstMeeting;
   state.encounter = name;
   state.scenePeople = withTravelPartners(name ? [name] : [],state.player.name);
   const opening=firstOpening(name,undefined,state.player);
@@ -115,9 +115,12 @@ export function createGame(profile = {}, {firstMeeting=null,travelTogether=false
   for (const person of state.scenePeople.slice(1)) {
     addLine(state,'system','함께 만남 · '+person,{partyAction:'meet',person,openingChoice:true});
   }
-  if (travelTogether) {
-    changeParty(state,'join',name);
-    state.log.at(-1).openingChoice=true;
+  const travellers=openingTravellers(choice,state.player.name);
+  if (travellers.length) {
+    const before=state.log.length;
+    changeParty(state,travellers.length>1 ? 'join-pair' : 'join',travellers[0]);
+    for (const line of state.log.slice(before)) line.openingChoice=true;
+    state.encounter=name;
   }
   startCanaanExecutive(state,addLine);
   return state;
@@ -241,11 +244,12 @@ function isValidPending(state) {
   if (action?.sceneAction === 'start-campaign') {
     const chosen = scene.log.some(line => line?.campaignStart && line.openingChoice);
     if (chosen || Object.hasOwn(action,'partyStart')) {
-      const choice = action.partyStart;
-      if (!chosen || !choice || typeof choice.travelTogether !== 'boolean' ||
-          !validPartyName(choice.firstMeeting) || choice.firstMeeting === state.player.name ||
-          (choice.travelTogether && !choice.firstMeeting) || scene.encounter !== choice.firstMeeting ||
-          scene.companion !== (choice.travelTogether ? choice.firstMeeting : null)) return false;
+      const savedChoice=action.partyStart;
+      if (!chosen || !validPartyName(savedChoice?.firstMeeting) || scene.encounter !== savedChoice.firstMeeting) return false;
+      let choice;
+      try { choice=readOpeningChoice(savedChoice,state.player.name); } catch { return false; }
+      const traveller=choice.travelTogether ? (choice.travelWith ?? choice.firstMeeting) : null;
+      if (scene.companion !== traveller || (choice.travelWith && scene.partyMembers?.length !== 1)) return false;
     }
   }
   return pending.turn === state.turn + 1 && action?.role === 'player' && action.id === pending.id

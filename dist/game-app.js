@@ -2365,7 +2365,9 @@ document.addEventListener('click',async event => {
     paintReplyControls();
     try {
       const {action:operation,name} = readPartyAction(button);
+      let membersBefore;
       const committed = await update(next => {
+        membersBefore = next.partyMembers;
         const changed = changeParty(next,operation,name);
         if (card && !changed) throw Error('파티 구성이 바뀌었습니다. 인물 카드를 다시 열어 주세요.');
       });
@@ -2373,8 +2375,9 @@ document.addEventListener('click',async event => {
         sfx.play('click');
         show();
         if (card) {
+          const joined = operation === 'join' || operation === 'join-pair';
           const message = operation === 'disband' ? '파티를 해산했습니다.' :
-            (operation === 'join' ? '파티 합류 · ' : '파티원 추방 · ') + name;
+            joined ? '파티 합류 · ' + state.partyMembers.filter(member=>!membersBefore.includes(member)).join(' · ') : '파티원 추방 · ' + name;
           showToast('파티',message);
           announce(message);
           focusPresenceCard($('play-tool'),name,cardIndex);

@@ -711,7 +711,8 @@ scene.addEventListener('submit',event => {
     if (!event.target.reportValidity()) return;
     try {
       const profile=readPlayerForm(event.target);
-      showRecord(createGame(profile,{firstMeeting:profile.firstMeeting,travelTogether:profile.travelTogether}));
+      const {firstMeeting,travelTogether,travelWith}=profile;
+      showRecord(createGame(profile,{firstMeeting,travelTogether,travelWith}));
       announcement.textContent = '새 예시 등반 기록을 열었어.';
     } catch (error) {
       errorBox.hidden = false;

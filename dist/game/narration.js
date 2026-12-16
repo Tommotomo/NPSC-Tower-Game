@@ -13,7 +13,7 @@ import { isRpFocusMode, setLocation } from './engine.js';
 import { includeScenePeople, localShopkeepers, MAX_PARTY_SIZE, partyPerson, partyRoster, resolveSpeakerAlias, scenePerson, storyIntroduction, validPartyName } from './party.js';
 import { addressedPartyName } from './party-story.js';
 import { canAppearHere, encounterCasting } from './encounter-casting.js';
-import { applyPartyEvents, checkVisitorArrivals, isNonSceneLookup, plausiblePersonName, scanScenePresence } from './party-events.js';
+import { applyPartyEvents, checkVisitorArrivals, hasTravellingPartner, isNonSceneLookup, plausiblePersonName, scanScenePresence } from './party-events.js';
 import { fadeQuietVisitors, includeNarratedPeople } from './presence-fade.js';
 import {departurePeople, localPeopleAtDeparture} from './travel-presence.js';
 import { applyConfirmedUpdates } from './rp-updates.js';
@@ -952,26 +952,25 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
   const before = partyRoster(working);
   const absent = travel ? travel.departurePeople : departurePeople(working);
   const {unexpected,mentioned = [],meetings} = checkVisitorArrivals(working,sheetInquiry ? '' : gmText,absent);
-  const next = proseOnly || (!rpFocus && unexpected) ? {...working,log:working.log.slice()} : projectParty(working,current,gmText,parsed.partyEvents,'ai',absent,meetings);
+  const next = proseOnly || unexpected ? {...working,log:working.log.slice()} : projectParty(working,current,gmText,parsed.partyEvents,'ai',absent,meetings);
   const receipts = next.log.slice(working.log.length);
   const returned = new Set(receipts.filter(line=>line.arrivalMeeting).map(line=>line.person));
-  if (!rpFocus) {
-    // A left-behind person who only appears in description stays offstage, but one who speaks has returned.
-    const strayVoice = mentioned.find(name=>parsed.lines.some(line=>line.role==='companion' && line.speaker &&
-      resolveSpeakerAlias(line.speaker.trim(),[name])));
-    const missing = unexpected || strayVoice || [...meetings.keys()].find(name=>!returned.has(name));
-    if (missing) {
-      if (fixedLocation || proseOnly) throw Error('이전 장소에 남은 인물('+missing+')이 등장했어. 현재 장면을 다시 요청해 줘.');
-      // Keep a successfully staged move or player action. This answer cannot
-      // add a speaker, grant a reward, or change relationships at the new site.
-      commitLocalTurnUpdates(state,playerEntryId);
-      return true;
-    }
-  } else if (!proseOnly && meetings.size) {
+  // A visitor mentioned only in description stays offstage. Their dialogue still requires a return.
+  const strayVoice = !rpFocus && mentioned.find(name=>parsed.lines.some(line=>line.role==='companion' && line.speaker &&
+    resolveSpeakerAlias(line.speaker.trim(),[name])));
+  const missing = unexpected || strayVoice || (!rpFocus && [...meetings.keys()].find(name=>!returned.has(name)));
+  if (missing) {
+    if (fixedLocation || proseOnly) throw Error('이전 장소에 남은 인물('+missing+')이 등장했어. 현재 장면을 다시 요청해 줘.');
+    // Keep the staged action without committing a contradictory reply at the new site.
+    commitLocalTurnUpdates(state,playerEntryId);
+    return true;
+  }
+  if (rpFocus && !proseOnly && meetings.size) {
     const returningNames = [...meetings.keys()].filter(name => !partyRoster(next).present.includes(name));
     if (returningNames.length) includeNarratedPeople(next, returningNames, {player:current.player, gm:gmText});
+    for (const name of meetings.keys()) returned.add(name);
   }
-  const offstage = rpFocus ? [] : absent.filter(name=>!returned.has(name));
+  const offstage = absent.filter(name=>!returned.has(name) && (!rpFocus || hasTravellingPartner(working,name)));
   if (receipts.some(line=>line.partyFullFor)) {
     const settled=new Set();
     for (const line of gmLines) line.text=settlePartyLimits(line.text,receipts,settled);
@@ -1016,13 +1015,13 @@ export function applyTurnReply(state, playerEntryId, text, {proseOnly=false,fixe
     if (!clean || clean === state.player.name || nonSpeakers.has(clean)) return null;
     const matchedPresent = resolveSpeakerAlias(clean, presentCandidates);
     if (matchedPresent) return matchedPresent;
+    if (resolveSpeakerAlias(clean,offstage)) return null;
     if (rpFocus) {
       if (proseOnly) return null;
       const matchedCanon = resolveSpeakerAlias(clean, canonNames);
       if (matchedCanon) return matchedCanon;
       return validPartyName(clean) ? clean : null;
     }
-    if (resolveSpeakerAlias(clean,offstage)) return null;
     if (proseOnly) return null;
     if (!permitsMagoPresence(state,clean)) return null;
     if (resolveSpeakerAlias(clean, canonNames)) return null;

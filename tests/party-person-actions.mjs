@@ -5,7 +5,7 @@ import {changeParty,partyRoster} from '../dist/game/party.js';
 
 test('disbanding the party records every departure once and preserves nearby guests',()=>{
   const state=createGame({name:'여울'},{firstMeeting:'원새벽',travelTogether:true});
-  changeParty(state,'join','위새봄');
+  changeParty(state,'join-pair','위새봄');
   changeParty(state,'cooperate','채이레');
   changeParty(state,'cooperate','권파도');
   const before=partyRoster(state);

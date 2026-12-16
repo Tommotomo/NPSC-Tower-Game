@@ -38,7 +38,7 @@ export function companionPreviewMarkup(choice, playerName = '') {
     <div class="party-preview-copy">
       <div class="party-preview-head"><strong>${h(person.name)}</strong>${meta ? `<span>${h(meta)}</span>` : ''}</div>
       <p>${h(clipText(person.summary || person.profile?.brief || ''))}</p>
-      ${partner ? `<small class="party-preview-pair">동행 시 ${h(partner)}과(와) 함께 이동해.</small>` : ''}
+      ${partner ? `<small class="party-preview-pair">첫 만남에는 ${h(partner)}도 함께 있어.</small>` : ''}
     </div>
   </div>`;
 }
@@ -61,7 +61,7 @@ function quickStartCards(playerName, choice) {
 function personOptions(playerName, start, known=[]) {
   const label = name => {
     const partner=travelPartner(name,playerName?.trim());
-    return partner ? name+' · '+partner+' 동행' : name;
+    return partner ? name+' · '+partner : name;
   };
   return [
     {value:'', label:start ? '혼자 시작' : '인물 선택'},
@@ -80,15 +80,25 @@ function picker({playerName,choice='',customName='',start=false,disabled=false,k
     <input type="text" name="partyCustom" maxlength="40" value="${h(customName)}" placeholder="만날 인물의 이름" autocomplete="off"${!manual || disabled ? ' disabled' : ''}${manual ? ' required' : ''}></label>`;
 }
 
+function openingTravelOptions(name,partner) {
+  return [{value:'',label:'두 사람 모두'},...(partner ? [name,partner].map(name=>({value:name,label:name+'만'})) : [])];
+}
+
 export function startPartyControls(player) {
   const names=listPartyNames(player.name?.trim());
   const choice=player.partyChoice ?? (player.firstMeeting ? names.includes(player.firstMeeting) ? player.firstMeeting : custom : '');
-  const previewChoice = choice === custom ? (player.partyCustom || player.firstMeeting || custom) : choice;
+  const previewChoice = choice === custom ? (player.partyCustom || player.firstMeeting || custom).trim() : choice;
+  const partner=travelPartner(previewChoice,player.name?.trim());
+  const travelling=Boolean(choice && player.travelTogether);
+  const showTravelPicker=Boolean(partner && travelling);
+  const travelWith=partner && [previewChoice,partner].includes(player.travelWith) ? player.travelWith : '';
   return `<fieldset class="party-picker" data-party-picker data-player-name="${h(player.name)}"><legend>첫 만남</legend>
     ${quickStartCards(player.name, choice)}
     ${picker({playerName:player.name, choice, customName:player.partyCustom || (choice===custom ? player.firstMeeting || '' : ''),start:true})}
     <div class="party-start-preview" data-party-preview aria-live="polite">${companionPreviewMarkup(previewChoice, player.name)}</div>
-    <label class="party-follow"><input type="checkbox" name="travelTogether"${choice ? '' : ' disabled'}${choice && player.travelTogether ? ' checked' : ''}>처음부터 함께 이동 · 등반자 포함 최대 ${MAX_PARTY_SIZE}명</label>
+    <label class="party-follow"><input type="checkbox" name="travelTogether"${choice ? '' : ' disabled'}${travelling ? ' checked' : ''}>처음부터 함께 이동 · 등반자 포함 최대 ${MAX_PARTY_SIZE}명</label>
+    <div class="vx-entry-field player-question" data-opening-travel-with="${partner ? h(previewChoice) : ''}"${showTravelPicker ? '' : ' hidden'}><span>함께 이동할 인물</span>
+      ${selectField({name:'travelWith',label:'함께 이동할 인물',options:openingTravelOptions(previewChoice,partner),value:travelWith,disabled:!showTravelPicker})}</div>
     </fieldset>`;
 }
 
@@ -117,8 +127,10 @@ function partyButton(action,name,disabled=false,label=labels[action]) {
 function memberRow(state,name,roster,focus,locked,inspectable) {
   const playerName=state.player.name;
   const travelling = roster.travellers.includes(name), helping = roster.helpers.includes(name);
-  const together=roster.present.includes(travelPartner(name,playerName));
+  const partner=travelPartner(name,playerName);
+  const canInvitePair=!travelling && roster.present.includes(partner) && !roster.travellers.includes(partner);
   const blocked=travelling ? '' : partyAdmission(roster.travellers,name,playerName).blocked;
+  const pairBlocked=canInvitePair ? partyAdmission(roster.travellers,name,playerName,{together:true}).blocked : '';
   const role = travelling ? '파티원' : '현장 인물';
   const health=companionHealth(state,name);
   const context = [name===focus && '대화 상대', helping && '현장 협력 중',
@@ -128,10 +140,11 @@ function memberRow(state,name,roster,focus,locked,inspectable) {
     `data-id="${h(name)}" aria-label="${h(name)} 상세 보기"`));
   if (name !== focus) actions.push(partyButton('meet',name,locked,'말 걸기'));
   const travelAction=travelling ? 'leave' : 'join';
-  actions.push(partyButton(travelAction,name,locked || Boolean(blocked),together ? '두 사람 '+labels[travelAction] : labels[travelAction]));
-  if (blocked) actions.push('<small>'+h(blocked)+'</small>');
+  actions.push(partyButton(travelAction,name,locked || Boolean(blocked),canInvitePair ? name+'만 동행' : labels[travelAction]));
+  if (canInvitePair) actions.push(partyButton('join-pair',name,locked || Boolean(pairBlocked),name+'·'+partner+' 함께 동행'));
+  if (blocked || pairBlocked) actions.push('<small>'+h(blocked || pairBlocked)+'</small>');
   actions.push(partyButton(helping ? 'end-cooperation' : 'cooperate',name,locked));
-  if (!travelling) actions.push(partyButton('dismiss',name,locked,together ? '두 사람과 헤어지기' : labels.dismiss));
+  if (!travelling) actions.push(partyButton('dismiss',name,locked,canInvitePair ? '두 사람과 헤어지기' : labels.dismiss));
   return renderDisclosure({
     className:'party-member',attrs:`data-party-member="${h(name)}" data-travelling="${travelling}"`,open:name===focus,
     summaryHTML:`<span class="party-roster-portrait" aria-hidden="true">${npcPortrait(name)}</span>
@@ -195,7 +208,10 @@ export function readPartyStart(form) {
   const box=form.querySelector('[data-party-picker]');
   if (!box) return {firstMeeting:null,travelTogether:false};
   const firstMeeting=chosenName(box);
-  return {firstMeeting,travelTogether:Boolean(firstMeeting && box.querySelector('[name="travelTogether"]').checked)};
+  const travelTogether=Boolean(firstMeeting && box.querySelector('[name="travelTogether"]').checked);
+  const companionField=box.querySelector('[name="travelWith"]');
+  const travelWith=travelTogether && companionField && !companionField.disabled && selectValue(companionField);
+  return {firstMeeting,travelTogether,...(travelWith ? {travelWith} : {})};
 }
 
 export function readPartyAction(button) {
@@ -261,6 +277,18 @@ export function syncPartyPicker(event) {
   if (follow) {
     follow.disabled=!choice;
     if (follow.disabled) follow.checked=false;
+    const travelPicker=box.querySelector('[data-opening-travel-with]');
+    const firstMeeting=chosenName(box);
+    const partner=travelPartner(firstMeeting,ownName);
+    const pairedMeeting=partner ? firstMeeting : '';
+    const field=travelPicker.querySelector('[name="travelWith"]');
+    if (travelPicker.dataset.openingTravelWith!==pairedMeeting) {
+      const selected=selectValue(field);
+      const value=partner && [firstMeeting,partner].includes(selected) ? selected : '';
+      setSelectOptions(field,openingTravelOptions(firstMeeting,partner),value);
+      travelPicker.dataset.openingTravelWith=pairedMeeting;
+    }
+    travelPicker.hidden=field.disabled=!partner || !follow.checked;
   }
   const meet=box.querySelector('[data-command="meet"]');
   if (meet) meet.disabled=!chosenName(box);

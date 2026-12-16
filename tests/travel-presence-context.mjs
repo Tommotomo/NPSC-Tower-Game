@@ -65,6 +65,33 @@ test('an independent reunion reestablishes the visitor only at this site and sur
   assert.equal(saved.log.findLast(line=>line.role==='companion').speaker,'수린');
 });
 
+for (const rpFocus of [false,true]) test('a solo traveller leaves their usual partner behind until a separate meeting ('+rpFocus+')',()=>{
+  const state=createGame({name:'단비'},{firstMeeting:'채이레'});
+  state.ui.rpFocus=rpFocus;
+  changeParty(state,'join','위새봄');
+  advanceScene(state,{kind:'move',place:'redforge',expectedTurn:state.turn},true);
+  const {roster}=JSON.parse(buildSceneRequest(state,state.pendingReply.id).prompt);
+  assert.deepEqual(roster.travellers,['위새봄']);
+  assert.ok(roster.leftBehind.includes('채이레'));
+  reply(state,'위새봄이 시장 바닥에 지도를 펼쳤다.',[
+    {speaker:'채이레',text:'같이 도착했군.'},
+    {speaker:'위새봄',text:'이 근처가 맞습니다.'},
+  ]);
+  assert.deepEqual(partyRoster(state).present,['위새봄']);
+  const dialogue=state.log.filter(line=>line.turn===state.turn && line.role==='companion');
+  assert.deepEqual(dialogue.map(line=>line.speaker),['위새봄']);
+
+  act(state,'시장에서 채이레를 만나러 간다.');
+  const {casting}=JSON.parse(buildSceneRequest(state,state.pendingReply.id).prompt);
+  const candidate=casting.candidates.find(person=>person.name==='채이레');
+  assert.ok(candidate);
+  assert.equal(candidate.accompaniedBy,undefined);
+  reply(state,'채이레가 시장 입구에서 단비와 다시 마주쳤다.',[{speaker:'채이레',text:'여기서 또 만나는군.'}]);
+  assert.deepEqual(state.partyMembers,['위새봄']);
+  assert.ok(state.scenePeople.includes('채이레'));
+  assert.ok(restoreRecord(structuredClone(state)).scenePeople.includes('채이레'));
+});
+
 test('a terrain departure can leave guests behind within the same mapped area',()=>{
   const s=createGame({name:'단비'},{firstMeeting:'수린'});
   act(s,'나는 다른 지형으로 이동한다.');

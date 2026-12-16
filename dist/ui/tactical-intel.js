@@ -5,7 +5,7 @@ import {floorSceneContext} from '../game/floor-world.js';
 import {canEnterFloor} from '../game/tower-db.js';
 import {isCampaignOpening} from '../game/campaign-opening.js';
 import {EXTRA_NPC_PORTRAIT,localNpcPortrait,npcPortraitUrl} from '../game/portraits.js';
-import {npcPortraitLevel,partyAdmission,withTravelPartners} from '../game/party.js';
+import {npcPortraitLevel,partyAdmission,travelPartner} from '../game/party.js';
 import {companionHealth} from '../game/party-health.js';
 import {npcProgress} from '../game/npc-progression.js';
 import {statusData} from './status-data.js';
@@ -341,18 +341,23 @@ function computeFieldClues(state) {
   return clues;
 }
 
-function presencePartyActions(state, person, members, index) {
+function presencePartyActions(state, person, {party:members,nearby}, index) {
   const name = `data-name="${h(person.name)}"`;
   const locked = Boolean(state.pendingReply);
   const waiting = '장면 응답이 끝나면 파티를 변경할 수 있습니다.';
   const hintId = `presence-action-hint-${index}`;
   const hint = text => text ? `<p class="presence-action-note" id="${hintId}">${h(text)}</p>` : '';
   if (person.kind !== 'party') {
-    const {group,blocked} = partyAdmission(members,person.name,state.player.name);
-    const note = locked ? waiting : blocked || (group.length > 1 ? `함께 합류하는 인물 · ${group.slice(1).join(', ')}` : '');
-    const join = actionButton('파티 맺기','party-change','','presence-action is-join',
-      `${name} data-command="join"${blocked ? ' data-presence-locked' : ''}${locked || blocked ? ' disabled' : ''}${note ? ` aria-describedby="${hintId}"` : ''}`);
-    return `<div class="presence-action-row" data-presence-actions>${join}${hint(note)}</div>`;
+    const playerName = state.player.name;
+    const partner = travelPartner(person.name,playerName);
+    const canInvitePair = nearby.some(candidate => candidate.name === partner && candidate.kind !== 'party');
+    const {blocked} = partyAdmission(members,person.name,playerName);
+    const pairBlocked = canInvitePair ? partyAdmission(members,person.name,playerName,{together:true}).blocked : '';
+    const joinButton = (label,command,reason) => actionButton(label,'party-change','','presence-action is-join',
+      `${name} data-command="${command}"${reason ? ' data-presence-locked' : ''}${locked || reason ? ' disabled' : ''}${locked || reason ? ` aria-describedby="${hintId}"` : ''}`);
+    const join = joinButton(canInvitePair ? person.name+'만 초대' : '파티 맺기','join',blocked);
+    const joinPair = canInvitePair ? joinButton(person.name+'·'+partner+' 함께 초대','join-pair',pairBlocked) : '';
+    return `<div class="presence-action-row" data-presence-actions>${join}${joinPair}${hint(locked ? waiting : blocked || pairBlocked)}</div>`;
   }
 
   const disabled = locked ? ` disabled aria-describedby="${hintId}"` : '';
@@ -382,7 +387,7 @@ export function setPresenceConfirmation(card, command, state) {
     return;
   }
   const disbanding = command === 'disband';
-  const names = disbanding ? state.partyMembers : withTravelPartners([card.dataset.presencePerson],state.player.name);
+  const names = disbanding ? state.partyMembers : [card.dataset.presencePerson];
   panel.querySelector('[data-presence-prompt]').textContent = (disbanding
     ? '파티를 해산하면 다음 파티원 전원이 떠납니다. '
     : '다음 인물을 파티에서 추방할까요? ') + names.join(' · ');
@@ -520,7 +525,7 @@ export function renderPresenceIntelPanel(state) {
             </summary>
             <div class="presence-party-menu" role="group" aria-label="${h(person.name)} 파티 행동">
               ${presenceCompanionHeal(state,person,health,kit)}
-              ${presencePartyActions(state,person,model.party,index)}
+              ${presencePartyActions(state,person,model,index)}
             </div>
           </details>
         </article>
